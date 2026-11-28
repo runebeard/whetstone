@@ -1,0 +1,17 @@
+# Origin recovery sources
+
+The Beta 5 APK contains species/background snapshot keys, origin-feat choice validation, background ability bonuses and starting-equipment rebuilding symbols. These establish the workflows, not the exact lost Dart implementation. The recovered catalog uses the nine species and four backgrounds in the 2024 Basic Rules, with the Origin feat choices named in the APK. Imported/private catalogs and custom packs are outside this work.
+
+Rules and factual metadata are reconstructed from:
+
+- https://www.dndbeyond.com/sources/dnd/br-2024/character-origins
+- https://www.dndbeyond.com/sources/dnd/br-2024/character-classes
+- https://www.dndbeyond.com/sources/dnd/br-2024/feats
+- https://www.dndbeyond.com/sources/dnd/br-2024/equipment
+- https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions
+- https://www.dndbeyond.com/posts/1785-the-backgrounds-and-origin-feats-in-the-2024
+
+The spell metadata generator stores only names, levels, class lists, casting times, ranges, components and durations. Effect descriptions are not copied into the generated catalog.
+The equipment metadata generator extracts factual item weights and weapon dice, damage types, categories and properties. Class/background packages and expanded pack contents are reconciled against the official tables. Combat-triggered feat/species benefits that are not automated are explicitly described as table-managed in the app; the origin catalog does not claim complete combat automation or exact recovery of the lost Dart code.
+
+This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.

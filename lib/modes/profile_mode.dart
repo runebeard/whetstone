@@ -7,6 +7,7 @@ import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../widgets/action_card.dart';
 import '../widgets/ability_score_grid.dart';
+import '../widgets/origin_summary.dart';
 
 class ProfileModeView extends StatelessWidget {
   final Character character;
@@ -87,6 +88,8 @@ class ProfileModeView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
+          if (character.origin != null)
+            OriginSummary(origin: character.origin!),
           if (character.levelInClass('Cleric') > 0 &&
               character.divineOrder != null)
             Card(

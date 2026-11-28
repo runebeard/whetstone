@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../content/origin_grants.dart';
 
 import '../models/built_in_class.dart';
 import '../models/ability.dart';
@@ -103,7 +104,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     weapons = [...widget.character.weapons];
     resources = [...widget.character.resources];
     inventory = [...widget.character.initialInventory];
-    features = [...widget.character.features];
+    features = [
+      ...widget.character.features.where(
+        (f) => !f.id.startsWith(originGrantPrefix),
+      ),
+    ];
     pinnedActionKeys = {...widget.character.initiallyPinnedActionKeys};
   }
 
@@ -401,6 +406,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final level = int.parse(levelController.text);
     final maximumHp =
         int.parse(maxHpController.text) +
+        (widget.character.origin?.hpPerLevel ?? 0) *
+            (level - widget.character.level) +
         modifierChange(Ability.constitution) * level +
         (applyDraconicHpAdjustment ? draconicHpAdjustment : 0);
     if (maximumHp < 1 || maximumHp > 999) {
@@ -456,68 +463,77 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
     Navigator.pop(
       context,
-      widget.character.copyWith(
-        level: level,
-        additionalClassLevels: allocation,
-        primalOrder: primalOrder,
-        divineOrder: divineOrder,
-        elementalFury: elementalFury,
-        blessedStrikes: blessedStrikes,
-        clearBlessedStrikes: clericLevelAt(level, allocation) < 7,
-        clericCantripIds: {
-          for (final spell in spells)
-            if (spell.isCantrip && current.clericCantripIds.contains(spell.id))
-              spell.id,
-        },
-        sorcererSpellIds: {
-          for (final spell in spells)
-            if (current.sorcererSpellIds.contains(spell.id)) spell.id,
-        },
-        clearElementalFury: druidLevelAt(level, allocation) < 7,
-        druidCantripIds: {
-          for (final spell in spells)
-            if (spell.isCantrip && current.druidCantripIds.contains(spell.id))
-              spell.id,
-        },
-        clearPrimalOrder:
-            BuiltInClass.named(current.characterClass) != BuiltInClass.druid &&
-            !allocation.containsKey('Druid'),
-        subclasses: {
-          for (final entry in eligibleSubclassClasses(level, allocation))
-            entry.label: ?subclasses[entry.label],
-        },
-        currentHp: widget.character.currentHp.clamp(0, maximumHp),
-        maxHp: maximumHp,
-        draconicHpBonus: nextDraconicHpBonus,
-        abilityScores: {
-          ...current.abilityScores,
-          for (final ability in Ability.values) ability: finalScore(ability),
-        },
-        initiativeModifier:
-            current.initiativeModifier + modifierChange(Ability.dexterity),
-        proficiencyBonus: int.parse(proficiencyController.text),
-        spells: [...spells],
-        weapons: [...weapons],
-        resources: updatedResources(level, allocation),
-        initialInventory: [...inventory],
-        features: [
-          ...features,
-          if (grantsBodyAndMind)
-            const Feature(
-              id: 'whetstone:class:body-and-mind',
-              name: 'Body and Mind',
-              summary:
-                  'Monk level 20: Dexterity and Wisdom increased by 4, capped at 25. The score increases have already been applied.',
-            ),
-          if (grantsPrimalChampion)
-            const Feature(
-              id: 'whetstone:class:primal-champion',
-              name: 'Primal Champion',
-              summary:
-                  'Barbarian level 20: Strength and Constitution increased by 4, capped at 25. The scores and Constitution-based maximum HP increases have already been applied.',
-            ),
-        ],
-        initiallyPinnedActionKeys: {...pinnedActionKeys},
+      withOriginGrants(
+        widget.character.copyWith(
+          level: level,
+          additionalClassLevels: allocation,
+          primalOrder: primalOrder,
+          divineOrder: divineOrder,
+          elementalFury: elementalFury,
+          blessedStrikes: blessedStrikes,
+          clearBlessedStrikes: clericLevelAt(level, allocation) < 7,
+          clericCantripIds: {
+            for (final spell in spells)
+              if (spell.isCantrip &&
+                  current.clericCantripIds.contains(spell.id))
+                spell.id,
+          },
+          sorcererSpellIds: {
+            for (final spell in spells)
+              if (current.sorcererSpellIds.contains(spell.id)) spell.id,
+          },
+          clearElementalFury: druidLevelAt(level, allocation) < 7,
+          druidCantripIds: {
+            for (final spell in spells)
+              if (spell.isCantrip && current.druidCantripIds.contains(spell.id))
+                spell.id,
+          },
+          clearPrimalOrder:
+              BuiltInClass.named(current.characterClass) !=
+                  BuiltInClass.druid &&
+              !allocation.containsKey('Druid'),
+          subclasses: {
+            for (final entry in eligibleSubclassClasses(level, allocation))
+              entry.label: ?subclasses[entry.label],
+          },
+          currentHp: widget.character.currentHp.clamp(0, maximumHp),
+          maxHp: maximumHp,
+          draconicHpBonus: nextDraconicHpBonus,
+          abilityScores: {
+            ...current.abilityScores,
+            for (final ability in Ability.values) ability: finalScore(ability),
+          },
+          initiativeModifier:
+              current.initiativeModifier +
+              modifierChange(Ability.dexterity) +
+              (current.origin?.hasFeat('alert') == true
+                  ? int.parse(proficiencyController.text) -
+                        current.proficiencyBonus
+                  : 0),
+          proficiencyBonus: int.parse(proficiencyController.text),
+          spells: [...spells],
+          weapons: [...weapons],
+          resources: updatedResources(level, allocation),
+          initialInventory: [...inventory],
+          features: [
+            ...features,
+            if (grantsBodyAndMind)
+              const Feature(
+                id: 'whetstone:class:body-and-mind',
+                name: 'Body and Mind',
+                summary:
+                    'Monk level 20: Dexterity and Wisdom increased by 4, capped at 25. The score increases have already been applied.',
+              ),
+            if (grantsPrimalChampion)
+              const Feature(
+                id: 'whetstone:class:primal-champion',
+                name: 'Primal Champion',
+                summary:
+                    'Barbarian level 20: Strength and Constitution increased by 4, capped at 25. The scores and Constitution-based maximum HP increases have already been applied.',
+              ),
+          ],
+          initiallyPinnedActionKeys: {...pinnedActionKeys},
+        ),
       ),
     );
   }

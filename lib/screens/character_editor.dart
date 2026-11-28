@@ -2,6 +2,11 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import '../content/class_spells.dart';
+import '../content/origin_grants.dart';
+import '../content/origin_equipment.dart';
+import '../models/character_origin.dart';
+import '../widgets/origin_summary.dart';
+import 'character_origin_editor.dart';
 import 'package:flutter/services.dart';
 
 import '../models/ability.dart';
@@ -65,6 +70,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
   BuiltInClass? builtInClass;
   PrimalOrder? primalOrder;
   DivineOrder? divineOrder;
+  CharacterOrigin? origin;
   bool standardArrayActive = false;
   String? equipmentOptionId;
   late final List<AuthoredClass> authoredClasses = [
@@ -86,6 +92,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
   void initState() {
     super.initState();
     final character = widget.character;
+    origin = character?.origin;
     nameController = TextEditingController(text: character?.name ?? '');
     classController = TextEditingController(
       text: character?.characterClass ?? '',
@@ -111,7 +118,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
     pinnedActionKeys = {...?character?.initiallyPinnedActionKeys};
     resources = [...?character?.resources];
     inventory = [...?character?.initialInventory];
-    features = [...?character?.features];
+    features = [
+      ...?character?.features.where((f) => !f.id.startsWith(originGrantPrefix)),
+    ];
   }
 
   @override
@@ -240,6 +249,30 @@ class _CharacterEditorState extends State<CharacterEditor> {
       for (final entry in abilityControllers.entries)
         entry.key: int.parse(entry.value.text),
     };
+    if (origin != null) {
+      final error = origin!.validate();
+      if (error != null) {
+        goToStep(0);
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error)));
+        return;
+      }
+      if (!isEditing &&
+          abilityScores.entries.any(
+            (e) => e.value + (origin!.abilityBonuses[e.key] ?? 0) > 20,
+          )) {
+        goToStep(1);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Background increases cannot raise an ability above 20.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
     final selectedSkills = skillProficiencies.entries
         .where((entry) => entry.value != SkillProficiency.none)
         .toList();
@@ -266,8 +299,11 @@ class _CharacterEditorState extends State<CharacterEditor> {
     final maximumHp = hitDie == null
         ? int.parse(maxHpController.text)
         : max(1, hitDie + constitution);
-    final initiativeModifier = ((abilityScores[Ability.dexterity]! - 10) / 2)
-        .floor();
+    final initiativeModifier =
+        ((abilityScores[Ability.dexterity]! - 10) / 2).floor() +
+        (isEditing && (origin?.hasFeat('alert') ?? false)
+            ? int.parse(proficiencyBonusController.text)
+            : 0);
     final proficiency = authored == null
         ? int.parse(proficiencyBonusController.text)
         : 2;
@@ -306,6 +342,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
           'character-${DateTime.now().microsecondsSinceEpoch}',
       name: nameController.text.trim(),
       characterClass: className,
+      origin: origin,
       savedClassRules: authored?.snapshot ?? widget.character?.savedClassRules,
       additionalClassLevels: keepClassAllocation
           ? previous!.additionalClassLevels
@@ -387,7 +424,47 @@ class _CharacterEditorState extends State<CharacterEditor> {
       features: [...features, ...?authored?.grants(1)],
       journalEntries: [...?widget.character?.journalEntries],
     );
-    Navigator.pop(context, withBuiltInSpellGrants(character));
+    Navigator.pop(
+      context,
+      withBuiltInSpellGrants(
+        !isEditing ? applyNewCharacterOrigin(character) : character,
+      ),
+    );
+  }
+
+  Future<void> chooseOrigin() async {
+    final selectedClass =
+        builtInClass ?? BuiltInClass.named(classController.text.trim());
+    if (selectedClass == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Choose a built-in class before selecting a built-in origin.',
+          ),
+        ),
+      );
+      return;
+    }
+    final selected = await Navigator.push<CharacterOrigin>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CharacterOriginEditor(
+          characterClass: selectedClass.label,
+          initial: origin,
+          existingCharacter: isEditing,
+          classSkills: isEditing ? const {} : skillProficiencies.keys.toSet(),
+        ),
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() {
+      origin = selected;
+      if (!isEditing) {
+        skillProficiencies.removeWhere(
+          (id, _) => selected.skillIds.contains(id),
+        );
+      }
+    });
   }
 
   @override
@@ -513,6 +590,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
               ],
               onChanged: (entry) => setState(() {
                 authoredClass = entry;
+                origin = null;
                 builtInClass = null;
                 if (entry != null) skillProficiencies.clear();
                 equipmentOptionId = null;
@@ -535,6 +613,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
                   DropdownMenuItem(value: entry, child: Text(entry.label)),
               ],
               onChanged: (entry) => setState(() {
+                if (builtInClass != entry) origin = null;
                 if (builtInClass != null) savingThrowProficiencies.clear();
                 if (builtInClass != entry) skillProficiencies.clear();
                 builtInClass = entry;
@@ -550,6 +629,23 @@ class _CharacterEditorState extends State<CharacterEditor> {
                   maxHpController.text = '${entry.hitDie}';
                 }
               }),
+            ),
+          if (origin != null) OriginSummary(origin: origin!),
+          if (!isEditing ||
+              widget.character?.origin == null ||
+              widget.character?.origin?.validate() != null)
+            OutlinedButton(
+              key: const ValueKey('choose-origin'),
+              onPressed: chooseOrigin,
+              child: Text(
+                origin == null
+                    ? 'Choose species, background & equipment'
+                    : 'Review origin choices',
+              ),
+            ),
+          if (isEditing && widget.character?.origin != null)
+            const Text(
+              'Origin choices are already saved. Their starting bonuses and items are not reapplied during edits; edit current scores, training and inventory in their usual steps.',
             ),
           if (builtInClass == BuiltInClass.cleric) ...[
             DropdownButtonFormField<DivineOrder>(
@@ -795,9 +891,12 @@ class _CharacterEditorState extends State<CharacterEditor> {
                         child: numberField(
                           key: 'ability-${ability.name}',
                           controller: abilityControllers[ability]!,
-                          label: ability.label,
+                          label:
+                              '${ability.label}${!isEditing && (origin?.abilityBonuses[ability] ?? 0) > 0 ? ' (+${origin!.abilityBonuses[ability]} origin)' : ''}',
                           minimum: 1,
-                          maximum: 30,
+                          maximum: !isEditing && origin != null
+                              ? 20 - (origin!.abilityBonuses[ability] ?? 0)
+                              : 30,
                           readOnly: standardArrayActive,
                         ),
                       ),
@@ -923,7 +1022,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
     final selected = skillProficiencies.keys.where(allowsSkill).length;
     yield Text('Choose $limit class skills ($selected selected)');
     for (final skill in standardSkills.where(
-      (skill) => allowsSkill(skill.id),
+      (skill) =>
+          allowsSkill(skill.id) &&
+          !(origin?.skillIds.contains(skill.id) ?? false),
     )) {
       final checked = skillProficiencies.containsKey(skill.id);
       yield CheckboxListTile(
@@ -995,6 +1096,17 @@ class _CharacterEditorState extends State<CharacterEditor> {
             'Your character is ready. What is their name?',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
           ),
+          if (origin != null) ...[
+            OriginSummary(origin: origin!),
+            if (!isEditing)
+              const Text(
+                'The values below are your base choices. Background increases, origin HP and Initiative benefits, spells, training and starting gear are added once when you save.',
+              ),
+            if (!isEditing)
+              Text(
+                'Starting items (granted once):\n${originStartingItems(origin!).entries.map((e) => '${e.value} × ${e.key}').join('\n')}',
+              ),
+          ],
           const SizedBox(height: 8),
           TextFormField(
             key: const ValueKey('character-name'),
@@ -1022,7 +1134,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
           ),
           const SizedBox(height: 16),
           Text('${savingThrowProficiencies.length} proficient saving throws'),
-          Text('$skilled trained skills'),
+          Text(
+            '${skilled + (!isEditing ? origin?.skillIds.length ?? 0 : 0)} trained skills',
+          ),
           Text('${weapons.length} weapons'),
           Text(
             '${spells.length} spells • '

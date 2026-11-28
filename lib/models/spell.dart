@@ -2,6 +2,8 @@ import 'ability.dart';
 import 'character_action.dart';
 
 class Spell extends CharacterAction {
+  static const originGrantPrefix = 'whetstone:origin:';
+  bool get isOriginGrant => id.startsWith(originGrantPrefix);
   static const circleGrantPrefix = 'whetstone:circle-spell:';
   bool get isCircleGrant => id.startsWith(circleGrantPrefix);
   static const draconicGrantPrefix = 'whetstone:draconic-spell:';
@@ -9,7 +11,7 @@ class Spell extends CharacterAction {
   static const lifeDomainGrantPrefix = 'whetstone:life-domain-spell:';
   bool get isLifeDomainGrant => id.startsWith(lifeDomainGrantPrefix);
   bool get isClassGrant =>
-      isCircleGrant || isDraconicGrant || isLifeDomainGrant;
+      isCircleGrant || isDraconicGrant || isLifeDomainGrant || isOriginGrant;
   static const lifeDomainGrants = {
     'aid': (3, 2),
     'bless': (3, 1),

@@ -370,6 +370,8 @@ class CharacterState {
       : null;
 
   Set<IncomingDamageType> classResistancesFor(Character character) => {
+    for (final type in IncomingDamageType.values)
+      if (character.origin?.resistances.contains(type.name) ?? false) type,
     ?landResistanceFor(character),
     if (character.hasElementalAffinity && character.elementalAffinity != null)
       IncomingDamageType.values.byName(character.elementalAffinity!.name),

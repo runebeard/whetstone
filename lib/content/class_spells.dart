@@ -4,6 +4,7 @@ import '../models/character_state.dart';
 import '../models/spell.dart';
 import 'circle_spells.dart';
 import 'life_domain_spells.dart';
+import 'origin_grants.dart';
 
 List<Spell> withClassSpells(Character character, DruidLand? land) =>
     withBuiltInSpellGrants(
@@ -18,10 +19,12 @@ Character withBuiltInSpellGrants(Character character) {
       if (spell.isLifeDomainGrant && !spells.any((s) => s.id == spell.id))
         spell.actionKey,
   };
-  return draconic.copyWith(
-    spells: spells,
-    initiallyPinnedActionKeys: draconic.initiallyPinnedActionKeys.difference(
-      removed,
+  return withOriginGrants(
+    draconic.copyWith(
+      spells: spells,
+      initiallyPinnedActionKeys: draconic.initiallyPinnedActionKeys.difference(
+        removed,
+      ),
     ),
   );
 }

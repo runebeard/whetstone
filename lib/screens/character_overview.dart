@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../content/class_spells.dart';
+import '../content/origin_grants.dart';
+import '../models/origin_dice_roller.dart';
 import '../content/wild_shape_forms.dart';
 import '../modes/combat_mode.dart';
 import '../modes/exploration_mode.dart';
@@ -140,7 +142,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
   @override
   void initState() {
     super.initState();
-    character = widget.character;
+    character = withOriginGrants(widget.character);
+    if (widget.character.origin != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onCharacterChanged(character);
+      });
+    }
     elementalAffinityUsedSpellIds.addAll(
       widget.initialSession.elementalAffinityUsedSpellIds,
     );
@@ -215,7 +222,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (mounted) widget.onCharacterChanged(character);
       });
     }
-    diceRoller = widget.diceRoller ?? RandomDiceRoller();
+    diceRoller = OriginDiceRoller(
+      widget.diceRoller ?? RandomDiceRoller(),
+      () => character.origin?.speciesId == 'halfling',
+    );
     characterState = widget.initialSession.characterState
         .normalizeDragonCompanion(character)
         .normalizeSpellDamageTypes(character);
@@ -771,7 +781,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       } else if (classResourceIds.contains(resource.id) ||
           (authored == null &&
-              progressingClassResourceIds.contains(resource.id))) {
+              progressingClassResourceIds.contains(resource.id)) ||
+          resource.id.startsWith(originGrantPrefix) ||
+          resource.id.startsWith('whetstone:free-cast:$originGrantPrefix')) {
         final spent = previous == null
             ? resource.maximum - resource.initialValue
             : previous.maximum - (remaining ?? previous.initialValue);
@@ -2037,6 +2049,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> manageFeature(Feature feature) async {
+    if (feature.id.startsWith(originGrantPrefix)) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(feature.name),
+          content: SingleChildScrollView(child: Text(feature.summary)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
     HapticFeedback.mediumImpact();
     final isPinned = characterState.pinnedActionKeys.contains(
       feature.actionKey,
@@ -2315,6 +2343,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final label = '${check.ability.label} Save';
     final hasAdvantage =
         hasDangerSense ||
+        (character.origin?.speciesId == 'gnome' &&
+            {
+              Ability.intelligence,
+              Ability.wisdom,
+              Ability.charisma,
+            }.contains(check.ability)) ||
         (check.ability == Ability.dexterity &&
             characterState.activeConditions.contains(dodgingCondition)) ||
         (characterState.isRaging && check.ability == Ability.strength);
@@ -2512,6 +2546,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ? () {
                 Navigator.pop(context);
                 castSimpleMetamagic(action, Metamagic.distant);
+              }
+            : null,
+        onCastFree:
+            action is Spell &&
+                action.isAvailableInCombat &&
+                characterState.currentHp > 0 &&
+                freeCastResource(action) != null &&
+                remainingUses(freeCastResource(action)!) > 0
+            ? () {
+                Navigator.pop(context);
+                castSpell(action, useFreeCast: true);
               }
             : null,
         onCastQuickenedFree:
@@ -3038,6 +3083,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool canSpendSpellAction(Spell spell, {bool fromScroll = false}) {
+    if (spell.isOriginGrant &&
+        currentMode == CharacterMode.combat &&
+        !{
+          'action',
+          '1 action',
+          'bonus action',
+          '1 bonus action',
+          'reaction',
+          '1 reaction',
+        }.contains(spell.castingTime?.toLowerCase())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Complete this origin spell’s longer casting outside combat.',
+          ),
+        ),
+      );
+      return false;
+    }
     if (interveningSpellId == spell.id &&
         (!canUseDivineIntervention ||
             !supportsDivineInterventionSpell(spell))) {
@@ -3951,7 +4015,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void startSpellConcentration(Spell spell, {int? slotLevel}) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
-    final turns = spell.isLifeDomainGrant
+    final turns = spell.isOriginGrant
+        ? originSpellConcentrationTurns(spell)
+        : spell.isLifeDomainGrant
         ? switch (spell.name) {
             'Bless' => 10,
             'Aura of Life' => 100,

@@ -1,4 +1,5 @@
 import 'ability.dart';
+import 'character_origin.dart';
 import 'check_roll.dart';
 import 'character_action.dart';
 import 'character_resource.dart';
@@ -71,6 +72,7 @@ class Character {
   final String id;
   final String name;
   final String characterClass;
+  final CharacterOrigin? origin;
   final Map<String, int> additionalClassLevels;
   final Map<String, String> subclasses;
   final PrimalOrder? primalOrder;
@@ -114,6 +116,7 @@ class Character {
     this.id = 'test-character',
     required this.name,
     required this.characterClass,
+    this.origin,
     this.additionalClassLevels = const {},
     this.subclasses = const {},
     this.primalOrder,
@@ -155,6 +158,8 @@ class Character {
     String? id,
     String? name,
     String? characterClass,
+    CharacterOrigin? origin,
+    bool clearOrigin = false,
     Map<String, int>? additionalClassLevels,
     Map<String, String>? subclasses,
     PrimalOrder? primalOrder,
@@ -197,6 +202,7 @@ class Character {
       id: id ?? this.id,
       name: name ?? this.name,
       characterClass: characterClass ?? this.characterClass,
+      origin: clearOrigin ? null : origin ?? this.origin,
       additionalClassLevels:
           additionalClassLevels ?? this.additionalClassLevels,
       subclasses: subclasses ?? this.subclasses,
@@ -248,6 +254,7 @@ class Character {
       'id': id,
       'name': name,
       'characterClass': characterClass,
+      'origin': ?origin?.toJson(),
       if (additionalClassLevels.isNotEmpty)
         'additionalClassLevels': additionalClassLevels,
       if (subclasses.isNotEmpty) 'subclasses': subclasses,
@@ -372,6 +379,9 @@ class Character {
       id: json['id'] as String,
       name: json['name'] as String,
       characterClass: json['characterClass'] as String,
+      origin: json['origin'] is Map<String, Object?>
+          ? CharacterOrigin.fromJson(json['origin'] as Map<String, Object?>)
+          : null,
       elementalFury: ElementalFury.values
           .where((choice) => choice.name == json['elementalFury'])
           .firstOrNull,
@@ -750,6 +760,7 @@ class Character {
   }
 
   bool isAlwaysPreparedSpell(Spell spell) =>
+      (spell.isOriginGrant && origin?.managedGrants == true) ||
       spell.isCircleGrant ||
       isDraconicClassSpell(spell) ||
       (spell.isLifeDomainGrant &&

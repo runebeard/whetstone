@@ -6,6 +6,7 @@ import '../models/spell.dart';
 class ActionDetailsDialog extends StatelessWidget {
   final CharacterAction action;
   final VoidCallback? onCast;
+  final VoidCallback? onCastFree;
   final VoidCallback? onCastRitual;
   final VoidCallback? onCastQuickened;
   final VoidCallback? onCastQuickenedFree;
@@ -33,6 +34,7 @@ class ActionDetailsDialog extends StatelessWidget {
     super.key,
     required this.action,
     this.onCast,
+    this.onCastFree,
     this.onCastRitual,
     this.onCastQuickened,
     this.onCastQuickenedFree,
@@ -146,6 +148,8 @@ class ActionDetailsDialog extends StatelessWidget {
         ),
       if (onCast != null)
         TextButton(onPressed: onCast, child: const Text('Cast')),
+      if (onCastFree != null)
+        TextButton(onPressed: onCastFree, child: const Text('Use Free Cast')),
     ];
     return AlertDialog(
       title: Text(action.name),

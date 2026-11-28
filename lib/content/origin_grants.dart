@@ -1,0 +1,373 @@
+import '../models/ability.dart';
+import '../models/character.dart';
+import '../models/character_origin.dart';
+import '../models/character_resource.dart';
+import '../models/feature.dart';
+import '../models/inventory_item.dart';
+import '../models/skill.dart';
+import '../models/spell.dart';
+import 'origin_equipment.dart';
+import 'origin_spell_metadata.dart';
+
+const originGrantPrefix = 'whetstone:origin:';
+
+int? originSpellConcentrationTurns(Spell spell) {
+  if (!spell.concentration) return null;
+  final match = RegExp(
+    r'(\d+)\s+(minute|hour)',
+    caseSensitive: false,
+  ).firstMatch(spell.duration ?? '');
+  return match == null
+      ? null
+      : int.parse(match.group(1)!) *
+            (match.group(2)!.toLowerCase() == 'hour' ? 600 : 10);
+}
+
+const speciesTraitGuidance = {
+  'dragonborn':
+      'Draconic ancestry supplies its damage resistance and 60-foot Darkvision. Breath Weapon replaces an attack: Constitution-based Dexterity save, d10 scaling at levels 5/11/17, half on success, uses equal Proficiency Bonus per Long Rest. From level 5, Draconic Flight is available once per Long Rest. Resolve activation, attacks and flight at the table.',
+  'dwarf':
+      '120-foot Darkvision. Poison Resistance is applied to typed incoming damage. Dwarven Toughness adds 1 maximum HP per character level. Poisoned saves have Advantage; confirm the trigger at the table. Stonecunning grants 60-foot Tremorsense while touching stone for 10 minutes; use a Bonus Action and a tracked use.',
+  'elf':
+      'Keen Senses grants the selected skill. Fey Ancestry grants Advantage against Charmed. Trance permits a four-hour Long Rest and magic cannot put you to sleep; rest eligibility and these conditional defenses are table-managed. Lineage spells unlock at levels 1/3/5 with the chosen casting ability.',
+  'gnome':
+      '60-foot Darkvision. Gnomish Cunning gives Advantage on Intelligence, Wisdom and Charisma saving throws. Lineage spells use the chosen ability. Rock Gnome devices and other spell effects are resolved at the table.',
+  'goliath':
+      '35-foot Speed. Giant Ancestry has Proficiency Bonus uses per Long Rest. Resolve its chosen movement, damage, control or Reaction effect at the table. Large Form unlocks at level 5, once per Long Rest: Bonus Action, 10 minutes, Large size, Advantage on Strength checks and +10-foot Speed. Powerful Build gives Advantage on checks to escape Grappled and treats carrying capacity as one size larger; apply these at the table.',
+  'halfling':
+      'Small size, 30-foot Speed. Luck automatically rerolls a natural 1 once on D20 Tests; the new roll stands. Brave grants Advantage against Frightened. Halfling Nimbleness and Naturally Stealthy apply when their tabletop positioning and hiding requirements are met.',
+  'human':
+      'Choose Small or Medium size. Skillful grants the selected skill; Versatile grants the selected additional Origin feat. Resourceful grants Heroic Inspiration on Long Rest; its use is tracked but the player applies its reroll benefit at the table.',
+  'orc':
+      '120-foot Darkvision. Adrenaline Rush uses a Bonus Action to Dash and grant temporary HP equal to Proficiency Bonus; its pool recovers on Short or Long Rest. Relentless Endurance may leave you at 1 HP instead of 0, except outright death, once per Long Rest. Resolve those triggers at the table.',
+  'tiefling':
+      'Choose Small or Medium size. 60-foot Darkvision, Thaumaturgy and the selected Fiendish Legacy’s resistance. Legacy spells unlock at levels 1/3/5 with the chosen casting ability. Levelled legacy spells have one free cast per Long Rest and can also use slots.',
+};
+
+List<(String, String, Ability, int)> originSpellGrants(Character character) {
+  final origin = character.origin;
+  if (origin == null || !origin.managedGrants) return [];
+  final result = <(String, String, Ability, int)>[];
+  void add(String source, String name, Ability ability, [int uses = 0]) {
+    if (originSpellMetadata.containsKey(name)) {
+      result.add((source, name, ability, uses));
+    }
+  }
+
+  final speciesAbility =
+      Ability.values
+          .where((a) => a.name == origin.choices['speciesAbility'])
+          .firstOrNull ??
+      Ability.charisma;
+  if (origin.speciesId == 'elf') {
+    final names = switch (origin.lineage) {
+      'Drow' => ['Dancing Lights', 'Faerie Fire', 'Darkness'],
+      'Wood Elf' => ['Druidcraft', 'Longstrider', 'Pass without Trace'],
+      _ => ['Prestidigitation', 'Detect Magic', 'Misty Step'],
+    };
+    for (var i = 0; i < 3; i++) {
+      if (character.level >= [1, 3, 5][i]) {
+        add('species', names[i], speciesAbility, i == 0 ? 0 : 1);
+      }
+    }
+  }
+  if (origin.speciesId == 'gnome') {
+    if (origin.lineage == 'Forest Gnome') {
+      add('species', 'Minor Illusion', speciesAbility);
+      add(
+        'species',
+        'Speak with Animals',
+        speciesAbility,
+        character.proficiencyBonus,
+      );
+    } else {
+      add('species', 'Mending', speciesAbility);
+      add('species', 'Prestidigitation', speciesAbility);
+    }
+  }
+  if (origin.speciesId == 'tiefling') {
+    add('species', 'Thaumaturgy', speciesAbility);
+    final names = switch (origin.lineage) {
+      'Abyssal' => ['Poison Spray', 'Ray of Sickness', 'Hold Person'],
+      'Chthonic' => ['Chill Touch', 'False Life', 'Ray of Enfeeblement'],
+      _ => ['Fire Bolt', 'Hellish Rebuke', 'Darkness'],
+    };
+    for (var i = 0; i < 3; i++) {
+      if (character.level >= [1, 3, 5][i]) {
+        add('species', names[i], speciesAbility, i == 0 ? 0 : 1);
+      }
+    }
+  }
+  for (final slot in origin.featSlots.entries.where(
+    (s) => s.value == 'magicInitiate',
+  )) {
+    final ability = Ability.values
+        .where((a) => a.name == origin.choices['${slot.key}.ability'])
+        .firstOrNull;
+    if (ability == null) continue;
+    for (var i = 1; i <= 3; i++) {
+      final name = origin.choices['${slot.key}.spell$i'];
+      if (name != null) add('feat:${slot.key}', name, ability, i == 3 ? 1 : 0);
+    }
+  }
+  return result;
+}
+
+String originSpellId(String source, String name) =>
+    '$originGrantPrefix$source:spell:${name.toLowerCase().replaceAll(' ', '-')}';
+Spell originSpell(String source, String name, Ability ability) {
+  final data = originSpellMetadata[name]!;
+  final casting = data['castingTime']! as String;
+  final duration = data['duration']! as String;
+  final time = casting.replaceAll(
+    RegExp(r'\s+or Ritual', caseSensitive: false),
+    '',
+  );
+  final dice = const {
+    'Acid Splash': '1d6',
+    'Chill Touch': '1d10',
+    'Fire Bolt': '1d10',
+    'Poison Spray': '1d12',
+    'Ray of Frost': '1d8',
+    'Sacred Flame': '1d8',
+    'Shocking Grasp': '1d8',
+    'Starry Wisp': '1d8',
+    'Thorn Whip': '1d6',
+  }[name];
+  final save = {'Acid Splash', 'Sacred Flame'}.contains(name)
+      ? Ability.dexterity
+      : null;
+  return Spell(
+    id: originSpellId(source, name),
+    name: name,
+    level: data['level'] as int,
+    prepared: true,
+    castingAbility: ability,
+    castingTime: time.startsWith('Reaction')
+        ? 'Reaction'
+        : time.startsWith('Bonus Action')
+        ? 'Bonus Action'
+        : time.startsWith('Action')
+        ? 'Action'
+        : time,
+    ritual: casting.toLowerCase().contains('ritual'),
+    range: data['range'] as String,
+    components: data['components'] as String,
+    duration: duration,
+    concentration: duration.startsWith('Concentration'),
+    damageFormula: dice,
+    scaleCantripDamage: dice != null,
+    deriveAttackModifier: dice != null && save == null,
+    savingThrowAbility: save,
+    rollEffectOnCast: save != null,
+    damageType: const {
+      'Acid Splash': 'Acid',
+      'Chill Touch': 'Necrotic',
+      'Fire Bolt': 'Fire',
+      'Poison Spray': 'Poison',
+      'Produce Flame': 'Fire',
+      'Ray of Frost': 'Cold',
+      'Sacred Flame': 'Radiant',
+      'Shocking Grasp': 'Lightning',
+      'Starry Wisp': 'Radiant',
+      'Thorn Whip': 'Piercing',
+    }[name],
+    summary:
+        '${source == 'species' ? 'Species spell' : 'Magic Initiate'} · ${ability.label}. Use the published spell’s targeting, components and effects. Effects not represented by this entry are resolved at the table.',
+  );
+}
+
+Character withOriginGrants(Character character) {
+  final origin = character.origin;
+  if (origin == null) return character;
+  final grants = originSpellGrants(character);
+  final expected = {for (final g in grants) originSpellId(g.$1, g.$2)};
+  final spells = [
+    for (final s in character.spells)
+      if (!s.id.startsWith(originGrantPrefix)) s,
+    for (final g in grants) originSpell(g.$1, g.$2, g.$3),
+  ];
+  final resources = <CharacterResource>[];
+  void resource(
+    String id,
+    String name,
+    int uses, [
+    RechargePeriod recharge = RechargePeriod.longRest,
+  ]) {
+    resources.add(
+      CharacterResource(
+        id: id,
+        name: name,
+        maximum: uses,
+        initialValue: uses,
+        rechargePeriod: recharge,
+      ),
+    );
+  }
+
+  if (origin.managedGrants) {
+    for (final g in grants.where((g) => g.$4 > 0)) {
+      resource(
+        'whetstone:free-cast:${originSpellId(g.$1, g.$2)}',
+        '${g.$2} · ${g.$1 == 'species' ? origin.speciesName : 'Magic Initiate'} free cast',
+        g.$4,
+      );
+    }
+    if (origin.hasFeat('lucky')) {
+      resource(
+        '${originGrantPrefix}luck',
+        'Luck Points',
+        character.proficiencyBonus,
+      );
+    }
+    if (origin.speciesId == 'dwarf') {
+      resource(
+        '${originGrantPrefix}stonecunning',
+        'Stonecunning',
+        character.proficiencyBonus,
+      );
+    }
+    if (origin.speciesId == 'dragonborn') {
+      resource(
+        '${originGrantPrefix}breath',
+        'Breath Weapon',
+        character.proficiencyBonus,
+      );
+      if (character.level >= 5) {
+        resource('${originGrantPrefix}flight', 'Draconic Flight', 1);
+      }
+    }
+    if (origin.speciesId == 'goliath') {
+      resource(
+        '${originGrantPrefix}giant-ancestry',
+        '${origin.lineage} Giant Ancestry',
+        character.proficiencyBonus,
+      );
+      if (character.level >= 5) {
+        resource('${originGrantPrefix}large-form', 'Large Form', 1);
+      }
+    }
+    if (origin.speciesId == 'human') {
+      resource('${originGrantPrefix}inspiration', 'Heroic Inspiration', 1);
+    }
+    if (origin.speciesId == 'orc') {
+      resource(
+        '${originGrantPrefix}adrenaline',
+        'Adrenaline Rush',
+        character.proficiencyBonus,
+        RechargePeriod.shortRest,
+      );
+      resource('${originGrantPrefix}endurance', 'Relentless Endurance', 1);
+    }
+  }
+  final removed = {
+    for (final s in character.spells)
+      if (s.id.startsWith(originGrantPrefix) && !expected.contains(s.id))
+        s.actionKey,
+  };
+  return character.copyWith(
+    spells: spells,
+    resources: [
+      for (final r in character.resources)
+        if (!r.id.startsWith(originGrantPrefix) &&
+            !r.id.startsWith('whetstone:free-cast:$originGrantPrefix'))
+          r,
+      ...resources,
+    ],
+    features: [
+      for (final f in character.features)
+        if (!f.id.startsWith(originGrantPrefix)) f,
+      Feature(
+        id: '${originGrantPrefix}species',
+        name:
+            '${origin.speciesName}${origin.lineage.isEmpty ? '' : ' · ${origin.lineage}'}',
+        summary:
+            speciesTraitGuidance[origin.speciesId] ??
+            'Use the selected species rules at the table.',
+      ),
+      for (final feat in origin.featSlots.entries)
+        Feature(
+          id: '${originGrantPrefix}feat:${feat.key}',
+          name:
+              '${originFeats[feat.value] ?? feat.value}${feat.value == 'magicInitiate' ? ' (${origin.magicClassFor(feat.key)})' : ''}',
+          summary:
+              originFeatGuidance[feat.value] ??
+              'Resolve this feat at the table.',
+        ),
+    ],
+    initiallyPinnedActionKeys: character.initiallyPinnedActionKeys.difference(
+      removed,
+    ),
+  );
+}
+
+Character applyNewCharacterOrigin(Character character) {
+  final origin = character.origin;
+  if (origin == null) return character;
+  if (origin.recordedOnly) return withOriginGrants(character);
+  final error = origin.validate();
+  if (error != null) throw ArgumentError(error);
+  if (origin.skillIds.any(
+    (id) =>
+        (character.skillProficiencies[id] ?? SkillProficiency.none) !=
+        SkillProficiency.none,
+  )) {
+    throw ArgumentError(
+      'Choose class skills that are not already supplied by the origin.',
+    );
+  }
+  final scores = {
+    for (final a in Ability.values)
+      a: character.scoreFor(a) + (origin.abilityBonuses[a] ?? 0),
+  };
+  if (scores.values.any((v) => v > 20)) {
+    throw ArgumentError(
+      'Background ability bonuses cannot raise a score above 20.',
+    );
+  }
+  final conDelta =
+      ((scores[Ability.constitution]! - 10) / 2).floor() -
+      character.abilityModifierFor(Ability.constitution);
+  final dexDelta =
+      ((scores[Ability.dexterity]! - 10) / 2).floor() -
+      character.abilityModifierFor(Ability.dexterity);
+  final hp = character.maxHp + character.level * (origin.hpPerLevel + conDelta);
+  final skills = {...character.skillProficiencies};
+  for (final id in origin.skillIds) {
+    skills.putIfAbsent(id, () => SkillProficiency.proficient);
+  }
+  final items = <String, InventoryItem>{
+    for (final i in character.initialInventory) i.name: i,
+  };
+  for (final item in startingInventory(origin)) {
+    final previous = items[item.name];
+    items[item.name] = previous == null
+        ? item
+        : previous.copyWith(quantity: previous.quantity + item.quantity);
+  }
+  var updated = character.copyWith(
+    abilityScores: scores,
+    maxHp: hp,
+    currentHp: hp,
+    initiativeModifier:
+        character.initiativeModifier +
+        dexDelta +
+        (origin.hasFeat('alert') ? character.proficiencyBonus : 0),
+    skillProficiencies: skills,
+    initialInventory: items.values.toList(),
+  );
+  updated = updated.copyWith(
+    armourClass: origin.choices['equipArmour'] == 'no'
+        ? character.armourClass
+        : startingArmourClass(updated),
+    weapons: [
+      ...character.weapons,
+      for (final w in startingWeapons(updated))
+        if (!character.weapons.any(
+          (old) => old.name.toLowerCase() == w.name.toLowerCase(),
+        ))
+          w,
+    ],
+  );
+  return withOriginGrants(updated);
+}
