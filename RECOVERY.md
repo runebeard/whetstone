@@ -1,5 +1,13 @@
 # Whetstone recovery
 
+## Current checkpoint — 28 November 2026
+
+The latest verified app source is `c690ea4e307ce9348782c23bf7375d300060c02f`, backed up on `recovery/beta5` and tagged `milestone/origin-edit-preservation-2026-11-28`. All 952 Flutter tests passed with clean analysis; the Android debug APK passed package, launcher-label and signature checks. The parent workspace contains `outputs/Whetstone-recovery-origin-edit-preservation-2026-11-28-debug.apk` and its source/test/checksum JSON. SHA-256: `ac252c08827f7d17ddc6ec106aedcf41b228d5dc1f649e5bdb86f2d7dbfc0a1c`.
+
+This sprint restored detailed origins and starting equipment: nine Basic Rules species, four backgrounds, ten Origin feat choices, class/background gear or gold for all twelve classes, validated training/score choices, managed origin spells/free casts, selected trait benefits and safe editing of existing characters. It also restored High Elf Long Rest cantrip replacement and Tavern Brawler base damage/rerolls. See [PLANS.md](PLANS.md) for checked work and specific remaining tasks, and [origin sources](recovery/ORIGINS-SOURCES.md) for evidence and reconstructed rules.
+
+Fifteen broad plan items remain open; these are not a count of individual missing features. Quick Create, complete feat/species/spell effect automation, original Beta 5 backup import, hands-on Android testing and exact parity still need work. Custom packs and the Homebrew Builder remain outside the active recovery scope. The notes below retain the history of earlier recovery stages.
+
 This working copy starts from Alpha 1, commit e5c688dcaff33ee3d63ed89d95225d4ece92402b. The Flutter implementation starts at that baseline and now preserves opaque saved class rules. The four WAV files in assets/sounds came from the Beta 5 APK and are staged for future audio integration. The release notes and the surviving offline builder HTML and CSS are in recovery/. The builder still needs builder-core.js and builder-ui.js.
 
 ## Beta 5 reconstruction
