@@ -67,6 +67,80 @@ Character baseline(CharacterOrigin? origin) => seedCharacters.first.copyWith(
 );
 
 void main() {
+  for (final adjustDexterity in [false, true]) {
+    testWidgets(
+      'recording a legacy origin preserves manual Initiative adjustDexterity=$adjustDexterity',
+      (tester) async {
+        final c = baseline(null).copyWith(initiativeModifier: 9, currentHp: 6);
+        final recorded = makeOrigin(
+          background: 'criminal',
+          recordedOnly: true,
+          managed: false,
+        );
+        Character? result;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async {
+                    result = await Navigator.push<Character>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CharacterEditor(character: c),
+                      ),
+                    );
+                  },
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await helpers.tap(tester, find.text('Open'));
+        await helpers.tap(tester, find.byKey(const ValueKey('choose-origin')));
+        Navigator.of(
+          tester.element(find.byType(CharacterOriginEditor)),
+        ).pop(recorded);
+        await tester.pumpAndSettle();
+        for (var n = 0; n < 8; n++) {
+          if (n == 1 && adjustDexterity) {
+            tester.widget<Stepper>(find.byType(Stepper)).controller!.jumpTo(0);
+            await tester.pumpAndSettle();
+            await tester.scrollUntilVisible(
+              find.byKey(const ValueKey('ability-dexterity')),
+              200,
+              scrollable: find.byType(Scrollable).first,
+            );
+            await tester.enterText(
+              find.byKey(const ValueKey('ability-dexterity')),
+              '12',
+            );
+          }
+          tester.testTextInput.hide();
+          await helpers.tap(
+            tester,
+            find.byKey(ValueKey('creator-continue-$n')),
+          );
+        }
+        await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
+        expect(result, isNotNull);
+        expect(result!.initiativeModifier, adjustDexterity ? 10 : 9);
+        expect(result!.maxHp, c.maxHp);
+        expect(result!.currentHp, 6);
+        expect(
+          result!.scoreFor(Ability.constitution),
+          c.scoreFor(Ability.constitution),
+        );
+        expect(result!.scoreFor(Ability.dexterity), adjustDexterity ? 12 : 10);
+        expect(result!.skillProficiencies, c.skillProficiencies);
+        expect(result!.initialInventory, isEmpty);
+        expect(result!.resources, isEmpty);
+        expect(result!.origin!.recordedOnly, isTrue);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
   test('origin skill choices leave enough distinct class skills available', () {
     final o = makeOrigin(
       species: 'human',

@@ -299,15 +299,12 @@ class _CharacterEditorState extends State<CharacterEditor> {
     final maximumHp = hitDie == null
         ? int.parse(maxHpController.text)
         : max(1, hitDie + constitution);
-    final initiativeModifier =
-        ((abilityScores[Ability.dexterity]! - 10) / 2).floor() +
-        (isEditing && (origin?.hasFeat('alert') ?? false)
-            ? int.parse(proficiencyBonusController.text)
-            : 0);
+    final dexterity = ((abilityScores[Ability.dexterity]! - 10) / 2).floor();
+    final previous = widget.character;
+    final initiativeModifier = initiativeWithDexterity(dexterity);
     final proficiency = authored == null
         ? int.parse(proficiencyBonusController.text)
         : 2;
-    final previous = widget.character;
     final className = authored?.name ?? classController.text.trim();
     final previousClass = BuiltInClass.named(previous?.characterClass ?? '');
     final keepClassAllocation =
@@ -1121,7 +1118,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
           const SizedBox(height: 16),
           Text('Maximum HP ${maxHpController.text}'),
           Text('AC ${armourClassController.text}'),
-          Text('Initiative ${signedModifier(dexterityModifier)} from DEX'),
+          Text(
+            'Initiative ${signedModifier(initiativeWithDexterity(dexterityModifier))}',
+          ),
           Text('Proficiency +${proficiencyBonusController.text}'),
           const SizedBox(height: 16),
           Text(
@@ -1814,6 +1813,21 @@ class _CharacterEditorState extends State<CharacterEditor> {
       decoration: InputDecoration(labelText: label, prefixText: prefix),
       validator: (value) => numberBetween(value, minimum, maximum),
     );
+  }
+
+  int initiativeWithDexterity(int dexterity) {
+    final previous = widget.character;
+    if (previous == null) return dexterity;
+    final proficiency =
+        int.tryParse(proficiencyBonusController.text) ??
+        previous.proficiencyBonus;
+    return previous.initiativeModifier +
+        dexterity -
+        previous.abilityModifierFor(Ability.dexterity) +
+        (previous.origin?.hasFeat('alert') == true &&
+                origin?.hasFeat('alert') == true
+            ? proficiency - previous.proficiencyBonus
+            : 0);
   }
 
   int get dexterityModifier {
