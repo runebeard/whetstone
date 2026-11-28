@@ -1,5 +1,6 @@
 import 'ability.dart';
 import 'skill.dart';
+import 'built_in_class.dart';
 import '../content/origin_spell_metadata.dart';
 
 class OriginBackground {
@@ -92,7 +93,7 @@ const originFeatGuidance = {
   'skilled':
       'Gain proficiency in three different skills or tools selected for this feat.',
   'tavernBrawler':
-      'Use a d4 for eligible Unarmed Strike damage, reroll a 1 on its damage die, gain improvised-weapon proficiency and the eligible Push benefit. Resolve these at the table.',
+      'Basic Unarmed Strike damage uses a d4; an eligible larger Martial Arts die is preserved. Base unarmed damage dice showing 1 are rerolled once automatically. Additional damage dice, improvised-weapon proficiency and the once-per-turn 5-foot Push after an Attack-action hit are resolved at the table.',
   'tough':
       'Maximum HP includes two extra HP per character level. Later advancement adds the same bonus for each new level.',
 };
@@ -209,6 +210,7 @@ class CharacterOrigin {
       ? choices['backgroundTool'] ?? 'Gaming Set'
       : background?.tool ?? '';
   String get lineage => choices['lineage'] ?? '';
+  String get highElfCantrip => choices['highElfCantrip'] ?? 'Prestidigitation';
   Map<String, String> get featSlots => {
     if (background != null) 'background': background!.feat,
     if (speciesId == 'human' && choices['humanFeat'] != null)
@@ -311,6 +313,14 @@ class CharacterOrigin {
     final lineageOptions = speciesLineages[speciesId];
     if (lineageOptions != null && !lineageOptions.contains(lineage)) {
       return 'Choose a species lineage or ancestry.';
+    }
+    if (speciesId == 'elf' && lineage == 'High Elf') {
+      final spell = originSpellMetadata[highElfCantrip];
+      if (spell == null ||
+          spell['level'] != 0 ||
+          !(spell['classes'] as List).contains('Wizard')) {
+        return 'Choose a Wizard cantrip for High Elf lineage.';
+      }
     }
     if ({'human', 'tiefling'}.contains(speciesId) &&
         !['Small', 'Medium'].contains(choices['size'])) {
@@ -467,6 +477,19 @@ class CharacterOrigin {
           }
         }
       }
+    }
+    final startingClass = BuiltInClass.named(equipmentClass);
+    if (!recordedOnly &&
+        startingClass != null &&
+        standardSkills
+                .where(
+                  (skill) =>
+                      startingClass.allowsSkill(skill.id) &&
+                      !skillIds.contains(skill.id),
+                )
+                .length <
+            startingClass.skillCount) {
+      return 'Leave at least ${startingClass.skillCount} ${startingClass.label} class skill choices available by adjusting origin skill choices.';
     }
     if (!recordedOnly &&
         (!['A', 'B', 'C'].contains(classEquipment) ||

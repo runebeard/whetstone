@@ -63,7 +63,7 @@ List<(String, String, Ability, int)> originSpellGrants(Character character) {
     final names = switch (origin.lineage) {
       'Drow' => ['Dancing Lights', 'Faerie Fire', 'Darkness'],
       'Wood Elf' => ['Druidcraft', 'Longstrider', 'Pass without Trace'],
-      _ => ['Prestidigitation', 'Detect Magic', 'Misty Step'],
+      _ => [origin.highElfCantrip, 'Detect Magic', 'Misty Step'],
     };
     for (var i = 0; i < 3; i++) {
       if (character.level >= [1, 3, 5][i]) {
@@ -115,6 +115,28 @@ List<(String, String, Ability, int)> originSpellGrants(Character character) {
 
 String originSpellId(String source, String name) =>
     '$originGrantPrefix$source:spell:${name.toLowerCase().replaceAll(' ', '-')}';
+
+Character replaceHighElfCantrip(Character character, String name) {
+  final origin = character.origin;
+  final spell = originSpellMetadata[name];
+  if (origin == null ||
+      !origin.managedGrants ||
+      origin.speciesId != 'elf' ||
+      origin.lineage != 'High Elf' ||
+      spell == null ||
+      spell['level'] != 0 ||
+      !(spell['classes'] as List).contains('Wizard')) {
+    throw ArgumentError(
+      'Only a managed High Elf can replace its lineage cantrip with a Wizard cantrip.',
+    );
+  }
+  final updated = CharacterOrigin.fromJson({
+    ...origin.toJson(),
+    'choices': {...origin.choices, 'highElfCantrip': name},
+  });
+  return withOriginGrants(character.copyWith(origin: updated));
+}
+
 Spell originSpell(String source, String name, Ability ability) {
   final data = originSpellMetadata[name]!;
   final casting = data['castingTime']! as String;

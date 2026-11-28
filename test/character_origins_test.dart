@@ -67,6 +67,250 @@ Character baseline(CharacterOrigin? origin) => seedCharacters.first.copyWith(
 );
 
 void main() {
+  test('origin skill choices leave enough distinct class skills available', () {
+    final o = makeOrigin(
+      species: 'human',
+      background: 'sage',
+      characterClass: 'Wizard',
+      choices: {
+        'size': 'Medium',
+        'speciesSkill': 'nature',
+        'humanFeat': 'skilled',
+        'human.training1': 'skill:insight',
+        'human.training2': 'skill:investigation',
+        'human.training3': 'skill:medicine',
+        'background.ability': 'intelligence',
+        'background.spell1': 'Mage Hand',
+        'background.spell2': 'Prestidigitation',
+        'background.spell3': 'Shield',
+      },
+    );
+    expect(o.validate(), contains('class skill choices'));
+  });
+  testWidgets('Gnome Cunning applies Advantage to live mental saves', (
+    tester,
+  ) async {
+    final c = withOriginGrants(
+      baseline(
+        makeOrigin(
+          species: 'gnome',
+          choices: {'lineage': 'Rock Gnome', 'speciesAbility': 'intelligence'},
+        ),
+      ),
+    );
+    final dice = SequenceDiceRoller([2, 18]);
+    var session = CharacterSession(
+      characterState: CharacterState.fromCharacter(c),
+      inventory: [],
+      archivedInventory: [],
+      isInCombat: true,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          character: c,
+          initialSession: session,
+          onCharacterChanged: (_) {},
+          onSessionChanged: (s) => session = s,
+          diceRoller: dice,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await helpers.tap(tester, find.byTooltip('Wisdom saving throw'));
+    expect(find.textContaining('Advantage: 2, 18'), findsOneWidget);
+    expect(dice.index, 2);
+    expect(tester.takeException(), isNull);
+  });
+  test(
+    'High Elf replacement validates list and preserves other spells and pools',
+    () {
+      final o = makeOrigin(
+        species: 'elf',
+        choices: {
+          'lineage': 'High Elf',
+          'speciesAbility': 'wisdom',
+          'speciesSkill': 'perception',
+        },
+      );
+      final c = withOriginGrants(
+        baseline(o).copyWith(
+          level: 5,
+          spells: [
+            const Spell(
+              id: 'own',
+              name: 'Prestidigitation',
+              level: 0,
+              prepared: true,
+              summary: 'Owned',
+            ),
+          ],
+          initiallyPinnedActionKeys: {
+            originSpell(
+              'species',
+              'Prestidigitation',
+              Ability.wisdom,
+            ).actionKey,
+          },
+        ),
+      );
+      final updated = replaceHighElfCantrip(c, 'Ray of Frost');
+      expect(updated.origin!.highElfCantrip, 'Ray of Frost');
+      expect(updated.spells.any((s) => s.id == 'own'), isTrue);
+      expect(
+        updated.spells.where((s) => s.isOriginGrant).map((s) => s.name),
+        containsAll(['Ray of Frost', 'Detect Magic', 'Misty Step']),
+      );
+      expect(
+        updated.spells
+            .singleWhere((s) => s.name == 'Ray of Frost')
+            .castingAbility,
+        Ability.wisdom,
+      );
+      expect(
+        updated.resources.map((r) => (r.id, r.maximum)),
+        c.resources.map((r) => (r.id, r.maximum)),
+      );
+      expect(updated.initiallyPinnedActionKeys, isEmpty);
+      expect(
+        Character.fromJson(updated.toJson()).origin!.highElfCantrip,
+        'Ray of Frost',
+      );
+      expect(() => replaceHighElfCantrip(c, 'Bless'), throwsArgumentError);
+      expect(
+        () => replaceHighElfCantrip(c, 'Sacred Flame'),
+        throwsArgumentError,
+      );
+      expect(
+        () => replaceHighElfCantrip(baseline(makeOrigin()), 'Mage Hand'),
+        throwsArgumentError,
+      );
+      expect(
+        makeOrigin(
+          species: 'elf',
+          choices: {
+            'lineage': 'High Elf',
+            'speciesAbility': 'wisdom',
+            'speciesSkill': 'perception',
+            'highElfCantrip': 'Bless',
+          },
+        ).validate(),
+        isNotNull,
+      );
+    },
+  );
+
+  for (final keep in [false, true]) {
+    testWidgets('High Elf replacement follows completed Long Rest keep=$keep', (
+      tester,
+    ) async {
+      var c = withOriginGrants(
+        baseline(
+          makeOrigin(
+            species: 'elf',
+            choices: {
+              'lineage': 'High Elf',
+              'speciesAbility': 'wisdom',
+              'speciesSkill': 'perception',
+            },
+          ),
+        ),
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(c).copyWith(currentHp: 3),
+        inventory: [],
+        archivedInventory: [],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: c,
+            initialSession: session,
+            onCharacterChanged: (value) => c = value,
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Long Rest'));
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(find.text('High Elf · Long Rest cantrip'), findsNothing);
+      expect(session.characterState.currentHp, 3);
+      await helpers.tap(tester, find.text('Long Rest'));
+      await helpers.tap(tester, find.text('Take Long Rest'));
+      expect(find.text('High Elf · Long Rest cantrip'), findsOneWidget);
+      await helpers.tap(
+        tester,
+        find.text(keep ? 'Keep current cantrip' : 'Mage Hand'),
+      );
+      expect(c.origin!.highElfCantrip, keep ? 'Prestidigitation' : 'Mage Hand');
+      expect(session.characterState.currentHp, c.maxHp);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (rolls, monk, total) in [
+    ([10, 3], false, 3),
+    ([10, 1, 4], false, 4),
+    ([10, 1, 1], false, 1),
+    ([20, 1, 2, 4], false, 6),
+    ([10, 1, 6], true, 6),
+  ]) {
+    testWidgets('Tavern Brawler unarmed damage rolls=$rolls Monk=$monk', (
+      tester,
+    ) async {
+      final o = makeOrigin(
+        species: 'human',
+        characterClass: monk ? 'Monk' : 'Fighter',
+        choices: {
+          'size': 'Medium',
+          'speciesSkill': 'perception',
+          'humanFeat': 'tavernBrawler',
+          if (monk) 'classTool1': 'Flute',
+        },
+      );
+      final c = withOriginGrants(baseline(o));
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(c),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller(rolls);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: c,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+            diceRoller: dice,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Unarmed Strike'),
+      );
+      if (monk) {
+        await helpers.tap(tester, find.text('Eligible · Use Martial Arts'));
+      }
+      await helpers.tap(tester, find.text('Damage').last);
+      await helpers.tap(tester, find.text('Hit · Apply unarmed damage'));
+      expect(session.timeline.first.title, 'Unarmed Strike Damage: $total');
+      expect(session.timeline.first.detail, contains(monk ? 'd6' : 'd4'));
+      if (rolls.contains(1)) {
+        expect(
+          session.timeline.first.detail,
+          contains('Tavern Brawler rerolls'),
+        );
+      }
+      expect(dice.index, rolls.length);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(tester.takeException(), isNull);
+    });
+  }
   test(
     'inactive choices from an older species cannot grant extra benefits',
     () {

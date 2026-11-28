@@ -17,6 +17,10 @@ class OriginSummary extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           if (origin.lineage.isNotEmpty) Text(origin.lineage),
+          if (origin.speciesId == 'elf' && origin.lineage == 'High Elf')
+            Text(
+              'Lineage cantrip: ${origin.highElfCantrip}. May be replaced after Long Rest.',
+            ),
           Text(
             '${origin.size} · Speed ${origin.speed} feet · Darkvision ${origin.darkvision} feet',
           ),

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../content/class_spells.dart';
 import '../content/origin_grants.dart';
+import '../content/origin_spell_metadata.dart';
 import '../models/origin_dice_roller.dart';
 import '../content/wild_shape_forms.dart';
 import '../modes/combat_mode.dart';
@@ -5340,18 +5341,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? character.rageDamageBonus
           : 0;
       final critical = attack.naturalRoll >= character.weaponCriticalThreshold;
-      final dice = martialArts
+      final tavernBrawler = character.origin?.hasFeat('tavernBrawler') ?? false;
+      final dieSides = martialArts
+          ? character.martialArtsDieSides
+          : tavernBrawler
+          ? 4
+          : 0;
+      var dice = dieSides > 0
           ? DiceExpression(
               diceCount: critical ? 2 : 1,
-              dieSides: character.martialArtsDieSides,
-            ).roll('Martial Arts', diceRoller)
+              dieSides: dieSides,
+            ).roll(martialArts ? 'Martial Arts' : 'Tavern Brawler', diceRoller)
           : null;
+      final rerolls = <String>[];
+      if (tavernBrawler && dice != null) {
+        final values = <int>[];
+        for (final original in dice.dice) {
+          final value = original == 1 ? diceRoller.rollDie(dieSides) : original;
+          values.add(value);
+          if (original == 1) rerolls.add('1 → $value');
+        }
+        dice = DamageRoll(
+          label: dice.label,
+          expression: dice.expression,
+          dice: values,
+        );
+      }
       final base = dice?.total ?? 1;
       final damage = (base + modifier + rage).clamp(0, 999999);
       addRollNotice(
         title: 'Unarmed Strike Damage',
         calculation:
-            '${dice == null ? '1' : '${critical ? 2 : 1}d${character.martialArtsDieSides} (${dice.dice.join(' + ')})'} + $modifier $abilityLabel modifier + $rage Rage = $damage',
+            '${dice == null ? '1' : '${critical ? 2 : 1}d$dieSides (${dice.dice.join(' + ')})'} + $modifier $abilityLabel modifier + $rage Rage = $damage${rerolls.isEmpty ? '' : ' · Tavern Brawler rerolls: ${rerolls.join(', ')}'}',
         total: damage,
         tone: RollNoticeTone.damage,
         detail: hit,
@@ -9252,6 +9273,52 @@ class _CharacterOverviewState extends State<CharacterOverview>
     ),
   );
 
+  Future<void> changeHighElfCantripAfterRest() async {
+    final origin = character.origin;
+    if (origin == null ||
+        !origin.managedGrants ||
+        origin.speciesId != 'elf' ||
+        origin.lineage != 'High Elf') {
+      return;
+    }
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('High Elf · Long Rest cantrip'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Long Rest completed. Keep ${origin.highElfCantrip}, or replace the lineage cantrip with a Wizard cantrip. Class and other origin spells stay unchanged.',
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep current cantrip'),
+          ),
+          for (final entry in originSpellMetadata.entries)
+            if (entry.value['level'] == 0 &&
+                (entry.value['classes'] as List).contains('Wizard') &&
+                entry.key != origin.highElfCantrip)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, entry.key),
+                child: Text(entry.key),
+              ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null) return;
+    final updated = replaceHighElfCantrip(character, selected);
+    character = character.copyWith(origin: updated.origin);
+    saveSpellChanges(updated.spells, characterState.pinnedActionKeys);
+    recordSessionEvent(
+      SessionEventType.rest,
+      'High Elf cantrip replaced',
+      detail:
+          '${origin.highElfCantrip} → $selected. Casting ability unchanged.',
+    );
+  }
+
   Future<void> takeRest(RestType restType) async {
     if (characterState.exhaustionLevel >= 6) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -9337,6 +9404,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await chooseDruidLand();
     }
     if (canRecoverSlots && mounted) await useNaturalRecovery();
+    if (restType == RestType.longRest && mounted) {
+      await changeHighElfCantripAfterRest();
+    }
   }
 
   List<(int, CharacterResource)> get naturalRecoverySlots => [
