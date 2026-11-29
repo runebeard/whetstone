@@ -26,6 +26,7 @@ const bardicInspirationResourceId = 'whetstone:class:bardic-inspiration';
 const layOnHandsResourceId = 'whetstone:class:lay-on-hands';
 const favoredEnemyResourceId = 'whetstone:class:favored-enemy';
 const tirelessResourceId = 'whetstone:class:tireless';
+const naturesVeilResourceId = 'whetstone:class:natures-veil';
 
 int favoredEnemyUses(int rangerLevel) => rangerLevel < 1
     ? 0
@@ -65,6 +66,7 @@ const progressingClassResourceIds = {
   layOnHandsResourceId,
   favoredEnemyResourceId,
   tirelessResourceId,
+  naturesVeilResourceId,
   clericChannelDivinityId,
   divineInterventionResourceId,
   paladinChannelDivinityId,
@@ -268,6 +270,14 @@ enum BuiltInClass {
       _ => null,
     };
     return [
+      if (this == ranger && level >= 14)
+        CharacterResource(
+          id: naturesVeilResourceId,
+          name: 'Nature’s Veil',
+          maximum: wisdomModifier.clamp(1, 10),
+          initialValue: wisdomModifier.clamp(1, 10),
+          rechargePeriod: RechargePeriod.longRest,
+        ),
       if (this == ranger && level >= 10)
         CharacterResource(
           id: tirelessResourceId,

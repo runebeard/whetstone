@@ -209,6 +209,7 @@ class RestPlan {
         stonecunningCondition,
         draconicFlightCondition,
         largeFormCondition,
+        naturesVeilCondition,
       });
     final elapsedTurns = type == RestType.shortRest
         ? 600

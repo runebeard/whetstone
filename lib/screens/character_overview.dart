@@ -242,6 +242,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .normalizeDragonCompanion(character)
         .normalizeSpellDamageTypes(character);
     characterState = normalizeOriginTimedTraits(character, characterState);
+    characterState = normalizeRangerEffects(character, characterState);
     luckyAdvantageArmed =
         widget.initialSession.luckyAdvantageArmed && canUseLucky;
     if (!character.hasDragonWings) {
@@ -459,6 +460,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void updateCharacterState(CharacterState updatedState) {
     updatedState = normalizeOriginTimedTraits(character, updatedState);
+    updatedState = normalizeRangerEffects(character, updatedState);
     if (!updatedState.canConcentrate) pendingClericVitalitySpellId = null;
     if (character.levelInClass('Sorcerer') < 20 ||
         !updatedState.activeConditions.contains(innateSorceryCondition)) {
@@ -4905,9 +4907,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     stunningStrikeUsedThisTurn = false;
     flurryAttacksRemaining = 0;
     steadyAimAttackPending = false;
+    final afterTurn = characterState.endNaturesVeilAfterOwnTurn();
     updateCharacterState(
-      characterState.copyWith(
-        activeConditions: {...characterState.activeConditions}
+      afterTurn.copyWith(
+        activeConditions: {...afterTurn.activeConditions}
           ..remove(steadyAimCondition),
       ),
     );
@@ -8180,6 +8183,83 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> useNaturesVeil() async {
+    final pool = resourceWithId(naturesVeilResourceId);
+    if (pool == null || character.levelInClass('Ranger') < 14) return;
+    bool active() =>
+        characterState.activeConditions.contains(naturesVeilCondition);
+    bool canStart() =>
+        characterState.canConcentrate &&
+        remainingUses(pool) > 0 &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.bonusAction));
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Nature’s Veil'),
+        scrollable: true,
+        content: Text(
+          active()
+              ? 'Invisible until the end of your next turn. ${characterState.conditionTurns[naturesVeilCondition] == 2 ? 'Your next turn has not started.' : 'Your next turn has started; end the veil when that turn ends.'} Next Turn advances the tracker, and a confirmed different creature’s turn after your next turn ends it. Outside combat, end the effect when its brief duration passes. Ending spends no action and refunds no use. Other sources of invisibility remain independent.'
+              : 'Spend one use and a Bonus Action to become Invisible until the end of your next turn. No spell slot or Concentration is required, and attacking does not end the effect. Confirm what each target can see and select any attack Advantage or incoming Disadvantage at the table. Uses recover on Long Rest.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (active())
+            FilledButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('End Nature’s Veil'),
+            ),
+          if (!active())
+            FilledButton(
+              onPressed: canStart() ? () => Navigator.pop(context, true) : null,
+              child: const Text('Activate Nature’s Veil'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (!choice) {
+      if (!active()) return;
+      updateCharacterState(characterState.endNaturesVeil());
+      recordSessionEvent(
+        SessionEventType.condition,
+        'Nature’s Veil ended',
+        detail: 'No action spent or use refunded.',
+      );
+    } else {
+      if (active() || !canStart()) return;
+      if (currentMode == CharacterMode.combat) {
+        usedCombatActions.add(CombatActionCost.bonusAction);
+      }
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {
+            ...characterState.activeConditions,
+            naturesVeilCondition,
+          },
+          conditionTurns: {
+            ...characterState.conditionTurns,
+            naturesVeilCondition: 2,
+          },
+          resourceValues: {
+            ...characterState.resourceValues,
+            pool.id: remainingUses(pool) - 1,
+          },
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.condition,
+        'Nature’s Veil activated',
+        detail:
+            'One use and a Bonus Action spent. Invisible until the end of your next turn; target sight and roll modes remain table-confirmed.',
+      );
+    }
+  }
+
   Future<void> useTireless(CharacterResource resource) async {
     bool canUse() =>
         mounted &&
@@ -8243,6 +8323,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> spendResource(CharacterResource resource) async {
+    if (resource.id == naturesVeilResourceId) {
+      await useNaturesVeil();
+      return;
+    }
     if (resource.id == tirelessResourceId) {
       await useTireless(resource);
       return;
@@ -13711,6 +13795,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (character.levelInClass('Ranger') >= 14)
+              IconButton(
+                key: const ValueKey('natures-veil'),
+                tooltip: 'Nature’s Veil',
+                onPressed: useNaturesVeil,
+                icon: Icon(
+                  characterState.activeConditions.contains(naturesVeilCondition)
+                      ? Icons.visibility_off
+                      : Icons.visibility_off_outlined,
+                ),
+              ),
             if (hasDivineStrike)
               IconButton(
                 tooltip: 'Divine Strike',

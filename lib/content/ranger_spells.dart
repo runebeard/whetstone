@@ -2,6 +2,7 @@ import '../models/ability.dart';
 import '../models/built_in_class.dart';
 import '../models/character.dart';
 import '../models/character_resource.dart';
+import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../models/spell.dart';
 import 'origin_grants.dart';
@@ -15,6 +16,16 @@ int huntersMarkTurns(int? slotLevel) => (slotLevel ?? 1) >= 5
     ? 4800
     : 600;
 
+CharacterState normalizeRangerEffects(
+  Character character,
+  CharacterState state,
+) =>
+    state.activeConditions.contains(naturesVeilCondition) &&
+        (character.levelInClass('Ranger') < 14 ||
+            !{1, 2}.contains(state.conditionTurns[naturesVeilCondition]))
+    ? state.endNaturesVeil()
+    : state;
+
 Character withRangerSpellGrants(Character character) {
   final level = character.levelInClass('Ranger');
   final maximum = favoredEnemyUses(level);
@@ -23,6 +34,9 @@ Character withRangerSpellGrants(Character character) {
       .clamp(1, 10);
   final previousTireless = character.resources
       .where((r) => r.id == tirelessResourceId)
+      .firstOrNull;
+  final previousVeil = character.resources
+      .where((r) => r.id == naturesVeilResourceId)
       .firstOrNull;
   final previousPool = character.resources
       .where((r) => r.id == favoredEnemyResourceId)
@@ -44,7 +58,23 @@ Character withRangerSpellGrants(Character character) {
     ],
     resources: [
       for (final r in character.resources)
-        if (r.id != favoredEnemyResourceId && r.id != tirelessResourceId) r,
+        if (r.id != favoredEnemyResourceId &&
+            r.id != tirelessResourceId &&
+            r.id != naturesVeilResourceId)
+          r,
+      if (level >= 14)
+        CharacterResource(
+          id: naturesVeilResourceId,
+          name: 'Nature’s Veil',
+          maximum: tirelessMaximum,
+          initialValue:
+              (tirelessMaximum -
+                      (previousVeil == null
+                          ? 0
+                          : previousVeil.maximum - previousVeil.initialValue))
+                  .clamp(0, tirelessMaximum),
+          rechargePeriod: RechargePeriod.longRest,
+        ),
       if (level >= 10)
         CharacterResource(
           id: tirelessResourceId,
@@ -124,6 +154,13 @@ Character withRangerSpellGrants(Character character) {
           name: 'Precise Hunter',
           summary:
               'Gain Advantage on attacks against the creature marked by your Hunter’s Mark. Confirm the target and select Advantage before rolling; other attacks do not gain this benefit.',
+        ),
+      if (level >= 14)
+        const Feature(
+          id: 'whetstone:ranger:natures-veil',
+          name: 'Nature’s Veil',
+          summary:
+              'Use the toolbar or resource pool to spend one use and a Bonus Action, becoming Invisible until the end of your next turn. This is not a spell and does not require Concentration. Attacking does not end it. Resolve target sight and roll Advantage/Disadvantage at the table.',
         ),
       if (level >= 18)
         const Feature(

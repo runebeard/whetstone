@@ -19,6 +19,7 @@ const dragonCompanionCondition = 'Dragon Companion';
 const stonecunningCondition = 'Stonecunning';
 const draconicFlightCondition = 'Draconic Flight';
 const largeFormCondition = 'Large Form';
+const naturesVeilCondition = 'Nature’s Veil · Invisible';
 
 enum IncomingDamageType {
   other('Other or unspecified'),
@@ -477,6 +478,13 @@ class CharacterState {
           !activeConditions.contains(dragonCompanionCondition)
       ? endDragonCompanion()
       : this;
+
+  CharacterState endNaturesVeil() => copyWith(
+    activeConditions: {...activeConditions}..remove(naturesVeilCondition),
+  );
+
+  CharacterState endNaturesVeilAfterOwnTurn() =>
+      conditionTurns[naturesVeilCondition] == 1 ? endNaturesVeil() : this;
 
   CharacterState advanceConditionTurn() {
     if (conditionTurns.isEmpty && !isRaging) return this;
