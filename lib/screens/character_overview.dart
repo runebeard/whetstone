@@ -11,6 +11,7 @@ import '../content/ranger_spells.dart';
 import '../content/ranger_training.dart';
 import '../content/druidic_warrior.dart';
 import '../widgets/druidic_warrior_dialog.dart';
+import '../widgets/hunter_superior_prey_dialog.dart';
 import '../widgets/ranger_training_dialog.dart';
 import '../content/origin_spell_metadata.dart';
 import '../models/origin_dice_roller.dart';
@@ -118,6 +119,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool recklessAttackArmed = false;
   bool frenzyUsedThisTurn = false;
   bool colossusSlayerUsedThisTurn = false;
+  bool superiorHunterPreyUsedThisTurn = false;
   bool hordeBreakerUsedThisTurn = false;
   bool hurlThroughHellUsedThisTurn = false;
   bool levelledSpellCastThisTurn = false;
@@ -278,6 +280,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       frenzyUsedThisTurn = widget.initialSession.frenzyUsedThisTurn;
       colossusSlayerUsedThisTurn =
           widget.initialSession.colossusSlayerUsedThisTurn;
+      superiorHunterPreyUsedThisTurn =
+          widget.initialSession.superiorHunterPreyUsedThisTurn;
       hordeBreakerUsedThisTurn = widget.initialSession.hordeBreakerUsedThisTurn;
       hurlThroughHellUsedThisTurn =
           widget.initialSession.hurlThroughHellUsedThisTurn;
@@ -448,6 +452,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         recklessAttackArmed: recklessAttackArmed,
         frenzyUsedThisTurn: frenzyUsedThisTurn,
         colossusSlayerUsedThisTurn: colossusSlayerUsedThisTurn,
+        superiorHunterPreyUsedThisTurn: superiorHunterPreyUsedThisTurn,
         hordeBreakerUsedThisTurn: hordeBreakerUsedThisTurn,
         hurlThroughHellUsedThisTurn: hurlThroughHellUsedThisTurn,
         levelledSpellCastThisTurn: levelledSpellCastThisTurn,
@@ -1117,6 +1122,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'mark-damage'),
               child: const Text('Roll marked-target damage'),
             ),
+          if (canUseSuperiorHunterPrey(spell))
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'superior-prey'),
+              child: const Text('Superior Hunter’s Prey · Second creature'),
+            ),
           if (spell.isClassGrant &&
               spell.savingThrowAbility != null &&
               spell.damageFormula == null)
@@ -1142,6 +1152,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'mark-damage') {
       await rollHuntersMarkDamage(spell);
+      return;
+    }
+    if (action == 'superior-prey') {
+      await rollSuperiorHunterPrey(spell);
       return;
     }
     if (action == 'target-save') {
@@ -1588,6 +1602,47 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Deflected attack redirected',
       detail:
           'Target makes a DC $dc Dexterity save. On failure: ${roll.total.clamp(0, 999999)} damage (${roll.dice.join(' + ')} + ${roll.expression.modifier} Dexterity), of the original attack’s damage type. On success: no damage. Resolve the target save, immunity and damage at the table.',
+    );
+  }
+
+  bool canUseSuperiorHunterPrey(Spell spell) =>
+      currentMode == CharacterMode.combat &&
+      character.hasHunterSubclass &&
+      character.levelInClass('Ranger') >= 11 &&
+      isHuntersMark(spell) &&
+      characterState.concentrationSpellId == spell.id &&
+      characterState.canConcentrate &&
+      !superiorHunterPreyUsedThisTurn;
+
+  Future<void> rollSuperiorHunterPrey(Spell spell) async {
+    if (!canUseSuperiorHunterPrey(spell)) return;
+    final originalTarget = characterState.concentrationTarget;
+    final second = await showDialog<String>(
+      context: context,
+      builder: (_) => HunterSuperiorPreyDialog(markedTarget: originalTarget),
+    );
+    if (!mounted ||
+        second == null ||
+        !canUseSuperiorHunterPrey(spell) ||
+        characterState.concentrationTarget != originalTarget) {
+      return;
+    }
+    superiorHunterPreyUsedThisTurn = true;
+    publishSession();
+    final roll = DiceExpression(
+      diceCount: 1,
+      dieSides: character.levelInClass('Ranger') >= 20 ? 10 : 6,
+    ).roll('Superior Hunter’s Prey', diceRoller);
+    addRollNotice(
+      title: 'Superior Hunter’s Prey damage',
+      calculation: '${roll.expression.notation} (${roll.dice.join(' + ')})',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'Force damage to $second · Confirmed damage to '
+          '${originalTarget ?? 'the marked creature'} and a different visible '
+          'creature within 30 feet of it. Once this turn; no extra action or '
+          'resource spent. Resolve target HP and resistance at the table.',
     );
   }
 
@@ -4914,6 +4969,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void beginAnotherCreatureTurn() {
     colossusSlayerUsedThisTurn = false;
+    superiorHunterPreyUsedThisTurn = false;
     apotheosisArmed = false;
     fleetStepUsedThisTurn = true;
     sneakAttackUsedThisTurn = false;
@@ -6828,6 +6884,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (!sneakAttackUsedThisTurn &&
             characterState.hunterDefenseMarkers.isEmpty &&
             !colossusSlayerUsedThisTurn &&
+            !superiorHunterPreyUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
@@ -6838,7 +6895,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => AlertDialog(
         title: const Text('Another creature’s turn'),
         content: const Text(
-          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Savage Attacker and Stunning Strike, ends Steady Aim and Multiattack Defense reminders, and clears pending Flurry strikes. '
+          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Superior Hunter’s Prey, Savage Attacker and Stunning Strike, ends Steady Aim and Multiattack Defense reminders, and clears pending Flurry strikes. '
           'It does not restore your Action, Bonus Action, or Reaction.',
         ),
         actions: [
@@ -6859,6 +6916,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (!sneakAttackUsedThisTurn &&
             characterState.hunterDefenseMarkers.isEmpty &&
             !colossusSlayerUsedThisTurn &&
+            !superiorHunterPreyUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
@@ -12095,6 +12153,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void beginCombat() {
     hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
+    superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -12868,6 +12927,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void advanceCombatTurn() {
     hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
+    superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -12949,6 +13009,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void endCombat() {
     hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
+    superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -14173,6 +14234,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ),
             if (character.hasHunterSubclass &&
                 (colossusSlayerUsedThisTurn ||
+                    superiorHunterPreyUsedThisTurn ||
                     characterState.hunterDefenseMarkers.isNotEmpty))
               IconButton(
                 key: const ValueKey('hunter-another-turn'),

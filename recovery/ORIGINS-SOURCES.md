@@ -46,3 +46,13 @@ Horde Breaker's extra attack is now offered after a tracked own-turn weapon atta
 Defensive Tactics, Escape the Horde and Multiattack Defense are named in the APK. Their Ranger/Hunter level gate, post-rest replacement and attack restrictions use the official Character Classes reference. The app saves the option and records optional named-creature reminders after a confirmed attack-roll hit, even when no damage is dealt. Reminders expire with tracked turn/rest transitions; explicit creature-turn confirmation leaves Horde Breaker's own-turn use intact. Enemy attack rolls and actual target/turn-end eligibility remain table-resolved. This is a reconstruction, with original APK/device parity still unverified.
 
 Druidic Warrior and its cantrip chooser are named in the APK. Its two Druid cantrips, Ranger spell identity, Wisdom casting and one-cantrip replacement on a Ranger level gain use the official Character Classes reference. This recovery uses the available Basic Rules spell catalog, requires confirmation that this replaces the Ranger Fighting Style feat option, and preserves ordinary same-name spells and existing pools. A recorded Ranger advancement unlocks one pending replacement; handling multiple skipped Ranger levels remains open. Guidance uses its minute concentration timer, and supported attack/damage metadata uses the existing origin-spell factory. Other styles, additional catalogs and unsupported spell effects remain open or table-resolved.
+
+Superior Hunter's Prey is reconstructed from the Hunter section of the official
+Character Classes reference above. At Hunter Ranger 11, concentration controls
+ask the player to confirm damage to the marked creature and identify a different
+visible creature within 30 feet. The separate once-per-turn use and one-die
+Force damage roll are tracked; the Ranger 20 die upgrade applies. This is not a
+separate attack, so this workflow offers no critical-hit doubling. Eligibility,
+HP and resistance stay at the table. Exact original APK interaction and Superior
+Hunter's Defense remain open. The saved limit is independent of ordinary mark
+damage and does not reset when concentration ends.

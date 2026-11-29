@@ -187,6 +187,13 @@ Character withRangerSpellGrants(Character character) {
               'Choose Escape the Horde or Multiattack Defense in Profile. You may replace the option after completing a Short or Long Rest. Review existing manual features on older saves before choosing.',
           },
         ),
+      if (character.hasHunterSubclass && level >= 11)
+        const Feature(
+          id: 'whetstone:ranger:superior-hunters-prey',
+          name: 'Superior Hunter’s Prey',
+          summary:
+              'Once per turn after you damage your Hunter’s Mark target, use the concentration controls to confirm a different visible creature within 30 feet of it and roll the spell’s extra Force damage for that creature. No extra action or casting resource is spent. Target eligibility, HP and resistance remain table-managed.',
+        ),
       if (level >= 6)
         const Feature(
           id: 'whetstone:ranger:roving',

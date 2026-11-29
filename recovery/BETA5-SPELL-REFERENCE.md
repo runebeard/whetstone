@@ -38,3 +38,5 @@ Focused checks compare every entry with the actual source fixture and cover
 material costs/consumption, flags, character serialization, search, filtering,
 preview cancellation, editor handoff, draft replacement and small-screen layout.
 Original UI equivalence and full spell-effect parity remain open.
+
+Android check: installed the verified 1,236-test milestone APK in the isolated Android 35 emulator, opened the sample Eldrin Spellbook, searched Wish, previewed the original description and saved it. Wish appeared unprepared under Other Spells with its reference text. The app cold-restarted successfully; the subsequent bounded UI sequence did not reach the saved spell, so restart persistence is not claimed as an emulator-verified result. No crash-buffer entries were reported. The emulator was shut down.
