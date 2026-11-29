@@ -120,6 +120,27 @@ Character withRangerSpellGrants(Character character) {
           summary:
               'Choose one proficient skill without Expertise and two new languages through Ranger training in Profile. Choices are recorded once and survive edits and exports.',
         ),
+      if (character.hasHunterSubclass)
+        const Feature(
+          id: 'whetstone:ranger:hunters-lore',
+          name: 'Hunter’s Lore',
+          summary:
+              'While your Hunter’s Mark marks a creature, you know its Immunities, Resistances and Vulnerabilities. Ask the DM for these facts; no automatic target statistics or damage adjustments are assumed.',
+        ),
+      if (character.hasHunterSubclass)
+        Feature(
+          id: 'whetstone:ranger:hunters-prey',
+          name:
+              'Hunter’s Prey${character.hunterPrey == null ? '' : ' · ${character.hunterPrey!.label}'}',
+          summary: switch (character.hunterPrey) {
+            HunterPrey.colossusSlayer =>
+              'A confirmed weapon hit against a creature missing HP can add 1d8 of that weapon’s damage type once per turn. The damage workflow asks for its trigger and tracks use through reloads. Critical hits double these dice. You can change Hunter’s Prey after a Short or Long Rest.',
+            HunterPrey.hordeBreaker =>
+              'Once on each of your turns after making a weapon attack, make another attack with that same weapon against a different creature within 5 feet of the original target, within weapon range, and not yet attacked this turn. This extra attack and its target restrictions remain table-managed. You can change Hunter’s Prey after a Short or Long Rest.',
+            null =>
+              'Choose Colossus Slayer or Horde Breaker in Profile. Existing manual features on older saves need player review before selection. The choice can change after a Short or Long Rest.',
+          },
+        ),
       if (level >= 6)
         const Feature(
           id: 'whetstone:ranger:roving',

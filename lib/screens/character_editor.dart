@@ -354,6 +354,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       subclasses: keepSubclasses ? previous!.subclasses : const {},
       draconicHpBonus: previous?.draconicHpBonus,
       additionalLanguages: previous?.additionalLanguages ?? const {},
+      hunterPrey: previous?.hunterPrey,
       metamagicOptions: previous?.metamagicOptions ?? const {},
       elementalAffinity: previous?.elementalAffinity,
       blessedStrikes: previousClass == BuiltInClass.named(className)

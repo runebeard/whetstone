@@ -443,6 +443,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       attackRollMadeThisTurn: session.attackRollMadeThisTurn,
       recklessAttackArmed: session.recklessAttackArmed,
       frenzyUsedThisTurn: session.frenzyUsedThisTurn,
+      colossusSlayerUsedThisTurn: session.colossusSlayerUsedThisTurn,
       hurlThroughHellUsedThisTurn: session.hurlThroughHellUsedThisTurn,
       levelledSpellCastThisTurn: session.levelledSpellCastThisTurn,
       quickenedSpellUsedThisTurn: session.quickenedSpellUsedThisTurn,

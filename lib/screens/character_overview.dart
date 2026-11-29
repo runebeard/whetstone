@@ -115,6 +115,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool attackRollMadeThisTurn = false;
   bool recklessAttackArmed = false;
   bool frenzyUsedThisTurn = false;
+  bool colossusSlayerUsedThisTurn = false;
   bool hurlThroughHellUsedThisTurn = false;
   bool levelledSpellCastThisTurn = false;
   bool quickenedSpellUsedThisTurn = false;
@@ -272,6 +273,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       quickenedSpellUsedThisTurn =
           widget.initialSession.quickenedSpellUsedThisTurn;
       frenzyUsedThisTurn = widget.initialSession.frenzyUsedThisTurn;
+      colossusSlayerUsedThisTurn =
+          widget.initialSession.colossusSlayerUsedThisTurn;
       hurlThroughHellUsedThisTurn =
           widget.initialSession.hurlThroughHellUsedThisTurn;
       attackRollMadeThisTurn =
@@ -440,6 +443,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         attackRollMadeThisTurn: attackRollMadeThisTurn,
         recklessAttackArmed: recklessAttackArmed,
         frenzyUsedThisTurn: frenzyUsedThisTurn,
+        colossusSlayerUsedThisTurn: colossusSlayerUsedThisTurn,
         hurlThroughHellUsedThisTurn: hurlThroughHellUsedThisTurn,
         levelledSpellCastThisTurn: levelledSpellCastThisTurn,
         quickenedSpellUsedThisTurn: quickenedSpellUsedThisTurn,
@@ -4898,6 +4902,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void beginAnotherCreatureTurn() {
+    colossusSlayerUsedThisTurn = false;
     apotheosisArmed = false;
     fleetStepUsedThisTurn = true;
     sneakAttackUsedThisTurn = false;
@@ -5537,6 +5542,57 @@ class _CharacterOverviewState extends State<CharacterOverview>
       SessionEventType.combat,
       'Open Hand · $choice ${failed ? 'failed save' : 'successful save'}',
       detail: failed ? effect : 'Target avoids the effect.',
+    );
+  }
+
+  Future<void> resolveColossusSlayer({
+    required bool critical,
+    String? damageType,
+  }) async {
+    bool eligible() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        character.hasHunterSubclass &&
+        character.hunterPrey == HunterPrey.colossusSlayer &&
+        characterState.canConcentrate &&
+        !colossusSlayerUsedThisTurn;
+    if (!eligible()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Colossus Slayer · Confirm weapon hit'),
+        scrollable: true,
+        content: const Text(
+          'Confirm this weapon attack hit a creature that is missing some HP. Apply this extra damage only once per turn. Choose Skip for an unconfirmed hit, an unarmed strike, or a creature at full HP. The extra dice use the weapon’s damage type; resolve target resistance and HP at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Skip'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Missing HP · Apply Colossus Slayer'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !eligible()) return;
+    colossusSlayerUsedThisTurn = true;
+    publishSession();
+    final roll = DiceExpression(
+      diceCount: critical ? 2 : 1,
+      dieSides: 8,
+    ).roll('Colossus Slayer', diceRoller);
+    addRollNotice(
+      title: critical
+          ? 'Colossus Slayer Critical Damage'
+          : 'Colossus Slayer Damage',
+      calculation: '${roll.expression.notation} (${roll.dice.join(' + ')})',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          '${damageType ?? 'Weapon damage type'} · Confirmed weapon hit against a creature missing HP. Once this turn; no extra action or resource cost.',
     );
   }
 
@@ -6545,6 +6601,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       weapon,
       critical: attack.naturalRoll >= character.weaponCriticalThreshold,
     );
+    await resolveColossusSlayer(
+      critical: attack.naturalRoll >= character.weaponCriticalThreshold,
+      damageType: weapon.damageType,
+    );
     await resolveFrenzy(
       usesStrength: weapon.usesStrength,
       critical: attack.naturalRoll >= character.weaponCriticalThreshold,
@@ -6685,6 +6745,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> confirmNewSneakAttackTurn() async {
     if (currentMode != CharacterMode.combat ||
         (!sneakAttackUsedThisTurn &&
+            !colossusSlayerUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
@@ -6695,7 +6756,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => AlertDialog(
         title: const Text('Another creature’s turn'),
         content: const Text(
-          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Savage Attacker and Stunning Strike, ends Steady Aim, and clears pending Flurry strikes. '
+          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Savage Attacker and Stunning Strike, ends Steady Aim, and clears pending Flurry strikes. '
           'It does not restore your Action, Bonus Action, or Reaction.',
         ),
         actions: [
@@ -6714,6 +6775,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         confirmed != true ||
         currentMode != CharacterMode.combat ||
         (!sneakAttackUsedThisTurn &&
+            !colossusSlayerUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
@@ -7096,6 +7158,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action is Weapon) {
       await resolveSneakAttack(action, critical: critical);
+      await resolveColossusSlayer(critical: critical, damageType: damageType);
       await resolveFrenzy(
         usesStrength: action.usesStrength,
         critical: critical,
@@ -11947,6 +12010,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   // ------------------------------------------------------------
 
   void beginCombat() {
+    colossusSlayerUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -12718,6 +12782,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void advanceCombatTurn() {
+    colossusSlayerUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -12797,6 +12862,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void endCombat() {
+    colossusSlayerUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -13324,6 +13390,57 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> chooseHunterPrey() async {
+    if (!character.hasHunterSubclass) return;
+    final allowed =
+        character.hunterPrey == null ||
+        characterState.hunterPreyChoiceAvailable;
+    final option = await showDialog<HunterPrey>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Hunter’s Prey'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Choose an initial option or replace it after a completed Short or Long Rest. On an older save, review existing manual Hunter features before choosing. Colossus Slayer has a confirmed-hit damage workflow; Horde Breaker’s extra attack remains table-managed.',
+            ),
+          ),
+          for (final option in HunterPrey.values)
+            SimpleDialogOption(
+              onPressed: allowed ? () => Navigator.pop(context, option) : null,
+              child: Text(option.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        option == null ||
+        !character.hasHunterSubclass ||
+        !(character.hunterPrey == null ||
+            characterState.hunterPreyChoiceAvailable)) {
+      return;
+    }
+    setState(
+      () => character = withBuiltInSpellGrants(
+        character.copyWith(hunterPrey: option),
+      ),
+    );
+    widget.onCharacterChanged(character);
+    updateCharacterState(
+      characterState.copyWith(hunterPreyChoiceAvailable: false),
+    );
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Hunter’s Prey chosen',
+      detail: option.label,
+    );
+  }
+
   Future<void> chooseRangerTraining() async {
     final milestone = pendingRangerTraining(character);
     if (milestone == null) return;
@@ -13723,6 +13840,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return ProfileModeView(
       character: character,
       characterState: characterState,
+      onHunterPrey: character.hasHunterSubclass ? chooseHunterPrey : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null
           : chooseRangerTraining,
@@ -13795,6 +13913,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (character.hasHunterSubclass && colossusSlayerUsedThisTurn)
+              IconButton(
+                key: const ValueKey('hunter-another-turn'),
+                tooltip: 'Hunter · Another creature’s turn',
+                icon: const Icon(Icons.update),
+                onPressed: confirmNewSneakAttackTurn,
+              ),
             if (character.levelInClass('Ranger') >= 14)
               IconButton(
                 key: const ValueKey('natures-veil'),

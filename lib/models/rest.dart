@@ -350,6 +350,7 @@ class RestPlan {
         clearFiendishResistance: !character.hasFiendishResilience,
         memorizeSpellAvailable:
             type == RestType.shortRest && character.levelInClass('Wizard') >= 5,
+        hunterPreyChoiceAvailable: character.hasHunterSubclass,
         activeConditions: restConditions,
         conditionTurns: {
           ...currentState.conditionTurns,

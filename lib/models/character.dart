@@ -11,6 +11,14 @@ import 'skill.dart';
 import 'spell.dart';
 import 'weapon.dart';
 
+enum HunterPrey {
+  colossusSlayer('Colossus Slayer'),
+  hordeBreaker('Horde Breaker');
+
+  const HunterPrey(this.label);
+  final String label;
+}
+
 enum DivineOrder {
   protector(
     'Protector',
@@ -104,6 +112,9 @@ class Character {
   final List<Skill> skills;
   final Map<String, SkillProficiency> skillProficiencies;
   final Set<String> additionalLanguages;
+  final HunterPrey? hunterPrey;
+  bool get hasHunterSubclass =>
+      levelInClass('Ranger') >= 3 && subclasses['Ranger'] == 'Hunter';
   Set<String> get knownLanguages => {
     'Common',
     if (levelInClass('Druid') > 0) 'Druidic',
@@ -153,6 +164,7 @@ class Character {
     this.skills = standardSkills,
     this.skillProficiencies = const {},
     this.additionalLanguages = const {},
+    this.hunterPrey,
     this.weapons = const [],
     this.spells = const [],
     this.initiallyPinnedActionKeys = const {},
@@ -199,6 +211,7 @@ class Character {
     int? proficiencyBonus,
     Map<String, SkillProficiency>? skillProficiencies,
     Set<String>? additionalLanguages,
+    HunterPrey? hunterPrey,
     Set<Ability>? savingThrowProficiencies,
     Set<String>? initiallyPinnedActionKeys,
     List<InventoryItem>? initialInventory,
@@ -247,6 +260,7 @@ class Character {
       skills: skills,
       skillProficiencies: skillProficiencies ?? this.skillProficiencies,
       additionalLanguages: additionalLanguages ?? this.additionalLanguages,
+      hunterPrey: hunterPrey ?? this.hunterPrey,
       weapons: weapons ?? this.weapons,
       spells: spells ?? this.spells,
       initiallyPinnedActionKeys:
@@ -265,6 +279,7 @@ class Character {
       'id': id,
       'name': name,
       'characterClass': characterClass,
+      'hunterPrey': ?hunterPrey?.name,
       if (additionalLanguages.isNotEmpty)
         'additionalLanguages': additionalLanguages.toList(),
       'origin': ?origin?.toJson(),
@@ -391,6 +406,9 @@ class Character {
     return Character(
       id: json['id'] as String,
       name: json['name'] as String,
+      hunterPrey: HunterPrey.values
+          .where((v) => v.name == json['hunterPrey'])
+          .firstOrNull,
       additionalLanguages: ((json['additionalLanguages'] as List?) ?? const [])
           .cast<String>()
           .toSet(),

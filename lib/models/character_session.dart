@@ -43,6 +43,7 @@ class CharacterSession {
   final bool attackRollMadeThisTurn;
   final bool recklessAttackArmed;
   final bool frenzyUsedThisTurn;
+  final bool colossusSlayerUsedThisTurn;
   final bool hurlThroughHellUsedThisTurn;
   final bool levelledSpellCastThisTurn;
   final bool quickenedSpellUsedThisTurn;
@@ -82,6 +83,7 @@ class CharacterSession {
     this.attackRollMadeThisTurn = false,
     this.recklessAttackArmed = false,
     this.frenzyUsedThisTurn = false,
+    this.colossusSlayerUsedThisTurn = false,
     this.hurlThroughHellUsedThisTurn = false,
     this.levelledSpellCastThisTurn = false,
     this.quickenedSpellUsedThisTurn = false,
@@ -133,6 +135,8 @@ class CharacterSession {
       if (isInCombat && attackRollMadeThisTurn) 'attackRollMadeThisTurn': true,
       if (isInCombat && recklessAttackArmed) 'recklessAttackArmed': true,
       if (isInCombat && frenzyUsedThisTurn) 'frenzyUsedThisTurn': true,
+      if (isInCombat && colossusSlayerUsedThisTurn)
+        'colossusSlayerUsedThisTurn': true,
       if (isInCombat && hurlThroughHellUsedThisTurn)
         'hurlThroughHellUsedThisTurn': true,
       if (isInCombat && levelledSpellCastThisTurn)
@@ -212,6 +216,8 @@ class CharacterSession {
       attackRollMadeThisTurn: json['attackRollMadeThisTurn'] as bool? ?? false,
       recklessAttackArmed: json['recklessAttackArmed'] as bool? ?? false,
       frenzyUsedThisTurn: json['frenzyUsedThisTurn'] as bool? ?? false,
+      colossusSlayerUsedThisTurn:
+          json['colossusSlayerUsedThisTurn'] as bool? ?? false,
       hurlThroughHellUsedThisTurn:
           json['hurlThroughHellUsedThisTurn'] as bool? ?? false,
       stunningStrikeUsedThisTurn:

@@ -106,6 +106,7 @@ class CharacterState {
   final String? wildCompanion;
   final bool naturalRecoveryUsed;
   final bool memorizeSpellAvailable;
+  final bool hunterPreyChoiceAvailable;
   final IncomingDamageType? fiendishResistance;
   final bool fiendishResilienceAvailable;
   final String? dragonCompanionSpellId;
@@ -150,6 +151,7 @@ class CharacterState {
     this.wildCompanion,
     this.naturalRecoveryUsed = false,
     this.memorizeSpellAvailable = false,
+    this.hunterPreyChoiceAvailable = false,
     this.fiendishResistance,
     this.fiendishResilienceAvailable = false,
     this.dragonCompanionSpellId,
@@ -218,6 +220,7 @@ class CharacterState {
       'wildCompanion': ?wildCompanion,
       if (naturalRecoveryUsed) 'naturalRecoveryUsed': true,
       if (memorizeSpellAvailable) 'memorizeSpellAvailable': true,
+      if (hunterPreyChoiceAvailable) 'hunterPreyChoiceAvailable': true,
       if (naturalRecoveryCastUsed) 'naturalRecoveryCastUsed': true,
       'druidLand': ?druidLand?.name,
       'armourClass': armourClass,
@@ -283,6 +286,8 @@ class CharacterState {
       wildCompanion: json['wildCompanion'] as String?,
       naturalRecoveryUsed: json['naturalRecoveryUsed'] as bool? ?? false,
       memorizeSpellAvailable: json['memorizeSpellAvailable'] as bool? ?? false,
+      hunterPreyChoiceAvailable:
+          json['hunterPreyChoiceAvailable'] as bool? ?? false,
       naturalRecoveryCastUsed:
           json['naturalRecoveryCastUsed'] as bool? ?? false,
       druidLand: DruidLand.values
@@ -530,6 +535,7 @@ class CharacterState {
     bool clearWildCompanion = false,
     bool? naturalRecoveryUsed,
     bool? memorizeSpellAvailable,
+    bool? hunterPreyChoiceAvailable,
     bool? naturalRecoveryCastUsed,
     DruidLand? druidLand,
     int? armourClass,
@@ -586,6 +592,8 @@ class CharacterState {
       naturalRecoveryUsed: naturalRecoveryUsed ?? this.naturalRecoveryUsed,
       memorizeSpellAvailable:
           memorizeSpellAvailable ?? this.memorizeSpellAvailable,
+      hunterPreyChoiceAvailable:
+          hunterPreyChoiceAvailable ?? this.hunterPreyChoiceAvailable,
       naturalRecoveryCastUsed:
           naturalRecoveryCastUsed ?? this.naturalRecoveryCastUsed,
       druidLand: druidLand ?? this.druidLand,
