@@ -444,6 +444,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       recklessAttackArmed: session.recklessAttackArmed,
       frenzyUsedThisTurn: session.frenzyUsedThisTurn,
       colossusSlayerUsedThisTurn: session.colossusSlayerUsedThisTurn,
+      hordeBreakerUsedThisTurn: session.hordeBreakerUsedThisTurn,
       hurlThroughHellUsedThisTurn: session.hurlThroughHellUsedThisTurn,
       levelledSpellCastThisTurn: session.levelledSpellCastThisTurn,
       quickenedSpellUsedThisTurn: session.quickenedSpellUsedThisTurn,

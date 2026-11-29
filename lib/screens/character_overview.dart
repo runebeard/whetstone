@@ -116,6 +116,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool recklessAttackArmed = false;
   bool frenzyUsedThisTurn = false;
   bool colossusSlayerUsedThisTurn = false;
+  bool hordeBreakerUsedThisTurn = false;
   bool hurlThroughHellUsedThisTurn = false;
   bool levelledSpellCastThisTurn = false;
   bool quickenedSpellUsedThisTurn = false;
@@ -275,6 +276,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       frenzyUsedThisTurn = widget.initialSession.frenzyUsedThisTurn;
       colossusSlayerUsedThisTurn =
           widget.initialSession.colossusSlayerUsedThisTurn;
+      hordeBreakerUsedThisTurn = widget.initialSession.hordeBreakerUsedThisTurn;
       hurlThroughHellUsedThisTurn =
           widget.initialSession.hurlThroughHellUsedThisTurn;
       attackRollMadeThisTurn =
@@ -444,6 +446,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         recklessAttackArmed: recklessAttackArmed,
         frenzyUsedThisTurn: frenzyUsedThisTurn,
         colossusSlayerUsedThisTurn: colossusSlayerUsedThisTurn,
+        hordeBreakerUsedThisTurn: hordeBreakerUsedThisTurn,
         hurlThroughHellUsedThisTurn: hurlThroughHellUsedThisTurn,
         levelledSpellCastThisTurn: levelledSpellCastThisTurn,
         quickenedSpellUsedThisTurn: quickenedSpellUsedThisTurn,
@@ -4923,7 +4926,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       SessionEventType.combat,
       'New creature turn confirmed',
       detail:
-          'Sneak Attack, Savage Attacker and Stunning Strike refreshed; Steady Aim ended. Action, Bonus Action and Reaction are unchanged.',
+          'Sneak Attack, Colossus Slayer, Savage Attacker and Stunning Strike refreshed; Steady Aim ended. Action, Bonus Action and Reaction are unchanged.',
     );
   }
 
@@ -6225,6 +6228,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await resolveWeaponMastery(action, mastery, roll);
     }
     if (action is Weapon && !asReaction) await resolveNick(action);
+    if (action is Weapon && ownWeaponAttack) await resolveHordeBreaker(action);
     if (action.id == 'wild-shape-wolf' && !roll.isNaturalOne) {
       recordSessionEvent(
         SessionEventType.combat,
@@ -6539,10 +6543,64 @@ class _CharacterOverviewState extends State<CharacterOverview>
     await rollMasteryExtraAttack(weapon, 'Cleave');
   }
 
-  Future<void> rollMasteryExtraAttack(Weapon weapon, String mastery) async {
+  Future<void> resolveHordeBreaker(Weapon weapon) async {
+    bool eligible() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        character.hasHunterSubclass &&
+        character.hunterPrey == HunterPrey.hordeBreaker &&
+        characterState.canConcentrate &&
+        !hordeBreakerUsedThisTurn &&
+        (weapon.ammunitionName == null ||
+            inventory.any(
+              (item) =>
+                  item.quantity > 0 &&
+                  matchesAmmunition(item, weapon.ammunitionName!),
+            ));
+    if (!eligible()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Horde Breaker · Confirm second target'),
+        scrollable: true,
+        content: Text(
+          'Confirm you just made this ${weapon.name} attack on your own turn. The original attack need not hit. The second creature must be different, within 5 feet of the original target, within this weapon’s range, and not attacked by you earlier this turn. Use the same weapon for one extra attack without another Action or Reaction. Ammunition is still required. Resolve targets and extra-attack Weapon Mastery effects at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Skip'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eligible target · Make Horde Breaker attack'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !eligible()) return;
+    if (weapon.ammunitionName case final name?) {
+      if (!spendInventoryItem(name)) return;
+    }
+    hordeBreakerUsedThisTurn = true;
+    publishSession();
+    await rollMasteryExtraAttack(
+      weapon,
+      'Horde Breaker',
+      fullWeaponDamage: true,
+    );
+  }
+
+  Future<void> rollMasteryExtraAttack(
+    Weapon weapon,
+    String mastery, {
+    bool fullWeaponDamage = false,
+  }) async {
     final attack = rollCheck(
       '${weapon.name} $mastery Attack',
-      weapon.attackModifier,
+      fullWeaponDamage
+          ? character.attackModifierFor(weapon) ?? weapon.attackModifier
+          : weapon.attackModifier,
       strengthAttack: weapon.usesStrength,
       peerlessEligible: true,
       attackRoll: true,
@@ -6571,6 +6629,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || hit != true) return;
+    if (fullWeaponDamage) {
+      final originalCritical = pendingCriticalActionKey;
+      pendingCriticalActionKey =
+          attack.naturalRoll >= character.weaponCriticalThreshold
+          ? weapon.actionKey
+          : null;
+      try {
+        await rollDamage(weapon);
+      } finally {
+        pendingCriticalActionKey = originalCritical;
+      }
+      return;
+    }
     final formula = character.damageFormulaFor(
       weapon,
       raging: characterState.isRaging,
@@ -12010,6 +12081,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   // ------------------------------------------------------------
 
   void beginCombat() {
+    hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
@@ -12782,6 +12854,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void advanceCombatTurn() {
+    hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
@@ -12862,6 +12935,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void endCombat() {
+    hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
@@ -13403,7 +13477,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'Choose an initial option or replace it after a completed Short or Long Rest. On an older save, review existing manual Hunter features before choosing. Colossus Slayer has a confirmed-hit damage workflow; Horde Breaker’s extra attack remains table-managed.',
+              'Choose an initial option or replace it after a completed Short or Long Rest. On an older save, review existing manual Hunter features before choosing. Colossus Slayer confirms an injured-target hit. Horde Breaker confirms an eligible second target after a tracked own-turn weapon attack.',
             ),
           ),
           for (final option in HunterPrey.values)
