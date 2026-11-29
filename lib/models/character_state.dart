@@ -16,6 +16,8 @@ const superiorDefenseCondition = 'Superior Defense';
 const innateSorceryCondition = 'Innate Sorcery';
 const dragonWingsCondition = 'Dragon Wings';
 const dragonCompanionCondition = 'Dragon Companion';
+const stonecunningCondition = 'Stonecunning';
+const draconicFlightCondition = 'Draconic Flight';
 
 enum IncomingDamageType {
   other('Other or unspecified'),

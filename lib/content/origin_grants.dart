@@ -25,9 +25,9 @@ int? originSpellConcentrationTurns(Spell spell) {
 
 const speciesTraitGuidance = {
   'dragonborn':
-      'Draconic ancestry supplies its damage resistance and 60-foot Darkvision. Breath Weapon replaces an attack: Constitution-based Dexterity save, d10 scaling at levels 5/11/17, half on success, uses equal Proficiency Bonus per Long Rest. From level 5, Draconic Flight is available once per Long Rest. Resolve activation, attacks and flight at the table.',
+      'Draconic ancestry supplies its damage resistance and 60-foot Darkvision. Breath Weapon replaces an attack: Constitution-based Dexterity save, d10 scaling at levels 5/11/17, half on success, uses equal Proficiency Bonus per Long Rest; resolve the breath attack at the table. From level 5, use Draconic Flight or its pool for a Bonus Action activation once per Long Rest. Track its 10-minute duration through combat turns or Advance minutes; retract without an action, and Incapacitated ends it. Fly Speed equals current Speed; movement and falling remain at the table.',
   'dwarf':
-      '120-foot Darkvision. Poison Resistance is applied to typed incoming damage. Dwarven Toughness adds 1 maximum HP per character level. Poisoned saves have Advantage; confirm the trigger at the table. Stonecunning grants 60-foot Tremorsense while touching stone for 10 minutes; use a Bonus Action and a tracked use.',
+      '120-foot Darkvision. Poison Resistance is applied to typed incoming damage. Dwarven Toughness adds 1 maximum HP per character level. Poisoned saves have Advantage; confirm the trigger at the table. Use Stonecunning or its pool for a Bonus Action and a tracked use: 60-foot Tremorsense for 10 minutes while on or touching natural/worked stone. Track combat turns or Advance minutes, or end early without a refund. Resolve stone contact and sensed creatures at the table. Uses recover on Long Rest.',
   'elf':
       'Keen Senses grants the selected skill. Fey Ancestry grants Advantage against Charmed. Trance permits a four-hour Long Rest and magic cannot put you to sleep; rest eligibility and these conditional defenses are table-managed. Lineage spells unlock at levels 1/3/5 with the chosen casting ability.',
   'gnome':

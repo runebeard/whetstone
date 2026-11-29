@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../content/class_spells.dart';
 import '../content/origin_grants.dart';
+import '../content/origin_timed_traits.dart';
 import '../content/origin_spell_metadata.dart';
 import '../models/origin_dice_roller.dart';
 import '../content/wild_shape_forms.dart';
@@ -235,6 +236,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     characterState = widget.initialSession.characterState
         .normalizeDragonCompanion(character)
         .normalizeSpellDamageTypes(character);
+    characterState = normalizeOriginTimedTraits(character, characterState);
     luckyAdvantageArmed =
         widget.initialSession.luckyAdvantageArmed && canUseLucky;
     if (!character.hasDragonWings) {
@@ -371,6 +373,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       });
     }
     if (luckyAdvantageArmed != widget.initialSession.luckyAdvantageArmed ||
+        characterState.activeConditions.length !=
+            widget.initialSession.characterState.activeConditions.length ||
         !characterState.canConcentrate ||
         apotheosisArmed != widget.initialSession.apotheosisArmed ||
         characterState.spellSaveEffects.length !=
@@ -449,6 +453,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void updateCharacterState(CharacterState updatedState) {
+    updatedState = normalizeOriginTimedTraits(character, updatedState);
     if (!updatedState.canConcentrate) pendingClericVitalitySpellId = null;
     if (character.levelInClass('Sorcerer') < 20 ||
         !updatedState.activeConditions.contains(innateSorceryCondition)) {
@@ -7570,6 +7575,123 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> useOriginTimedTrait(OriginTimedTrait trait) async {
+    if (!trait.availableTo(character)) return;
+    final pool = resourceWithId(trait.resourceId)!;
+    final active = characterState.activeConditions.contains(trait.condition);
+    final canStart =
+        characterState.canConcentrate &&
+        remainingUses(pool) > 0 &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.bonusAction));
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(trait.condition),
+        scrollable: true,
+        content: Text(
+          '${trait.guidance}\n\n'
+          '${active ? '${characterState.conditionTurns[trait.condition] ?? 100} six-second turns remaining. Advance minutes for elapsed time outside combat; Next Turn advances one combat turn.' : 'Activation spends one use and a Bonus Action. Duration: 10 minutes (100 six-second turns).'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (active) ...[
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'time'),
+              child: const Text('Advance minutes'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'end'),
+              child: Text('End ${trait.condition}'),
+            ),
+          ] else
+            FilledButton(
+              onPressed: canStart
+                  ? () => Navigator.pop(context, 'start')
+                  : null,
+              child: Text('Activate ${trait.condition}'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || !trait.availableTo(character)) return;
+    if (choice == 'start') {
+      if (!characterState.canConcentrate ||
+          remainingUses(pool) < 1 ||
+          characterState.activeConditions.contains(trait.condition) ||
+          (currentMode == CharacterMode.combat &&
+              usedCombatActions.contains(CombatActionCost.bonusAction))) {
+        return;
+      }
+      if (currentMode == CharacterMode.combat) {
+        usedCombatActions.add(CombatActionCost.bonusAction);
+      }
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {
+            ...characterState.activeConditions,
+            trait.condition,
+          },
+          conditionTurns: {
+            ...characterState.conditionTurns,
+            trait.condition: 100,
+          },
+          resourceValues: {
+            ...characterState.resourceValues,
+            pool.id: remainingUses(pool) - 1,
+          },
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.condition,
+        '${trait.condition} activated',
+        detail:
+            'One use and a Bonus Action spent · 10 minutes. ${trait.guidance}',
+      );
+      return;
+    }
+    if (!characterState.activeConditions.contains(trait.condition)) return;
+    var remaining = 0;
+    var detail = 'Ended early without spending an action or refunding a use.';
+    if (choice == 'time') {
+      final minutes = await showDialog<int>(
+        context: context,
+        builder: (_) => StatEditDialog(
+          initialValue: 1,
+          title: 'Minutes elapsed · ${trait.condition}',
+        ),
+      );
+      if (!mounted ||
+          minutes == null ||
+          !characterState.activeConditions.contains(trait.condition)) {
+        return;
+      }
+      remaining =
+          (characterState.conditionTurns[trait.condition] ?? 100) -
+          minutes * 10;
+      detail =
+          '$minutes minutes elapsed for ${trait.condition}; other effect timers are unchanged.';
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {...characterState.activeConditions}
+          ..removeWhere((c) => c == trait.condition && remaining <= 0),
+        conditionTurns: {
+          ...characterState.conditionTurns,
+          if (remaining > 0) trait.condition: remaining,
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.condition,
+      '${trait.condition} ${remaining <= 0 ? 'ended' : 'time advanced'}',
+      detail: detail,
+    );
+  }
+
   Future<void> useAdrenalineRush(CharacterResource resource) async {
     bool canUse() =>
         mounted &&
@@ -7634,6 +7756,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> spendResource(CharacterResource resource) async {
+    final timedTrait = originTimedTraits
+        .where((t) => t.resourceId == resource.id && t.availableTo(character))
+        .firstOrNull;
+    if (timedTrait != null) {
+      await useOriginTimedTrait(timedTrait);
+      return;
+    }
     if (resource.id == '${originGrantPrefix}endurance' &&
         character.origin?.speciesId == 'orc') {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -13080,6 +13209,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Concentration: ${spell.name}',
                 icon: const Icon(Icons.center_focus_strong),
                 onPressed: () => showConcentration(spell),
+              ),
+            for (final trait in originTimedTraits.where(
+              (t) => t.availableTo(character),
+            ))
+              IconButton(
+                key: ValueKey('origin-trait-${trait.resource}'),
+                tooltip: trait.condition,
+                icon: Icon(
+                  trait.species == 'dwarf' ? Icons.terrain : Icons.flight,
+                ),
+                onPressed: () => useOriginTimedTrait(trait),
               ),
             if (character.origin?.speciesId == 'orc' &&
                 resourceWithId('${originGrantPrefix}adrenaline') != null)
