@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../models/character.dart';
@@ -20,6 +22,7 @@ class ExplorationModeView extends StatelessWidget {
   final ValueChanged<CharacterState> onCharacterStateChanged;
   final ValueChanged<int>? onDamageTaken;
   final Future<int?> Function(int)? adjustIncomingDamage;
+  final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
   final List<InventoryItem> inventory;
   final VoidCallback onBeginCombat;
   final VoidCallback? onWholenessOfBody;
@@ -72,6 +75,7 @@ class ExplorationModeView extends StatelessWidget {
     required this.onCharacterStateChanged,
     this.onDamageTaken,
     this.adjustIncomingDamage,
+    this.resolveDamage,
     required this.inventory,
     required this.onBeginCombat,
     this.onWholenessOfBody,
@@ -150,6 +154,7 @@ class ExplorationModeView extends StatelessWidget {
             onChanged: onCharacterStateChanged,
             onDamageTaken: onDamageTaken,
             adjustIncomingDamage: adjustIncomingDamage,
+            resolveDamage: resolveDamage,
           ),
           const SizedBox(height: 16),
           if (onMonkDefense != null)

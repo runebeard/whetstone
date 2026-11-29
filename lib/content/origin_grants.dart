@@ -39,7 +39,7 @@ const speciesTraitGuidance = {
   'human':
       'Choose Small or Medium size. Skillful grants the selected skill; Versatile grants the selected additional Origin feat. Resourceful grants Heroic Inspiration on Long Rest; its use is tracked but the player applies its reroll benefit at the table.',
   'orc':
-      '120-foot Darkvision. Adrenaline Rush uses a Bonus Action to Dash and grant temporary HP equal to Proficiency Bonus; its pool recovers on Short or Long Rest. Relentless Endurance may leave you at 1 HP instead of 0, except outright death, once per Long Rest. Resolve those triggers at the table.',
+      '120-foot Darkvision. Use Adrenaline Rush or its resource pool to confirm a Bonus Action Dash and gain temporary HP equal to Proficiency Bonus, retaining higher existing temporary HP. Its pool recovers on Short or Long Rest. Combat tracks the Bonus Action and Dash until the next turn; actual movement and Speed restrictions stay at the table. Tracked damage to 0 HP offers optional Relentless Endurance to remain at 1 HP once per Long Rest, without an Action or Reaction. Massive damage bypasses it; confirm special death effects at the table. Retained concentration still needs its damage save.',
   'tiefling':
       'Choose Small or Medium size. 60-foot Darkvision, Thaumaturgy and the selected Fiendish Legacy’s resistance. Legacy spells unlock at levels 1/3/5 with the chosen casting ability. Levelled legacy spells have one free cast per Long Rest and can also use slots.',
 };

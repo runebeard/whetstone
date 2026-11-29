@@ -7570,7 +7570,86 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> useAdrenalineRush(CharacterResource resource) async {
+    bool canUse() =>
+        mounted &&
+        character.origin?.speciesId == 'orc' &&
+        resource.id == '${originGrantPrefix}adrenaline' &&
+        characterState.canConcentrate &&
+        character.proficiencyBonus > 0 &&
+        remainingUses(resource) > 0 &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.bonusAction));
+    if (!canUse()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Adrenaline Rush'),
+        scrollable: true,
+        content: Text(
+          'Spend one use and a Bonus Action to Dash and gain ${character.proficiencyBonus} temporary HP. Keep higher existing temporary HP; pools do not stack. Dash grants extra movement equal to your current Speed for this turn. Resolve actual movement, terrain and any Speed restrictions at the table. Uses recover on a Short or Long Rest.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Use Adrenaline Rush'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canUse()) return;
+    final combat = currentMode == CharacterMode.combat;
+    final before = characterState.temporaryHp;
+    if (combat) usedCombatActions.add(CombatActionCost.bonusAction);
+    updateCharacterState(
+      characterState.copyWith(
+        temporaryHp: before > character.proficiencyBonus
+            ? before
+            : character.proficiencyBonus,
+        activeConditions: {
+          ...characterState.activeConditions,
+          if (combat) dashingCondition,
+        },
+        conditionTurns: {
+          ...characterState.conditionTurns,
+          if (combat) dashingCondition: 1,
+        },
+        resourceValues: {
+          ...characterState.resourceValues,
+          resource.id: remainingUses(resource) - 1,
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Adrenaline Rush',
+      detail:
+          'One use and a Bonus Action spent · Dash this turn, movement equal to current Speed resolved at the table · '
+          'Temporary HP $before → ${characterState.temporaryHp}; no stacking.',
+    );
+  }
+
   Future<void> spendResource(CharacterResource resource) async {
+    if (resource.id == '${originGrantPrefix}endurance' &&
+        character.origin?.speciesId == 'orc') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Relentless Endurance is offered when tracked damage reduces you to 0 HP without killing you outright. Long press the pool for a manual adjustment.',
+          ),
+        ),
+      );
+      return;
+    }
+    if (resource.id == '${originGrantPrefix}adrenaline' &&
+        character.origin?.speciesId == 'orc') {
+      await useAdrenalineRush(resource);
+      return;
+    }
     if (resource.id == '${originGrantPrefix}luck' &&
         character.origin?.hasFeat('lucky') == true) {
       await showLucky();
@@ -9603,6 +9682,64 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get hasPersistentRage => character.levelInClass('Barbarian') >= 15;
+
+  Future<CharacterState> resolveDamageSurvival(
+    CharacterState damaged,
+    int damage,
+  ) async {
+    final before = characterState;
+    final resolved = await resolveRelentlessRage(damaged, damage);
+    final pool = resourceWithId('${originGrantPrefix}endurance');
+    if (!mounted ||
+        character.origin?.speciesId != 'orc' ||
+        pool == null ||
+        remainingUses(pool) < 1 ||
+        before.currentHp <= 0 ||
+        before.exhaustionLevel >= 6 ||
+        resolved.currentHp != 0 ||
+        damage >= before.temporaryHp + before.currentHp + before.maxHp) {
+      return resolved;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Relentless Endurance · Remain at 1 HP?'),
+        scrollable: true,
+        content: const Text(
+          'This damage would reduce you to 0 HP. If it did not kill you outright or impose another effect that prevents survival, spend your once-per-Long-Rest use to drop to 1 HP instead. No Action or Reaction is required. Confirm any special death effect at the table. Ongoing concentration still requires its damage save.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Take damage normally'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Use Endurance · Remain at 1 HP'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || remainingUses(pool) < 1) {
+      return resolved;
+    }
+    final survived = before.copyWith(
+      currentHp: 1,
+      temporaryHp: resolved.temporaryHp,
+      relentlessRageAttempts: resolved.relentlessRageAttempts,
+      resourceValues: {
+        ...characterState.resourceValues,
+        pool.id: remainingUses(pool) - 1,
+      },
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      'Relentless Endurance',
+      detail:
+          '$damage damage after mitigation · Dropped to 1 HP instead of 0; one Long Rest use spent. No Action or Reaction spent.',
+    );
+    return survived;
+  }
 
   Future<CharacterState> resolveRelentlessRage(
     CharacterState damaged,
@@ -12119,6 +12256,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onCharacterStateChanged: updateCharacterState,
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,
+      resolveDamage: resolveDamageSurvival,
       inventory: inventory,
       onBeginCombat: showBeginCombatPrompt,
       onMemorizeSpell: character.levelInClass('Wizard') >= 5
@@ -12212,7 +12350,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onCharacterStateChanged: updateCharacterState,
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,
-      resolveDamage: resolveRelentlessRage,
+      resolveDamage: resolveDamageSurvival,
       onHurlThroughHell: hasHurlThroughHell ? useHurlThroughHell : null,
       hurlThroughHellAvailable: hurlThroughHellAvailable,
       onActionTap: handleActionTap,
@@ -12942,6 +13080,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Concentration: ${spell.name}',
                 icon: const Icon(Icons.center_focus_strong),
                 onPressed: () => showConcentration(spell),
+              ),
+            if (character.origin?.speciesId == 'orc' &&
+                resourceWithId('${originGrantPrefix}adrenaline') != null)
+              IconButton(
+                key: const ValueKey('adrenaline-rush'),
+                tooltip: 'Adrenaline Rush',
+                icon: const Icon(Icons.directions_run),
+                onPressed: () => useAdrenalineRush(
+                  resourceWithId('${originGrantPrefix}adrenaline')!,
+                ),
               ),
             if (character.origin?.hasFeat('lucky') == true && luckPool != null)
               IconButton(
