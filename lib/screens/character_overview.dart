@@ -9,6 +9,8 @@ import '../content/origin_timed_traits.dart';
 import '../content/origin_combat_traits.dart';
 import '../content/ranger_spells.dart';
 import '../content/ranger_training.dart';
+import '../content/druidic_warrior.dart';
+import '../widgets/druidic_warrior_dialog.dart';
 import '../widgets/ranger_training_dialog.dart';
 import '../content/origin_spell_metadata.dart';
 import '../models/origin_dice_roller.dart';
@@ -846,6 +848,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : characterState.currentHp;
     final updatedState = characterState.copyWith(
       currentHp: currentHp,
+      druidicWarriorReplacementAvailable:
+          hasDruidicWarrior(updated) &&
+          (characterState.druidicWarriorReplacementAvailable ||
+              unlockDruidicWarriorReplacement(editableCharacter, updated)),
       clearConcentration: !updated.spells.any(
         (spell) => spell.id == characterState.concentrationSpellId,
       ),
@@ -4569,6 +4575,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!characterState.canConcentrate || characterState.isRaging) return;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
+        : spell.id.startsWith(druidicWarriorSpellPrefix)
+        ? originSpellConcentrationTurns(spell)
         : spell.isOriginGrant
         ? originSpellConcentrationTurns(spell)
         : spell.isLifeDomainGrant
@@ -13468,6 +13476,56 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> chooseDruidicWarriorCantrips() async {
+    if (character.levelInClass('Ranger') < 2) return;
+    final names = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) => DruidicWarriorDialog(
+        character: character,
+        replacementAvailable: characterState.druidicWarriorReplacementAvailable,
+      ),
+    );
+    if (!mounted || names == null || character.levelInClass('Ranger') < 2) {
+      return;
+    }
+    final chosen = chooseDruidicWarrior(
+      character,
+      names,
+      confirmedStyle: true,
+      replacementAvailable: characterState.druidicWarriorReplacementAvailable,
+    );
+    final expected = names.map(druidicWarriorSpellId).toSet();
+    final removed = character.spells
+        .where(
+          (s) =>
+              s.id.startsWith(druidicWarriorSpellPrefix) &&
+              !expected.contains(s.id),
+        )
+        .toList();
+    final pins = {...characterState.pinnedActionKeys}
+      ..removeAll(removed.map((s) => s.actionKey));
+    pins.addAll(names.map((n) => druidicWarriorSpell(n).actionKey));
+    final updated = withBuiltInSpellGrants(
+      chosen.copyWith(initiallyPinnedActionKeys: pins),
+    );
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    updateCharacterState(
+      characterState.copyWith(
+        druidicWarriorReplacementAvailable: false,
+        pinnedActionKeys: pins,
+        clearConcentration: removed.any(
+          (s) => s.id == characterState.concentrationSpellId,
+        ),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Druidic Warrior cantrips saved',
+      detail: names.join(', '),
+    );
+  }
+
   Future<void> chooseHunterDefense() async {
     if (!character.hasDefensiveTactics) return;
     final allowed =
@@ -14028,6 +14086,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onHunterPrey: character.hasHunterSubclass ? chooseHunterPrey : null,
       onHunterDefense: character.hasDefensiveTactics
           ? chooseHunterDefense
+          : null,
+      onDruidicWarrior: character.levelInClass('Ranger') >= 2
+          ? chooseDruidicWarriorCantrips
           : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null

@@ -6,6 +6,7 @@ import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../models/spell.dart';
 import 'origin_grants.dart';
+import 'druidic_warrior.dart';
 
 const huntersMarkSpellId = '${Spell.rangerGrantPrefix}hunters-mark';
 bool isHuntersMark(Spell spell) =>
@@ -58,10 +59,18 @@ Character withRangerSpellGrants(Character character) {
       .where((r) => r.id == favoredEnemyResourceId)
       .firstOrNull;
   final removedSpells = character.spells.where((s) => s.isRangerGrant).toList();
+  final warriorSpells = hasDruidicWarrior(character)
+      ? character.druidicWarriorCantrips.map(druidicWarriorSpell).toList()
+      : <Spell>[];
+  final expectedIds = {
+    if (level >= 1) huntersMarkSpellId,
+    for (final s in warriorSpells) s.id,
+  };
   return character.copyWith(
     spells: [
       for (final spell in character.spells)
         if (!spell.isRangerGrant) spell,
+      ...warriorSpells,
       if (level >= 1)
         originSpell(
           'ranger',
@@ -122,6 +131,13 @@ Character withRangerSpellGrants(Character character) {
     features: [
       for (final f in character.features)
         if (!f.id.startsWith('whetstone:ranger:')) f,
+      if (warriorSpells.isNotEmpty)
+        Feature(
+          id: 'whetstone:ranger:druidic-warrior',
+          name: 'Druidic Warrior',
+          summary:
+              '${character.druidicWarriorCantrips.join(', ')} are Ranger cantrips using Wisdom. This is your Ranger Fighting Style choice. After gaining a Ranger level, you may replace one through Profile.',
+        ),
       if (level >= 1)
         const Feature(
           id: 'whetstone:ranger:favored-enemy',
@@ -230,7 +246,7 @@ Character withRangerSpellGrants(Character character) {
     ],
     initiallyPinnedActionKeys: character.initiallyPinnedActionKeys.difference({
       for (final s in removedSpells)
-        if (level < 1 || s.id != huntersMarkSpellId) s.actionKey,
+        if (!expectedIds.contains(s.id)) s.actionKey,
     }),
   );
 }

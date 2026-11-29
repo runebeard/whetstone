@@ -122,6 +122,7 @@ class Character {
   final Set<String> additionalLanguages;
   final HunterPrey? hunterPrey;
   final HunterDefense? hunterDefense;
+  final Set<String> druidicWarriorCantrips;
   bool get hasDefensiveTactics =>
       hasHunterSubclass && levelInClass('Ranger') >= 7;
   bool get hasHunterSubclass =>
@@ -177,6 +178,7 @@ class Character {
     this.additionalLanguages = const {},
     this.hunterPrey,
     this.hunterDefense,
+    this.druidicWarriorCantrips = const {},
     this.weapons = const [],
     this.spells = const [],
     this.initiallyPinnedActionKeys = const {},
@@ -225,6 +227,7 @@ class Character {
     Set<String>? additionalLanguages,
     HunterPrey? hunterPrey,
     HunterDefense? hunterDefense,
+    Set<String>? druidicWarriorCantrips,
     Set<Ability>? savingThrowProficiencies,
     Set<String>? initiallyPinnedActionKeys,
     List<InventoryItem>? initialInventory,
@@ -275,6 +278,8 @@ class Character {
       additionalLanguages: additionalLanguages ?? this.additionalLanguages,
       hunterPrey: hunterPrey ?? this.hunterPrey,
       hunterDefense: hunterDefense ?? this.hunterDefense,
+      druidicWarriorCantrips:
+          druidicWarriorCantrips ?? this.druidicWarriorCantrips,
       weapons: weapons ?? this.weapons,
       spells: spells ?? this.spells,
       initiallyPinnedActionKeys:
@@ -295,6 +300,8 @@ class Character {
       'characterClass': characterClass,
       'hunterPrey': ?hunterPrey?.name,
       'hunterDefense': ?hunterDefense?.name,
+      if (druidicWarriorCantrips.isNotEmpty)
+        'druidicWarriorCantrips': druidicWarriorCantrips.toList(),
       if (additionalLanguages.isNotEmpty)
         'additionalLanguages': additionalLanguages.toList(),
       'origin': ?origin?.toJson(),
@@ -421,6 +428,10 @@ class Character {
     return Character(
       id: json['id'] as String,
       name: json['name'] as String,
+      druidicWarriorCantrips:
+          ((json['druidicWarriorCantrips'] as List?) ?? const [])
+              .cast<String>()
+              .toSet(),
       hunterPrey: HunterPrey.values
           .where((v) => v.name == json['hunterPrey'])
           .firstOrNull,
