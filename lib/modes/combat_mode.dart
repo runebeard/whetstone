@@ -28,6 +28,7 @@ class CombatModeView extends StatelessWidget {
   final ValueChanged<CharacterAction> onActionDetails;
   final ValueChanged<CharacterAction> onAttackRoll;
   final VoidCallback? onUnarmedStrike;
+  final VoidCallback? onBattleMedic;
   final VoidCallback? onFlurry;
   final int flurryAttacksRemaining;
   final bool canStartFlurry;
@@ -124,6 +125,7 @@ class CombatModeView extends StatelessWidget {
     required this.onActionDetails,
     required this.onAttackRoll,
     this.onUnarmedStrike,
+    this.onBattleMedic,
     this.onFlurry,
     this.flurryAttacksRemaining = 0,
     this.canStartFlurry = false,
@@ -446,6 +448,11 @@ class CombatModeView extends StatelessWidget {
           if (character.origin?.hasFeat('tavernBrawler') == true)
             Text(
               'Tavern Brawler Push: ${tavernBrawlerPushUsedThisTurn ? 'unavailable this turn' : 'available after your Attack-action hit deals damage'}',
+            ),
+          if (character.origin?.hasFeat('healer') == true)
+            OutlinedButton(
+              onPressed: onBattleMedic,
+              child: const Text('Healer · Battle Medic'),
             ),
           if (character.sneakAttackDice > 0) ...[
             Text(

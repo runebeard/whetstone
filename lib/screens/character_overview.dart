@@ -2432,6 +2432,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
       context: context,
       builder: (context) => ActionDetailsDialog(
         action: action,
+        onHealerKitUses:
+            action is Feature &&
+                action.id.startsWith(originGrantPrefix) &&
+                action.name == 'Healer' &&
+                character.origin?.hasFeat('healer') == true
+            ? () {
+                Navigator.pop(context);
+                editHealerKitUses();
+              }
+            : null,
+        onBattleMedic:
+            action is Feature &&
+                action.id.startsWith(originGrantPrefix) &&
+                action.name == 'Healer' &&
+                character.origin?.hasFeat('healer') == true
+            ? () {
+                Navigator.pop(context);
+                useHealersKit();
+              }
+            : null,
         onSubtlePair:
             action is Spell &&
                 Metamagic.values.any(
@@ -3468,6 +3488,253 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return (choice == 'both', count);
   }
 
+  int rollHealerHealingDie(int sides) {
+    final first = diceRoller.rollDie(sides);
+    return first == 1 && character.origin?.hasFeat('healer') == true
+        ? diceRoller.rollDie(sides)
+        : first;
+  }
+
+  Future<void> editHealerKitUses() async {
+    final value = await showDialog<int>(
+      context: context,
+      builder: (context) => StatEditDialog(
+        title: 'Uses left in the current Healer’s Kit · 1 to 10',
+        initialValue: characterState.healerKitUsesRemaining,
+      ),
+    );
+    if (!mounted || value == null) return;
+    if (value < 1 || value > 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Choose 1 to 10 kit uses. Remove an empty kit in Inventory.',
+          ),
+        ),
+      );
+      return;
+    }
+    final previous = characterState.healerKitUsesRemaining;
+    updateCharacterState(
+      characterState.copyWith(healerKitUsesRemaining: value),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Healer’s Kit uses adjusted',
+      detail:
+          '$previous → $value uses in the current kit. Kit inventory, HP, Hit Dice and action costs unchanged.',
+    );
+  }
+
+  bool isHealersKit(String name) =>
+      name.toLowerCase().replaceAll(RegExp('[^a-z]'), '') == 'healerskit';
+
+  Future<void> useHealersKit({
+    String? kitName,
+    bool stabilize = false,
+    bool? asBonusAction,
+  }) async {
+    bool eligible() =>
+        mounted &&
+        characterState.canConcentrate &&
+        (stabilize || character.origin?.hasFeat('healer') == true);
+    void explain(String message) => ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+    if (!eligible()) {
+      explain('You cannot use this kit now.');
+      return;
+    }
+    final kits = {
+      for (final item in inventory)
+        if (item.quantity > 0 && isHealersKit(item.name)) item.name,
+    };
+    if (kits.isEmpty) {
+      explain('Add a Healer’s Kit to inventory first.');
+      return;
+    }
+    final selectedKit =
+        kitName ??
+        (kits.length == 1
+            ? kits.first
+            : await showDialog<String>(
+                context: context,
+                builder: (context) => SimpleDialog(
+                  title: const Text('Choose a Healer’s Kit'),
+                  children: [
+                    for (final name in kits)
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context, name),
+                        child: Text(name),
+                      ),
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                  ],
+                ),
+              ));
+    if (!mounted ||
+        !eligible() ||
+        selectedKit == null ||
+        !kits.contains(selectedKit)) {
+      return;
+    }
+    var self = false;
+    var sides = 0;
+    if (!stabilize) {
+      final available = RestPlan.availableHitDiceBySize(
+        character,
+        characterState,
+      );
+      final target = await showDialog<(bool, int)>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Battle Medic · Target and Hit Die'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Confirm the creature is within 5 feet and can spend one Hit Die. Your Proficiency Bonus is added, without Constitution. Other creatures’ Hit Dice and HP are resolved at the table.',
+              ),
+            ),
+            if (characterState.currentHp < characterState.maxHp)
+              for (final entry in available.entries)
+                if (entry.value > 0)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, (true, entry.key)),
+                    child: Text(
+                      'Yourself · d${entry.key} · ${entry.value} available',
+                    ),
+                  ),
+            for (final die in [4, 6, 8, 10, 12])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, (false, die)),
+                child: Text('Other creature · d$die'),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!eligible() || target == null) return;
+      (self, sides) = target;
+    }
+    final mode = currentMode;
+    final combat = mode == CharacterMode.combat;
+    bool canPay(CombatActionCost cost) =>
+        !combat ||
+        (cost == CombatActionCost.bonusAction
+            ? hasFastHands && !usedCombatActions.contains(cost)
+            : canUseNonMagicAction);
+    final normal = asBonusAction != true && canPay(CombatActionCost.action);
+    final fast =
+        combat &&
+        asBonusAction != false &&
+        canPay(CombatActionCost.bonusAction);
+    if (!normal && !fast) {
+      explain('No eligible Utilize action is available.');
+      return;
+    }
+    if (!mounted) return;
+    final cost = await showDialog<CombatActionCost>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          stabilize ? 'Healer’s Kit · Stabilize' : 'Battle Medic · Confirm',
+        ),
+        content: Text(
+          '$selectedKit · ${characterState.healerKitUsesRemaining}/10 uses remain in the current kit. Spend one use. Confirm you can manipulate the kit. '
+          '${stabilize ? 'Confirm an unconscious creature in reach has 0 HP. Stabilization leaves it at 0 HP; resolve its condition at the table.' : '${self ? 'You' : 'The target'} will also spend one d$sides Hit Die. Roll healing with your Proficiency Bonus; a 1 is rerolled once.'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          if (normal)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, CombatActionCost.action),
+              child: Text(combat ? 'Use kit · Action' : 'Use kit'),
+            ),
+          if (fast)
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(context, CombatActionCost.bonusAction),
+              child: const Text('Use kit · Fast Hands'),
+            ),
+        ],
+      ),
+    );
+    if (!eligible() || cost == null || currentMode != mode || !canPay(cost)) {
+      return;
+    }
+    final index = inventory.indexWhere(
+      (item) => item.name == selectedKit && item.quantity > 0,
+    );
+    if (index < 0) return;
+    if (self &&
+        ((RestPlan.availableHitDiceBySize(character, characterState)[sides] ??
+                    0) <
+                1 ||
+            characterState.currentHp >= characterState.maxHp)) {
+      return;
+    }
+    final die = stabilize ? 0 : rollHealerHealingDie(sides);
+    final healing = stabilize ? 0 : die + character.proficiencyBonus;
+    final gain = self
+        ? healing.clamp(0, characterState.maxHp - characterState.currentHp)
+        : 0;
+    final remaining = characterState.healerKitUsesRemaining;
+    setState(() {
+      if (remaining == 1) {
+        final item = inventory[index];
+        if (item.quantity == 1) {
+          inventory.removeAt(index);
+        } else {
+          inventory[index] = item.copyWith(quantity: item.quantity - 1);
+        }
+      }
+      if (combat) {
+        if (cost == CombatActionCost.bonusAction) {
+          usedCombatActions.add(cost);
+        } else if (actionSurge == ActionSurgeState.available) {
+          actionSurge = ActionSurgeState.spent;
+        } else {
+          usedCombatActions.add(CombatActionCost.action);
+        }
+      }
+    });
+    updateCharacterState(
+      characterState.copyWith(
+        currentHp: characterState.currentHp + gain,
+        healerKitUsesRemaining: remaining == 1 ? 10 : remaining - 1,
+        hitDiceSpentBySize: self
+            ? {
+                ...characterState.hitDiceSpentBySize,
+                sides: (characterState.hitDiceSpentBySize[sides] ?? 0) + 1,
+              }
+            : characterState.hitDiceSpentBySize,
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      stabilize
+          ? 'Healer’s Kit · Stabilized target'
+          : 'Battle Medic healing: $healing',
+      detail:
+          '${stabilize ? 'Target stable at 0 HP; no healing or Hit Die spent.' : '1d$sides ($die) + Proficiency Bonus ${character.proficiencyBonus}. ${self ? '$gain HP restored to you; one of your Hit Dice spent.' : 'Target spends one Hit Die and receives $healing HP at the table; your HP and Hit Dice are unchanged.'}'} '
+          '${remaining == 1 ? 'Last kit use spent; one kit removed from inventory.' : '${remaining - 1}/10 uses remain in the current kit; inventory quantity retained.'} '
+          '${combat
+              ? cost == CombatActionCost.bonusAction
+                    ? 'Fast Hands Bonus Action spent.'
+                    : 'Utilize action spent.'
+              : 'Outside combat.'}',
+    );
+  }
+
   void applyLifeSpellHealing(Spell spell, (bool, int) targets, int? slotLevel) {
     final level = slotLevel ?? spell.level;
     final clericLevel = character.levelInClass('Cleric');
@@ -3479,7 +3746,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
     final rolls = [
       for (var i = 0; i < count; i++)
-        supreme ? sides : diceRoller.rollDie(sides),
+        supreme ? sides : rollHealerHealingDie(sides),
     ];
     final wisdom = character.abilityModifierFor(Ability.wisdom);
     final baseHealing = (rolls.fold(0, (sum, die) => sum + die) + wisdom).clamp(
@@ -11056,6 +11323,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ),
       );
       if (!mounted || actionDetail == null) return;
+      if (choice == 'Utilize' && isHealersKit(actionDetail)) {
+        await useHealersKit(
+          kitName: actionDetail,
+          stabilize: true,
+          asBonusAction: asBonusAction,
+        );
+        return;
+      }
     }
     if (choice == 'Help') {
       actionDetail = await showDialog<String>(
@@ -11743,6 +12018,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onActionDetails: showActionDetails,
       onAttackRoll: rollAttack,
       onUnarmedStrike: activeWildShape == null ? useUnarmedStrike : null,
+      onBattleMedic: character.origin?.hasFeat('healer') == true
+          ? () => useHealersKit()
+          : null,
       onCuttingWords: hasCuttingWords ? useCuttingWords : null,
       onDarkLuck: hasDarkOnesOwnLuck ? useDarkOnesOwnLuck : null,
       darkLuckAvailable: darkLuckAvailable,

@@ -94,6 +94,7 @@ class CharacterState {
   final int temporaryHp;
   final int exhaustionLevel;
   final int divineInterventionRestsRemaining;
+  final int healerKitUsesRemaining;
   int get exhaustionPenalty => 2 * exhaustionLevel;
   int get exhaustionSpeedReduction => 5 * exhaustionLevel;
   final String? wildShapeForm;
@@ -139,6 +140,7 @@ class CharacterState {
     required this.temporaryHp,
     this.exhaustionLevel = 0,
     this.divineInterventionRestsRemaining = 0,
+    this.healerKitUsesRemaining = 10,
     this.wildShapeForm,
     this.wildShapeTurnsRemaining,
     this.wildCompanion,
@@ -215,6 +217,8 @@ class CharacterState {
       if (naturalRecoveryCastUsed) 'naturalRecoveryCastUsed': true,
       'druidLand': ?druidLand?.name,
       'armourClass': armourClass,
+      if (healerKitUsesRemaining != 10)
+        'healerKitUsesRemaining': healerKitUsesRemaining,
       'initiativeModifier': initiativeModifier,
       if (legacyHitDiceSpent > 0) 'hitDiceSpent': legacyHitDiceSpent,
       if (hitDiceSpentBySize.isNotEmpty)
@@ -281,6 +285,8 @@ class CharacterState {
           .where((land) => land.name == json['druidLand'])
           .firstOrNull,
       armourClass: json['armourClass'] as int,
+      healerKitUsesRemaining: ((json['healerKitUsesRemaining'] as int?) ?? 10)
+          .clamp(1, 10),
       initiativeModifier: json['initiativeModifier'] as int,
       hitDiceSpent: json['hitDiceSpent'] as int? ?? 0,
       hitDiceSpentBySize:
@@ -516,6 +522,7 @@ class CharacterState {
     bool? naturalRecoveryCastUsed,
     DruidLand? druidLand,
     int? armourClass,
+    int? healerKitUsesRemaining,
     int? initiativeModifier,
     int? hitDiceSpent,
     Map<int, int>? hitDiceSpentBySize,
@@ -572,6 +579,8 @@ class CharacterState {
           naturalRecoveryCastUsed ?? this.naturalRecoveryCastUsed,
       druidLand: druidLand ?? this.druidLand,
       armourClass: armourClass ?? this.armourClass,
+      healerKitUsesRemaining:
+          (healerKitUsesRemaining ?? this.healerKitUsesRemaining).clamp(1, 10),
       initiativeModifier: initiativeModifier ?? this.initiativeModifier,
       hitDiceSpent: hitDiceSpent ?? legacyHitDiceSpent,
       hitDiceSpentBySize: hitDiceSpentBySize ?? this.hitDiceSpentBySize,

@@ -6,6 +6,8 @@ import '../models/spell.dart';
 class ActionDetailsDialog extends StatelessWidget {
   final CharacterAction action;
   final VoidCallback? onCast;
+  final VoidCallback? onBattleMedic;
+  final VoidCallback? onHealerKitUses;
   final VoidCallback? onCastFree;
   final VoidCallback? onCastRitual;
   final VoidCallback? onCastQuickened;
@@ -34,6 +36,8 @@ class ActionDetailsDialog extends StatelessWidget {
     super.key,
     required this.action,
     this.onCast,
+    this.onBattleMedic,
+    this.onHealerKitUses,
     this.onCastFree,
     this.onCastRitual,
     this.onCastQuickened,
@@ -63,6 +67,16 @@ class ActionDetailsDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final spell = action is Spell ? action as Spell : null;
     final controls = <Widget>[
+      if (onHealerKitUses != null)
+        TextButton(
+          onPressed: onHealerKitUses,
+          child: const Text('Set kit uses remaining'),
+        ),
+      if (onBattleMedic != null)
+        TextButton(
+          onPressed: onBattleMedic,
+          child: const Text('Use Battle Medic'),
+        ),
       if (onSubtlePair != null)
         TextButton(
           onPressed: onSubtlePair,

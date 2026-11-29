@@ -81,7 +81,7 @@ const originFeatGuidance = {
   'crafter':
       'Gain three Artisan tool proficiencies. Apply the equipment discount and Fast Crafting rules at the table.',
   'healer':
-      'Battle Medic uses a Healer’s Kit and a target’s Hit Die. Reroll eligible healing dice that show 1. Resolve these healing benefits at the table.',
+      'Use Battle Medic with one Healer’s Kit charge and one target Hit Die, adding your Proficiency Bonus. Self healing and Hit Dice are tracked; another creature’s pools are resolved at the table. Battle Medic and tracked Life Domain spell healing reroll each 1 once. Kit charges persist through rests; other spell effects remain table-managed.',
   'lucky':
       'Luck Points equal Proficiency Bonus, recovered on Long Rest. Spend a point for the eligible Advantage or Disadvantage benefit at the table.',
   'magicInitiate':
