@@ -128,6 +128,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   String? pendingCriticalActionKey;
   (String, int)? pendingAttackSlot;
   D20Mode nextRollMode = D20Mode.normal;
+  bool luckyAdvantageArmed = false;
   late Character character;
   late CharacterState characterState;
   @override
@@ -232,6 +233,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     characterState = widget.initialSession.characterState
         .normalizeDragonCompanion(character)
         .normalizeSpellDamageTypes(character);
+    luckyAdvantageArmed =
+        widget.initialSession.luckyAdvantageArmed && canUseLucky;
     if (!character.hasDragonWings) {
       characterState = characterState.copyWith(
         activeConditions: {...characterState.activeConditions}
@@ -365,7 +368,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       });
     }
-    if (!characterState.canConcentrate ||
+    if (luckyAdvantageArmed != widget.initialSession.luckyAdvantageArmed ||
+        !characterState.canConcentrate ||
         apotheosisArmed != widget.initialSession.apotheosisArmed ||
         characterState.spellSaveEffects.length !=
             widget.initialSession.characterState.spellSaveEffects.length ||
@@ -400,6 +404,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         inventory: [...inventory],
         archivedInventory: [...archivedInventory],
         isInCombat: currentMode == CharacterMode.combat,
+        luckyAdvantageArmed: luckyAdvantageArmed,
         combatRound: combatRound,
         combatInitiative: combatInitiative,
         readiedAction: readiedAction,
@@ -1495,13 +1500,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final save = characterForPhysicalChecks.savingThrowFor(
       Ability.constitution,
     );
-    final mode = characterState.extendedConcentration
-        ? nextRollMode.withAdvantage()
-        : nextRollMode;
+    final mode = prospectiveD20Mode(
+      hasAdvantage: characterState.extendedConcentration,
+    );
     var roll = rollCheck(
       'Concentration Save',
       save.modifier,
-      modeOverride: mode,
+      hasAdvantage: characterState.extendedConcentration,
       describe: (roll) => roll.total >= dc
           ? 'DC $dc · Concentration maintained'
           : character.levelInClass('Monk') >= 14 || hasDarkOnesOwnLuck
@@ -2366,9 +2371,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (check.ability == Ability.dexterity &&
             characterState.activeConditions.contains(dodgingCondition)) ||
         (characterState.isRaging && check.ability == Ability.strength);
-    final originalMode = hasAdvantage
-        ? nextRollMode.withAdvantage()
-        : nextRollMode;
+    final originalMode = prospectiveD20Mode(hasAdvantage: hasAdvantage);
     final roll = rollCheck(
       label,
       check.modifier,
@@ -2418,6 +2421,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       darkLuckEligible: true,
       checkAbility: check.ability,
       modeOverride: originalMode,
+      allowLucky: false,
     );
   }
 
@@ -6895,6 +6899,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : roll.total >= 10
         ? 10
         : 2;
+    final originalMode = prospectiveD20Mode(
+      hasAdvantage: defyDeath,
+      useSelectedMode: false,
+    );
     var roll = rollCheck(
       'Death Save',
       survivor ? character.proficiencyBonus : 0,
@@ -6917,7 +6925,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (result(roll) < 10) {
       roll = await rerollWithDisciplinedSurvivor(
         roll,
-        defyDeath ? D20Mode.advantage : D20Mode.normal,
+        originalMode,
         knownFailure: true,
       );
     }
@@ -6976,6 +6984,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       original.modifier,
       applyExhaustion: false,
       modeOverride: mode,
+      allowLucky: false,
       minimumTotal: original.minimumTotal,
       darkLuckEligible: tableResolvedSave,
     );
@@ -7041,11 +7050,116 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  CharacterResource? get luckPool => resourceWithId('${originGrantPrefix}luck');
+  bool get canUseLucky =>
+      character.origin?.hasFeat('lucky') == true &&
+      luckPool != null &&
+      remainingUses(luckPool!) > 0 &&
+      characterState.exhaustionLevel < 6 &&
+      characterState.deathSaveFailures < 3;
+
+  D20Mode prospectiveD20Mode({
+    bool hasAdvantage = false,
+    bool useSelectedMode = true,
+    bool includeLucky = true,
+  }) {
+    final selected = useSelectedMode ? nextRollMode : D20Mode.normal;
+    return hasAdvantage || (includeLucky && luckyAdvantageArmed && canUseLucky)
+        ? selected.withAdvantage()
+        : selected;
+  }
+
+  Future<void> showLucky() async {
+    final pool = luckPool;
+    if (pool == null || character.origin?.hasFeat('lucky') != true) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Lucky · ${remainingUses(pool)} Luck Points'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Arm Lucky for your next tracked D20 Test. A point is spent only if it adds Advantage or cancels Disadvantage; Advantage never stacks. Reloads keep the pending choice; resting cancels it. Attacks against you are resolved at the table.',
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: !luckyAdvantageArmed && canUseLucky
+                ? () => Navigator.pop(context, 'arm')
+                : null,
+            child: const Text('Arm next D20 Test'),
+          ),
+          if (luckyAdvantageArmed)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'cancel'),
+              child: const Text('Cancel pending Lucky'),
+            ),
+          SimpleDialogOption(
+            onPressed: canUseLucky
+                ? () => Navigator.pop(context, 'defend')
+                : null,
+            child: const Text('Disadvantage on an attack against me'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'cancel' || choice == 'arm' && canUseLucky) {
+      setState(() => luckyAdvantageArmed = choice == 'arm');
+      publishSession();
+      recordSessionEvent(
+        SessionEventType.combat,
+        choice == 'arm' ? 'Lucky armed' : 'Pending Lucky cancelled',
+        detail: 'No Luck Point spent.',
+      );
+      return;
+    }
+    if (choice != 'defend' || !canUseLucky) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Lucky · Incoming attack'),
+        content: const Text(
+          'Confirm a creature is making an attack roll against you. Spend one Luck Point to impose Disadvantage. Apply the normal Advantage/Disadvantage cancellation rules and resolve the roll at the table. No Action, Bonus Action or Reaction is required.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Attack confirmed · Spend 1 Luck Point'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canUseLucky) return;
+    final left = remainingUses(pool) - 1;
+    if (left == 0) luckyAdvantageArmed = false;
+    updateCharacterState(
+      characterState.copyWith(
+        resourceValues: {...characterState.resourceValues, pool.id: left},
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Lucky · Attack Disadvantage',
+      detail:
+          'One Luck Point spent; $left remaining. Apply Disadvantage to the confirmed incoming attack at the table. Action, Bonus Action and Reaction unchanged.',
+    );
+  }
+
   CheckRoll rollCheck(
     String label,
     int modifier, {
     bool applyExhaustion = true,
     bool useSelectedMode = true,
+    bool allowLucky = true,
     Ability? checkAbility,
     int? minimumTotal,
     bool peerlessEligible = false,
@@ -7081,9 +7195,37 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ));
     }
     final selectedMode = useSelectedMode ? nextRollMode : D20Mode.normal;
+    final baseMode = prospectiveD20Mode(
+      hasAdvantage: hasAdvantage,
+      useSelectedMode: useSelectedMode,
+      includeLucky: false,
+    );
     final mode =
         modeOverride ??
-        (hasAdvantage ? selectedMode.withAdvantage() : selectedMode);
+        prospectiveD20Mode(
+          hasAdvantage: hasAdvantage,
+          useSelectedMode: useSelectedMode,
+          includeLucky: allowLucky,
+        );
+    final luckyAttempt = allowLucky && luckyAdvantageArmed;
+    final luckySpent =
+        luckyAttempt && canUseLucky && modeOverride == null && mode != baseMode;
+    if (luckyAttempt) {
+      luckyAdvantageArmed = false;
+      if (luckySpent) {
+        final pool = luckPool!;
+        updateCharacterState(
+          characterState.copyWith(
+            resourceValues: {
+              ...characterState.resourceValues,
+              pool.id: remainingUses(pool) - 1,
+            },
+          ),
+        );
+      } else {
+        publishSession();
+      }
+    }
     if (selectedMode != D20Mode.normal) {
       setState(() => nextRollMode = D20Mode.normal);
     }
@@ -7124,6 +7266,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       title: label,
       calculation: [
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
+        if (luckyAttempt)
+          luckySpent
+              ? 'Lucky · 1 Luck Point spent ·'
+              : 'Lucky · no point spent ·',
         if (second != null) '${mode.label}: $first, $second →',
         'd20 ${roll.naturalRoll}${minimumApplied ? ' → ${roll.effectiveRoll}' : ''} $operator ${modifier.abs()} = ${roll.unadjustedTotal}${totalMinimumApplied ? ' → ${roll.total}' : ''}',
       ].join(' '),
@@ -7423,6 +7569,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> spendResource(CharacterResource resource) async {
+    if (resource.id == '${originGrantPrefix}luck' &&
+        character.origin?.hasFeat('lucky') == true) {
+      await showLucky();
+      return;
+    }
     final currentValue =
         characterState.resourceValues[resource.id] ?? resource.initialValue;
     if (currentValue <= 0) {
@@ -7805,6 +7956,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         checkAbility: choice.$2,
         darkLuckEligible: true,
         modeOverride: choice.$3 ? D20Mode.normal : D20Mode.advantage,
+        allowLucky: false,
         describe: (_) => choice.$3
             ? 'Countercharm Advantage cancelled by Disadvantage. Resolve the new save outcome at the table.'
             : 'Countercharm reroll with Advantage. Resolve the new save outcome at the table.',
@@ -9758,6 +9910,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       context: context,
       builder: (context) => RestConfirmationDialog(
         plan: preview,
+        additionalBenefits: [
+          if (luckyAdvantageArmed)
+            'Cancel pending Lucky without spending a Luck Point',
+        ],
         sorcerousRestorationAmount: preview.sorcerousRestorationAmount(
           character,
         ),
@@ -9785,6 +9941,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           roller: diceRoller,
         );
     if (useSorcerousRestoration) plan = plan.recoverSorceryPoints(character);
+    luckyAdvantageArmed = false;
     levelledSpellCastThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
@@ -12746,6 +12903,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Concentration: ${spell.name}',
                 icon: const Icon(Icons.center_focus_strong),
                 onPressed: () => showConcentration(spell),
+              ),
+            if (character.origin?.hasFeat('lucky') == true && luckPool != null)
+              IconButton(
+                key: const ValueKey('lucky-menu'),
+                tooltip: luckyAdvantageArmed
+                    ? 'Lucky · Next D20 armed'
+                    : 'Lucky',
+                icon: Icon(
+                  luckyAdvantageArmed
+                      ? Icons.auto_awesome
+                      : Icons.auto_awesome_outlined,
+                ),
+                onPressed: showLucky,
               ),
             PopupMenuButton<D20Mode>(
               tooltip: 'Next d20 roll: ${nextRollMode.label}',

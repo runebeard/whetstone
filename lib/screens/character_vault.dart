@@ -415,6 +415,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       inventory: updated.initialInventory,
       archivedInventory: session.archivedInventory,
       isInCombat: session.isInCombat,
+      luckyAdvantageArmed: session.luckyAdvantageArmed,
       combatRound: session.combatRound,
       combatInitiative: session.combatInitiative,
       readiedAction: session.readiedAction,

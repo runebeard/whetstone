@@ -7,6 +7,7 @@ class RestConfirmationDialog extends StatefulWidget {
   final bool canChangeMastery;
   final bool canUseNaturalRecovery;
   final bool canChooseDruidLand;
+  final List<String> additionalBenefits;
   final Map<int, int> availableHitDice;
   final int sorcerousRestorationAmount;
   final ValueChanged<bool>? onSorcerousRestorationChanged;
@@ -17,6 +18,7 @@ class RestConfirmationDialog extends StatefulWidget {
     this.canChangeMastery = false,
     this.canUseNaturalRecovery = false,
     this.canChooseDruidLand = false,
+    this.additionalBenefits = const [],
     this.availableHitDice = const {},
     this.sorcerousRestorationAmount = 0,
     this.onSorcerousRestorationChanged,
@@ -36,6 +38,7 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
       widget.canChangeMastery ||
       widget.canUseNaturalRecovery ||
       widget.canChooseDruidLand ||
+      widget.additionalBenefits.isNotEmpty ||
       widget.sorcerousRestorationAmount > 0;
 
   @override
@@ -72,6 +75,8 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text('• $change'),
                 ),
+              for (final benefit in widget.additionalBenefits)
+                Text('• $benefit'),
             ],
             const SizedBox(height: 12),
             if (isShortRest && widget.sorcerousRestorationAmount > 0)

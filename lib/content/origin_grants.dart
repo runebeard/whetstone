@@ -289,6 +289,7 @@ Character withOriginGrants(Character character) {
     int uses, [
     RechargePeriod recharge = RechargePeriod.longRest,
   ]) {
+    if (uses < 1) return;
     resources.add(
       CharacterResource(
         id: id,

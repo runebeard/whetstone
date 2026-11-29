@@ -83,7 +83,7 @@ const originFeatGuidance = {
   'healer':
       'Use Battle Medic with one Healer’s Kit charge and one target Hit Die, adding your Proficiency Bonus. Self healing and Hit Dice are tracked; another creature’s pools are resolved at the table. Battle Medic and tracked Life Domain spell healing reroll each 1 once. Kit charges persist through rests; other spell effects remain table-managed.',
   'lucky':
-      'Luck Points equal Proficiency Bonus, recovered on Long Rest. Spend a point for the eligible Advantage or Disadvantage benefit at the table.',
+      'Luck Points equal Proficiency Bonus and recover on Long Rest. Use Lucky or the Luck Points pool to arm your next tracked D20 Test; a point is spent only when it adds Advantage or cancels Disadvantage, without stacking Advantage. Pending choices survive reloads and can be cancelled; resting cancels them. Confirm an incoming attack to spend a point for table-resolved Disadvantage without using a Reaction.',
   'magicInitiate':
       'Learn two cantrips and one level-1 spell from the selected list. Use the chosen casting ability; the level-1 spell has one free cast per Long Rest and can also use slots. Each level gained allows one spell replacement of the same level and class list in Advance Character; spent free casts are preserved.',
   'musician':

@@ -19,6 +19,7 @@ class CharacterSession {
   final List<InventoryItem> inventory;
   final List<InventoryItem> archivedInventory;
   final bool isInCombat;
+  final bool luckyAdvantageArmed;
   final int combatRound;
   final int? combatInitiative;
   final String? readiedAction;
@@ -57,6 +58,7 @@ class CharacterSession {
     required this.inventory,
     required this.archivedInventory,
     this.isInCombat = false,
+    this.luckyAdvantageArmed = false,
     this.combatRound = 1,
     this.combatInitiative,
     this.readiedAction,
@@ -108,6 +110,7 @@ class CharacterSession {
           .map((item) => item.toJson())
           .toList(),
       'isInCombat': isInCombat,
+      if (luckyAdvantageArmed) 'luckyAdvantageArmed': true,
       'pendingClericVitalitySpellId': ?pendingClericVitalitySpellId,
       if (isInCombat) 'combatRound': combatRound,
       if (isInCombat) 'actionSurge': ?actionSurge?.name,
@@ -184,6 +187,7 @@ class CharacterSession {
       inventory: items('inventory'),
       archivedInventory: items('archivedInventory'),
       isInCombat: json['isInCombat'] as bool? ?? false,
+      luckyAdvantageArmed: json['luckyAdvantageArmed'] as bool? ?? false,
       combatRound: ((json['combatRound'] as int?) ?? 1).clamp(1, 999999),
       combatInitiative: json['combatInitiative'] as int?,
       wildResurgenceUsedThisTurn:
