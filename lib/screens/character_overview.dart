@@ -2426,12 +2426,43 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> handleSavingThrowTap(SavingThrowCheck check) async {
+    final speciesBenefit = speciesSaveBenefit(character.origin?.speciesId);
+    var useSpeciesBenefit = false;
+    if (speciesBenefit != null) {
+      final choice = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${speciesBenefit.$1} · ${check.ability.label} save'),
+          scrollable: true,
+          content: Text(
+            'Is this saving throw to avoid or end the ${speciesBenefit.$2} condition? ${speciesBenefit.$1} grants Advantage for that trigger. It combines with other sources without stacking and cancels Disadvantage normally. The benefit has no resource or action cost.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Ordinary save'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text('Avoid/end ${speciesBenefit.$2}'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null) return;
+      useSpeciesBenefit = choice;
+    }
     final hasDangerSense =
         check.ability == Ability.dexterity &&
         character.levelInClass('Barbarian') >= 2 &&
         characterState.canConcentrate;
     final label = '${check.ability.label} Save';
     final hasAdvantage =
+        useSpeciesBenefit ||
         hasDangerSense ||
         (character.origin?.speciesId == 'gnome' &&
             {
@@ -2449,6 +2480,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       hasAdvantage: hasAdvantage,
       checkAbility: check.ability,
       darkLuckEligible: true,
+      describe: useSpeciesBenefit
+          ? (_) => '${speciesBenefit!.$1} · Avoid/end ${speciesBenefit.$2}'
+          : null,
     );
     if (character.levelInClass('Monk') >= 14) {
       await rerollWithDisciplinedSurvivor(

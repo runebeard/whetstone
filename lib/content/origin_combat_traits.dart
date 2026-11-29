@@ -11,6 +11,13 @@ const dragonbornAncestryDamage = {
   'White': 'cold',
 };
 
+(String, String)? speciesSaveBenefit(String? species) => switch (species) {
+  'dwarf' => ('Dwarven Resilience', 'Poisoned'),
+  'elf' => ('Fey Ancestry', 'Charmed'),
+  'halfling' => ('Brave', 'Frightened'),
+  _ => null,
+};
+
 int dragonbornBreathDice(int level) => level >= 17
     ? 4
     : level >= 11
@@ -31,9 +38,9 @@ const giantAncestryGuidance = {
   'Cloud':
       'Confirm an unoccupied space you can see within 30 feet. Use a Bonus Action to teleport there; resolve position at the table.',
   'Fire':
-      'Confirm you hit a target with an attack roll and actually dealt damage to it. Add 1d10 Fire damage to that target, resolving resistance and immunity at the table. No additional Action or Reaction is spent.',
+      'Confirm you hit a target with an attack roll and actually dealt damage to it. Add 1d10 Fire damage to that target, resolving resistance, immunity and any critical-hit adjustments at the table. This control rolls the listed trait die. No additional Action or Reaction is spent.',
   'Frost':
-      'Confirm you hit a target with an attack roll and actually dealt damage to it. Add 1d6 Cold damage and reduce its Speed by 10 feet until the start of your next turn. Resolve damage, non-stacking and target expiry at the table. No additional Action or Reaction is spent.',
+      'Confirm you hit a target with an attack roll and actually dealt damage to it. Add 1d6 Cold damage and reduce its Speed by 10 feet until the start of your next turn. This control rolls the listed trait die. Resolve any critical-hit adjustments, damage, non-stacking and target expiry at the table. No additional Action or Reaction is spent.',
   'Hill':
       'Confirm your attack roll hit a Large or smaller creature and actually dealt damage to it. Give that creature Prone; resolve immunity and the target condition at the table. No additional Action or Reaction is spent.',
   'Stone':
