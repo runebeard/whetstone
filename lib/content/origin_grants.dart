@@ -210,7 +210,13 @@ String previousOriginFreeCastId(
   return resourceId;
 }
 
-Spell originSpell(String source, String name, Ability ability) {
+Spell originSpell(
+  String source,
+  String name,
+  Ability ability, {
+  String? id,
+  String? summary,
+}) {
   final data = originSpellMetadata[name]!;
   final casting = data['castingTime']! as String;
   final duration = data['duration']! as String;
@@ -221,6 +227,7 @@ Spell originSpell(String source, String name, Ability ability) {
   final dice = const {
     'Acid Splash': '1d6',
     'Chill Touch': '1d10',
+    'Eldritch Blast': '1d10',
     'Fire Bolt': '1d10',
     'Poison Spray': '1d12',
     'Ray of Frost': '1d8',
@@ -228,12 +235,15 @@ Spell originSpell(String source, String name, Ability ability) {
     'Shocking Grasp': '1d8',
     'Starry Wisp': '1d8',
     'Thorn Whip': '1d6',
+    'Vicious Mockery': '1d6',
   }[name];
-  final save = {'Acid Splash', 'Sacred Flame'}.contains(name)
-      ? Ability.dexterity
-      : null;
+  final save = switch (name) {
+    'Acid Splash' || 'Sacred Flame' => Ability.dexterity,
+    'Vicious Mockery' => Ability.wisdom,
+    _ => null,
+  };
   return Spell(
-    id: originSpellId(source, name),
+    id: id ?? originSpellId(source, name),
     name: name,
     level: data['level'] as int,
     prepared: true,
@@ -251,13 +261,14 @@ Spell originSpell(String source, String name, Ability ability) {
     duration: duration,
     concentration: duration.startsWith('Concentration'),
     damageFormula: dice,
-    scaleCantripDamage: dice != null,
+    scaleCantripDamage: dice != null && name != 'Eldritch Blast',
     deriveAttackModifier: dice != null && save == null,
     savingThrowAbility: save,
     rollEffectOnCast: save != null,
     damageType: const {
       'Acid Splash': 'Acid',
       'Chill Touch': 'Necrotic',
+      'Eldritch Blast': 'Force',
       'Fire Bolt': 'Fire',
       'Poison Spray': 'Poison',
       'Produce Flame': 'Fire',
@@ -266,8 +277,10 @@ Spell originSpell(String source, String name, Ability ability) {
       'Shocking Grasp': 'Lightning',
       'Starry Wisp': 'Radiant',
       'Thorn Whip': 'Piercing',
+      'Vicious Mockery': 'Psychic',
     }[name],
     summary:
+        summary ??
         '${source == 'species' ? 'Species spell' : 'Magic Initiate'} · ${ability.label}. Use the published spell’s targeting, components and effects. Effects not represented by this entry are resolved at the table.',
   );
 }

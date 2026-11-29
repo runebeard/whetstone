@@ -1,0 +1,421 @@
+import 'package:flutter/material.dart';
+import '../content/quick_create.dart';
+import '../models/ability.dart';
+import '../models/built_in_class.dart';
+import '../models/character.dart';
+import '../models/character_origin.dart';
+import '../models/content_pack.dart';
+import '../models/skill.dart';
+import '../widgets/origin_summary.dart';
+import 'character_editor.dart';
+import 'character_origin_editor.dart';
+
+class QuickCharacterCreator extends StatefulWidget {
+  final List<ContentPack> contentPacks;
+  const QuickCharacterCreator({super.key, this.contentPacks = const []});
+  @override
+  State<QuickCharacterCreator> createState() => _QuickCharacterCreatorState();
+}
+
+class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
+  final form = GlobalKey<FormState>();
+  final name = TextEditingController();
+  final scores = {for (final a in Ability.values) a: TextEditingController()};
+  final id = 'character-${DateTime.now().microsecondsSinceEpoch}';
+  BuiltInClass selected = BuiltInClass.fighter;
+  late CharacterOrigin origin;
+  List<String> skills = [], cantrips = [], spells = [];
+  DivineOrder divineOrder = DivineOrder.protector;
+  PrimalOrder primalOrder = PrimalOrder.warden;
+  int revision = 0;
+  @override
+  void initState() {
+    super.initState();
+    origin = quickOrigin(selected);
+    resetScores();
+    resetTraining();
+  }
+
+  void resetScores() {
+    for (final e in quickScores(selected).entries) {
+      scores[e.key]!.text = '${e.value}';
+    }
+  }
+
+  void resetTraining() {
+    skills = quickClassSkills(selected, origin);
+    resetSpells();
+  }
+
+  void resetSpells() {
+    cantrips = quickDefaultSpells(
+      selected,
+      origin,
+      0,
+      quickCantripCount(
+        selected,
+        divineOrder: divineOrder,
+        primalOrder: primalOrder,
+      ),
+    );
+    spells = quickDefaultSpells(selected, origin, 1, quickSpellCount(selected));
+    revision++;
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    for (final c in scores.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Character buildDraft(bool finalize) => buildQuickCharacter(
+    selected: selected,
+    origin: origin,
+    scores: {
+      for (final e in scores.entries) e.key: int.tryParse(e.value.text) ?? 0,
+    },
+    skills: skills,
+    cantrips: cantrips,
+    spells: spells,
+    name: name.text,
+    id: id,
+    divineOrder: divineOrder,
+    primalOrder: primalOrder,
+    finalize: finalize,
+  );
+
+  Future<void> review() async {
+    if (!form.currentState!.validate()) return;
+    try {
+      final draft = buildDraft(false);
+      final preview = buildDraft(true);
+      final saved = await Navigator.push<Character>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => _QuickReview(
+            draft: draft,
+            preview: preview,
+            contentPacks: widget.contentPacks,
+          ),
+        ),
+      );
+      if (!mounted || saved == null) return;
+      Navigator.pop(context, saved);
+    } on ArgumentError catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${error.message}')));
+      }
+    }
+  }
+
+  Future<void> editOrigin() async {
+    final value = await Navigator.push<CharacterOrigin>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CharacterOriginEditor(
+          characterClass: selected.label,
+          initial: origin,
+        ),
+      ),
+    );
+    if (!mounted || value == null) return;
+    setState(() {
+      origin = value;
+      resetTraining();
+    });
+  }
+
+  Widget heading(String value) => Padding(
+    padding: const EdgeInsets.only(top: 20, bottom: 8),
+    child: Text(value, style: Theme.of(context).textTheme.titleLarge),
+  );
+  Widget stringChoice(
+    String key,
+    String label,
+    String value,
+    List<String> options,
+    ValueChanged<String> changed,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: DropdownButtonFormField<String>(
+      key: ValueKey('$key-$revision'),
+      initialValue: value,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: label),
+      items: [
+        for (final n in options)
+          DropdownMenuItem(
+            value: n,
+            child: Text(
+              originSpecies[n] ??
+                  originBackgrounds[n]?.name ??
+                  standardSkills.where((s) => s.id == n).firstOrNull?.name ??
+                  n,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (v) {
+        if (v != null) setState(() => changed(v));
+      },
+    ),
+  );
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Quick Create · Level 1')),
+    body: SafeArea(
+      child: Form(
+        key: form,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text(
+              'Start with suggested choices, adjust what you want, then review your character. You can continue in the detailed creator before saving.',
+            ),
+            TextFormField(
+              key: const ValueKey('quick-name'),
+              controller: name,
+              decoration: const InputDecoration(labelText: 'Character name'),
+              validator: (v) =>
+                  v == null || v.trim().isEmpty ? 'Enter a name.' : null,
+            ),
+            DropdownButtonFormField<BuiltInClass>(
+              key: const ValueKey('quick-class'),
+              initialValue: selected,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Class'),
+              items: [
+                for (final c in BuiltInClass.values)
+                  DropdownMenuItem(value: c, child: Text(c.label)),
+              ],
+              onChanged: (c) {
+                if (c != null) {
+                  setState(() {
+                    selected = c;
+                    origin = quickOrigin(c, species: origin.speciesId);
+                    resetScores();
+                    resetTraining();
+                  });
+                }
+              },
+            ),
+            heading('Origin and equipment'),
+            stringChoice(
+              'quick-species',
+              'Species',
+              origin.speciesId,
+              originSpecies.keys.toList(),
+              (v) {
+                origin = quickOrigin(
+                  selected,
+                  species: v,
+                  background: origin.backgroundId,
+                );
+                resetTraining();
+              },
+            ),
+            stringChoice(
+              'quick-background',
+              'Background',
+              origin.backgroundId,
+              originBackgrounds.keys.toList(),
+              (v) {
+                origin = quickOrigin(
+                  selected,
+                  species: origin.speciesId,
+                  background: v,
+                );
+                resetTraining();
+              },
+            ),
+            OriginSummary(origin: origin),
+            OutlinedButton(
+              key: const ValueKey('quick-edit-origin'),
+              onPressed: editOrigin,
+              child: const Text('Edit origin choices and starting equipment'),
+            ),
+            heading('Ability scores'),
+            const Text(
+              'Suggested Standard Array, before background increases. Editing a score makes it a manual choice.',
+            ),
+            for (final a in Ability.values)
+              TextFormField(
+                key: ValueKey('quick-score-${a.name}'),
+                controller: scores[a],
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: a.label),
+                validator: (v) {
+                  final n = int.tryParse(v ?? '');
+                  return n == null ||
+                          n < 1 ||
+                          n + (origin.abilityBonuses[a] ?? 0) > 20
+                      ? 'Enter a score whose background-adjusted value is 1–20.'
+                      : null;
+                },
+              ),
+            heading('Class skills'),
+            for (var i = 0; i < skills.length; i++)
+              stringChoice(
+                'quick-skill-$i',
+                'Class skill ${i + 1}',
+                skills[i],
+                standardSkills
+                    .where(
+                      (s) =>
+                          selected.allowsSkill(s.id) &&
+                          !origin.skillIds.contains(s.id),
+                    )
+                    .map((s) => s.id)
+                    .toList(),
+                (v) => skills[i] = v,
+              ),
+            if (selected == BuiltInClass.cleric)
+              DropdownButtonFormField<DivineOrder>(
+                initialValue: divineOrder,
+                decoration: const InputDecoration(labelText: 'Divine Order'),
+                items: [
+                  for (final o in DivineOrder.values)
+                    DropdownMenuItem(value: o, child: Text(o.label)),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() {
+                      divineOrder = v;
+                      resetSpells();
+                    });
+                  }
+                },
+              ),
+            if (selected == BuiltInClass.druid)
+              DropdownButtonFormField<PrimalOrder>(
+                initialValue: primalOrder,
+                decoration: const InputDecoration(labelText: 'Primal Order'),
+                items: [
+                  for (final o in PrimalOrder.values)
+                    DropdownMenuItem(value: o, child: Text(o.label)),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() {
+                      primalOrder = v;
+                      resetSpells();
+                    });
+                  }
+                },
+              ),
+            if (cantrips.isNotEmpty || spells.isNotEmpty)
+              heading('Class spells'),
+            if (selected == BuiltInClass.wizard)
+              const Text(
+                'Choose six spellbook spells. The first four are prepared; all chosen cantrips are available.',
+              ),
+            for (var i = 0; i < cantrips.length; i++)
+              stringChoice(
+                'quick-cantrip-$i',
+                'Cantrip ${i + 1}',
+                cantrips[i],
+                quickSpellOptions(selected, origin, 0),
+                (v) => cantrips[i] = v,
+              ),
+            for (var i = 0; i < spells.length; i++)
+              stringChoice(
+                'quick-spell-$i',
+                selected == BuiltInClass.wizard
+                    ? 'Spellbook ${i + 1}${i < 4 ? ' · Prepared' : ''}'
+                    : 'Prepared spell ${i + 1}',
+                spells[i],
+                quickSpellOptions(selected, origin, 1),
+                (v) => spells[i] = v,
+              ),
+            const SizedBox(height: 24),
+            FilledButton(
+              key: const ValueKey('quick-review'),
+              onPressed: review,
+              child: const Text('Review character'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _QuickReview extends StatelessWidget {
+  final Character draft, preview;
+  final List<ContentPack> contentPacks;
+  const _QuickReview({
+    required this.draft,
+    required this.preview,
+    required this.contentPacks,
+  });
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Quick Create · Review')),
+    body: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(
+            '${preview.name} · Level 1 ${preview.characterClass}',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+          Text(
+            'HP ${preview.maxHp} · AC ${preview.armourClass} · Initiative ${preview.initiativeModifier} · Proficiency +${preview.proficiencyBonus}',
+          ),
+          OriginSummary(origin: preview.origin!),
+          for (final a in Ability.values)
+            Text('${a.label}: ${preview.scoreFor(a)}'),
+          Text('Skills: ${preview.skillProficiencies.keys.join(', ')}'),
+          if (preview.divineOrder != null)
+            Text('Divine Order: ${preview.divineOrder!.label}'),
+          if (preview.primalOrder != null)
+            Text('Primal Order: ${preview.primalOrder!.label}'),
+          const SizedBox(height: 16),
+          const Text('Spells'),
+          for (final s in preview.spells)
+            Text(
+              '${s.name} · Level ${s.level}${s.prepared ? ' · Prepared' : ' · Spellbook'}',
+            ),
+          const SizedBox(height: 16),
+          const Text('Resources'),
+          for (final r in preview.resources)
+            Text('${r.name}: ${r.maximum} · ${r.rechargePeriod.label}'),
+          const SizedBox(height: 16),
+          const Text('Starting inventory'),
+          for (final i in preview.initialInventory)
+            Text('${i.name} × ${i.quantity}'),
+          const SizedBox(height: 16),
+          OutlinedButton(
+            key: const ValueKey('quick-customize'),
+            onPressed: () async {
+              final result = await Navigator.push<Character>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CharacterEditor(
+                    initialDraft: draft,
+                    contentPacks: contentPacks,
+                  ),
+                ),
+              );
+              if (context.mounted && result != null) {
+                Navigator.pop(context, result);
+              }
+            },
+            child: const Text('Customize in detailed creator'),
+          ),
+          FilledButton(
+            key: const ValueKey('quick-create'),
+            onPressed: () => Navigator.pop(context, preview),
+            child: const Text('Create character'),
+          ),
+        ],
+      ),
+    ),
+  );
+}

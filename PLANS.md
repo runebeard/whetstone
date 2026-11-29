@@ -29,9 +29,10 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 ## 2. Ability scores and Quick Create
 
+- [x] Restore built-in level-1 Quick Create from onboarding and the vault: all twelve classes, suggested editable Standard Array, all nine Basic Rules species/four backgrounds, full origin/equipment customization, distinct class skills, class spell selection, Cleric/Druid orders, six Wizard book spells/four prepared, review and direct creation. Allow handoff of an unapplied draft to detailed creation, preserving caster ownership/pins and applying origin scores, HP, training and gear exactly once. Recompute starting Bard Inspiration from final Charisma, and fix the detailed class picker at phone width/large text. Pin starter cantrips and supply safe Eldritch Blast per-beam/Vicious Mockery damage metadata. Twenty-six Quick Create checks passed, including 432 class/species/background combinations, export/reload, vault persistence, cancellation, gold-only gear, caster handoffs and phone layout; origin/editor compatibility checks and analysis passed. Higher starting levels, remaining class-feature choices, multi-beam Eldritch Blast, other spell effects and original UI/device parity remain open.
 - [x] Verify Standard Array, Point Buy, and 4d6-drop-lowest generation in detailed creation. Flutter widget coverage passed.
 - [x] Restore Standard Array swapping, preserving all six values until the user switches to manual editing. The APK exposes an array swap handler, and the Flutter widget test passed. The original interaction was reconstructed from compiled symbols.
-- [ ] Restore Quick Create for built-in classes, including class and origin choices, spells, equipment preferences, review, and handoff to detailed customization.
+- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Level-1 class/origin/spell/equipment choices, review and detailed handoff are restored; subclass/level controls and full parity remain open.
 
 ## 3. Built-in advancement
 

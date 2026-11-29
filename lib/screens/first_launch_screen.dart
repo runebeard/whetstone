@@ -6,11 +6,13 @@ import '../widgets/app_title.dart';
 class FirstLaunchScreen extends StatelessWidget {
   final VoidCallback onCreateCharacter;
   final VoidCallback onUseSamples;
+  final VoidCallback? onQuickCreateCharacter;
 
   const FirstLaunchScreen({
     super.key,
     required this.onCreateCharacter,
     required this.onUseSamples,
+    this.onQuickCreateCharacter,
   });
 
   @override
@@ -52,6 +54,15 @@ class FirstLaunchScreen extends StatelessWidget {
                     label: const Text('Create My Character'),
                   ),
                   const SizedBox(height: 12),
+                  if (onQuickCreateCharacter != null) ...[
+                    OutlinedButton.icon(
+                      key: const ValueKey('first-launch-quick-create'),
+                      onPressed: onQuickCreateCharacter,
+                      icon: const Icon(Icons.bolt),
+                      label: const Text('Quick Create · Level 1'),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                   OutlinedButton.icon(
                     key: const ValueKey('first-launch-use-samples'),
                     onPressed: onUseSamples,

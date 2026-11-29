@@ -32,13 +32,15 @@ import '../widgets/library_content_picker.dart';
 
 class CharacterEditor extends StatefulWidget {
   final Character? character;
+  final Character? initialDraft;
   final List<ContentPack> contentPacks;
 
   const CharacterEditor({
     super.key,
     this.character,
+    this.initialDraft,
     this.contentPacks = const [],
-  });
+  }) : assert(character == null || initialDraft == null);
 
   @override
   State<CharacterEditor> createState() => _CharacterEditorState();
@@ -91,7 +93,12 @@ class _CharacterEditorState extends State<CharacterEditor> {
   @override
   void initState() {
     super.initState();
-    final character = widget.character;
+    final character = widget.character ?? widget.initialDraft;
+    if (widget.initialDraft != null) {
+      builtInClass = BuiltInClass.named(character!.characterClass);
+      primalOrder = character.primalOrder;
+      divineOrder = character.divineOrder;
+    }
     origin = character?.origin;
     nameController = TextEditingController(text: character?.name ?? '');
     classController = TextEditingController(
@@ -116,7 +123,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
     weapons = [...?character?.weapons];
     spells = [...?character?.spells];
     pinnedActionKeys = {...?character?.initiallyPinnedActionKeys};
-    resources = [...?character?.resources];
+    resources = widget.initialDraft != null ? [] : [...?character?.resources];
     inventory = [...?character?.initialInventory];
     features = [
       ...?character?.features.where((f) => !f.id.startsWith(originGrantPrefix)),
@@ -300,7 +307,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
         ? int.parse(maxHpController.text)
         : max(1, hitDie + constitution);
     final dexterity = ((abilityScores[Ability.dexterity]! - 10) / 2).floor();
-    final previous = widget.character;
+    final previous = widget.character ?? widget.initialDraft;
     final initiativeModifier = initiativeWithDexterity(dexterity);
     final proficiency = authored == null
         ? int.parse(proficiencyBonusController.text)
@@ -602,14 +609,34 @@ class _CharacterEditorState extends State<CharacterEditor> {
           if (!isEditing && authoredClass == null)
             DropdownButtonFormField<BuiltInClass>(
               key: const ValueKey('built-in-class-picker'),
+              isExpanded: true,
               decoration: const InputDecoration(labelText: 'Built-in class'),
               initialValue: builtInClass,
               items: [
                 const DropdownMenuItem(child: Text('Manual')),
                 for (final entry in BuiltInClass.values)
-                  DropdownMenuItem(value: entry, child: Text(entry.label)),
+                  DropdownMenuItem(
+                    value: entry,
+                    child: Text(
+                      entry.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
               ],
               onChanged: (entry) => setState(() {
+                if (widget.initialDraft != null && builtInClass != entry) {
+                  pinnedActionKeys.removeWhere(
+                    (key) => key.startsWith('spell:whetstone:quick:'),
+                  );
+                  spells.removeWhere(
+                    (s) => s.id.startsWith('whetstone:quick:'),
+                  );
+                  final oldResourceIds = widget.initialDraft!.resources
+                      .map((r) => r.id)
+                      .toSet();
+                  resources.removeWhere((r) => oldResourceIds.contains(r.id));
+                }
                 if (builtInClass != entry) origin = null;
                 if (builtInClass != null) savingThrowProficiencies.clear();
                 if (builtInClass != entry) skillProficiencies.clear();
@@ -1340,7 +1367,8 @@ class _CharacterEditorState extends State<CharacterEditor> {
     final selectedClass = builtInClass;
     if (selectedClass == null) return const [];
     final charisma =
-        int.tryParse(abilityControllers[Ability.charisma]!.text) ?? 10;
+        (int.tryParse(abilityControllers[Ability.charisma]!.text) ?? 10) +
+        (!isEditing ? (origin?.abilityBonuses[Ability.charisma] ?? 0) : 0);
     final existingIds = resources.map((resource) => resource.id).toSet();
     return selectedClass
         .startingResources(charismaModifier: ((charisma - 10) / 2).floor())

@@ -27,6 +27,7 @@ import '../persistence/portable_vault_document.dart';
 import '../persistence/content_pack_repository.dart';
 import '../persistence/app_settings_repository.dart';
 import 'character_editor.dart';
+import 'quick_character_creator.dart';
 import 'character_overview.dart';
 import 'content_pack_library.dart';
 import 'first_launch_screen.dart';
@@ -267,7 +268,7 @@ class _CharacterVaultState extends State<CharacterVault> {
 
   List<Character> get characters => mergedCharacters(savedDefinitions);
 
-  Future<void> startCreatingCharacter() async {
+  Future<void> startCreatingCharacter({bool quick = false}) async {
     final updatedSettings = const AppSettings(
       onboardingComplete: true,
       sampleCharactersEnabled: false,
@@ -275,7 +276,7 @@ class _CharacterVaultState extends State<CharacterVault> {
     await settingsRepository.saveSettings(updatedSettings);
     if (!mounted) return;
     setState(() => appSettings = updatedSettings);
-    await createCharacter();
+    await createCharacter(quick: quick);
   }
 
   Future<void> enableSampleCharacters() async {
@@ -304,13 +305,17 @@ class _CharacterVaultState extends State<CharacterVault> {
     ]);
   }
 
-  Future<void> createCharacter() async {
+  Future<void> createCharacter({bool quick = false}) async {
     final character = await Navigator.push<Character>(
       context,
       MaterialPageRoute(
-        builder: (context) => CharacterEditor(
-          contentPacks: installedContentPacks.values.toList(),
-        ),
+        builder: (context) => quick
+            ? QuickCharacterCreator(
+                contentPacks: installedContentPacks.values.toList(),
+              )
+            : CharacterEditor(
+                contentPacks: installedContentPacks.values.toList(),
+              ),
       ),
     );
     if (!mounted || character == null) {
@@ -881,6 +886,7 @@ class _CharacterVaultState extends State<CharacterVault> {
     if (!appSettings.onboardingComplete) {
       return FirstLaunchScreen(
         onCreateCharacter: startCreatingCharacter,
+        onQuickCreateCharacter: () => startCreatingCharacter(quick: true),
         onUseSamples: enableSampleCharacters,
       );
     }
@@ -909,7 +915,7 @@ class _CharacterVaultState extends State<CharacterVault> {
               onAddSamples: enableSampleCharacters,
             )
           : ListView.builder(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 140),
               itemCount: characters.length,
               itemBuilder: (context, index) {
                 return CharacterCard(
@@ -935,10 +941,22 @@ class _CharacterVaultState extends State<CharacterVault> {
                 );
               },
             ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: createCharacter,
-        tooltip: 'Create Character',
-        child: const Icon(Icons.add),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'quick-create',
+            onPressed: () => createCharacter(quick: true),
+            tooltip: 'Quick Create',
+            child: const Icon(Icons.bolt),
+          ),
+          const SizedBox(height: 12),
+          FloatingActionButton(
+            onPressed: createCharacter,
+            tooltip: 'Create Character',
+            child: const Icon(Icons.add),
+          ),
+        ],
       ),
     );
   }

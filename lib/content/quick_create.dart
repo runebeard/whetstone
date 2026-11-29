@@ -1,0 +1,362 @@
+import '../models/ability.dart';
+import '../models/built_in_class.dart';
+import '../models/character.dart';
+import '../models/character_origin.dart';
+import '../models/skill.dart';
+import '../models/spell_slots.dart';
+import 'class_spells.dart';
+import 'origin_grants.dart';
+import 'origin_spell_metadata.dart';
+
+const quickAbilityPriorities = {
+  BuiltInClass.barbarian:
+      'strength constitution dexterity wisdom charisma intelligence',
+  BuiltInClass.bard:
+      'charisma dexterity constitution wisdom intelligence strength',
+  BuiltInClass.cleric:
+      'wisdom constitution strength charisma intelligence dexterity',
+  BuiltInClass.druid:
+      'wisdom constitution dexterity intelligence charisma strength',
+  BuiltInClass.fighter:
+      'strength constitution dexterity wisdom charisma intelligence',
+  BuiltInClass.monk:
+      'dexterity wisdom constitution strength intelligence charisma',
+  BuiltInClass.paladin:
+      'strength charisma constitution dexterity wisdom intelligence',
+  BuiltInClass.ranger:
+      'dexterity wisdom constitution strength intelligence charisma',
+  BuiltInClass.rogue:
+      'dexterity constitution charisma intelligence wisdom strength',
+  BuiltInClass.sorcerer:
+      'charisma constitution dexterity wisdom intelligence strength',
+  BuiltInClass.warlock:
+      'charisma constitution dexterity wisdom intelligence strength',
+  BuiltInClass.wizard:
+      'intelligence constitution dexterity wisdom charisma strength',
+};
+
+List<Ability> quickPriority(BuiltInClass selected) =>
+    quickAbilityPriorities[selected]!
+        .split(' ')
+        .map(Ability.values.byName)
+        .toList();
+Map<Ability, int> quickScores(BuiltInClass selected) => {
+  for (final (index, ability) in quickPriority(selected).indexed)
+    ability: const [15, 14, 13, 12, 10, 8][index],
+};
+Ability quickCastingAbility(BuiltInClass selected) => switch (selected) {
+  BuiltInClass.cleric ||
+  BuiltInClass.druid ||
+  BuiltInClass.ranger => Ability.wisdom,
+  BuiltInClass.wizard => Ability.intelligence,
+  _ => Ability.charisma,
+};
+int quickCantripCount(
+  BuiltInClass selected, {
+  DivineOrder? divineOrder,
+  PrimalOrder? primalOrder,
+}) => switch (selected) {
+  BuiltInClass.bard || BuiltInClass.warlock => 2,
+  BuiltInClass.cleric => 3 + (divineOrder == DivineOrder.thaumaturge ? 1 : 0),
+  BuiltInClass.druid => 2 + (primalOrder == PrimalOrder.magician ? 1 : 0),
+  BuiltInClass.sorcerer => 4,
+  BuiltInClass.wizard => 3,
+  _ => 0,
+};
+int quickSpellCount(BuiltInClass selected) => switch (selected) {
+  BuiltInClass.bard || BuiltInClass.cleric || BuiltInClass.druid => 4,
+  BuiltInClass.paladin ||
+  BuiltInClass.ranger ||
+  BuiltInClass.sorcerer ||
+  BuiltInClass.warlock => 2,
+  BuiltInClass.wizard => 6,
+  _ => 0,
+};
+
+CharacterOrigin quickOrigin(
+  BuiltInClass selected, {
+  String species = 'dwarf',
+  String? background,
+}) {
+  final bg =
+      background ??
+      switch (selected) {
+        BuiltInClass.wizard || BuiltInClass.sorcerer => 'sage',
+        BuiltInClass.bard ||
+        BuiltInClass.cleric ||
+        BuiltInClass.druid ||
+        BuiltInClass.warlock => 'acolyte',
+        BuiltInClass.rogue || BuiltInClass.ranger => 'criminal',
+        _ => 'soldier',
+      };
+  final definition = originBackgrounds[bg];
+  if (definition == null || !originSpecies.containsKey(species)) {
+    throw ArgumentError('Choose a supported origin.');
+  }
+  final priority = quickPriority(selected);
+  final bonusOrder = priority.where(definition.abilities.contains).toList();
+  final casting = priority.firstWhere(
+    (a) => [Ability.intelligence, Ability.wisdom, Ability.charisma].contains(a),
+  );
+  final choices = <String, String>{
+    if (speciesLineages[species]?.first case final String lineage)
+      'lineage': lineage,
+    if (['human', 'tiefling'].contains(species)) 'size': 'Medium',
+    if (['elf', 'human'].contains(species)) 'speciesSkill': 'perception',
+    if (['elf', 'gnome', 'tiefling'].contains(species))
+      'speciesAbility': casting.name,
+    if (species == 'human') 'humanFeat': 'tough',
+    if (definition.tool == 'Gaming Set') 'backgroundTool': 'Dice Set',
+    if (selected == BuiltInClass.rogue && bg == 'criminal')
+      'backgroundToolReplacement': 'Navigator’s Tools',
+    if (selected == BuiltInClass.bard) ...{
+      'classTool1': 'Flute',
+      'classTool2': 'Drum',
+      'classTool3': 'Lute',
+    },
+    if (selected == BuiltInClass.monk) 'classTool1': 'Flute',
+    if (definition.feat == 'magicInitiate') ...{
+      'background.ability': casting.name,
+      'background.spell1': definition.magicClass == 'Cleric'
+          ? 'Guidance'
+          : 'Fire Bolt',
+      'background.spell2': definition.magicClass == 'Cleric'
+          ? 'Sacred Flame'
+          : 'Mage Hand',
+      'background.spell3': definition.magicClass == 'Cleric'
+          ? 'Bless'
+          : 'Shield',
+    },
+  };
+  return CharacterOrigin(
+    speciesId: species,
+    backgroundId: bg,
+    abilityBonuses: {bonusOrder[0]: 2, bonusOrder[1]: 1},
+    choices: choices,
+    languages: const ['Elvish', 'Dwarvish'],
+    equipmentClass: selected.label,
+    classEquipment: 'A',
+    backgroundEquipment: 'A',
+  );
+}
+
+List<String> quickClassSkills(BuiltInClass selected, CharacterOrigin origin) =>
+    standardSkills
+        .where(
+          (s) => selected.allowsSkill(s.id) && !origin.skillIds.contains(s.id),
+        )
+        .take(selected.skillCount)
+        .map((s) => s.id)
+        .toList();
+
+List<String> quickSpellOptions(
+  BuiltInClass selected,
+  CharacterOrigin origin,
+  int level,
+) {
+  final originNames = originSpellGrants(
+    Character(
+      name: '',
+      characterClass: selected.label,
+      origin: origin,
+      level: 1,
+      currentHp: 1,
+      maxHp: 1,
+      armourClass: 10,
+      initiativeModifier: 0,
+      status: 'Exploring',
+    ),
+  ).map((g) => g.$2).toSet();
+  return originSpellMetadata.entries
+      .where(
+        (e) =>
+            e.value['level'] == level &&
+            (e.value['classes'] as List).contains(selected.label) &&
+            !originNames.contains(e.key) &&
+            !(selected == BuiltInClass.ranger && e.key == 'Hunter’s Mark'),
+      )
+      .map((e) => e.key)
+      .toList()
+    ..sort();
+}
+
+List<String> quickDefaultSpells(
+  BuiltInClass selected,
+  CharacterOrigin origin,
+  int level,
+  int count,
+) {
+  final options = quickSpellOptions(selected, origin, level);
+  final preferred = level == 0
+      ? [
+          'Fire Bolt',
+          'Eldritch Blast',
+          'Sacred Flame',
+          'Starry Wisp',
+          'Vicious Mockery',
+          'Ray of Frost',
+          'Guidance',
+          'Mage Hand',
+          'Prestidigitation',
+          'Minor Illusion',
+          'Thorn Whip',
+        ]
+      : [
+          'Cure Wounds',
+          'Healing Word',
+          'Mage Armor',
+          'Magic Missile',
+          'Detect Magic',
+          'Feather Fall',
+          'Sleep',
+          'Thunderwave',
+          'Bless',
+          'Shield of Faith',
+          'Guiding Bolt',
+          'Heroism',
+          'Searing Smite',
+          'Ensnaring Strike',
+          'Hex',
+          'Charm Person',
+          'Burning Hands',
+        ];
+  return [
+    ...preferred.where(options.contains),
+    ...options.where((n) => !preferred.contains(n)),
+  ].take(count).toList();
+}
+
+Character buildQuickCharacter({
+  required BuiltInClass selected,
+  required CharacterOrigin origin,
+  required Map<Ability, int> scores,
+  required List<String> skills,
+  required List<String> cantrips,
+  required List<String> spells,
+  required String name,
+  required String id,
+  DivineOrder divineOrder = DivineOrder.protector,
+  PrimalOrder primalOrder = PrimalOrder.warden,
+  bool finalize = true,
+}) {
+  final error = origin.validate();
+  if (error != null) throw ArgumentError(error);
+  if (origin.equipmentClass != selected.label ||
+      origin.recordedOnly ||
+      !origin.managedGrants) {
+    throw ArgumentError(
+      'Quick Create requires a new managed origin for the selected class.',
+    );
+  }
+  if (name.trim().isEmpty ||
+      scores.length != 6 ||
+      Ability.values.any(
+        (a) =>
+            !scores.containsKey(a) ||
+            scores[a]! < 1 ||
+            scores[a]! + (origin.abilityBonuses[a] ?? 0) > 20,
+      )) {
+    throw ArgumentError('Enter a name and valid ability scores.');
+  }
+  if (skills.length != selected.skillCount ||
+      skills.toSet().length != skills.length ||
+      skills.any(
+        (s) =>
+            !selected.allowsSkill(s) ||
+            origin.skillIds.contains(s) ||
+            !standardSkills.any((skill) => skill.id == s),
+      )) {
+    throw ArgumentError('Choose distinct eligible class skills.');
+  }
+  if (cantrips.length !=
+          quickCantripCount(
+            selected,
+            divineOrder: divineOrder,
+            primalOrder: primalOrder,
+          ) ||
+      spells.length != quickSpellCount(selected)) {
+    throw ArgumentError('Choose the required class spells.');
+  }
+  for (final (level, names) in [(0, cantrips), (1, spells)]) {
+    final options = quickSpellOptions(selected, origin, level);
+    if (names.toSet().length != names.length ||
+        names.any((n) => !options.contains(n))) {
+      throw ArgumentError(
+        'Choose different eligible spells without repeating origin spells.',
+      );
+    }
+  }
+  final ability = quickCastingAbility(selected);
+  final chosen = [...cantrips, ...spells];
+  String spellId(String name) =>
+      'whetstone:quick:${selected.name}:spell:${name.toLowerCase().replaceAll(' ', '-')}';
+  final hp =
+      (selected.hitDie + ((scores[Ability.constitution]! - 10) / 2).floor())
+          .clamp(1, 999);
+  final character = Character(
+    id: id,
+    name: name.trim(),
+    characterClass: selected.label,
+    level: 1,
+    origin: origin,
+    abilityScores: {...scores},
+    maxHp: hp,
+    currentHp: hp,
+    armourClass: 10,
+    initiativeModifier: ((scores[Ability.dexterity]! - 10) / 2).floor(),
+    status: 'Exploring',
+    proficiencyBonus: 2,
+    savingThrowProficiencies: selected.saves,
+    skillProficiencies: {
+      for (final skill in skills) skill: SkillProficiency.proficient,
+    },
+    initiallyPinnedActionKeys: {
+      for (final n in cantrips) 'spell:${spellId(n)}',
+    },
+    divineOrder: selected == BuiltInClass.cleric ? divineOrder : null,
+    primalOrder: selected == BuiltInClass.druid ? primalOrder : null,
+    spells: [
+      for (final (index, n) in chosen.indexed)
+        originSpell(
+          'quick',
+          n,
+          ability,
+          id: spellId(n),
+          summary:
+              '${selected.label} spell · ${ability.label}. Resolve published targeting, components and effects at the table. ${n == 'Eldritch Blast' ? 'Each beam is a separate attack for 1d10 Force. At levels 5/11/17, resolve the additional beams at the table; this entry tracks one beam.' : ''}',
+        ).withPrepared(
+          selected != BuiltInClass.wizard || index < cantrips.length + 4,
+        ),
+    ],
+    clericCantripIds: selected == BuiltInClass.cleric
+        ? cantrips.map(spellId).toSet()
+        : {},
+    druidCantripIds: selected == BuiltInClass.druid
+        ? cantrips.map(spellId).toSet()
+        : {},
+    sorcererSpellIds: selected == BuiltInClass.sorcerer
+        ? chosen.map(spellId).toSet()
+        : {},
+    resources: [
+      ...spellSlotsForClass(selected.label, 1),
+      ...selected.classResources(
+        1,
+        charismaModifier:
+            ((scores[Ability.charisma]! +
+                        (origin.abilityBonuses[Ability.charisma] ?? 0) -
+                        10) /
+                    2)
+                .floor(),
+        wisdomModifier:
+            ((scores[Ability.wisdom]! +
+                        (origin.abilityBonuses[Ability.wisdom] ?? 0) -
+                        10) /
+                    2)
+                .floor(),
+      ),
+    ],
+  );
+  return finalize
+      ? withBuiltInSpellGrants(applyNewCharacterOrigin(character))
+      : character;
+}
