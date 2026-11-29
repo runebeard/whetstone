@@ -24,6 +24,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onBardExpertise;
   final VoidCallback? onRangerTraining;
   final VoidCallback? onHunterPrey;
+  final VoidCallback? onHunterDefense;
   final VoidCallback? onMetamagic;
 
   const ProfileModeView({
@@ -42,6 +43,7 @@ class ProfileModeView extends StatelessWidget {
     this.onBardExpertise,
     this.onRangerTraining,
     this.onHunterPrey,
+    this.onHunterDefense,
     this.onMetamagic,
   });
 
@@ -228,6 +230,13 @@ class ProfileModeView extends StatelessWidget {
               onPressed: onHunterPrey,
               child: Text(
                 'Hunter’s Prey · ${character.hunterPrey?.label ?? 'Choose option'}',
+              ),
+            ),
+          if (onHunterDefense != null)
+            OutlinedButton(
+              onPressed: onHunterDefense,
+              child: Text(
+                'Defensive Tactics · ${character.hunterDefense?.label ?? 'Choose option'}',
               ),
             ),
           if (character.additionalLanguages.isNotEmpty)

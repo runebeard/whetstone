@@ -4915,7 +4915,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     stunningStrikeUsedThisTurn = false;
     flurryAttacksRemaining = 0;
     steadyAimAttackPending = false;
-    final afterTurn = characterState.endNaturesVeilAfterOwnTurn();
+    final afterTurn = characterState
+        .endNaturesVeilAfterOwnTurn()
+        .endHunterMultiattackDefense();
     updateCharacterState(
       afterTurn.copyWith(
         activeConditions: {...afterTurn.activeConditions}
@@ -6816,6 +6818,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> confirmNewSneakAttackTurn() async {
     if (currentMode != CharacterMode.combat ||
         (!sneakAttackUsedThisTurn &&
+            characterState.hunterDefenseMarkers.isEmpty &&
             !colossusSlayerUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
@@ -6827,7 +6830,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => AlertDialog(
         title: const Text('Another creature’s turn'),
         content: const Text(
-          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Savage Attacker and Stunning Strike, ends Steady Aim, and clears pending Flurry strikes. '
+          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Savage Attacker and Stunning Strike, ends Steady Aim and Multiattack Defense reminders, and clears pending Flurry strikes. '
           'It does not restore your Action, Bonus Action, or Reaction.',
         ),
         actions: [
@@ -6846,6 +6849,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         confirmed != true ||
         currentMode != CharacterMode.combat ||
         (!sneakAttackUsedThisTurn &&
+            characterState.hunterDefenseMarkers.isEmpty &&
             !colossusSlayerUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
@@ -13464,6 +13468,113 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> chooseHunterDefense() async {
+    if (!character.hasDefensiveTactics) return;
+    final allowed =
+        character.hunterDefense == null ||
+        characterState.hunterDefenseChoiceAvailable;
+    final option = await showDialog<HunterDefense>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Defensive Tactics'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Choose one initial option, or replace it after a completed Short or Long Rest. Review any manually recorded defensive feature on an older character. Opportunity Attack eligibility, attackers and enemy roll modes are resolved at the table.',
+            ),
+          ),
+          for (final option in HunterDefense.values)
+            SimpleDialogOption(
+              onPressed: allowed ? () => Navigator.pop(context, option) : null,
+              child: Text(option.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        option == null ||
+        !character.hasDefensiveTactics ||
+        !(character.hunterDefense == null ||
+            characterState.hunterDefenseChoiceAvailable)) {
+      return;
+    }
+    setState(
+      () => character = withBuiltInSpellGrants(
+        character.copyWith(hunterDefense: option),
+      ),
+    );
+    widget.onCharacterChanged(character);
+    updateCharacterState(
+      characterState.endHunterMultiattackDefense().copyWith(
+        hunterDefenseChoiceAvailable: false,
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Defensive Tactics chosen',
+      detail: option.label,
+    );
+  }
+
+  Future<void> recordHunterIncomingHit() async {
+    bool eligible() =>
+        character.hasDefensiveTactics &&
+        character.hunterDefense == HunterDefense.multiattackDefense &&
+        currentMode == CharacterMode.combat;
+    if (!eligible()) return;
+    var target = '';
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Multiattack Defense · Record hit'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm this creature hit you with an attack roll on the current creature’s turn. It need not deal damage. Its other attack rolls against you on this same turn have Disadvantage. Record a reminder without spending an Action, Reaction, resource or die. Confirm the attacker and roll mode at the table; clear it when this turn ends.',
+              ),
+              TextField(
+                key: const ValueKey('hunter-multiattack-target'),
+                maxLength: 100,
+                decoration: const InputDecoration(
+                  labelText: 'Creature that hit you',
+                ),
+                onChanged: (v) => update(() => target = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: target.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(context, target.trim()),
+              child: const Text('Attack hit · Record creature'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || selected == null || !eligible()) return;
+    updateCharacterState(characterState.recordHunterDefenseTarget(selected));
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Multiattack Defense',
+      detail:
+          '$selected: other attacks against you have Disadvantage until this turn ends. No action or resource spent.',
+    );
+  }
+
   Future<void> chooseHunterPrey() async {
     if (!character.hasHunterSubclass) return;
     final allowed =
@@ -13915,6 +14026,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       character: character,
       characterState: characterState,
       onHunterPrey: character.hasHunterSubclass ? chooseHunterPrey : null,
+      onHunterDefense: character.hasDefensiveTactics
+          ? chooseHunterDefense
+          : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null
           : chooseRangerTraining,
@@ -13987,7 +14101,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
-            if (character.hasHunterSubclass && colossusSlayerUsedThisTurn)
+            if (character.hasDefensiveTactics &&
+                character.hunterDefense == HunterDefense.multiattackDefense &&
+                currentMode == CharacterMode.combat)
+              IconButton(
+                key: const ValueKey('hunter-multiattack-defense'),
+                tooltip: 'Multiattack Defense · Record incoming hit',
+                icon: const Icon(Icons.shield_outlined),
+                onPressed: recordHunterIncomingHit,
+              ),
+            if (character.hasHunterSubclass &&
+                (colossusSlayerUsedThisTurn ||
+                    characterState.hunterDefenseMarkers.isNotEmpty))
               IconButton(
                 key: const ValueKey('hunter-another-turn'),
                 tooltip: 'Hunter · Another creature’s turn',

@@ -211,6 +211,9 @@ class RestPlan {
         largeFormCondition,
         naturesVeilCondition,
       });
+    restConditions.removeWhere(
+      (c) => c.startsWith(hunterMultiattackDefensePrefix),
+    );
     final elapsedTurns = type == RestType.shortRest
         ? 600
         : character.origin?.speciesId == 'elf'
@@ -351,6 +354,7 @@ class RestPlan {
         memorizeSpellAvailable:
             type == RestType.shortRest && character.levelInClass('Wizard') >= 5,
         hunterPreyChoiceAvailable: character.hasHunterSubclass,
+        hunterDefenseChoiceAvailable: character.hasDefensiveTactics,
         activeConditions: restConditions,
         conditionTurns: {
           ...currentState.conditionTurns,

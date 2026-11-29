@@ -19,6 +19,14 @@ enum HunterPrey {
   final String label;
 }
 
+enum HunterDefense {
+  escapeTheHorde('Escape the Horde'),
+  multiattackDefense('Multiattack Defense');
+
+  const HunterDefense(this.label);
+  final String label;
+}
+
 enum DivineOrder {
   protector(
     'Protector',
@@ -113,6 +121,9 @@ class Character {
   final Map<String, SkillProficiency> skillProficiencies;
   final Set<String> additionalLanguages;
   final HunterPrey? hunterPrey;
+  final HunterDefense? hunterDefense;
+  bool get hasDefensiveTactics =>
+      hasHunterSubclass && levelInClass('Ranger') >= 7;
   bool get hasHunterSubclass =>
       levelInClass('Ranger') >= 3 && subclasses['Ranger'] == 'Hunter';
   Set<String> get knownLanguages => {
@@ -165,6 +176,7 @@ class Character {
     this.skillProficiencies = const {},
     this.additionalLanguages = const {},
     this.hunterPrey,
+    this.hunterDefense,
     this.weapons = const [],
     this.spells = const [],
     this.initiallyPinnedActionKeys = const {},
@@ -212,6 +224,7 @@ class Character {
     Map<String, SkillProficiency>? skillProficiencies,
     Set<String>? additionalLanguages,
     HunterPrey? hunterPrey,
+    HunterDefense? hunterDefense,
     Set<Ability>? savingThrowProficiencies,
     Set<String>? initiallyPinnedActionKeys,
     List<InventoryItem>? initialInventory,
@@ -261,6 +274,7 @@ class Character {
       skillProficiencies: skillProficiencies ?? this.skillProficiencies,
       additionalLanguages: additionalLanguages ?? this.additionalLanguages,
       hunterPrey: hunterPrey ?? this.hunterPrey,
+      hunterDefense: hunterDefense ?? this.hunterDefense,
       weapons: weapons ?? this.weapons,
       spells: spells ?? this.spells,
       initiallyPinnedActionKeys:
@@ -280,6 +294,7 @@ class Character {
       'name': name,
       'characterClass': characterClass,
       'hunterPrey': ?hunterPrey?.name,
+      'hunterDefense': ?hunterDefense?.name,
       if (additionalLanguages.isNotEmpty)
         'additionalLanguages': additionalLanguages.toList(),
       'origin': ?origin?.toJson(),
@@ -408,6 +423,9 @@ class Character {
       name: json['name'] as String,
       hunterPrey: HunterPrey.values
           .where((v) => v.name == json['hunterPrey'])
+          .firstOrNull,
+      hunterDefense: HunterDefense.values
+          .where((v) => v.name == json['hunterDefense'])
           .firstOrNull,
       additionalLanguages: ((json['additionalLanguages'] as List?) ?? const [])
           .cast<String>()

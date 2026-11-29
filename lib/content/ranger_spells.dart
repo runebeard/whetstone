@@ -19,12 +19,28 @@ int huntersMarkTurns(int? slotLevel) => (slotLevel ?? 1) >= 5
 CharacterState normalizeRangerEffects(
   Character character,
   CharacterState state,
-) =>
-    state.activeConditions.contains(naturesVeilCondition) &&
-        (character.levelInClass('Ranger') < 14 ||
-            !{1, 2}.contains(state.conditionTurns[naturesVeilCondition]))
-    ? state.endNaturesVeil()
-    : state;
+) {
+  var updated =
+      state.activeConditions.contains(naturesVeilCondition) &&
+          (character.levelInClass('Ranger') < 14 ||
+              !{1, 2}.contains(state.conditionTurns[naturesVeilCondition]))
+      ? state.endNaturesVeil()
+      : state;
+  final invalid = updated.hunterDefenseMarkers
+      .where(
+        (m) =>
+            !character.hasDefensiveTactics ||
+            character.hunterDefense != HunterDefense.multiattackDefense ||
+            updated.conditionTurns[m] != 1,
+      )
+      .toSet();
+  if (invalid.isNotEmpty) {
+    updated = updated.copyWith(
+      activeConditions: {...updated.activeConditions}..removeAll(invalid),
+    );
+  }
+  return updated;
+}
 
 Character withRangerSpellGrants(Character character) {
   final level = character.levelInClass('Ranger');
@@ -139,6 +155,20 @@ Character withRangerSpellGrants(Character character) {
               'After a tracked own-turn weapon attack, confirm a different creature within 5 feet of the original target, within weapon range, and not yet attacked this turn. Make one extra attack with the same weapon without another Action or Reaction; ammunition is required and use is tracked once per own turn. Target restrictions and extra-attack Weapon Mastery effects remain table-managed. You can change Hunter’s Prey after a Short or Long Rest.',
             null =>
               'Choose Colossus Slayer or Horde Breaker in Profile. Existing manual features on older saves need player review before selection. The choice can change after a Short or Long Rest.',
+          },
+        ),
+      if (character.hasDefensiveTactics)
+        Feature(
+          id: 'whetstone:ranger:defensive-tactics',
+          name:
+              'Defensive Tactics${character.hunterDefense == null ? '' : ' · ${character.hunterDefense!.label}'}',
+          summary: switch (character.hunterDefense) {
+            HunterDefense.escapeTheHorde =>
+              'Opportunity Attacks against you have Disadvantage. Confirm the attack is an Opportunity Attack and apply its roll mode at the table. Other attacks do not gain Disadvantage from this option.',
+            HunterDefense.multiattackDefense =>
+              'After a creature hits you with an attack roll, its other attack rolls against you on that same turn have Disadvantage. Use the combat toolbar to record the creature and keep a reminder until that turn ends. Damage is not required. Enemy rolls, target identity and actual turn-end timing remain table-managed.',
+            null =>
+              'Choose Escape the Horde or Multiattack Defense in Profile. You may replace the option after completing a Short or Long Rest. Review existing manual features on older saves before choosing.',
           },
         ),
       if (level >= 6)

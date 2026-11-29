@@ -20,6 +20,7 @@ const stonecunningCondition = 'Stonecunning';
 const draconicFlightCondition = 'Draconic Flight';
 const largeFormCondition = 'Large Form';
 const naturesVeilCondition = 'Nature’s Veil · Invisible';
+const hunterMultiattackDefensePrefix = 'Multiattack Defense · ';
 
 enum IncomingDamageType {
   other('Other or unspecified'),
@@ -107,6 +108,7 @@ class CharacterState {
   final bool naturalRecoveryUsed;
   final bool memorizeSpellAvailable;
   final bool hunterPreyChoiceAvailable;
+  final bool hunterDefenseChoiceAvailable;
   final IncomingDamageType? fiendishResistance;
   final bool fiendishResilienceAvailable;
   final String? dragonCompanionSpellId;
@@ -152,6 +154,7 @@ class CharacterState {
     this.naturalRecoveryUsed = false,
     this.memorizeSpellAvailable = false,
     this.hunterPreyChoiceAvailable = false,
+    this.hunterDefenseChoiceAvailable = false,
     this.fiendishResistance,
     this.fiendishResilienceAvailable = false,
     this.dragonCompanionSpellId,
@@ -221,6 +224,7 @@ class CharacterState {
       if (naturalRecoveryUsed) 'naturalRecoveryUsed': true,
       if (memorizeSpellAvailable) 'memorizeSpellAvailable': true,
       if (hunterPreyChoiceAvailable) 'hunterPreyChoiceAvailable': true,
+      if (hunterDefenseChoiceAvailable) 'hunterDefenseChoiceAvailable': true,
       if (naturalRecoveryCastUsed) 'naturalRecoveryCastUsed': true,
       'druidLand': ?druidLand?.name,
       'armourClass': armourClass,
@@ -288,6 +292,8 @@ class CharacterState {
       memorizeSpellAvailable: json['memorizeSpellAvailable'] as bool? ?? false,
       hunterPreyChoiceAvailable:
           json['hunterPreyChoiceAvailable'] as bool? ?? false,
+      hunterDefenseChoiceAvailable:
+          json['hunterDefenseChoiceAvailable'] as bool? ?? false,
       naturalRecoveryCastUsed:
           json['naturalRecoveryCastUsed'] as bool? ?? false,
       druidLand: DruidLand.values
@@ -484,6 +490,36 @@ class CharacterState {
       ? endDragonCompanion()
       : this;
 
+  Set<String> get hunterDefenseMarkers => activeConditions
+      .where((c) => c.startsWith(hunterMultiattackDefensePrefix))
+      .toSet();
+
+  CharacterState recordHunterDefenseTarget(String target) {
+    final name = target.trim();
+    if (name.isEmpty || name.length > 100) {
+      throw ArgumentError('Enter a creature name of 1 to 100 characters.');
+    }
+    final marker =
+        hunterDefenseMarkers
+            .where(
+              (m) =>
+                  m
+                      .substring(hunterMultiattackDefensePrefix.length)
+                      .toLowerCase() ==
+                  name.toLowerCase(),
+            )
+            .firstOrNull ??
+        '$hunterMultiattackDefensePrefix$name';
+    return copyWith(
+      activeConditions: {...activeConditions, marker},
+      conditionTurns: {...conditionTurns, marker: 1},
+    );
+  }
+
+  CharacterState endHunterMultiattackDefense() => copyWith(
+    activeConditions: {...activeConditions}..removeAll(hunterDefenseMarkers),
+  );
+
   CharacterState endNaturesVeil() => copyWith(
     activeConditions: {...activeConditions}..remove(naturesVeilCondition),
   );
@@ -536,6 +572,7 @@ class CharacterState {
     bool? naturalRecoveryUsed,
     bool? memorizeSpellAvailable,
     bool? hunterPreyChoiceAvailable,
+    bool? hunterDefenseChoiceAvailable,
     bool? naturalRecoveryCastUsed,
     DruidLand? druidLand,
     int? armourClass,
@@ -594,6 +631,8 @@ class CharacterState {
           memorizeSpellAvailable ?? this.memorizeSpellAvailable,
       hunterPreyChoiceAvailable:
           hunterPreyChoiceAvailable ?? this.hunterPreyChoiceAvailable,
+      hunterDefenseChoiceAvailable:
+          hunterDefenseChoiceAvailable ?? this.hunterDefenseChoiceAvailable,
       naturalRecoveryCastUsed:
           naturalRecoveryCastUsed ?? this.naturalRecoveryCastUsed,
       druidLand: druidLand ?? this.druidLand,
