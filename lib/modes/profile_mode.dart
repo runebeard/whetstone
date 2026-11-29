@@ -89,7 +89,12 @@ class ProfileModeView extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           if (character.origin != null)
-            OriginSummary(origin: character.origin!),
+            OriginSummary(
+              origin: character.origin!,
+              largeForm: characterState.activeConditions.contains(
+                largeFormCondition,
+              ),
+            ),
           if (character.levelInClass('Cleric') > 0 &&
               character.divineOrder != null)
             Card(

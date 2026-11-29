@@ -206,6 +206,7 @@ class RestPlan {
         dragonCompanionCondition,
         stonecunningCondition,
         draconicFlightCondition,
+        largeFormCondition,
       });
     final wardTurns = currentState.conditionTurns[deathWardCondition];
     final wardRemaining = wardTurns == null

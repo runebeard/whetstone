@@ -18,6 +18,7 @@ const dragonWingsCondition = 'Dragon Wings';
 const dragonCompanionCondition = 'Dragon Companion';
 const stonecunningCondition = 'Stonecunning';
 const draconicFlightCondition = 'Draconic Flight';
+const largeFormCondition = 'Large Form';
 
 enum IncomingDamageType {
   other('Other or unspecified'),

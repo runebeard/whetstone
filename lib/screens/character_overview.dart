@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../content/class_spells.dart';
 import '../content/origin_grants.dart';
 import '../content/origin_timed_traits.dart';
+import '../content/origin_combat_traits.dart';
 import '../content/origin_spell_metadata.dart';
 import '../models/origin_dice_roller.dart';
 import '../content/wild_shape_forms.dart';
@@ -676,7 +677,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ].join(' · ')
           : describe,
       hasAdvantage:
-          (characterState.isRaging &&
+          ((characterState.isRaging ||
+                  characterState.activeConditions.contains(
+                    largeFormCondition,
+                  )) &&
               effectiveSkill.ability == Ability.strength) ||
           (character.championLevel >= 3 && check.skill.id == 'athletics'),
     );
@@ -1229,13 +1233,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !usedCombatActions.contains(CombatActionCost.reaction));
 
   Future<int?> adjustIncomingDamage(int damage) async {
-    if (!hasEvasion && !canUseUncannyDodge && !canUseMonkReaction) {
+    if (!hasEvasion &&
+        !canUseUncannyDodge &&
+        !canUseMonkReaction &&
+        !canUseStoneEndurance) {
       return damage;
     }
     var save = 'none';
     var dodge = false;
     var monkReduction = 0;
-    final selection = await showDialog<(String, bool, int)>(
+    var stone = false;
+    final selection = await showDialog<(String, bool, int, bool)>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
@@ -1282,7 +1290,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     onChanged: (value) => update(() {
                       save = value ?? 'none';
                       if (save != 'none') monkReduction = 0;
-                      if (save == 'success') dodge = false;
+                      if (save == 'success') {
+                        dodge = false;
+                        stone = false;
+                      }
                     }),
                   ),
                 if (canUseUncannyDodge)
@@ -1296,7 +1307,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                         ? null
                         : (value) => update(() {
                             dodge = value ?? false;
-                            if (dodge) monkReduction = 0;
+                            if (dodge) {
+                              monkReduction = 0;
+                              stone = false;
+                            }
                           }),
                   ),
                 if (canUseMonkReaction)
@@ -1336,10 +1350,29 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     onChanged: (value) => update(() {
                       monkReduction = value ?? 0;
                       if (monkReduction != 0) {
+                        stone = false;
                         save = 'none';
                         dodge = false;
                       }
                     }),
+                  ),
+                if (canUseStoneEndurance)
+                  CheckboxListTile(
+                    key: const ValueKey('stone-endurance-reduction'),
+                    title: const Text('Stone’s Endurance'),
+                    subtitle: const Text(
+                      'Spend one use and a Reaction · Reduce damage by 1d12 + Constitution, then apply resistance.',
+                    ),
+                    value: stone,
+                    onChanged: save == 'success'
+                        ? null
+                        : (value) => update(() {
+                            stone = value ?? false;
+                            if (stone) {
+                              monkReduction = 0;
+                              dodge = false;
+                            }
+                          }),
                   ),
                 if (canUseMonkReaction)
                   Text(
@@ -1357,7 +1390,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ),
             FilledButton(
               onPressed: () =>
-                  Navigator.pop(context, (save, dodge, monkReduction)),
+                  Navigator.pop(context, (save, dodge, monkReduction, stone)),
               child: const Text('Apply damage'),
             ),
           ],
@@ -1365,8 +1398,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || selection == null) return null;
-    final (saveResult, useDodge, monkChoice) = selection;
-    if ((saveResult != 'none' && !hasEvasion) ||
+    final (saveResult, useDodge, monkChoice, useStone) = selection;
+    if ((useStone && (!canUseStoneEndurance || useDodge || monkChoice != 0)) ||
+        (saveResult != 'none' && !hasEvasion) ||
         (useDodge && !canUseUncannyDodge) ||
         (monkChoice != 0 &&
             (!canUseMonkReaction ||
@@ -1402,6 +1436,33 @@ class _CharacterOverviewState extends State<CharacterOverview>
         'Evasion',
         detail:
             '$damage → $amount damage · Dexterity save ${saveResult == 'success' ? 'succeeded' : 'failed'} against a half-damage effect.',
+      );
+    }
+    if (useStone && amount > 0) {
+      final pool = resourceWithId('${originGrantPrefix}giant-ancestry')!;
+      final die = diceRoller.rollDie(12);
+      final constitution = characterForPhysicalChecks.abilityModifierFor(
+        Ability.constitution,
+      );
+      final reduction = (die + constitution).clamp(0, 999999);
+      final before = amount;
+      amount = (amount - reduction).clamp(0, amount);
+      if (currentMode == CharacterMode.combat) {
+        usedCombatActions.add(CombatActionCost.reaction);
+      }
+      updateCharacterState(
+        characterState.copyWith(
+          resourceValues: {
+            ...characterState.resourceValues,
+            pool.id: remainingUses(pool) - 1,
+          },
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Stone’s Endurance',
+        detail:
+            '$before → $amount damage before resistance · 1d12 ($die) + $constitution Constitution = $reduction reduction · One use and Reaction spent.',
       );
     }
     if (useDodge && amount > 0) {
@@ -7575,6 +7636,178 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get canUseStoneEndurance {
+    final pool = resourceWithId('${originGrantPrefix}giant-ancestry');
+    return character.origin?.speciesId == 'goliath' &&
+        character.origin?.lineage == 'Stone' &&
+        pool != null &&
+        remainingUses(pool) > 0 &&
+        characterState.canConcentrate &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.reaction));
+  }
+
+  Future<void> useGiantAncestry() async {
+    final pool = resourceWithId('${originGrantPrefix}giant-ancestry');
+    final lineage = character.origin?.lineage;
+    final name = giantAncestryNames[lineage];
+    if (character.origin?.speciesId != 'goliath' ||
+        pool == null ||
+        name == null) {
+      return;
+    }
+    final guidance = giantAncestryGuidance[lineage]!;
+    final cost = lineage == 'Cloud'
+        ? CombatActionCost.bonusAction
+        : lineage == 'Storm'
+        ? CombatActionCost.reaction
+        : null;
+    bool eligible() =>
+        mounted &&
+        remainingUses(pool) > 0 &&
+        characterState.canConcentrate &&
+        (cost == null ||
+            currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(cost));
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(name),
+        scrollable: true,
+        content: Text(
+          '$guidance\n\nUses recover on Long Rest. Confirm this specific trigger before spending a use.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (lineage != 'Stone')
+            FilledButton(
+              onPressed: eligible() ? () => Navigator.pop(context, true) : null,
+              child: const Text('Confirm trigger · Use ancestry'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || lineage == 'Stone' || !eligible()) {
+      return;
+    }
+    if (cost != null && currentMode == CharacterMode.combat) {
+      usedCombatActions.add(cost);
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        resourceValues: {
+          ...characterState.resourceValues,
+          pool.id: remainingUses(pool) - 1,
+        },
+      ),
+    );
+    final sides = switch (lineage) {
+      'Fire' => 10,
+      'Frost' => 6,
+      'Storm' => 8,
+      _ => null,
+    };
+    final die = sides == null ? null : diceRoller.rollDie(sides);
+    final type = lineage == 'Fire'
+        ? 'Fire'
+        : lineage == 'Frost'
+        ? 'Cold'
+        : 'Thunder';
+    recordSessionEvent(
+      SessionEventType.combat,
+      name,
+      detail:
+          'One ancestry use spent${cost == null ? '; no additional action' : '; ${cost.label} used'}. '
+          '${die == null ? '' : '1d$sides ($die) = $die $type damage. '}$guidance',
+    );
+    if (die != null) {
+      addRollNotice(
+        title: name,
+        calculation: '1d$sides ($die)',
+        total: die,
+        tone: RollNoticeTone.damage,
+        detail: '$type damage · Apply to the confirmed target at the table.',
+      );
+    }
+  }
+
+  Future<void> useDragonbornBreath() async {
+    final resource = resourceWithId('${originGrantPrefix}breath');
+    final type = dragonbornAncestryDamage[character.origin?.lineage];
+    bool canUse() =>
+        mounted &&
+        character.origin?.speciesId == 'dragonborn' &&
+        resource != null &&
+        type != null &&
+        characterState.canConcentrate &&
+        remainingUses(resource) > 0 &&
+        activeWildShape == null &&
+        (currentMode != CharacterMode.combat || canUseAttackAction);
+    if (!canUse()) return;
+    final count = dragonbornBreathDice(character.level);
+    final dc =
+        8 +
+        character.proficiencyBonus +
+        character.abilityModifierFor(Ability.constitution);
+    final shape = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Breath Weapon · Replace one attack'),
+        scrollable: true,
+        content: Text(
+          'Confirm this is your Attack action on your own turn and choose an area. Spend one Breath Weapon use and replace one attack; Extra Attack retains any remaining attacks. Each creature in the area makes a DC $dc Dexterity save: ${count}d10 $type damage on failure, half (rounded down) on success. Roll damage once for the area. No attack roll, critical dice, ability damage bonus or weapon-hit benefits apply. Resolve target saves, positioning and damage at the table. Uses recover on Long Rest. If you force an enemy to save while raging, use Record enemy saving throw to extend Rage.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, '15-foot Cone'),
+            child: const Text('Use 15-foot Cone'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(context, '30-foot Line (5 feet wide)'),
+            child: const Text('Use 30-foot Line'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || shape == null || !canUse()) return;
+    if (currentMode == CharacterMode.combat) spendAttackActionAttack();
+    updateCharacterState(
+      characterState.copyWith(
+        resourceValues: {
+          ...characterState.resourceValues,
+          resource!.id: remainingUses(resource) - 1,
+        },
+      ),
+    );
+    final roll = DiceExpression(
+      diceCount: count,
+      dieSides: 10,
+    ).roll('Breath Weapon', diceRoller);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Breath Weapon · $shape',
+      detail:
+          'One attack replaced and one use spent · DC $dc Dexterity save · '
+          '${count}d10 (${roll.dice.join(' + ')}) = ${roll.total} $type damage on failure, ${roll.total ~/ 2} on success. '
+          'Apply this area roll and each target save, resistance and immunity at the table.',
+    );
+    addRollNotice(
+      title: 'Breath Weapon · $shape',
+      total: roll.total,
+      calculation: '${count}d10 (${roll.dice.join(' + ')})',
+      tone: RollNoticeTone.damage,
+      detail: '$type · DC $dc Dexterity · ${roll.total ~/ 2} on success',
+    );
+  }
+
   Future<void> useOriginTimedTrait(OriginTimedTrait trait) async {
     if (!trait.availableTo(character)) return;
     final pool = resourceWithId(trait.resourceId)!;
@@ -7756,6 +7989,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> spendResource(CharacterResource resource) async {
+    if (resource.id == '${originGrantPrefix}giant-ancestry' &&
+        character.origin?.speciesId == 'goliath') {
+      await useGiantAncestry();
+      return;
+    }
+    if (resource.id == '${originGrantPrefix}breath' &&
+        character.origin?.speciesId == 'dragonborn') {
+      await useDragonbornBreath();
+      return;
+    }
     final timedTrait = originTimedTraits
         .where((t) => t.resourceId == resource.id && t.availableTo(character))
         .firstOrNull;
@@ -9816,6 +10059,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     CharacterState damaged,
     int damage,
   ) async {
+    // Reduction dialogs can spend resources before the HP widget rebuilds.
+    // Keep those committed expenditures when applying its damage snapshot.
+    damaged = damaged.copyWith(resourceValues: characterState.resourceValues);
     final before = characterState;
     final resolved = await resolveRelentlessRage(damaged, damage);
     final pool = resourceWithId('${originGrantPrefix}endurance');
@@ -13210,6 +13456,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 icon: const Icon(Icons.center_focus_strong),
                 onPressed: () => showConcentration(spell),
               ),
+            if (character.origin?.speciesId == 'goliath' &&
+                resourceWithId('${originGrantPrefix}giant-ancestry') != null)
+              IconButton(
+                key: const ValueKey('giant-ancestry'),
+                tooltip: 'Giant Ancestry',
+                icon: const Icon(Icons.landscape),
+                onPressed: useGiantAncestry,
+              ),
+            if (character.origin?.speciesId == 'dragonborn' &&
+                resourceWithId('${originGrantPrefix}breath') != null)
+              IconButton(
+                key: const ValueKey('dragonborn-breath'),
+                tooltip: 'Breath Weapon',
+                icon: const Icon(Icons.air),
+                onPressed: useDragonbornBreath,
+              ),
             for (final trait in originTimedTraits.where(
               (t) => t.availableTo(character),
             ))
@@ -13217,7 +13479,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 key: ValueKey('origin-trait-${trait.resource}'),
                 tooltip: trait.condition,
                 icon: Icon(
-                  trait.species == 'dwarf' ? Icons.terrain : Icons.flight,
+                  trait.species == 'dwarf'
+                      ? Icons.terrain
+                      : trait.species == 'goliath'
+                      ? Icons.height
+                      : Icons.flight,
                 ),
                 onPressed: () => useOriginTimedTrait(trait),
               ),

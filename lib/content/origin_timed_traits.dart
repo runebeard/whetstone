@@ -28,6 +28,14 @@ class OriginTimedTrait {
 
 const originTimedTraits = [
   OriginTimedTrait(
+    species: 'goliath',
+    resource: 'large-form',
+    condition: largeFormCondition,
+    minimumLevel: 5,
+    guidance:
+        'Confirm you are in a space large enough for this transformation. Become Large for 10 minutes, gain Advantage on Strength checks, and increase Speed by 10 feet. It does not grant Advantage on Strength saves or attack rolls. You may end it without an action. Resolve actual space, movement and reach at the table. One use per Long Rest.',
+  ),
+  OriginTimedTrait(
     species: 'dwarf',
     resource: 'stonecunning',
     condition: stonecunningCondition,

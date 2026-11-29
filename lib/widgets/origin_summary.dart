@@ -4,7 +4,12 @@ import '../models/skill.dart';
 
 class OriginSummary extends StatelessWidget {
   final CharacterOrigin origin;
-  const OriginSummary({super.key, required this.origin});
+  final bool largeForm;
+  const OriginSummary({
+    super.key,
+    required this.origin,
+    this.largeForm = false,
+  });
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
@@ -22,7 +27,7 @@ class OriginSummary extends StatelessWidget {
               'Lineage cantrip: ${origin.highElfCantrip}. May be replaced after Long Rest.',
             ),
           Text(
-            '${origin.size} · Speed ${origin.speed} feet · Darkvision ${origin.darkvision} feet',
+            '${largeForm ? 'Large (Large Form)' : origin.size} · Speed ${origin.speed + (largeForm ? 10 : 0)} feet · Darkvision ${origin.darkvision} feet',
           ),
           Text('Languages: Common, ${origin.languages.join(', ')}'),
           Text(
