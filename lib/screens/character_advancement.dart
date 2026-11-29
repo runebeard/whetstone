@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../content/origin_grants.dart';
+import '../content/origin_spell_metadata.dart';
 
 import '../models/built_in_class.dart';
 import '../models/ability.dart';
@@ -49,6 +50,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   late final List<Feature> features;
   late final Set<String> pinnedActionKeys;
   final abilityIncreases = <Ability, int>{};
+  final originSpellReplacements = <String, String>{};
   late final Map<String, String> subclasses;
   PrimalOrder? primalOrder;
   DivineOrder? divineOrder;
@@ -403,9 +405,25 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
 
   void save() {
     if (!formKey.currentState!.validate()) return;
-    final level = int.parse(levelController.text);
+    final level = int.tryParse(levelController.text);
+    final enteredHp = int.tryParse(maxHpController.text);
+    final proficiency = int.tryParse(proficiencyController.text);
+    if (level == null ||
+        level < 1 ||
+        level > 20 ||
+        enteredHp == null ||
+        enteredHp < 1 ||
+        enteredHp > 999 ||
+        proficiency == null ||
+        proficiency < 0 ||
+        proficiency > 10) {
+      showProgressionMessage(
+        'Enter a level from 1 to 20, maximum HP from 1 to 999, and proficiency from 0 to 10.',
+      );
+      return;
+    }
     final maximumHp =
-        int.parse(maxHpController.text) +
+        enteredHp +
         (widget.character.origin?.hpPerLevel ?? 0) *
             (level - widget.character.level) +
         modifierChange(Ability.constitution) * level +
@@ -461,10 +479,24 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         }
       }
     }
+    var updatedOrigin = current.origin;
+    if (level > current.level && originSpellReplacements.isNotEmpty) {
+      try {
+        updatedOrigin = replaceMagicInitiateSpells(
+          current,
+          originSpellReplacements,
+          level - current.level,
+        ).origin;
+      } on ArgumentError catch (error) {
+        showProgressionMessage('${error.message}');
+        return;
+      }
+    }
     Navigator.pop(
       context,
       withOriginGrants(
         widget.character.copyWith(
+          origin: updatedOrigin,
           level: level,
           additionalClassLevels: allocation,
           primalOrder: primalOrder,
@@ -507,10 +539,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               current.initiativeModifier +
               modifierChange(Ability.dexterity) +
               (current.origin?.hasFeat('alert') == true
-                  ? int.parse(proficiencyController.text) -
-                        current.proficiencyBonus
+                  ? proficiency - current.proficiencyBonus
                   : 0),
-          proficiencyBonus: int.parse(proficiencyController.text),
+          proficiencyBonus: proficiency,
           spells: [...spells],
           weapons: [...weapons],
           resources: updatedResources(level, allocation),
@@ -536,6 +567,96 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         ),
       ),
     );
+  }
+
+  Iterable<Widget> magicInitiateReplacementControls() sync* {
+    final origin = widget.character.origin;
+    final gained =
+        (int.tryParse(levelController.text) ?? widget.character.level) -
+        widget.character.level;
+    if (origin == null ||
+        !origin.managedGrants ||
+        gained < 1 ||
+        origin.validate() != null) {
+      return;
+    }
+    for (final slot in origin.featSlots.entries.where(
+      (s) => s.value == 'magicInitiate',
+    )) {
+      final count = originSpellReplacements.keys
+          .where((key) => key.startsWith('${slot.key}.'))
+          .length;
+      yield Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Magic Initiate · ${origin.magicClassFor(slot.key)} · ${slot.key == 'background' ? 'Background' : 'Human feat'}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              Text(
+                'Optional: replace one chosen spell per level gained with a spell of the same level and class list. $count/${gained.clamp(1, 3)} selected. Keep current choices to leave them unchanged. Free casts already spent stay spent.',
+              ),
+              for (var n = 1; n <= 3; n++)
+                Builder(
+                  builder: (context) {
+                    final key = '${slot.key}.spell$n';
+                    final current =
+                        originSpellReplacements[key] ?? origin.choices[key]!;
+                    final other = {
+                      for (var index = 1; index <= 3; index++)
+                        if (index != n)
+                          originSpellReplacements['${slot.key}.spell$index'] ??
+                              origin.choices['${slot.key}.spell$index']!,
+                    };
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('origin-replacement-${slot.key}-spell$n'),
+                        initialValue: current,
+                        isExpanded: true,
+                        decoration: InputDecoration(
+                          labelText:
+                              '${n == 3 ? 'Level-1 spell' : 'Cantrip $n'} · originally ${origin.choices[key]}',
+                        ),
+                        items: [
+                          for (final entry in originSpellMetadata.entries)
+                            if (entry.value['level'] == (n == 3 ? 1 : 0) &&
+                                (entry.value['classes'] as List).contains(
+                                  origin.magicClassFor(slot.key),
+                                ) &&
+                                !other.contains(entry.key))
+                              DropdownMenuItem(
+                                value: entry.key,
+                                child: Text(
+                                  entry.key,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                        ],
+                        onChanged:
+                            count < gained ||
+                                originSpellReplacements.containsKey(key)
+                            ? (value) => setState(() {
+                                if (value == null ||
+                                    value == origin.choices[key]) {
+                                  originSpellReplacements.remove(key);
+                                } else {
+                                  originSpellReplacements[key] = value;
+                                }
+                              })
+                            : null,
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+    }
   }
 
   @override
@@ -809,6 +930,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               ),
             ),
             const SizedBox(height: 16),
+            ...magicInitiateReplacementControls(),
             advancementSection(
               title: 'Spells',
               addKey: 'advancement-add-spell',

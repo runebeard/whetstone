@@ -137,6 +137,79 @@ Character replaceHighElfCantrip(Character character, String name) {
   return withOriginGrants(character.copyWith(origin: updated));
 }
 
+Character replaceMagicInitiateSpells(
+  Character character,
+  Map<String, String> changes,
+  int gainedLevels,
+) {
+  if (changes.isEmpty) return character;
+  final origin = character.origin;
+  if (origin == null || !origin.managedGrants || gainedLevels < 1) {
+    throw ArgumentError(
+      'Magic Initiate spell changes require a gained character level and managed origin spells.',
+    );
+  }
+  final slots = origin.featSlots.entries
+      .where((s) => s.value == 'magicInitiate')
+      .map((s) => s.key)
+      .toList();
+  final allowed = {
+    for (final slot in slots)
+      for (var n = 1; n <= 3; n++) '$slot.spell$n',
+  };
+  if (changes.keys.any((key) => !allowed.contains(key))) {
+    throw ArgumentError(
+      'Choose a spell belonging to this Magic Initiate feat.',
+    );
+  }
+  for (final slot in slots) {
+    final count = changes.entries
+        .where(
+          (e) => e.key.startsWith('$slot.') && origin.choices[e.key] != e.value,
+        )
+        .length;
+    if (count > gainedLevels) {
+      throw ArgumentError(
+        'Replace at most one spell per Magic Initiate feat for each character level gained.',
+      );
+    }
+  }
+  final updated = CharacterOrigin.fromJson({
+    ...origin.toJson(),
+    'choices': {...origin.choices, ...changes},
+  });
+  final error = updated.validate();
+  if (error != null) throw ArgumentError(error);
+  return withOriginGrants(character.copyWith(origin: updated));
+}
+
+String previousOriginFreeCastId(
+  Character previous,
+  Character next,
+  String resourceId,
+) {
+  final before = previous.origin;
+  final after = next.origin;
+  if (before == null || after == null) return resourceId;
+  for (final slot in after.featSlots.entries.where(
+    (s) => s.value == 'magicInitiate',
+  )) {
+    if (before.featSlots[slot.key] != 'magicInitiate' ||
+        before.magicClassFor(slot.key) != after.magicClassFor(slot.key)) {
+      continue;
+    }
+    final oldName = before.choices['${slot.key}.spell3'];
+    final newName = after.choices['${slot.key}.spell3'];
+    if (oldName != null &&
+        newName != null &&
+        resourceId ==
+            'whetstone:free-cast:${originSpellId('feat:${slot.key}', newName)}') {
+      return 'whetstone:free-cast:${originSpellId('feat:${slot.key}', oldName)}';
+    }
+  }
+  return resourceId;
+}
+
 Spell originSpell(String source, String name, Ability ability) {
   final data = originSpellMetadata[name]!;
   final casting = data['castingTime']! as String;
@@ -287,8 +360,15 @@ Character withOriginGrants(Character character) {
       if (s.id.startsWith(originGrantPrefix) && !expected.contains(s.id))
         s.actionKey,
   };
+  final removedIds = {
+    for (final s in character.spells)
+      if (removed.contains(s.actionKey)) s.id,
+  };
   return character.copyWith(
     spells: spells,
+    clericCantripIds: character.clericCantripIds.difference(removedIds),
+    druidCantripIds: character.druidCantripIds.difference(removedIds),
+    sorcererSpellIds: character.sorcererSpellIds.difference(removedIds),
     resources: [
       for (final r in character.resources)
         if (!r.id.startsWith(originGrantPrefix) &&

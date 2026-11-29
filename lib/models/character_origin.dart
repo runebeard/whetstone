@@ -85,7 +85,7 @@ const originFeatGuidance = {
   'lucky':
       'Luck Points equal Proficiency Bonus, recovered on Long Rest. Spend a point for the eligible Advantage or Disadvantage benefit at the table.',
   'magicInitiate':
-      'Learn two cantrips and one level-1 spell from the selected list. Use the chosen casting ability; the level-1 spell has one free cast per Long Rest and can also use slots.',
+      'Learn two cantrips and one level-1 spell from the selected list. Use the chosen casting ability; the level-1 spell has one free cast per Long Rest and can also use slots. Each level gained allows one spell replacement of the same level and class list in Advance Character; spent free casts are preserved.',
   'musician':
       'Gain three instrument proficiencies. After a Short or Long Rest, you may grant Heroic Inspiration to a number of listening allies up to your Proficiency Bonus; resolve at the table.',
   'savageAttacker':

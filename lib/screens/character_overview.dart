@@ -780,8 +780,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     for (final resource in updated.resources) {
-      final previous = previousResources[resource.id];
-      final remaining = characterState.resourceValues[resource.id];
+      final previousId = previousOriginFreeCastId(
+        editableCharacter,
+        updated,
+        resource.id,
+      );
+      final previous = previousResources[previousId];
+      final remaining = characterState.resourceValues[previousId];
       if (spellSlotLevel(resource) != null) {
         resourceValues[resource.id] = remainingSpellSlots(
           resource,
