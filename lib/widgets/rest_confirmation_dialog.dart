@@ -66,6 +66,8 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
                   ? 'You can choose your Circle of the Land terrain.'
                   : widget.sorcerousRestorationAmount > 0
                   ? 'You can recover Sorcery Points with Sorcerous Restoration.'
+                  : widget.additionalBenefits.isNotEmpty
+                  ? 'This rest also offers:'
                   : 'Nothing currently needs to recover.',
             ),
             if (canConfirm) ...[

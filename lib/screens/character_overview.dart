@@ -17,6 +17,7 @@ import '../models/built_in_class.dart';
 import '../widgets/stat_edit_dialog.dart';
 import '../models/authored_class.dart';
 import '../models/character.dart';
+import '../models/character_origin.dart';
 import '../models/character_action.dart';
 import '../models/check_roll.dart';
 import '../models/cunning_strike.dart';
@@ -50,6 +51,7 @@ import '../widgets/journal_entry_editor_dialog.dart';
 import '../widgets/library_content_picker.dart';
 import '../widgets/resource_adjust_dialog.dart';
 import '../widgets/rest_confirmation_dialog.dart';
+import '../widgets/musician_performance_dialog.dart';
 import '../widgets/roll_notice_stack.dart';
 import '../widgets/spell_editor_dialog.dart';
 import 'character_advancement.dart';
@@ -9876,6 +9878,39 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  List<String> get musicianInstruments {
+    final origin = character.origin;
+    if (origin == null ||
+        !origin.featSlots.values.contains('musician') ||
+        character.proficiencyBonus < 1 ||
+        !characterState.canConcentrate) {
+      return const [];
+    }
+    return musicalInstruments.where(origin.toolProficiencies.contains).toList();
+  }
+
+  Future<void> performMusicianAfterRest(RestType restType) async {
+    final instruments = musicianInstruments;
+    if (instruments.isEmpty) return;
+    final performance = await showDialog<MusicianPerformance>(
+      context: context,
+      builder: (context) => MusicianPerformanceDialog(
+        performer: character.name,
+        maximumAllies: character.proficiencyBonus,
+        instruments: instruments,
+      ),
+    );
+    if (!mounted || performance == null || musicianInstruments.isEmpty) return;
+    recordSessionEvent(
+      SessionEventType.rest,
+      'Musician · Heroic Inspiration',
+      detail:
+          '${restType.label} · ${performance.instrument} · '
+          '${performance.allies.join(', ')}. Listening allies gain Heroic Inspiration; '
+          'non-stacking pools and any transfer are resolved on their sheets at the table.',
+    );
+  }
+
   Future<void> takeRest(RestType restType) async {
     if (characterState.exhaustionLevel >= 6) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -9911,6 +9946,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => RestConfirmationDialog(
         plan: preview,
         additionalBenefits: [
+          if (musicianInstruments.isNotEmpty)
+            'Offer Musician performance for up to ${character.proficiencyBonus} listening allies',
           if (luckyAdvantageArmed)
             'Cancel pending Lucky without spending a Luck Point',
         ],
@@ -9961,6 +9998,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('${restType.label} complete')));
+    if (mounted) await performMusicianAfterRest(restType);
+    if (!mounted) return;
     if (canChangeMastery) await changeMasteryAfterRest();
     if (restType == RestType.longRest && mounted && landDruidLevel >= 3) {
       await chooseDruidLand();

@@ -87,7 +87,7 @@ const originFeatGuidance = {
   'magicInitiate':
       'Learn two cantrips and one level-1 spell from the selected list. Use the chosen casting ability; the level-1 spell has one free cast per Long Rest and can also use slots. Each level gained allows one spell replacement of the same level and class list in Advance Character; spent free casts are preserved.',
   'musician':
-      'Gain three instrument proficiencies. After a Short or Long Rest, you may grant Heroic Inspiration to a number of listening allies up to your Proficiency Bonus; resolve at the table.',
+      'Gain three instrument proficiencies. Complete a Short or Long Rest to record an optional performance on a proficient instrument, including a borrowed one, for up to your Proficiency Bonus in named listening allies. Confirm the instrument was played as the rest ended and the allies heard it. The song does not inspire yourself; allied Inspiration pools, non-stacking and any transfer are resolved at the table.',
   'savageAttacker':
       'After confirming a weapon attack hit, choose Savage Attacker before rolling damage. Roll the weapon dice twice and choose one complete roll, once per turn. Critical dice are included; extra damage sources stay separate. Track another creature’s turn to refresh eligibility for a later Reaction hit.',
   'skilled':
