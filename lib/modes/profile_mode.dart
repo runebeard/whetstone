@@ -22,6 +22,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onPrimalKnowledge;
   final VoidCallback? onLoreProficiencies;
   final VoidCallback? onBardExpertise;
+  final VoidCallback? onRangerTraining;
   final VoidCallback? onMetamagic;
 
   const ProfileModeView({
@@ -38,6 +39,7 @@ class ProfileModeView extends StatelessWidget {
     this.onPrimalKnowledge,
     this.onLoreProficiencies,
     this.onBardExpertise,
+    this.onRangerTraining,
     this.onMetamagic,
   });
 
@@ -213,6 +215,18 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onPrimalKnowledge,
               child: const Text('Primal Knowledge · Choose skill'),
+            ),
+          if (onRangerTraining != null)
+            OutlinedButton(
+              onPressed: onRangerTraining,
+              child: const Text('Ranger · Choose training'),
+            ),
+          if (character.additionalLanguages.isNotEmpty)
+            ListTile(
+              title: const Text('Additional languages'),
+              subtitle: Text(
+                (character.additionalLanguages.toList()..sort()).join(', '),
+              ),
             ),
           if (onLoreProficiencies != null)
             OutlinedButton(

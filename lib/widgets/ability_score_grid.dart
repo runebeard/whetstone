@@ -16,13 +16,21 @@ class AbilityScoreGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
+    final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+      1.0,
+      4.0,
+    );
+    final narrow = MediaQuery.sizeOf(context).width < 500;
+    return GridView(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 3,
-      crossAxisSpacing: 8,
-      mainAxisSpacing: 8,
-      childAspectRatio: 0.95,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: narrow ? 2 : 3,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
+        childAspectRatio: 0.95,
+        mainAxisExtent: narrow || scale > 1 ? 110 * scale : null,
+      ),
       children: [
         for (final ability in Ability.values)
           AbilityScoreTile(

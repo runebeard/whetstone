@@ -8,6 +8,8 @@ import '../content/origin_grants.dart';
 import '../content/origin_timed_traits.dart';
 import '../content/origin_combat_traits.dart';
 import '../content/ranger_spells.dart';
+import '../content/ranger_training.dart';
+import '../widgets/ranger_training_dialog.dart';
 import '../content/origin_spell_metadata.dart';
 import '../models/origin_dice_roller.dart';
 import '../content/wild_shape_forms.dart';
@@ -13238,6 +13240,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> chooseRangerTraining() async {
+    final milestone = pendingRangerTraining(character);
+    if (milestone == null) return;
+    final choices = await showDialog<(Set<String>, Set<String>)>(
+      context: context,
+      builder: (_) =>
+          RangerTrainingDialog(character: character, milestone: milestone),
+    );
+    if (!mounted ||
+        choices == null ||
+        pendingRangerTraining(character) != milestone) {
+      return;
+    }
+    final updated = applyRangerTraining(
+      character,
+      milestone,
+      choices.$1,
+      choices.$2,
+    );
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Ranger training chosen',
+      detail: 'Ranger $milestone · Expertise and language choices saved.',
+    );
+  }
+
   int? get pendingBardExpertise {
     for (final milestone in [2, 9]) {
       if (character.levelInClass('Bard') >= milestone &&
@@ -13609,6 +13639,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return ProfileModeView(
       character: character,
       characterState: characterState,
+      onRangerTraining: pendingRangerTraining(character) == null
+          ? null
+          : chooseRangerTraining,
       onMetamagic: Metamagic.capacity(character.levelInClass('Sorcerer')) > 0
           ? chooseMetamagic
           : null,

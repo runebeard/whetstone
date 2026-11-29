@@ -103,6 +103,14 @@ class Character {
   final int proficiencyBonus;
   final List<Skill> skills;
   final Map<String, SkillProficiency> skillProficiencies;
+  final Set<String> additionalLanguages;
+  Set<String> get knownLanguages => {
+    'Common',
+    if (levelInClass('Druid') > 0) 'Druidic',
+    if (levelInClass('Rogue') > 0) 'Thieves’ Cant',
+    ...?origin?.languages,
+    ...additionalLanguages,
+  };
   final List<Weapon> weapons;
   final List<Spell> spells;
   final Set<String> initiallyPinnedActionKeys;
@@ -144,6 +152,7 @@ class Character {
     this.proficiencyBonus = 2,
     this.skills = standardSkills,
     this.skillProficiencies = const {},
+    this.additionalLanguages = const {},
     this.weapons = const [],
     this.spells = const [],
     this.initiallyPinnedActionKeys = const {},
@@ -189,6 +198,7 @@ class Character {
     Map<Ability, int>? abilityScores,
     int? proficiencyBonus,
     Map<String, SkillProficiency>? skillProficiencies,
+    Set<String>? additionalLanguages,
     Set<Ability>? savingThrowProficiencies,
     Set<String>? initiallyPinnedActionKeys,
     List<InventoryItem>? initialInventory,
@@ -236,6 +246,7 @@ class Character {
       proficiencyBonus: proficiencyBonus ?? this.proficiencyBonus,
       skills: skills,
       skillProficiencies: skillProficiencies ?? this.skillProficiencies,
+      additionalLanguages: additionalLanguages ?? this.additionalLanguages,
       weapons: weapons ?? this.weapons,
       spells: spells ?? this.spells,
       initiallyPinnedActionKeys:
@@ -254,6 +265,8 @@ class Character {
       'id': id,
       'name': name,
       'characterClass': characterClass,
+      if (additionalLanguages.isNotEmpty)
+        'additionalLanguages': additionalLanguages.toList(),
       'origin': ?origin?.toJson(),
       if (additionalClassLevels.isNotEmpty)
         'additionalClassLevels': additionalClassLevels,
@@ -378,6 +391,9 @@ class Character {
     return Character(
       id: json['id'] as String,
       name: json['name'] as String,
+      additionalLanguages: ((json['additionalLanguages'] as List?) ?? const [])
+          .cast<String>()
+          .toSet(),
       characterClass: json['characterClass'] as String,
       origin: json['origin'] is Map<String, Object?>
           ? CharacterOrigin.fromJson(json['origin'] as Map<String, Object?>)

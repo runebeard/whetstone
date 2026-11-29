@@ -83,6 +83,27 @@ Character withRangerSpellGrants(Character character) {
           summary:
               'Hunter’s Mark is always prepared and has separate free casts that recover on Long Rest. Its concentration menu tracks a target, movement and confirmed-hit damage. Other target effects are resolved at the table.',
         ),
+      if (level >= 2)
+        const Feature(
+          id: 'whetstone:ranger:deft-explorer',
+          name: 'Deft Explorer',
+          summary:
+              'Choose one proficient skill without Expertise and two new languages through Ranger training in Profile. Choices are recorded once and survive edits and exports.',
+        ),
+      if (level >= 6)
+        const Feature(
+          id: 'whetstone:ranger:roving',
+          name: 'Roving',
+          summary:
+              'Your Speed increases by 10 feet while you are not wearing Heavy armor. You also have Climb and Swim Speeds equal to your Speed. Confirm equipment and apply movement at the table; this feature does not alter your saved species Speed.',
+        ),
+      if (level >= 9)
+        const Feature(
+          id: 'whetstone:ranger:expertise',
+          name: 'Ranger Expertise',
+          summary:
+              'Choose two more proficient skills without Expertise through Ranger training in Profile after completing Deft Explorer. These choices do not grant more languages.',
+        ),
       if (level >= 10)
         const Feature(
           id: 'whetstone:ranger:tireless',
@@ -103,6 +124,13 @@ Character withRangerSpellGrants(Character character) {
           name: 'Precise Hunter',
           summary:
               'Gain Advantage on attacks against the creature marked by your Hunter’s Mark. Confirm the target and select Advantage before rolling; other attacks do not gain this benefit.',
+        ),
+      if (level >= 18)
+        const Feature(
+          id: 'whetstone:ranger:feral-senses',
+          name: 'Feral Senses',
+          summary:
+              'Blindsight extends 30 feet. Resolve perception, total cover and target eligibility at the table; this does not automatically change attack rolls.',
         ),
       if (level >= 20)
         const Feature(
