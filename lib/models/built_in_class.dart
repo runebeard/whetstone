@@ -25,6 +25,7 @@ const wildShapeResourceId = 'whetstone:class:wild-shape';
 const bardicInspirationResourceId = 'whetstone:class:bardic-inspiration';
 const layOnHandsResourceId = 'whetstone:class:lay-on-hands';
 const favoredEnemyResourceId = 'whetstone:class:favored-enemy';
+const tirelessResourceId = 'whetstone:class:tireless';
 
 int favoredEnemyUses(int rangerLevel) => rangerLevel < 1
     ? 0
@@ -63,6 +64,7 @@ const progressingClassResourceIds = {
   bardicInspirationResourceId,
   layOnHandsResourceId,
   favoredEnemyResourceId,
+  tirelessResourceId,
   clericChannelDivinityId,
   divineInterventionResourceId,
   paladinChannelDivinityId,
@@ -266,6 +268,14 @@ enum BuiltInClass {
       _ => null,
     };
     return [
+      if (this == ranger && level >= 10)
+        CharacterResource(
+          id: tirelessResourceId,
+          name: 'Tireless',
+          maximum: wisdomModifier.clamp(1, 10),
+          initialValue: wisdomModifier.clamp(1, 10),
+          rechargePeriod: RechargePeriod.longRest,
+        ),
       if (this == sorcerer && level >= 18 && subclass == 'Draconic Sorcery')
         const CharacterResource(
           id: dragonCompanionResourceId,

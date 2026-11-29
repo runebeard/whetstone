@@ -8178,7 +8178,73 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> useTireless(CharacterResource resource) async {
+    bool canUse() =>
+        mounted &&
+        character.levelInClass('Ranger') >= 10 &&
+        characterState.canConcentrate &&
+        remainingUses(resource) > 0 &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.action));
+    if (!canUse()) return;
+    final wisdom = character.abilityModifierFor(Ability.wisdom);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tireless · Temporary HP'),
+        scrollable: true,
+        content: Text(
+          'Spend one Tireless use and a Magic action to roll 1d8 + $wisdom Wisdom temporary HP (minimum 1). Keep a higher existing temporary HP pool; these do not stack. Uses recover on Long Rest. This is a class feature, not a spell; it spends no spell slot and does not replace Concentration. Action Surge cannot supply a Magic action.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Use Tireless · Roll temporary HP'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canUse()) return;
+    final die = diceRoller.rollDie(8);
+    final grant = (die + wisdom).clamp(1, 999999);
+    final previous = characterState.temporaryHp;
+    if (currentMode == CharacterMode.combat) {
+      usedCombatActions.add(CombatActionCost.action);
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        temporaryHp: grant > previous ? grant : previous,
+        resourceValues: {
+          ...characterState.resourceValues,
+          resource.id: remainingUses(resource) - 1,
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      'Tireless',
+      detail:
+          'One use and a Magic action spent. 1d8 ($die) + $wisdom Wisdom = $grant temporary HP (minimum 1); pool $previous → ${characterState.temporaryHp}. HP and Concentration are unchanged.',
+    );
+    addRollNotice(
+      title: 'Tireless · Temporary HP',
+      calculation: '1d8 ($die) + $wisdom Wisdom · minimum 1',
+      total: grant,
+      tone: RollNoticeTone.normal,
+      detail:
+          'Temporary HP $previous → ${characterState.temporaryHp}; no stacking.',
+    );
+  }
+
   Future<void> spendResource(CharacterResource resource) async {
+    if (resource.id == tirelessResourceId) {
+      await useTireless(resource);
+      return;
+    }
     if (resource.id == favoredEnemyResourceId && remainingUses(resource) > 0) {
       final mark = character.spells
           .where((s) => s.id == huntersMarkSpellId)
@@ -12888,6 +12954,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Widget buildExplorationMode() {
+    final tireless = resourceWithId(tirelessResourceId);
     final wholeness = character.resources
         .where((resource) => resource.id == wholenessOfBodyResourceId)
         .firstOrNull;
@@ -12901,6 +12968,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       resolveDamage: resolveDamageSurvival,
       inventory: inventory,
       onBeginCombat: showBeginCombatPrompt,
+      onTireless: tireless == null ? null : () => useTireless(tireless),
+      tirelessAvailable:
+          tireless != null &&
+          characterState.canConcentrate &&
+          remainingUses(tireless) > 0,
       onMemorizeSpell: character.levelInClass('Wizard') >= 5
           ? useMemorizeSpell
           : null,
@@ -13571,6 +13643,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
   // BUILD
   // ------------------------------------------------------------
 
+  List<Widget> fitToolbar(List<Widget> actions) {
+    final width = MediaQuery.sizeOf(context).width;
+    if (width >= 600 || actions.isEmpty) return actions;
+    return [
+      SizedBox(
+        width: width * 0.6,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope<void>(
@@ -13591,7 +13677,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             CharacterMode.profile => 'Profile',
           }),
 
-          actions: [
+          actions: fitToolbar([
             if (hasDivineStrike)
               IconButton(
                 tooltip: 'Divine Strike',
@@ -13799,7 +13885,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ),
             if (currentMode == CharacterMode.combat)
               TextButton(onPressed: endCombat, child: const Text('End Combat')),
-          ],
+          ]),
         ),
 
         body: Stack(

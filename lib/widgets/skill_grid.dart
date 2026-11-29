@@ -25,11 +25,16 @@ class SkillGrid extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: skills.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         crossAxisSpacing: 4,
         mainAxisSpacing: 4,
         childAspectRatio: 3.4,
+        mainAxisExtent:
+            MediaQuery.sizeOf(context).width < 500 ||
+                MediaQuery.textScalerOf(context).scale(18) > 18
+            ? 48 * (MediaQuery.textScalerOf(context).scale(18) / 18).clamp(1, 4)
+            : null,
       ),
       itemBuilder: (context, index) {
         final check = character.checkFor(skills[index]);

@@ -18,6 +18,12 @@ int huntersMarkTurns(int? slotLevel) => (slotLevel ?? 1) >= 5
 Character withRangerSpellGrants(Character character) {
   final level = character.levelInClass('Ranger');
   final maximum = favoredEnemyUses(level);
+  final tirelessMaximum = character
+      .abilityModifierFor(Ability.wisdom)
+      .clamp(1, 10);
+  final previousTireless = character.resources
+      .where((r) => r.id == tirelessResourceId)
+      .firstOrNull;
   final previousPool = character.resources
       .where((r) => r.id == favoredEnemyResourceId)
       .firstOrNull;
@@ -38,7 +44,21 @@ Character withRangerSpellGrants(Character character) {
     ],
     resources: [
       for (final r in character.resources)
-        if (r.id != favoredEnemyResourceId) r,
+        if (r.id != favoredEnemyResourceId && r.id != tirelessResourceId) r,
+      if (level >= 10)
+        CharacterResource(
+          id: tirelessResourceId,
+          name: 'Tireless',
+          maximum: tirelessMaximum,
+          initialValue:
+              (tirelessMaximum -
+                      (previousTireless == null
+                          ? 0
+                          : previousTireless.maximum -
+                                previousTireless.initialValue))
+                  .clamp(0, tirelessMaximum),
+          rechargePeriod: RechargePeriod.longRest,
+        ),
       if (maximum > 0)
         CharacterResource(
           id: favoredEnemyResourceId,
@@ -62,6 +82,13 @@ Character withRangerSpellGrants(Character character) {
           name: 'Favored Enemy',
           summary:
               'Hunter’s Mark is always prepared and has separate free casts that recover on Long Rest. Its concentration menu tracks a target, movement and confirmed-hit damage. Other target effects are resolved at the table.',
+        ),
+      if (level >= 10)
+        const Feature(
+          id: 'whetstone:ranger:tireless',
+          name: 'Tireless',
+          summary:
+              'Tap the Tireless pool to use a Magic action and one use for 1d8 + Wisdom temporary HP (minimum 1), keeping a higher existing pool. Uses recover on Long Rest. Completing a Short Rest reduces Exhaustion by one without spending a use.',
         ),
       if (level >= 13)
         const Feature(

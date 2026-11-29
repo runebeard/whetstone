@@ -311,7 +311,9 @@ class _CombatSummaryState extends State<CombatSummary> {
             ),
             const SizedBox(height: 12),
             SizedBox(
-              height: 150,
+              height:
+                  (MediaQuery.sizeOf(context).width < 500 ? 220 : 150) *
+                  max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

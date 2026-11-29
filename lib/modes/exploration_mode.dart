@@ -26,6 +26,8 @@ class ExplorationModeView extends StatelessWidget {
   final List<InventoryItem> inventory;
   final VoidCallback onBeginCombat;
   final VoidCallback? onWholenessOfBody;
+  final VoidCallback? onTireless;
+  final bool tirelessAvailable;
   final VoidCallback? onMonkDefense;
   final VoidCallback? onBarbarianDefense;
   final VoidCallback? onDraconicDefense;
@@ -79,6 +81,8 @@ class ExplorationModeView extends StatelessWidget {
     required this.inventory,
     required this.onBeginCombat,
     this.onWholenessOfBody,
+    this.onTireless,
+    this.tirelessAvailable = false,
     this.onMonkDefense,
     this.onBarbarianDefense,
     this.onDraconicDefense,
@@ -166,6 +170,11 @@ class ExplorationModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onWholenessOfBody,
               child: const Text('Wholeness of Body'),
+            ),
+          if (onTireless != null)
+            OutlinedButton(
+              onPressed: tirelessAvailable ? onTireless : null,
+              child: const Text('Tireless · Temporary HP'),
             ),
           FilledButton.icon(
             onPressed: onBeginCombat,

@@ -19,9 +19,11 @@ class RestSection extends StatelessWidget {
               children: [
                 Icon(Icons.bedtime_outlined),
                 SizedBox(width: 10),
-                Text(
-                  'Rest & Recovery',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                Expanded(
+                  child: Text(
+                    'Rest & Recovery',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                 ),
               ],
             ),

@@ -17,7 +17,10 @@ class RollNoticeStack extends StatelessWidget {
     if (notices.isEmpty) return const SizedBox.shrink();
 
     final width = math.min(MediaQuery.sizeOf(context).width - 24, 272.0);
-    final step = noticeHeight + noticeSpacing;
+    final scaledHeight =
+        noticeHeight *
+        math.max(1.0, MediaQuery.textScalerOf(context).scale(12) / 12);
+    final step = scaledHeight + noticeSpacing;
 
     return IgnorePointer(
       child: SizedBox(
@@ -34,7 +37,7 @@ class RollNoticeStack extends StatelessWidget {
                 top: index * step,
                 right: 0,
                 width: width,
-                height: noticeHeight,
+                height: scaledHeight,
                 child: AnimatedOpacity(
                   duration: const Duration(milliseconds: 800),
                   curve: Curves.easeOut,

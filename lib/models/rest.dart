@@ -188,7 +188,8 @@ class RestPlan {
         'Divine Intervention: $interventionRests Long Rests remaining',
       );
     }
-    final exhaustion = type == RestType.longRest
+    final exhaustion =
+        type == RestType.longRest || character.levelInClass('Ranger') >= 10
         ? (currentState.exhaustionLevel - 1).clamp(0, 6)
         : currentState.exhaustionLevel;
     if (exhaustion != currentState.exhaustionLevel) {

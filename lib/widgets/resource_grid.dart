@@ -26,11 +26,16 @@ class ResourceGrid extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: character.resources.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         crossAxisSpacing: 8,
         mainAxisSpacing: 8,
         childAspectRatio: 2.8,
+        mainAxisExtent:
+            MediaQuery.sizeOf(context).width < 500 ||
+                MediaQuery.textScalerOf(context).scale(13) > 13
+            ? 64 * (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1, 4)
+            : null,
       ),
       itemBuilder: (context, index) {
         final resource = character.resources[index];
