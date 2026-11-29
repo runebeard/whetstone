@@ -372,6 +372,9 @@ void main() {
       }
       await helpers.tap(tester, find.text('Damage').last);
       await helpers.tap(tester, find.text('Hit · Apply unarmed damage'));
+      if (find.text('Tavern Brawler · Push').evaluate().isNotEmpty) {
+        await helpers.tap(tester, find.text('Skip Push'));
+      }
       expect(session.timeline.first.title, 'Unarmed Strike Damage: $total');
       expect(session.timeline.first.detail, contains(monk ? 'd6' : 'd4'));
       if (rolls.contains(1)) {

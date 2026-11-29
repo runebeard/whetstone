@@ -89,11 +89,11 @@ const originFeatGuidance = {
   'musician':
       'Gain three instrument proficiencies. After a Short or Long Rest, you may grant Heroic Inspiration to a number of listening allies up to your Proficiency Bonus; resolve at the table.',
   'savageAttacker':
-      'Once per turn when a weapon attack hits, roll the weapon’s damage dice twice and use either roll. Resolve that choice at the table.',
+      'After confirming a weapon attack hit, choose Savage Attacker before rolling damage. Roll the weapon dice twice and choose one complete roll, once per turn. Critical dice are included; extra damage sources stay separate. Track another creature’s turn to refresh eligibility for a later Reaction hit.',
   'skilled':
       'Gain proficiency in three different skills or tools selected for this feat.',
   'tavernBrawler':
-      'Basic Unarmed Strike damage uses a d4; an eligible larger Martial Arts die is preserved. Base unarmed damage dice showing 1 are rerolled once automatically. Additional damage dice, improvised-weapon proficiency and the once-per-turn 5-foot Push after an Attack-action hit are resolved at the table.',
+      'Basic Unarmed Strike damage uses a d4; an eligible larger Martial Arts die is preserved. Base unarmed damage dice showing 1 are rerolled once automatically. After an Attack-action hit, confirm actual damage and your own turn to track the optional once-per-turn 5-foot Push. Resolve target movement, additional damage dice and improvised-weapon proficiency at the table.',
   'tough':
       'Maximum HP includes two extra HP per character level. Later advancement adds the same bonus for each new level.',
 };

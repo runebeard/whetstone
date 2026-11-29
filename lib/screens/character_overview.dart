@@ -97,6 +97,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool cleaveUsedThisTurn = false;
   bool nickUsedThisTurn = false;
   bool sneakAttackUsedThisTurn = false;
+  bool savageAttackerUsedThisTurn = false;
+  bool tavernBrawlerPushUsedThisTurn = false;
   bool steadyAimAttackPending = false;
   bool selfRestorationUsedThisTurn = false;
   bool stunningStrikeUsedThisTurn = false;
@@ -289,6 +291,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       cleaveUsedThisTurn = widget.initialSession.cleaveUsedThisTurn;
       nickUsedThisTurn = widget.initialSession.nickUsedThisTurn;
       sneakAttackUsedThisTurn = widget.initialSession.sneakAttackUsedThisTurn;
+      savageAttackerUsedThisTurn =
+          widget.initialSession.savageAttackerUsedThisTurn;
+      tavernBrawlerPushUsedThisTurn =
+          widget.initialSession.tavernBrawlerPushUsedThisTurn;
       stunningStrikeUsedThisTurn =
           widget.initialSession.stunningStrikeUsedThisTurn;
       selfRestorationUsedThisTurn =
@@ -407,6 +413,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         cleaveUsedThisTurn: cleaveUsedThisTurn,
         nickUsedThisTurn: nickUsedThisTurn,
         sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
+        savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,
+        tavernBrawlerPushUsedThisTurn: tavernBrawlerPushUsedThisTurn,
         steadyAimAttackPending: steadyAimAttackPending,
         selfRestorationUsedThisTurn: selfRestorationUsedThisTurn,
         stunningStrikeUsedThisTurn: stunningStrikeUsedThisTurn,
@@ -4355,6 +4363,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     apotheosisArmed = false;
     fleetStepUsedThisTurn = true;
     sneakAttackUsedThisTurn = false;
+    savageAttackerUsedThisTurn = false;
+    tavernBrawlerPushUsedThisTurn =
+        character.origin?.hasFeat('tavernBrawler') == true;
     stunningStrikeUsedThisTurn = false;
     flurryAttacksRemaining = 0;
     steadyAimAttackPending = false;
@@ -4368,7 +4379,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       SessionEventType.combat,
       'New creature turn confirmed',
       detail:
-          'Sneak Attack refreshed and Steady Aim ended. Action, Bonus Action and Reaction are unchanged.',
+          'Sneak Attack, Savage Attacker and Stunning Strike refreshed; Steady Aim ended. Action, Bonus Action and Reaction are unchanged.',
     );
   }
 
@@ -5191,6 +5202,45 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  Future<void> offerTavernBrawlerPush() async {
+    bool eligible() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        activeWildShape == null &&
+        characterState.canConcentrate &&
+        character.origin?.hasFeat('tavernBrawler') == true &&
+        !tavernBrawlerPushUsedThisTurn;
+    if (!eligible()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Tavern Brawler · Push'),
+        content: const Text(
+          'Confirm this Unarmed Strike was part of your Attack action on your own turn and actually dealt damage to a creature. You may push that creature 5 feet away once this turn. Resolve its position and the movement at the table; no extra attack or action is spent.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Skip Push'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Own-turn hit · Push 5 feet'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !eligible()) return;
+    tavernBrawlerPushUsedThisTurn = true;
+    publishSession();
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Tavern Brawler · Push 5 feet',
+      detail:
+          'Own-turn Attack-action hit and actual damage confirmed. Push the target 5 feet away at the table. Once-per-turn use spent; no additional action or attack.',
+    );
+  }
+
   Future<void> useUnarmedStrike({
     bool asBonusAction = false,
     bool asFlurry = false,
@@ -5386,6 +5436,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         damageType: hit,
       );
       if (asFlurry) await resolveOpenHandTechnique();
+      if (!asFlurry && !asBonusAction && !asReaction && damage > 0) {
+        await offerTavernBrawlerPush();
+      }
       return;
     }
     final dc = 8 + modifier + character.proficiencyBonus;
@@ -6093,6 +6146,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> confirmNewSneakAttackTurn() async {
     if (currentMode != CharacterMode.combat ||
         (!sneakAttackUsedThisTurn &&
+            !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
@@ -6102,7 +6156,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => AlertDialog(
         title: const Text('Another creature’s turn'),
         content: const Text(
-          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack and Stunning Strike, ends Steady Aim, and clears pending Flurry strikes. '
+          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Savage Attacker and Stunning Strike, ends Steady Aim, and clears pending Flurry strikes. '
           'It does not restore your Action, Bonus Action, or Reaction.',
         ),
         actions: [
@@ -6121,11 +6175,79 @@ class _CharacterOverviewState extends State<CharacterOverview>
         confirmed != true ||
         currentMode != CharacterMode.combat ||
         (!sneakAttackUsedThisTurn &&
+            !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
     }
     beginAnotherCreatureTurn();
+  }
+
+  Future<(DamageRoll, String)?> rollSavageAttackerDamage(
+    Weapon weapon,
+    DiceExpression expression,
+  ) async {
+    bool eligible() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        activeWildShape == null &&
+        characterState.canConcentrate &&
+        character.origin?.hasFeat('savageAttacker') == true &&
+        !savageAttackerUsedThisTurn;
+    if (!eligible()) return (expression.roll(weapon.name, diceRoller), '');
+    final use = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Savage Attacker'),
+        content: Text(
+          'Confirm ${weapon.name} hit a target on this turn. Use Savage Attacker to roll the weapon damage dice twice and choose one complete roll. Extra damage sources are rolled separately. Once per turn; no additional action cost.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel damage'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Normal damage'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hit confirmed · Use Savage Attacker'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || use == null) return null;
+    if (!use) return (expression.roll(weapon.name, diceRoller), '');
+    if (!eligible()) return null;
+    savageAttackerUsedThisTurn = true;
+    publishSession();
+    final first = expression.roll(weapon.name, diceRoller);
+    final second = expression.roll(weapon.name, diceRoller);
+    final chosen = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Savage Attacker · Choose damage'),
+        content: Text(
+          'First: ${first.dice.join(' + ')} + ${expression.modifier} = ${first.total}\nSecond: ${second.dice.join(' + ')} + ${expression.modifier} = ${second.total}\nUse either complete roll. Closing keeps the first; the turn’s use is spent.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep first roll'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Use second roll'),
+          ),
+        ],
+      ),
+    );
+    return (
+      chosen == true ? second : first,
+      ' · Savage Attacker: first [${first.dice.join(', ')}], second [${second.dice.join(', ')}]; ${chosen == true ? 'second' : 'first'} chosen',
+    );
   }
 
   Future<void> rollDamage(
@@ -6363,7 +6485,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       expression = expression.withModifierBonus(affinityBonus);
     }
     HapticFeedback.selectionClick();
-    var roll = expression.roll(action.name, diceRoller);
+    String savageDetails = '';
+    DamageRoll roll;
+    if (action is Weapon) {
+      final result = await rollSavageAttackerDamage(action, expression);
+      if (!mounted || result == null) {
+        if (critical) pendingCriticalActionKey = action.actionKey;
+        return;
+      }
+      (roll, savageDetails) = result;
+    } else {
+      roll = expression.roll(action.name, diceRoller);
+    }
     if (action is Spell && !iceStorm) {
       roll = await maybeEmpowerSpellDamage(action, roll);
       if (!mounted) return;
@@ -6405,7 +6538,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? '${action.name} Critical Damage'
           : '${action.name} Damage',
       calculation:
-          '${expression.notation}: $dice$modifierText = ${roll.total}'
+          '${expression.notation}: $dice$modifierText = ${roll.total}$savageDetails'
           '${adjustedTotal != roll.total ? ' → $adjustedTotal minimum damage' : ''}'
           '${halfDamage ? ' → $total after save' : ''}',
       total: total,
@@ -10508,6 +10641,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       cleaveUsedThisTurn = false;
       nickUsedThisTurn = false;
       sneakAttackUsedThisTurn = false;
+      savageAttackerUsedThisTurn = false;
+      tavernBrawlerPushUsedThisTurn = false;
       stunningStrikeUsedThisTurn = false;
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
@@ -11201,6 +11336,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       cleaveUsedThisTurn = false;
       nickUsedThisTurn = false;
       sneakAttackUsedThisTurn = false;
+      savageAttackerUsedThisTurn = false;
+      tavernBrawlerPushUsedThisTurn = false;
       stunningStrikeUsedThisTurn = false;
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
@@ -11293,6 +11430,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       cleaveUsedThisTurn = false;
       nickUsedThisTurn = false;
       sneakAttackUsedThisTurn = false;
+      savageAttackerUsedThisTurn = false;
+      tavernBrawlerPushUsedThisTurn = false;
       stunningStrikeUsedThisTurn = false;
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
@@ -11724,6 +11863,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       readiedAction: readiedAction,
       onChooseCombatAction: chooseCombatAction,
       sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
+      savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,
+      tavernBrawlerPushUsedThisTurn: tavernBrawlerPushUsedThisTurn,
       onNewSneakAttackTurn: confirmNewSneakAttackTurn,
       onSteadyAim: character.levelInClass('Rogue') >= 3 ? useSteadyAim : null,
       onSelfRestoration:

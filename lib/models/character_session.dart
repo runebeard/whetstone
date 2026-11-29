@@ -32,6 +32,8 @@ class CharacterSession {
   final bool cleaveUsedThisTurn;
   final bool nickUsedThisTurn;
   final bool sneakAttackUsedThisTurn;
+  final bool savageAttackerUsedThisTurn;
+  final bool tavernBrawlerPushUsedThisTurn;
   final bool steadyAimAttackPending;
   final bool selfRestorationUsedThisTurn;
   final bool stunningStrikeUsedThisTurn;
@@ -68,6 +70,8 @@ class CharacterSession {
     this.cleaveUsedThisTurn = false,
     this.nickUsedThisTurn = false,
     this.sneakAttackUsedThisTurn = false,
+    this.savageAttackerUsedThisTurn = false,
+    this.tavernBrawlerPushUsedThisTurn = false,
     this.steadyAimAttackPending = false,
     this.selfRestorationUsedThisTurn = false,
     this.stunningStrikeUsedThisTurn = false,
@@ -117,6 +121,10 @@ class CharacterSession {
       if (isInCombat && nickUsedThisTurn) 'nickUsedThisTurn': true,
       if (isInCombat && sneakAttackUsedThisTurn)
         'sneakAttackUsedThisTurn': true,
+      if (isInCombat && savageAttackerUsedThisTurn)
+        'savageAttackerUsedThisTurn': true,
+      if (isInCombat && tavernBrawlerPushUsedThisTurn)
+        'tavernBrawlerPushUsedThisTurn': true,
       if (isInCombat && fleetStepUsedThisTurn) 'fleetStepUsedThisTurn': true,
       if (isInCombat && stepOfWindUsedThisTurn) 'stepOfWindUsedThisTurn': true,
       if (isInCombat && attackRollMadeThisTurn) 'attackRollMadeThisTurn': true,
@@ -190,6 +198,10 @@ class CharacterSession {
       nickUsedThisTurn: json['nickUsedThisTurn'] as bool? ?? false,
       sneakAttackUsedThisTurn:
           json['sneakAttackUsedThisTurn'] as bool? ?? false,
+      savageAttackerUsedThisTurn:
+          json['savageAttackerUsedThisTurn'] as bool? ?? false,
+      tavernBrawlerPushUsedThisTurn:
+          json['tavernBrawlerPushUsedThisTurn'] as bool? ?? false,
       steadyAimAttackPending: json['steadyAimAttackPending'] as bool? ?? false,
       fleetStepUsedThisTurn: json['fleetStepUsedThisTurn'] as bool? ?? false,
       stepOfWindUsedThisTurn: json['stepOfWindUsedThisTurn'] as bool? ?? false,

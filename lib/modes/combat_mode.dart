@@ -101,6 +101,8 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onStunningStrike;
   final bool stunningStrikeUsedThisTurn;
   final bool sneakAttackUsedThisTurn;
+  final bool savageAttackerUsedThisTurn;
+  final bool tavernBrawlerPushUsedThisTurn;
   final VoidCallback? onNewSneakAttackTurn;
   final VoidCallback? onTriggerReadiedAction;
   final ValueChanged<CharacterAction> onTogglePinned;
@@ -195,6 +197,8 @@ class CombatModeView extends StatelessWidget {
     this.onStunningStrike,
     this.stunningStrikeUsedThisTurn = false,
     this.sneakAttackUsedThisTurn = false,
+    this.savageAttackerUsedThisTurn = false,
+    this.tavernBrawlerPushUsedThisTurn = false,
     this.onNewSneakAttackTurn,
     this.onTriggerReadiedAction,
     required this.onTogglePinned,
@@ -439,11 +443,16 @@ class CombatModeView extends StatelessWidget {
                   : onChooseCombatAction,
               child: const Text('Use an Action'),
             ),
+          if (character.origin?.hasFeat('tavernBrawler') == true)
+            Text(
+              'Tavern Brawler Push: ${tavernBrawlerPushUsedThisTurn ? 'unavailable this turn' : 'available after your Attack-action hit deals damage'}',
+            ),
           if (character.sneakAttackDice > 0) ...[
             Text(
               'Sneak Attack: ${character.sneakAttackDice}d6 · ${sneakAttackUsedThisTurn ? 'used this turn' : 'available after an eligible hit'}',
             ),
             if ((sneakAttackUsedThisTurn ||
+                    savageAttackerUsedThisTurn ||
                     stunningStrikeUsedThisTurn ||
                     characterState.activeConditions.contains(
                       steadyAimCondition,
@@ -455,7 +464,7 @@ class CombatModeView extends StatelessWidget {
               ),
           ],
           if (character.sneakAttackDice == 0 &&
-              stunningStrikeUsedThisTurn &&
+              (stunningStrikeUsedThisTurn || savageAttackerUsedThisTurn) &&
               onNewSneakAttackTurn != null)
             OutlinedButton(
               onPressed: onNewSneakAttackTurn,
