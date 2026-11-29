@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/ability.dart';
 import '../models/spell.dart';
 import '../models/check_roll.dart';
+import 'beta5_spell_reference_picker.dart';
 
 class SpellEditorResult {
   final Spell spell;
@@ -47,6 +48,7 @@ class _SpellEditorDialogState extends State<SpellEditorDialog> {
   bool halfDamageOnSave = false;
   late final Map<String, TextEditingController> castingDetails;
   late bool pinned;
+  int referenceRevision = 0;
 
   bool get canBePinned => level == 0 || prepared;
 
@@ -169,6 +171,46 @@ class _SpellEditorDialogState extends State<SpellEditorDialog> {
     );
   }
 
+  Future<void> browseReference() async {
+    FocusScope.of(context).unfocus();
+    final spell = await Navigator.push<Spell>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const Beta5SpellReferencePicker(),
+      ),
+    );
+    if (!mounted || spell == null) return;
+    setState(() {
+      referenceRevision++;
+      nameController.text = spell.name;
+      summaryController.text = spell.summary;
+      level = spell.level;
+      concentration = spell.concentration;
+      ritual = spell.ritual;
+      castingDetails['Casting time']!.text = spell.castingTime ?? '';
+      castingDetails['Range']!.text = spell.range ?? '';
+      castingDetails['Duration']!.text = spell.duration ?? '';
+      castingDetails['Components']!.text = spell.components ?? '';
+      // The reference includes effects that cannot safely be represented by
+      // this editor's single damage roll. Do not retain a previous draft's
+      // automation or imply that the new spell is already prepared.
+      prepared = false;
+      pinned = false;
+      rollModifierController.clear();
+      damageController.clear();
+      damageTypeController.clear();
+      castingAbility = null;
+      deriveAttackModifier = false;
+      scaleCantripDamage = false;
+      additionalDicePerSlotLevel = 0;
+      addCastingModifierToDamage = false;
+      savingThrowAbility = null;
+      halfDamageOnSave = false;
+      repeatableEffect = false;
+      rollEffectOnCast = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Dialog.fullscreen(
@@ -194,8 +236,16 @@ class _SpellEditorDialogState extends State<SpellEditorDialog> {
             child: Form(
               key: formKey,
               child: Column(
+                key: ValueKey(referenceRevision),
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (widget.spell == null)
+                    OutlinedButton.icon(
+                      key: const ValueKey('browse-beta5-spells'),
+                      onPressed: browseReference,
+                      icon: const Icon(Icons.menu_book),
+                      label: const Text('Browse Beta 5 spells'),
+                    ),
                   TextFormField(
                     key: const ValueKey('spell-name'),
                     controller: nameController,
