@@ -7,6 +7,7 @@ import '../content/class_spells.dart';
 import '../content/origin_grants.dart';
 import '../content/origin_timed_traits.dart';
 import '../content/origin_combat_traits.dart';
+import '../content/ranger_spells.dart';
 import '../content/origin_spell_metadata.dart';
 import '../models/origin_dice_roller.dart';
 import '../content/wild_shape_forms.dart';
@@ -1094,6 +1095,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'repeat'),
               child: const Text('Roll Repeat Effect'),
             ),
+          if (isHuntersMark(spell))
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'mark-damage'),
+              child: const Text('Roll marked-target damage'),
+            ),
           if (spell.isClassGrant &&
               spell.savingThrowAbility != null &&
               spell.damageFormula == null)
@@ -1115,6 +1121,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'target') {
       await setConcentrationTarget(spell);
+      return;
+    }
+    if (action == 'mark-damage') {
+      await rollHuntersMarkDamage(spell);
       return;
     }
     if (action == 'target-save') {
@@ -1175,6 +1185,32 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     var target = previousTarget ?? '';
+    if (moving && isHuntersMark(spell)) {
+      final eligible = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Move Hunter’s Mark · Confirm trigger'),
+          content: Text(
+            'Confirm $previousTarget has dropped to 0 HP and the new creature is visible within 90 feet. Moving the existing mark uses a Bonus Action without another spell slot or Favored Enemy use. Its remaining duration stays the same.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Previous target at 0 HP'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          eligible != true ||
+          characterState.concentrationSpellId != spell.id) {
+        return;
+      }
+    }
     final selected = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1538,9 +1574,65 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> rollHuntersMarkDamage(Spell spell) async {
+    bool eligible() =>
+        mounted &&
+        isHuntersMark(spell) &&
+        characterState.concentrationSpellId == spell.id &&
+        characterState.canConcentrate;
+    if (!eligible()) return;
+    final sides = character.levelInClass('Ranger') >= 20 ? 10 : 6;
+    final critical = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hunter’s Mark · Confirm damaging hit'),
+        scrollable: true,
+        content: Text(
+          'Confirm an attack roll hit ${characterState.concentrationTarget ?? 'the currently marked creature'}. Roll the mark’s extra Force damage once for that hit. This adds no Action, Reaction, spell slot or free-cast cost. Choose Critical only when that attack was a critical hit; its extra damage dice are doubled. Resolve actual target damage and resistance at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Normal hit · Roll mark damage'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Critical hit · Roll mark damage'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || critical == null || !eligible()) return;
+    final roll = DiceExpression(
+      diceCount: critical ? 2 : 1,
+      dieSides: sides,
+    ).roll('Hunter’s Mark', diceRoller);
+    addRollNotice(
+      title: 'Hunter’s Mark damage',
+      calculation: '${roll.expression.notation} (${roll.dice.join(' + ')})',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'Force · Confirmed hit against ${characterState.concentrationTarget ?? 'the marked target'}. No additional action or casting resource spent.',
+    );
+  }
+
   Future<void> promptConcentrationAfterDamage(int damage) async {
     final spell = activeConcentrationSpell;
     if (spell == null) return;
+    if (isHuntersMark(spell) && character.levelInClass('Ranger') >= 13) {
+      recordSessionEvent(
+        SessionEventType.condition,
+        'Relentless Hunter',
+        detail:
+            'Hunter’s Mark concentration retained after $damage damage. Other concentration endings still apply.',
+      );
+      return;
+    }
     final dc = (damage ~/ 2).clamp(10, 30);
     final roll = await showDialog<bool>(
       context: context,
@@ -3378,6 +3470,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (interveningSpellId == spell.id) {
       return resourceWithId(divineInterventionResourceId);
     }
+    if (spell.isRangerGrant &&
+        isHuntersMark(spell) &&
+        character.levelInClass('Ranger') >= 1) {
+      return resourceWithId(favoredEnemyResourceId);
+    }
     final companion = character.benefitsFromDragonCompanion(spell)
         ? resourceWithId(dragonCompanionResourceId)
         : null;
@@ -3510,6 +3607,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 ' · ${remainingUses(resource)} remaining',
               ),
             ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
         ],
       ),
     );
@@ -4033,6 +4134,50 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!canSpendSpellAction(spell, fromScroll: scrollName != null)) return;
+    String? markTarget;
+    if (spell.isRangerGrant && isHuntersMark(spell)) {
+      var target = '';
+      markTarget = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Hunter’s Mark · Choose target'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm one creature you can see within 90 feet. Casting uses a Bonus Action and starts Concentration, replacing any previous concentration spell only when this casting completes.',
+              ),
+              TextField(
+                key: const ValueKey('hunters-mark-cast-target'),
+                maxLength: 100,
+                decoration: const InputDecoration(labelText: 'Marked creature'),
+                onChanged: (v) => target = v,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (target.trim().isNotEmpty) {
+                  Navigator.pop(context, target.trim());
+                }
+              },
+              child: const Text('Mark visible creature'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          markTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     (bool, int)? lifeHealingTargets;
     if (scrollName == null && supportsLifeHealing(spell)) {
       lifeHealingTargets = await chooseLifeHealingTargets(spell);
@@ -4221,6 +4366,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       } else if (spell.concentration) {
         startSpellConcentration(spell, slotLevel: slotLevel);
+        if (markTarget != null &&
+            characterState.concentrationSpellId == spell.id) {
+          updateCharacterState(
+            characterState.copyWith(concentrationTarget: markTarget),
+          );
+        }
       }
       trackSpellAction(spell);
       if (deathWardTarget != null) {
@@ -4405,7 +4556,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void startSpellConcentration(Spell spell, {int? slotLevel}) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
-    final turns = spell.isOriginGrant
+    final turns = isHuntersMark(spell)
+        ? huntersMarkTurns(slotLevel)
+        : spell.isOriginGrant
         ? originSpellConcentrationTurns(spell)
         : spell.isLifeDomainGrant
         ? switch (spell.name) {
@@ -8026,6 +8179,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> spendResource(CharacterResource resource) async {
+    if (resource.id == favoredEnemyResourceId && remainingUses(resource) > 0) {
+      final mark = character.spells
+          .where((s) => s.id == huntersMarkSpellId)
+          .firstOrNull;
+      if (mark != null) await castSpell(mark, useFreeCast: true);
+      return;
+    }
     if (resource.id == '${originGrantPrefix}giant-ancestry' &&
         character.origin?.speciesId == 'goliath') {
       await useGiantAncestry();

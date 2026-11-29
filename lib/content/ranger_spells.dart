@@ -1,0 +1,93 @@
+import '../models/ability.dart';
+import '../models/built_in_class.dart';
+import '../models/character.dart';
+import '../models/character_resource.dart';
+import '../models/feature.dart';
+import '../models/spell.dart';
+import 'origin_grants.dart';
+
+const huntersMarkSpellId = '${Spell.rangerGrantPrefix}hunters-mark';
+bool isHuntersMark(Spell spell) =>
+    Spell.normalizedName(spell.name) == "hunter's mark";
+int huntersMarkTurns(int? slotLevel) => (slotLevel ?? 1) >= 5
+    ? 14400
+    : (slotLevel ?? 1) >= 3
+    ? 4800
+    : 600;
+
+Character withRangerSpellGrants(Character character) {
+  final level = character.levelInClass('Ranger');
+  final maximum = favoredEnemyUses(level);
+  final previousPool = character.resources
+      .where((r) => r.id == favoredEnemyResourceId)
+      .firstOrNull;
+  final removedSpells = character.spells.where((s) => s.isRangerGrant).toList();
+  return character.copyWith(
+    spells: [
+      for (final spell in character.spells)
+        if (!spell.isRangerGrant) spell,
+      if (level >= 1)
+        originSpell(
+          'ranger',
+          'Hunter’s Mark',
+          Ability.wisdom,
+          id: huntersMarkSpellId,
+          summary:
+              'Favored Enemy · Always prepared. Use the free-cast option or spend a spell slot; either casting uses a Bonus Action and Concentration. Mark a creature you can see within 90 feet. Confirm attack-roll hits to roll extra Force damage from the concentration menu. To move the mark, confirm the old target dropped to 0 HP, then use a Bonus Action. Perception/Survival checks to find it and Precise Hunter attack Advantage remain table-managed. Relentless Hunter at Ranger 13 prevents damage from breaking this concentration; Incapacitated still ends it.',
+        ),
+    ],
+    resources: [
+      for (final r in character.resources)
+        if (r.id != favoredEnemyResourceId) r,
+      if (maximum > 0)
+        CharacterResource(
+          id: favoredEnemyResourceId,
+          name: 'Favored Enemy · Hunter’s Mark',
+          maximum: maximum,
+          initialValue:
+              (maximum -
+                      (previousPool == null
+                          ? 0
+                          : previousPool.maximum - previousPool.initialValue))
+                  .clamp(0, maximum),
+          rechargePeriod: RechargePeriod.longRest,
+        ),
+    ],
+    features: [
+      for (final f in character.features)
+        if (!f.id.startsWith('whetstone:ranger:')) f,
+      if (level >= 1)
+        const Feature(
+          id: 'whetstone:ranger:favored-enemy',
+          name: 'Favored Enemy',
+          summary:
+              'Hunter’s Mark is always prepared and has separate free casts that recover on Long Rest. Its concentration menu tracks a target, movement and confirmed-hit damage. Other target effects are resolved at the table.',
+        ),
+      if (level >= 13)
+        const Feature(
+          id: 'whetstone:ranger:relentless-hunter',
+          name: 'Relentless Hunter',
+          summary:
+              'Taking damage cannot break concentration on Hunter’s Mark. Incapacitated, a new concentration spell and other endings still apply.',
+        ),
+      if (level >= 17)
+        const Feature(
+          id: 'whetstone:ranger:precise-hunter',
+          name: 'Precise Hunter',
+          summary:
+              'Gain Advantage on attacks against the creature marked by your Hunter’s Mark. Confirm the target and select Advantage before rolling; other attacks do not gain this benefit.',
+        ),
+      if (level >= 20)
+        const Feature(
+          id: 'whetstone:ranger:foe-slayer',
+          name: 'Foe Slayer',
+          summary:
+              'Hunter’s Mark confirmed-hit damage uses a d10 instead of a d6.',
+        ),
+    ],
+    initiallyPinnedActionKeys: character.initiallyPinnedActionKeys.difference({
+      for (final s in removedSpells)
+        if (level < 1 || s.id != huntersMarkSpellId) s.actionKey,
+    }),
+  );
+}

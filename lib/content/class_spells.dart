@@ -5,6 +5,7 @@ import '../models/spell.dart';
 import 'circle_spells.dart';
 import 'life_domain_spells.dart';
 import 'origin_grants.dart';
+import 'ranger_spells.dart';
 
 List<Spell> withClassSpells(Character character, DruidLand? land) =>
     withBuiltInSpellGrants(
@@ -12,7 +13,7 @@ List<Spell> withClassSpells(Character character, DruidLand? land) =>
     ).spells;
 
 Character withBuiltInSpellGrants(Character character) {
-  final draconic = withDraconicSpellGrants(character);
+  final draconic = withDraconicSpellGrants(withRangerSpellGrants(character));
   final spells = withLifeDomainSpells(draconic);
   final removed = {
     for (final spell in draconic.spells)

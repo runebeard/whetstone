@@ -10,8 +10,14 @@ class Spell extends CharacterAction {
   bool get isDraconicGrant => id.startsWith(draconicGrantPrefix);
   static const lifeDomainGrantPrefix = 'whetstone:life-domain-spell:';
   bool get isLifeDomainGrant => id.startsWith(lifeDomainGrantPrefix);
+  static const rangerGrantPrefix = 'whetstone:ranger-spell:';
+  bool get isRangerGrant => id.startsWith(rangerGrantPrefix);
   bool get isClassGrant =>
-      isCircleGrant || isDraconicGrant || isLifeDomainGrant || isOriginGrant;
+      isCircleGrant ||
+      isDraconicGrant ||
+      isLifeDomainGrant ||
+      isOriginGrant ||
+      isRangerGrant;
   static const lifeDomainGrants = {
     'aid': (3, 2),
     'bless': (3, 1),

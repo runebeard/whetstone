@@ -24,6 +24,19 @@ const dragonCompanionResourceId = 'whetstone:subclass:dragon-companion';
 const wildShapeResourceId = 'whetstone:class:wild-shape';
 const bardicInspirationResourceId = 'whetstone:class:bardic-inspiration';
 const layOnHandsResourceId = 'whetstone:class:lay-on-hands';
+const favoredEnemyResourceId = 'whetstone:class:favored-enemy';
+
+int favoredEnemyUses(int rangerLevel) => rangerLevel < 1
+    ? 0
+    : rangerLevel >= 17
+    ? 6
+    : rangerLevel >= 13
+    ? 5
+    : rangerLevel >= 9
+    ? 4
+    : rangerLevel >= 5
+    ? 3
+    : 2;
 const clericChannelDivinityId = 'whetstone:class:cleric-channel-divinity';
 const divineInterventionResourceId = 'whetstone:class:divine-intervention';
 const paladinChannelDivinityId = 'whetstone:class:paladin-channel-divinity';
@@ -49,6 +62,7 @@ const progressingClassResourceIds = {
   wildShapeResourceId,
   bardicInspirationResourceId,
   layOnHandsResourceId,
+  favoredEnemyResourceId,
   clericChannelDivinityId,
   divineInterventionResourceId,
   paladinChannelDivinityId,
@@ -243,6 +257,11 @@ enum BuiltInClass {
         charismaModifier.clamp(1, 10),
       ),
       paladin => (layOnHandsResourceId, 'Lay on Hands', 5 * level),
+      ranger => (
+        favoredEnemyResourceId,
+        'Favored Enemy · Hunter’s Mark',
+        favoredEnemyUses(level),
+      ),
       sorcerer => (innateSorceryResourceId, 'Innate Sorcery', 2),
       _ => null,
     };

@@ -126,6 +126,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 ## 11. Class feature automation
 
+- [x] Restore Ranger Favored Enemy and Hunter’s Mark: always-prepared managed spell, Ranger-level free-cast pool with Long Rest recovery and spent-use preservation through advancement, Bonus Action/slot costs, cancellation, named target, confirmed movement after the old target reaches 0 HP, upcast duration and separate confirmed-hit Force damage (critical dice, Foe Slayer d10). Relentless Hunter protects only Hunter’s Mark from damage concentration saves at Ranger 13; incapacitation still ends it. Short Rest advances duration without refilling free casts; sleeping Long Rest ends the mark, while Elf Trance advances four hours and preserves an unexpired mark. Preserve ordinary legacy spells/resources and portable state. Fifteen focused checks, rest/Quick Create compatibility (58 total) and analysis passed. Precise Hunter/marked-target search Advantage and target effects remain table-confirmed; other Ranger features and original APK/device parity remain open.
+
 - [x] Automate Second Wind healing, resource expenditure, and combat Bonus Action availability. The focused widget assertions passed. Flutter returned a nonzero process exit after reporting success.
 
 - [x] Restore basic Rage activation, tracked uses and Bonus Action expenditure, weapon-attack extension, turn expiry, and concentration and casting restrictions. Dart analysis and the focused activation and expiry widget test passed.

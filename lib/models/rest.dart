@@ -5,6 +5,7 @@ import 'check_roll.dart';
 import 'character_resource.dart';
 import 'character_state.dart';
 import 'spell_slots.dart';
+import 'spell.dart';
 
 enum RestType {
   shortRest('Short Rest'),
@@ -208,10 +209,38 @@ class RestPlan {
         draconicFlightCondition,
         largeFormCondition,
       });
-    final wardTurns = currentState.conditionTurns[deathWardCondition];
-    final wardRemaining = wardTurns == null
+    final elapsedTurns = type == RestType.shortRest
+        ? 600
+        : character.origin?.speciesId == 'elf'
+        ? 2400
+        : 4800;
+    final mark = character.spells
+        .where(
+          (s) =>
+              s.id == currentState.concentrationSpellId &&
+              Spell.normalizedName(s.name) == "hunter's mark",
+        )
+        .firstOrNull;
+    final markTurns = mark == null
         ? null
-        : wardTurns - (type == RestType.shortRest ? 600 : 4800);
+        : currentState.concentrationTurnsRemaining;
+    final markRemaining = markTurns == null
+        ? null
+        : (markTurns - elapsedTurns).clamp(0, markTurns);
+    final endMark =
+        mark != null &&
+        (markRemaining == 0 ||
+            (type == RestType.longRest &&
+                character.origin?.speciesId != 'elf'));
+    if (endMark || markRemaining != null) {
+      changes.add(
+        endMark
+            ? 'Hunter’s Mark concentration ended'
+            : 'Hunter’s Mark: $markRemaining six-second turns remain after rest',
+      );
+    }
+    final wardTurns = currentState.conditionTurns[deathWardCondition];
+    final wardRemaining = wardTurns == null ? null : wardTurns - elapsedTurns;
     if ((wardRemaining != null && wardRemaining <= 0) ||
         (wardTurns == null && type == RestType.longRest)) {
       restConditions.remove(deathWardCondition);
@@ -311,6 +340,8 @@ class RestPlan {
     return RestPlan(
       type: type,
       updatedState: currentState.endDragonCompanion().copyWith(
+        clearConcentration: endMark,
+        concentrationTurnsRemaining: markRemaining,
         exhaustionLevel: exhaustion,
         divineInterventionRestsRemaining: interventionRests,
         fiendishResilienceAvailable: character.hasFiendishResilience,
