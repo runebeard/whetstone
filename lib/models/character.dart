@@ -423,6 +423,11 @@ class Character {
   }
 
   factory Character.fromJson(Map<String, Object?> json) {
+    if (json.containsKey('classLevels')) {
+      throw const FormatException(
+        'This Beta 5 character needs conversion before import. Its class, resource and live-state formats are not yet supported by the recovery build. Keep the original export; it has not been changed.',
+      );
+    }
     final abilityScoresJson = json['abilityScores'] as Map<String, Object?>;
     final skillsJson = json['skillProficiencies'] as Map<String, Object?>;
     return Character(
