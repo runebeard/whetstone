@@ -54,6 +54,7 @@ import '../widgets/library_content_picker.dart';
 import '../widgets/resource_adjust_dialog.dart';
 import '../widgets/rest_confirmation_dialog.dart';
 import '../widgets/musician_performance_dialog.dart';
+import '../widgets/grapple_escape_dialog.dart';
 import '../widgets/roll_notice_stack.dart';
 import '../widgets/spell_editor_dialog.dart';
 import 'character_advancement.dart';
@@ -640,6 +641,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? label,
     String Function(CheckRoll)? describe,
     bool usePrimalKnowledge = false,
+    bool hasAdvantage = false,
   }) {
     final primal = usePrimalKnowledge && canUsePrimalKnowledge(check);
     final effectiveSkill = primal
@@ -677,6 +679,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ].join(' · ')
           : describe,
       hasAdvantage:
+          hasAdvantage ||
           ((characterState.isRaging ||
                   characterState.activeConditions.contains(
                     largeFormCondition,
@@ -11845,6 +11848,64 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  Future<void> escapeGrapple() async {
+    bool eligible() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        characterState.canConcentrate &&
+        canUseNonMagicAction &&
+        characterState.activeConditions.contains('Grappled');
+    if (!eligible()) return;
+    final powerful = character.origin?.speciesId == 'goliath';
+    final choice = await showDialog<GrappleEscapeChoice>(
+      context: context,
+      builder: (_) => GrappleEscapeDialog(powerfulBuild: powerful),
+    );
+    if (!mounted || choice == null || !eligible()) return;
+    final check = characterForPhysicalChecks.checkFor(
+      standardSkills.singleWhere((s) => s.id == choice.skill),
+    );
+    final primal = await choosePrimalKnowledge(check);
+    if (!mounted || primal == null || !eligible()) return;
+    if (actionSurge == ActionSurgeState.available) {
+      actionSurge = ActionSurgeState.spent;
+    } else {
+      usedCombatActions.add(CombatActionCost.action);
+    }
+    final roll = rollSkillCheck(
+      check,
+      label: 'Escape Grapple · ${check.skill.name}',
+      usePrimalKnowledge: primal,
+      hasAdvantage: powerful,
+      describe: (roll) =>
+          'DC ${choice.dc} · ${roll.total >= choice.dc ? 'Success' : 'Failed'}${powerful ? ' · Powerful Build' : ''}',
+    );
+    tacticalMindCheck = roll;
+    final success = roll.total >= choice.dc;
+    if (success && choice.onlyGrapple) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {...characterState.activeConditions}
+            ..remove('Grappled'),
+        ),
+      );
+    } else {
+      publishSession();
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Escape Grapple · ${success ? 'Success' : 'Failed'}',
+      detail:
+          '${check.skill.name} ${roll.total} against DC ${choice.dc} · Action spent · '
+          '${success && choice.onlyGrapple
+              ? 'Cleared Grappled.'
+              : success
+              ? 'Escaped one grapple; shared Grappled condition retained for other grapplers.'
+              : 'Grappled retained.'} '
+          'Any later post-roll bonuses and resulting condition adjustments remain table-managed.',
+    );
+  }
+
   bool get canUseNonMagicAction =>
       !usedCombatActions.contains(CombatActionCost.action) ||
       actionSurge == ActionSurgeState.available;
@@ -11895,6 +11956,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Influence': 'Choose a social skill if the GM calls for a check.',
       'Utilize': 'Choose an inventory item to use.',
       'Ready': 'Describe the trigger and what you will do when it occurs.',
+      'Escape Grapple':
+          'Spend an Action on Athletics or Acrobatics against the escape DC.',
     };
     final choice = await showDialog<String>(
       context: context,
@@ -11924,14 +11987,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   }.contains(action.key))
               SimpleDialogOption(
                 onPressed:
-                    action.key == 'Pick a lock / disarm trap' &&
-                        !hasThievesTools
+                    (action.key == 'Pick a lock / disarm trap' &&
+                            !hasThievesTools) ||
+                        (action.key == 'Escape Grapple' &&
+                            !characterState.activeConditions.contains(
+                              'Grappled',
+                            ))
                     ? null
                     : () => Navigator.pop(context, action.key),
                 child: ListTile(
                   enabled:
-                      action.key != 'Pick a lock / disarm trap' ||
-                      hasThievesTools,
+                      (action.key != 'Pick a lock / disarm trap' ||
+                          hasThievesTools) &&
+                      (action.key != 'Escape Grapple' ||
+                          characterState.activeConditions.contains('Grappled')),
                   contentPadding: EdgeInsets.zero,
                   title: Text(action.key),
                   subtitle: Text(action.value),
@@ -11945,6 +12014,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || choice == null || currentMode != CharacterMode.combat) {
+      return;
+    }
+    if (choice == 'Escape Grapple') {
+      await escapeGrapple();
       return;
     }
     String? plan;
