@@ -13,8 +13,12 @@ bool isHuntersMark(Spell spell) =>
     Spell.normalizedName(spell.name) == "hunter's mark";
 
 String? preciseHunterTarget(Character character, CharacterState state) {
-  if (character.levelInClass('Ranger') < 17 ||
-      !state.canConcentrate ||
+  if (character.levelInClass('Ranger') < 17) return null;
+  return activeHuntersMarkTarget(character, state);
+}
+
+String? activeHuntersMarkTarget(Character character, CharacterState state) {
+  if (!state.canConcentrate ||
       (state.concentrationTurnsRemaining != null &&
           state.concentrationTurnsRemaining! <= 0)) {
     return null;
@@ -111,7 +115,7 @@ Character withRangerSpellGrants(Character character) {
           Ability.wisdom,
           id: huntersMarkSpellId,
           summary:
-              'Favored Enemy · Always prepared. Use the free-cast option or spend a spell slot; either casting uses a Bonus Action and Concentration. Mark a creature you can see within 90 feet. Confirm attack-roll hits to roll extra Force damage from the concentration menu. To move the mark, confirm the old target dropped to 0 HP, then use a Bonus Action. Perception/Survival checks to find it remain table-managed. At Ranger 17, use the Precise Hunter toolbar control to confirm your next attack targets the mark. Relentless Hunter at Ranger 13 prevents damage from breaking this concentration; Incapacitated still ends it.',
+              'Favored Enemy · Always prepared. Use the free-cast option or spend a spell slot; either casting uses a Bonus Action and Concentration. Mark a creature you can see within 90 feet. Confirm attack-roll hits to roll extra Force damage from the concentration menu. To move the mark, confirm the old target dropped to 0 HP, then use a Bonus Action. Wisdom Perception/Survival rolls ask whether you are finding the marked creature before applying Advantage. At Ranger 17, use the Precise Hunter toolbar control to confirm your next attack targets the mark. Relentless Hunter at Ranger 13 prevents damage from breaking this concentration; Incapacitated still ends it.',
         ),
     ],
     resources: [

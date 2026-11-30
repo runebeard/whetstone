@@ -670,10 +670,61 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return result;
   }
 
+  Future<(String?,)?> chooseHuntersMarkSearch(
+    SkillCheck check, {
+    required bool primal,
+  }) async {
+    final target = activeHuntersMarkTarget(character, characterState);
+    if (primal ||
+        check.skill.ability != Ability.wisdom ||
+        !{'perception', 'survival'}.contains(check.skill.id) ||
+        target == null) {
+      return (null,);
+    }
+    final selection = await showDialog<(String?,)>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hunter’s Mark · Finding your target'),
+        scrollable: true,
+        content: Text(
+          'Is this Wisdom (${check.skill.name}) check being made to find $target, the creature currently marked by your Hunter’s Mark? Only that purpose gains this source of Advantage. Other purposes use the ordinary roll rules. Confirm what the check can find and its DC at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel check'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, (null,)),
+            child: const Text('Other purpose'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, (target,)),
+            child: const Text('Find marked creature'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        activeHuntersMarkTarget(character, characterState) != target) {
+      return null;
+    }
+    return selection;
+  }
+
   Future<void> handleSkillTap(SkillCheck check) async {
     final primal = await choosePrimalKnowledge(check);
     if (!mounted || primal == null) return;
-    tacticalMindCheck = rollSkillCheck(check, usePrimalKnowledge: primal);
+    final search = await chooseHuntersMarkSearch(check, primal: primal);
+    if (!mounted || search == null) return;
+    tacticalMindCheck = rollSkillCheck(
+      check,
+      usePrimalKnowledge: primal,
+      hasAdvantage: search.$1 != null,
+      describe: search.$1 == null
+          ? null
+          : (_) => 'Hunter’s Mark · Finding ${search.$1}',
+    );
   }
 
   CheckRoll rollSkillCheck(
@@ -13004,6 +13055,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !canUse()) {
       return;
     }
+    final search = actionSkill == null
+        ? (null,)
+        : await chooseHuntersMarkSearch(
+            characterForPhysicalChecks.checkFor(actionSkill),
+            primal: primal,
+          );
+    if (!mounted ||
+        search == null ||
+        currentMode != CharacterMode.combat ||
+        !canUse()) {
+      return;
+    }
     setState(() {
       if (asBonusAction) {
         usedCombatActions.add(CombatActionCost.bonusAction);
@@ -13054,7 +13117,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         check,
         usePrimalKnowledge: primal,
         label: '$prefix$choice · ${actionSkill.name}',
-        describe: choice == 'Hide'
+        hasAdvantage: search.$1 != null,
+        describe: search.$1 != null
+            ? (_) => 'Hunter’s Mark · Finding ${search.$1}'
+            : choice == 'Hide'
             ? (roll) => roll.total >= 15
                   ? 'Meets DC 15 · Confirm hiding conditions with the GM'
                   : 'DC 15 · Failed check'
