@@ -9,7 +9,12 @@ class WhetstoneAppTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Tooltip(
       message: appBuildLabel,
-      child: Text('$appName α', key: ValueKey('alpha-release-badge')),
+      child: Text(
+        appDisplayName,
+        key: ValueKey('recovery-release-badge'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 }

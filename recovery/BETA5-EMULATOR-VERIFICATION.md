@@ -6,6 +6,14 @@ The original onboarding, Content Library and Quick Create level/class/review scr
 
 The Recovery APK from source `3d0f387b1d988a2c30adaf1902227a0b6f90cf14` launched to onboarding. Its screen still uses the inherited Alpha heading/footer; the installed package and launcher label correctly identify it as Recovery. That visible identity discrepancy remains open. Screenshots are preserved in the parent workspace's `outputs` folder as `beta5-emulator-first-launch.png`, `beta5-emulator-quick-review.png`, and `recovery-emulator-first-launch.png`.
 
+Follow-up, 30 November: the Flutter heading, application title and first-launch
+footer now identify this as Whetstone Recovery / Recovery 0.1.0. The heading
+truncates safely on narrow app bars, with its full build label in the tooltip.
+Focused startup, vault and larger-text checks pass. The archived base Android
+release metadata is retained; the milestone publisher verifies the isolated
+debug package and Recovery launcher label. This corrects the observed Flutter
+identity discrepancy without claiming Beta 5 parity.
+
 ## Reference data
 
 - `beta5-reference/original-installed-srd-packs.json` was copied from the original app's content-library storage after installing its bundled SRD pack. It contains storage schema version 1, pack version `5.2.1+automation.44`, 844 entries, 339 spells, 39 weapons and 448 items, plus a ruleset with 12 class labels and four backgrounds. The class records contain ID/name/description, not the lost procedural class-automation implementation. This is reference evidence; adding custom-pack support or the Homebrew Builder remains out of scope.

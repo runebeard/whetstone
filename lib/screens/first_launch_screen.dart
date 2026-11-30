@@ -78,7 +78,7 @@ class FirstLaunchScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Friend Test $appBuildLabel',
+                    appBuildLabel,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelSmall,
                   ),

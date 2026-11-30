@@ -99,7 +99,9 @@ class _Beta5SpellReferencePickerState extends State<Beta5SpellReferencePicker> {
                       onChanged: (value) => setState(() => level = value),
                     ),
                   ),
-                  Text('${names.length} spells'),
+                  Text(
+                    '${names.length} ${names.length == 1 ? 'spell' : 'spells'}',
+                  ),
                 ],
               ),
             ),

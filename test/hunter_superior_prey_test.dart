@@ -41,6 +41,19 @@ Future<void> choose(WidgetTester t, String name) async {
 }
 
 void main() {
+  testWidgets('Ranger 11 Fighter 9 uses d6 despite total level 20', (t) async {
+    final c = withBuiltInSpellGrants(
+      hunter(20).copyWith(additionalClassLevels: {'Fighter': 9}),
+    );
+    expect(c.levelInClass('Ranger'), 11);
+    var s = marked(c);
+    await lucky.show(t, c, s, SequenceDiceRoller([4]), (v) => s = v);
+    await open(t);
+    await choose(t, 'Wolf');
+    expect(s.timeline.first.detail, contains('1d6'));
+    expect(s.superiorHunterPreyUsedThisTurn, isTrue);
+  });
+
   testWidgets(
     'ordinary mark damage leaves Superior Prey available and ending the mark does not refresh it',
     (t) async {
@@ -71,7 +84,8 @@ void main() {
         (hunter(10), false),
         (hunter(11), true),
         (hunter(11).copyWith(subclasses: {}), false),
-        (hunter(10).copyWith(additionalClassLevels: {'Fighter': 10}), false),
+        (hunter(20).copyWith(additionalClassLevels: {'Fighter': 10}), false),
+        (hunter(20).copyWith(additionalClassLevels: {'Fighter': 9}), true),
       ]) {
         final updated = withBuiltInSpellGrants(c);
         expect(
