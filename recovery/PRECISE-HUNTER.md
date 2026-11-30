@@ -20,12 +20,17 @@ the character also clears it. Cancelled pre-roll choices and ammunition blocks
 preserve it. Pending target confirmation is deliberately transient, not an
 exported benefit or remembered target for future attacks.
 
-An immediate different-target follow-up such as Horde Breaker does not inherit
-the original target confirmation. Target-specific Advantage for these nested
-follow-ups remains manually selected before rolling; a separate confirmation
-within each follow-up workflow is still open. Attacks outside combat, target
-eligibility, hidden sources of Disadvantage and exact original UI/device parity
-remain table-managed or unverified.
+Cleave, Nick and Horde Breaker now confirm their own target after their existing
+eligibility/weapon prompt and before spending the extra attack's once-per-turn
+limit or ammunition. Choose the marked creature for Precise Hunter, another
+target for no mark-derived Advantage, or cancel only the extra attack. The
+original attack and its costs stay recorded. Each follow-up requires its own
+target confirmation and never inherits the original attack's confirmation.
+Characters without an eligible active mark have no additional prompt.
+
+Attacks outside combat, actual target/range eligibility, hidden sources of
+Disadvantage, readied attacks across an unrecorded turn boundary and exact
+original UI/device parity remain table-managed or unverified.
 
 Evidence: the original APK retains the Precise Hunter feature name, and the
 feature was already present as guidance in the recovery checkout. Behavior is
@@ -39,3 +44,6 @@ cancellation and explicit clearing, other D20 tests, turn/reload clearing,
 weapon/spell/unarmed rolls, unchanged resources, ammunition blocking, ending
 concentration, no inherited follow-up benefit and phone/large-text layout.
 Hunter's Mark, Horde Breaker and unarmed compatibility checks also passed.
+Ten additional follow-up checks cover marked/other/cancel choices through each
+of Cleave, Nick and Horde Breaker, original action accounting, ammunition
+preservation/spending and a narrow-screen target dialog with larger text.

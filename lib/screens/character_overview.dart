@@ -4785,6 +4785,37 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<(String?,)?> choosePreciseHunterExtraTarget(String label) async {
+    final target = eligiblePreciseHunterTarget;
+    if (target == null) return (null,);
+    final selected = await showDialog<(String?,)>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$label · Attack target'),
+        scrollable: true,
+        content: Text(
+          'Does this extra attack target $target, the creature currently marked by your Hunter’s Mark? Confirm the extra attack’s own target, range and eligibility at the table. A marked target grants Precise Hunter Advantage for this roll; another target gains no benefit from the mark. Cancelling skips only this extra attack and preserves its unused limit and ammunition.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel extra attack'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, (null,)),
+            child: const Text('Another target'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, (target,)),
+            child: const Text('Attack marked creature'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || eligiblePreciseHunterTarget != target) return null;
+    return selected;
+  }
+
   Future<bool?> choosePackTactics() => showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -6721,8 +6752,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !characterState.canConcentrate) {
       return;
     }
+    final target = await choosePreciseHunterExtraTarget('Nick');
+    if (!mounted ||
+        target == null ||
+        nickUsedThisTurn ||
+        currentMode != CharacterMode.combat ||
+        !characterState.canConcentrate) {
+      return;
+    }
     nickUsedThisTurn = true;
-    await rollMasteryExtraAttack(selected, 'Nick');
+    await rollMasteryExtraAttack(
+      selected,
+      'Nick',
+      confirmedMarkTarget: target.$1,
+    );
   }
 
   Future<void> resolveCleave(Weapon weapon, CheckRoll original) async {
@@ -6760,8 +6803,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !characterState.canConcentrate) {
       return;
     }
+    final target = await choosePreciseHunterExtraTarget('Cleave');
+    if (!mounted ||
+        target == null ||
+        cleaveUsedThisTurn ||
+        currentMode != CharacterMode.combat ||
+        !characterState.canConcentrate) {
+      return;
+    }
     cleaveUsedThisTurn = true;
-    await rollMasteryExtraAttack(weapon, 'Cleave');
+    await rollMasteryExtraAttack(
+      weapon,
+      'Cleave',
+      confirmedMarkTarget: target.$1,
+    );
   }
 
   Future<void> resolveHordeBreaker(Weapon weapon) async {
@@ -6800,6 +6855,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || confirmed != true || !eligible()) return;
+    final target = await choosePreciseHunterExtraTarget('Horde Breaker');
+    if (target == null || !eligible()) return;
     if (weapon.ammunitionName case final name?) {
       if (!spendInventoryItem(name)) return;
     }
@@ -6809,6 +6866,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       weapon,
       'Horde Breaker',
       fullWeaponDamage: true,
+      confirmedMarkTarget: target.$1,
     );
   }
 
@@ -6816,7 +6874,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     Weapon weapon,
     String mastery, {
     bool fullWeaponDamage = false,
+    String? confirmedMarkTarget,
   }) async {
+    pendingPreciseHunterTarget =
+        confirmedMarkTarget != null &&
+            confirmedMarkTarget == eligiblePreciseHunterTarget
+        ? confirmedMarkTarget
+        : null;
     final attack = rollCheck(
       '${weapon.name} $mastery Attack',
       fullWeaponDamage

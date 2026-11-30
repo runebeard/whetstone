@@ -302,6 +302,7 @@ void main() {
       await arm(t);
       await horde.attack(t);
       await horde.confirm(t);
+      await helpers.tap(t, find.text('Another target'));
       expect(dice.index, 3);
       expect(s.timeline.first.detail, isNot(contains('Precise Hunter')));
       expect(s.hordeBreakerUsedThisTurn, isTrue);
