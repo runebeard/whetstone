@@ -6520,8 +6520,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final critical = roll.naturalRoll >= threshold;
     pendingCriticalActionKey =
         critical &&
-            DiceExpression.tryParse(character.damageFormulaFor(action) ?? '') !=
-                null
+            (DiceExpression.tryParse(
+                      character.damageFormulaFor(action) ?? '',
+                    ) !=
+                    null ||
+                (activeWildShape?.combatAttack.id == action.id &&
+                    DiceExpression.tryParse(
+                          activeWildShape?.movingHitDamageFormula ?? '',
+                        ) !=
+                        null))
         ? action.actionKey
         : null;
     if (critical && character.championLevel >= 3) {
@@ -7336,7 +7343,43 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? effectiveSpellDamageType(action)
         : action.damageType;
     final formAttack = activeWildShape;
+    String? movingHitFormula;
+    if (formAttack?.combatAttack.id == action.id &&
+        formAttack?.movingHitDamageFormula != null) {
+      final movingHit = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${action.name} damage'),
+          scrollable: true,
+          content: Text(
+            'Did this Ram hit immediately after you moved at least 20 feet straight toward its target? If so, use ${formAttack!.movingHitDamageFormula} instead of the base damage. Confirm the hit and movement at the table. This is replacement damage, not an additional hit or Prone effect.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel damage'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Normal Ram'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Moving hit confirmed'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          movingHit == null ||
+          activeWildShape?.combatAttack.id != action.id ||
+          !characterState.canConcentrate) {
+        return;
+      }
+      if (movingHit) movingHitFormula = formAttack!.movingHitDamageFormula;
+    }
     if (formAttack?.fixedDamage != null &&
+        movingHitFormula == null &&
         action.id == formAttack!.combatAttack.id) {
       final fixedDamage = activeFormFixedDamage ?? formAttack.fixedDamage!;
       final rageBonus = fixedDamage - formAttack.fixedDamage!;
@@ -7464,6 +7507,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       raging: characterState.isRaging,
       applyPotentSpellcasting: scrollName == null,
     );
+    if (movingHitFormula != null) {
+      formula = DiceExpression.tryParse(movingHitFormula)
+          ?.withModifierBonus(
+            characterState.isRaging ? character.rageDamageBonusFor(action) : 0,
+          )
+          .notation;
+    }
     final conditionalForm = activeWildShape;
     if (conditionalForm?.combatAttack.id == action.id &&
         conditionalForm?.bloodiedTargetDamageFormula != null) {
@@ -12866,6 +12916,47 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get hasNimbleEscape => activeWildShape?.nimbleEscape == true;
 
+  Future<void> useBubbleDash() async {
+    final formName = activeWildShape?.name;
+    bool canUse() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        activeWildShape?.name == formName &&
+        activeWildShape?.bubbleDash == true &&
+        characterState.canConcentrate &&
+        !usedCombatActions.contains(CombatActionCost.bonusAction);
+    if (!canUse()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Bubble Dash'),
+        scrollable: true,
+        content: const Text(
+          'Confirm you are underwater. Spend your Bonus Action to move up to half your current Swim Speed (normally 20 feet). This movement does not provoke Opportunity Attacks. Resolve actual movement, terrain and Speed restrictions at the table; this does not grant a full Dash or protect later movement.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Underwater · Use Bubble Dash'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canUse()) return;
+    setState(() => usedCombatActions.add(CombatActionCost.bonusAction));
+    publishSession();
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Bubble Dash',
+      detail:
+          'Bonus Action spent · Underwater confirmed · Move up to half current Swim Speed without Opportunity Attacks during this movement only. Resolve movement and restrictions at the table.',
+    );
+  }
+
   bool get hasThievesTools => inventory.any(
     (item) =>
         item.quantity > 0 &&
@@ -13951,6 +14042,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       cunningActionLabel: character.levelInClass('Rogue') >= 2
           ? 'Cunning Action'
           : 'Nimble Escape',
+      onBubbleDash: activeWildShape?.bubbleDash == true ? useBubbleDash : null,
       onTriggerReadiedAction: triggerReadiedAction,
       combatInitiative: combatInitiative,
       onInitiativeRecorded: recordCombatInitiative,

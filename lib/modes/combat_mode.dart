@@ -56,6 +56,7 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onChooseCombatAction;
   final VoidCallback? onCunningAction;
   final String cunningActionLabel;
+  final VoidCallback? onBubbleDash;
   final VoidCallback? onCuttingWords;
   final VoidCallback? onCountercharm;
   final VoidCallback? onBardicInspiration;
@@ -155,6 +156,7 @@ class CombatModeView extends StatelessWidget {
     this.onChooseCombatAction,
     this.onCunningAction,
     this.cunningActionLabel = 'Cunning Action',
+    this.onBubbleDash,
     this.onCuttingWords,
     this.onCountercharm,
     this.onBardicInspiration,
@@ -492,6 +494,15 @@ class CombatModeView extends StatelessWidget {
                   ? null
                   : onCunningAction,
               child: Text(cunningActionLabel),
+            ),
+          if (onBubbleDash != null)
+            OutlinedButton(
+              onPressed:
+                  !characterState.canConcentrate ||
+                      usedCombatActions.contains(CombatActionCost.bonusAction)
+                  ? null
+                  : onBubbleDash,
+              child: const Text('Bubble Dash'),
             ),
           if (onCuttingWords != null)
             OutlinedButton(

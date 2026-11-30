@@ -25,6 +25,8 @@ class WildShapeForm {
   final String? chargeDamageFormula;
   final String? chargeTargetSize;
   final String? onHitEffect;
+  final String? movingHitDamageFormula;
+  final bool bubbleDash;
 
   const WildShapeForm({
     required this.name,
@@ -50,6 +52,8 @@ class WildShapeForm {
     this.chargeDamageFormula,
     this.chargeTargetSize,
     this.onHitEffect,
+    this.movingHitDamageFormula,
+    this.bubbleDash = false,
   });
 }
 
@@ -57,6 +61,59 @@ bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Goat',
+    armourClass: 10,
+    speed: '40 ft., climb 30 ft.',
+    strength: 11,
+    dexterity: 10,
+    constitution: 11,
+    skillModifiers: {'perception': 2},
+    saveModifiers: {Ability.strength: 2},
+    senses: 'Darkvision 60 ft; Passive Perception 12',
+    fixedDamage: 1,
+    movingHitDamageFormula: '1d4',
+    attack:
+        'Ram +2, reach 5 ft., 1 bludgeoning; 1d4 after moving 20 feet straight toward the target immediately before the hit',
+    trait:
+        'Confirm qualifying movement before rolling Ram damage. This replaces the base damage; it adds no extra attack or Prone effect. Resolve movement at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-goat',
+      name: 'Goat Ram',
+      attackModifier: 2,
+      damage: '1 bludgeoning',
+      damageFormula: '1d1',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Seahorse',
+    minimumDruidLevel: 4,
+    armourClass: 14,
+    speed: '5 ft., swim 40 ft.',
+    strength: 15,
+    dexterity: 12,
+    constitution: 11,
+    senses: 'Passive Perception 11',
+    movingHitDamageFormula: '2d8 + 2',
+    bubbleDash: true,
+    attack:
+        'Ram +4, reach 5 ft., 2d6 + 2 bludgeoning; 2d8 + 2 after moving 20 feet straight toward the target immediately before the hit',
+    trait:
+        'Water Breathing: breathe only underwater. Bubble Dash: while underwater, spend a Bonus Action to move up to half your current Swim Speed without provoking Opportunity Attacks during that movement. Resolve position, terrain and breathing at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-seahorse',
+      name: 'Giant Seahorse Ram',
+      attackModifier: 4,
+      damage: '2d6 + 2 bludgeoning',
+      damageFormula: '2d6 + 2',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Giant Lizard',
     armourClass: 12,
