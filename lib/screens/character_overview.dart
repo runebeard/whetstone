@@ -11,6 +11,8 @@ import '../content/origin_combat_traits.dart';
 import '../content/ranger_spells.dart';
 import '../content/ranger_training.dart';
 import '../content/druidic_warrior.dart';
+import '../content/ranger_fighting_style.dart';
+import '../widgets/ranger_archery_dialog.dart';
 import '../widgets/druidic_warrior_dialog.dart';
 import '../widgets/hunter_superior_prey_dialog.dart';
 import '../widgets/ranger_training_dialog.dart';
@@ -13637,8 +13639,58 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> chooseArcheryStyle() async {
+    if (character.levelInClass('Ranger') < 2 ||
+        character.druidicWarriorCantrips.isNotEmpty) {
+      return;
+    }
+    if (character.hasRangerArchery) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Archery · Fighting Style active'),
+          content: const Text(
+            'Ranged weapon attack rolls gain +2 once. Base weapon '
+            'numbers are unchanged; keep this bonus out of their editor values. '
+            'Damage, Melee weapons and spell attacks are unchanged. Other '
+            'Fighting Styles and style replacements remain manual.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    final selected = await showDialog<bool>(
+      context: context,
+      builder: (_) => const RangerArcheryDialog(),
+    );
+    if (!mounted ||
+        selected != true ||
+        character.levelInClass('Ranger') < 2 ||
+        character.druidicWarriorCantrips.isNotEmpty) {
+      return;
+    }
+    final updated = withBuiltInSpellGrants(
+      chooseRangerArchery(character, confirmedBaseModifiers: true),
+    );
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    publishSession();
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Ranger Fighting Style · Archery',
+      detail:
+          'Confirmed base modifiers exclude Archery. +2 applies once to Ranged weapon attack rolls; no action or resource cost.',
+    );
+  }
+
   Future<void> chooseDruidicWarriorCantrips() async {
-    if (character.levelInClass('Ranger') < 2) return;
+    if (character.levelInClass('Ranger') < 2 || character.rangerArchery) return;
     final names = await showDialog<Set<String>>(
       context: context,
       builder: (_) => DruidicWarriorDialog(
@@ -13648,7 +13700,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             characterState.druidicWarriorReplacementsRemaining,
       ),
     );
-    if (!mounted || names == null || character.levelInClass('Ranger') < 2) {
+    if (!mounted ||
+        names == null ||
+        character.levelInClass('Ranger') < 2 ||
+        character.rangerArchery) {
       return;
     }
     final replacing =
@@ -14255,8 +14310,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onHunterDefense: character.hasDefensiveTactics
           ? chooseHunterDefense
           : null,
-      onDruidicWarrior: character.levelInClass('Ranger') >= 2
+      onDruidicWarrior:
+          character.levelInClass('Ranger') >= 2 && !character.rangerArchery
           ? chooseDruidicWarriorCantrips
+          : null,
+      onRangerArchery:
+          character.levelInClass('Ranger') >= 2 &&
+              character.druidicWarriorCantrips.isEmpty
+          ? chooseArcheryStyle
           : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null

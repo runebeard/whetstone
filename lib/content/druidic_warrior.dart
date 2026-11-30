@@ -18,6 +18,7 @@ const druidicWarriorSpellPrefix = '${Spell.rangerGrantPrefix}druidic-warrior:';
 String druidicWarriorSpellId(String name) =>
     '$druidicWarriorSpellPrefix${name.toLowerCase().replaceAll(' ', '-')}';
 bool hasDruidicWarrior(Character c) =>
+    !c.rangerArchery &&
     c.levelInClass('Ranger') >= 2 &&
     c.druidicWarriorCantrips.length == 2 &&
     c.druidicWarriorCantrips.every(druidicWarriorOptions.contains);
@@ -45,7 +46,8 @@ Character chooseDruidicWarrior(
   required bool confirmedStyle,
   required bool replacementAvailable,
 }) {
-  if (c.levelInClass('Ranger') < 2 ||
+  if (c.rangerArchery ||
+      c.levelInClass('Ranger') < 2 ||
       names.length != 2 ||
       !names.every(druidicWarriorOptions.contains) ||
       (!hasDruidicWarrior(c) && !confirmedStyle) ||

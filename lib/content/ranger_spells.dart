@@ -148,6 +148,17 @@ Character withRangerSpellGrants(Character character) {
     features: [
       for (final f in character.features)
         if (!f.id.startsWith('whetstone:ranger:')) f,
+      if (character.hasRangerArchery)
+        const Feature(
+          id: 'whetstone:ranger:fighting-style-archery',
+          name: 'Fighting Style · Archery',
+          summary:
+              'Adds +2 once to attack rolls with categorized Ranged weapons '
+              'and recognized standard Ranged weapon names. Stored base modifiers '
+              'stay unchanged and must exclude this bonus. Melee weapons, thrown '
+              'Melee weapons, spell attacks and damage are unchanged. Other '
+              'Fighting Styles and replacement choices remain manual.',
+        ),
       if (warriorSpells.isNotEmpty)
         Feature(
           id: 'whetstone:ranger:druidic-warrior',

@@ -122,6 +122,8 @@ class Character {
   final Set<String> additionalLanguages;
   final HunterPrey? hunterPrey;
   final HunterDefense? hunterDefense;
+  final bool rangerArchery;
+  bool get hasRangerArchery => rangerArchery && levelInClass('Ranger') >= 2;
   final Set<String> druidicWarriorCantrips;
   bool get hasDefensiveTactics =>
       hasHunterSubclass && levelInClass('Ranger') >= 7;
@@ -178,6 +180,7 @@ class Character {
     this.additionalLanguages = const {},
     this.hunterPrey,
     this.hunterDefense,
+    this.rangerArchery = false,
     this.druidicWarriorCantrips = const {},
     this.weapons = const [],
     this.spells = const [],
@@ -227,6 +230,7 @@ class Character {
     Set<String>? additionalLanguages,
     HunterPrey? hunterPrey,
     HunterDefense? hunterDefense,
+    bool? rangerArchery,
     Set<String>? druidicWarriorCantrips,
     Set<Ability>? savingThrowProficiencies,
     Set<String>? initiallyPinnedActionKeys,
@@ -278,6 +282,7 @@ class Character {
       additionalLanguages: additionalLanguages ?? this.additionalLanguages,
       hunterPrey: hunterPrey ?? this.hunterPrey,
       hunterDefense: hunterDefense ?? this.hunterDefense,
+      rangerArchery: rangerArchery ?? this.rangerArchery,
       druidicWarriorCantrips:
           druidicWarriorCantrips ?? this.druidicWarriorCantrips,
       weapons: weapons ?? this.weapons,
@@ -300,6 +305,7 @@ class Character {
       'characterClass': characterClass,
       'hunterPrey': ?hunterPrey?.name,
       'hunterDefense': ?hunterDefense?.name,
+      if (rangerArchery) 'rangerArchery': true,
       if (druidicWarriorCantrips.isNotEmpty)
         'druidicWarriorCantrips': druidicWarriorCantrips.toList(),
       if (additionalLanguages.isNotEmpty)
@@ -433,6 +439,7 @@ class Character {
     return Character(
       id: json['id'] as String,
       name: json['name'] as String,
+      rangerArchery: json['rangerArchery'] as bool? ?? false,
       druidicWarriorCantrips:
           ((json['druidicWarriorCantrips'] as List?) ?? const [])
               .cast<String>()
@@ -606,6 +613,9 @@ class Character {
       name == null ? null : Ability.values.byName(name as String);
 
   int? attackModifierFor(CharacterAction action) {
+    if (action is Weapon && hasRangerArchery && action.isRanged) {
+      return action.attackModifier + 2;
+    }
     if (action case Spell(
       deriveAttackModifier: true,
       castingAbility: final ability?,

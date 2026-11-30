@@ -26,6 +26,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onHunterPrey;
   final VoidCallback? onHunterDefense;
   final VoidCallback? onDruidicWarrior;
+  final VoidCallback? onRangerArchery;
   final VoidCallback? onMetamagic;
 
   const ProfileModeView({
@@ -46,6 +47,7 @@ class ProfileModeView extends StatelessWidget {
     this.onHunterPrey,
     this.onHunterDefense,
     this.onDruidicWarrior,
+    this.onRangerArchery,
     this.onMetamagic,
   });
 
@@ -231,6 +233,16 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onDruidicWarrior,
               child: const Text('Druidic Warrior · Choose cantrips'),
+            ),
+          if (onRangerArchery != null)
+            OutlinedButton(
+              key: const ValueKey('ranger-archery'),
+              onPressed: onRangerArchery,
+              child: Text(
+                character.hasRangerArchery
+                    ? 'Archery · Fighting Style active'
+                    : 'Archery · Choose Fighting Style',
+              ),
             ),
           if (onHunterPrey != null)
             OutlinedButton(

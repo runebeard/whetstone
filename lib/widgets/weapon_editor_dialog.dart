@@ -194,8 +194,11 @@ class _WeaponEditorDialogState extends State<WeaponEditorDialog> {
                     FilteringTextInputFormatter.allow(RegExp(r'-?\d*')),
                   ],
                   decoration: const InputDecoration(
-                    labelText: 'Attack modifier',
+                    labelText: 'Base attack modifier',
+                    helperMaxLines: 2,
                     hintText: '+5',
+                    helperText:
+                        'Automatic class bonuses are added when you roll.',
                   ),
                   validator: (value) {
                     final modifier = int.tryParse(value ?? '');

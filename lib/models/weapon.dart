@@ -138,6 +138,23 @@ class Weapon extends CharacterAction {
             'musket',
           }.contains(WeaponMastery.weaponType(name)));
 
+  bool get isRanged =>
+      category == WeaponCategory.simpleRanged ||
+      category == WeaponCategory.martialRanged ||
+      (category == null &&
+          const {
+            'dart',
+            'light crossbow',
+            'shortbow',
+            'sling',
+            'blowgun',
+            'hand crossbow',
+            'heavy crossbow',
+            'longbow',
+            'pistol',
+            'musket',
+          }.contains(WeaponMastery.weaponType(name)));
+
   bool get isMelee => switch (category) {
     WeaponCategory.simpleMelee || WeaponCategory.martialMelee => true,
     WeaponCategory.simpleRanged || WeaponCategory.martialRanged => false,
