@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -856,10 +857,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : characterState.currentHp;
     final updatedState = characterState.copyWith(
       currentHp: currentHp,
-      druidicWarriorReplacementAvailable:
-          hasDruidicWarrior(updated) &&
-          (characterState.druidicWarriorReplacementAvailable ||
-              unlockDruidicWarriorReplacement(editableCharacter, updated)),
+      druidicWarriorReplacementsRemaining: hasDruidicWarrior(updated)
+          ? characterState.druidicWarriorReplacementsRemaining +
+                earnedDruidicWarriorReplacements(editableCharacter, updated)
+          : 0,
       clearConcentration: !updated.spells.any(
         (spell) => spell.id == characterState.concentrationSpellId,
       ),
@@ -13636,11 +13637,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (_) => DruidicWarriorDialog(
         character: character,
         replacementAvailable: characterState.druidicWarriorReplacementAvailable,
+        replacementsRemaining:
+            characterState.druidicWarriorReplacementsRemaining,
       ),
     );
     if (!mounted || names == null || character.levelInClass('Ranger') < 2) {
       return;
     }
+    final replacing =
+        hasDruidicWarrior(character) &&
+        !setEquals(names, character.druidicWarriorCantrips);
     final chosen = chooseDruidicWarrior(
       character,
       names,
@@ -13665,7 +13671,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     widget.onCharacterChanged(updated);
     updateCharacterState(
       characterState.copyWith(
-        druidicWarriorReplacementAvailable: false,
+        druidicWarriorReplacementsRemaining:
+            characterState.druidicWarriorReplacementsRemaining -
+            (replacing ? 1 : 0),
         pinnedActionKeys: pins,
         clearConcentration: removed.any(
           (s) => s.id == characterState.concentrationSpellId,

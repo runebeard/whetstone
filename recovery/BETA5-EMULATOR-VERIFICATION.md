@@ -24,3 +24,9 @@ The Rowan envelope uses the same `whetstone-character` format and schema version
 The SRD pack includes its original license and attribution metadata. SRD 5.2.1 is published by Wizards of the Coast under CC BY 4.0. Preserve that attribution when deriving recovered catalogs from these references.
 
 Follow-up Android verification, 30 November: source `6fda63adbe29b6a23457db39f79170ea3d5a8668` (1,246 tests) installed successfully over the existing Recovery package. Cold launch displayed Whetstone Recovery. The earlier saved Wish entry was observed in the sample Eldrin Spellbook after both emulator/app restart and APK update, with its original reference text. This closes the earlier sample restart-persistence uncertainty. No crash-buffer entries were reported; the emulator was shut down. Full physical-device and original-workflow parity remain open.
+
+Follow-up, 30 November: the original Quick Create Start Playing uncertainty is
+resolved. A required name field was below the initial review viewport. After
+scrolling and naming the test Ranger, Start Playing succeeded. The original
+level-5 Ranger/Hunter was exported through the UI and preserved; see
+[BETA5-QUICK-RANGER5.md](BETA5-QUICK-RANGER5.md). The emulator was shut down.

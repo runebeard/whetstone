@@ -9,6 +9,24 @@ import 'package:whetstone/persistence/portable_vault_document.dart';
 
 void main() {
   test(
+    'original Quick Create export with structured feats and choices still requires conversion',
+    () {
+      final text = File(
+        'recovery/beta5-reference/original-quick-ranger5.character.json',
+      ).readAsStringSync();
+      expect(
+        () => PortableCharacterDocument.decode(text),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('Beta 5 character needs conversion'),
+          ),
+        ),
+      );
+    },
+  );
+  test(
     'Vault restore rejects Beta 5 character data before accepting live-state records',
     () {
       final fixture =

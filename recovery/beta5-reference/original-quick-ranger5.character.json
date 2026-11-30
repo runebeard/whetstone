@@ -1,0 +1,1239 @@
+{
+  "format": "whetstone-character",
+  "schemaVersion": 1,
+  "character": {
+    "id": "character-1796023142980563",
+    "name": "Recovery-Ranger-Five",
+    "characterClass": "Ranger",
+    "level": 5,
+    "classLevels": [
+      {
+        "classId": "ranger",
+        "className": "Ranger",
+        "level": 5,
+        "subclass": "Hunter",
+        "hitDieSize": 10,
+        "choices": {
+          "starting-druidic-focus": "Druidic Focus (Sprig of Mistletoe)",
+          "weapon-mastery-1": "Longbow",
+          "weapon-mastery-2": "Scimitar",
+          "fighting-style": "Archery",
+          "deft-explorer-expertise": "Perception",
+          "deft-explorer-language-1": "Common Sign Language",
+          "deft-explorer-language-2": "Draconic",
+          "hunters-prey": "Colossus Slayer"
+        },
+        "skillIds": [
+          "nature",
+          "perception",
+          "survival"
+        ]
+      }
+    ],
+    "currentHp": 44,
+    "maxHp": 44,
+    "armourClass": 16,
+    "unequippedArmourClass": 14,
+    "initiativeModifier": 7,
+    "status": "Exploring",
+    "abilityScores": {
+      "strength": 12,
+      "dexterity": 19,
+      "constitution": 14,
+      "intelligence": 10,
+      "wisdom": 14,
+      "charisma": 8
+    },
+    "proficiencyBonus": 3,
+    "spellcastingAbility": "wisdom",
+    "skillProficiencies": {
+      "sleight_of_hand": "proficient",
+      "stealth": "proficient",
+      "perception": "expertise",
+      "survival": "proficient",
+      "nature": "proficient"
+    },
+    "weapons": [
+      {
+        "id": "dnd-weapon-dagger",
+        "name": "Dagger",
+        "attackModifier": 0,
+        "damage": "1d4 Piercing",
+        "damageFormula": "1d4",
+        "damageType": "Piercing",
+        "range": "Melee or 20/60 ft",
+        "attackAbility": "strength",
+        "finesse": true,
+        "addProficiencyBonus": true,
+        "addAbilityToDamage": true,
+        "damageDice": "1d4",
+        "attackBonus": 0,
+        "damageBonus": 0,
+        "masteryProperty": "nick",
+        "category": "simpleMelee",
+        "properties": [
+          "finesse",
+          "light",
+          "thrown"
+        ],
+        "normalRange": 20,
+        "longRange": 60
+      },
+      {
+        "id": "dnd-weapon-scimitar",
+        "name": "Scimitar",
+        "attackModifier": 0,
+        "damage": "1d6 Slashing",
+        "damageFormula": "1d6",
+        "damageType": "Slashing",
+        "range": "Melee",
+        "attackAbility": "strength",
+        "finesse": true,
+        "addProficiencyBonus": true,
+        "addAbilityToDamage": true,
+        "damageDice": "1d6",
+        "attackBonus": 0,
+        "damageBonus": 0,
+        "masteryProperty": "nick",
+        "category": "martialMelee",
+        "properties": [
+          "finesse",
+          "light"
+        ]
+      },
+      {
+        "id": "dnd-weapon-shortsword",
+        "name": "Shortsword",
+        "attackModifier": 0,
+        "damage": "1d6 Piercing",
+        "damageFormula": "1d6",
+        "damageType": "Piercing",
+        "range": "Melee",
+        "attackAbility": "strength",
+        "finesse": true,
+        "addProficiencyBonus": true,
+        "addAbilityToDamage": true,
+        "damageDice": "1d6",
+        "attackBonus": 0,
+        "damageBonus": 0,
+        "masteryProperty": "vex",
+        "category": "martialMelee",
+        "properties": [
+          "finesse",
+          "light"
+        ]
+      },
+      {
+        "id": "dnd-weapon-longbow",
+        "name": "Longbow",
+        "attackModifier": 0,
+        "damage": "1d8 Piercing",
+        "damageFormula": "1d8",
+        "damageType": "Piercing",
+        "range": "150/600 ft",
+        "attackAbility": "dexterity",
+        "finesse": false,
+        "addProficiencyBonus": true,
+        "addAbilityToDamage": true,
+        "damageDice": "1d8",
+        "attackBonus": 0,
+        "damageBonus": 0,
+        "masteryProperty": "slow",
+        "category": "martialRanged",
+        "properties": [
+          "ammunition",
+          "heavy",
+          "twoHanded"
+        ],
+        "normalRange": 150,
+        "longRange": 600,
+        "ammunitionType": "Arrow"
+      }
+    ],
+    "spells": [
+      {
+        "id": "dnd-cure-wounds",
+        "name": "Cure Wounds",
+        "level": 1,
+        "prepared": true,
+        "summary": "Action - Touch - Abjuration",
+        "classIds": [
+          "bard",
+          "cleric",
+          "druid",
+          "paladin",
+          "ranger"
+        ],
+        "castingClassId": "ranger",
+        "castingAbility": null,
+        "rollModifier": null,
+        "damageFormula": null,
+        "damageType": null,
+        "healingFormula": "2d8",
+        "addSpellcastingModifierToEffect": true,
+        "additionalDicePerSlotLevel": 2,
+        "additionalModifierPerSlotLevel": 0,
+        "additionalDicePerCantripTier": 0,
+        "baseProjectiles": 1,
+        "additionalProjectilesPerSlotLevel": 0,
+        "additionalProjectilesPerCantripTier": 0,
+        "halfDamageOnSuccessfulSave": false,
+        "effectLabel": null,
+        "repeatableEffect": false,
+        "rollEffectOnCast": true,
+        "additionalEffects": [],
+        "school": "Abjuration",
+        "castingTime": "Action",
+        "range": "Touch",
+        "components": [
+          "V",
+          "S"
+        ],
+        "material": null,
+        "duration": "Instantaneous",
+        "concentration": false,
+        "ritual": false,
+        "ritualOnly": false,
+        "description": "A creature you touch regains a number of Hit Points equal to 2d8 plus your spellcasting ability modifier.",
+        "higherLevelDescription": "The healing increases by 2d8 for each spell slot level above 1.",
+        "cantripUpgradeDescription": null,
+        "requiresAttackRoll": false,
+        "savingThrowAbility": null
+      },
+      {
+        "id": "dnd-spike-growth",
+        "name": "Spike Growth",
+        "level": 2,
+        "prepared": true,
+        "summary": "Action - 150 feet - Transmutation - Concentration",
+        "classIds": [
+          "druid",
+          "ranger"
+        ],
+        "castingClassId": "ranger",
+        "castingAbility": null,
+        "rollModifier": null,
+        "damageFormula": "2d4",
+        "damageType": "Piercing per 5 feet",
+        "healingFormula": null,
+        "addSpellcastingModifierToEffect": false,
+        "additionalDicePerSlotLevel": 0,
+        "additionalModifierPerSlotLevel": 0,
+        "additionalDicePerCantripTier": 0,
+        "baseProjectiles": 1,
+        "additionalProjectilesPerSlotLevel": 0,
+        "additionalProjectilesPerCantripTier": 0,
+        "halfDamageOnSuccessfulSave": false,
+        "effectLabel": null,
+        "repeatableEffect": true,
+        "rollEffectOnCast": false,
+        "additionalEffects": [],
+        "school": "Transmutation",
+        "castingTime": "Action",
+        "range": "150 feet",
+        "components": [
+          "V",
+          "S",
+          "M"
+        ],
+        "material": "seven thorns",
+        "duration": "up to 10 minutes",
+        "concentration": true,
+        "ritual": false,
+        "ritualOnly": false,
+        "description": "The ground in a 20-foot-radius Sphere centered on a point within range sprouts hard spikes and thorns. The area becomes Difficult Terrain for the duration. When a creature moves into or within the area, it takes 2d4 Piercing damage for every 5 feet it travels. \n\nThe transformation of the ground is camouflaged to look natural. Any creature that can't see the area when the spell is cast must take a Search action and succeed on a Wisdom (Perception or Survival) check against your spell save DC to recognize the terrain as hazardous before entering it.",
+        "higherLevelDescription": null,
+        "cantripUpgradeDescription": null,
+        "requiresAttackRoll": false,
+        "savingThrowAbility": null
+      },
+      {
+        "id": "dnd-goodberry",
+        "name": "Goodberry",
+        "level": 1,
+        "prepared": true,
+        "summary": "Action - Self - Conjuration",
+        "classIds": [
+          "druid",
+          "ranger"
+        ],
+        "castingClassId": "ranger",
+        "castingAbility": null,
+        "rollModifier": null,
+        "damageFormula": null,
+        "damageType": null,
+        "healingFormula": null,
+        "addSpellcastingModifierToEffect": false,
+        "additionalDicePerSlotLevel": 0,
+        "additionalModifierPerSlotLevel": 0,
+        "additionalDicePerCantripTier": 0,
+        "baseProjectiles": 1,
+        "additionalProjectilesPerSlotLevel": 0,
+        "additionalProjectilesPerCantripTier": 0,
+        "halfDamageOnSuccessfulSave": false,
+        "effectLabel": null,
+        "repeatableEffect": false,
+        "rollEffectOnCast": true,
+        "additionalEffects": [],
+        "school": "Conjuration",
+        "castingTime": "Action",
+        "range": "Self",
+        "components": [
+          "V",
+          "S",
+          "M"
+        ],
+        "material": "a sprig of mistletoe",
+        "duration": "24 hours",
+        "concentration": false,
+        "ritual": false,
+        "ritualOnly": false,
+        "description": "Ten berries appear in your hand and are infused with magic for the duration. A creature can take a Bonus Action to eat one berry. Eating a berry restores 1 Hit Point, and the berry provides enough nourishment to sustain a creature for one day. \n\nUneaten berries disappear when the spell ends.",
+        "higherLevelDescription": null,
+        "cantripUpgradeDescription": null,
+        "requiresAttackRoll": false,
+        "savingThrowAbility": null
+      },
+      {
+        "id": "dnd-pass-without-trace",
+        "name": "Pass without Trace",
+        "level": 2,
+        "prepared": true,
+        "summary": "Action - Self - Abjuration - Concentration",
+        "classIds": [
+          "druid",
+          "ranger"
+        ],
+        "castingClassId": "ranger",
+        "castingAbility": null,
+        "rollModifier": null,
+        "damageFormula": null,
+        "damageType": null,
+        "healingFormula": null,
+        "addSpellcastingModifierToEffect": false,
+        "additionalDicePerSlotLevel": 0,
+        "additionalModifierPerSlotLevel": 0,
+        "additionalDicePerCantripTier": 0,
+        "baseProjectiles": 1,
+        "additionalProjectilesPerSlotLevel": 0,
+        "additionalProjectilesPerCantripTier": 0,
+        "halfDamageOnSuccessfulSave": false,
+        "effectLabel": null,
+        "repeatableEffect": false,
+        "rollEffectOnCast": true,
+        "additionalEffects": [],
+        "school": "Abjuration",
+        "castingTime": "Action",
+        "range": "Self",
+        "components": [
+          "V",
+          "S",
+          "M"
+        ],
+        "material": "ashes from a burned mistletoe",
+        "duration": "up to 1 hour",
+        "concentration": true,
+        "ritual": false,
+        "ritualOnly": false,
+        "description": "You radiate a concealing aura in a 30-foot Emanation for the duration. While in the aura, you and each creature you choose have a +10 bonus to Dexterity (Stealth) checks and leave no tracks.",
+        "higherLevelDescription": null,
+        "cantripUpgradeDescription": null,
+        "requiresAttackRoll": false,
+        "savingThrowAbility": null
+      },
+      {
+        "id": "dnd-longstrider",
+        "name": "Longstrider",
+        "level": 1,
+        "prepared": true,
+        "summary": "Action - Touch - Transmutation",
+        "classIds": [
+          "bard",
+          "druid",
+          "ranger",
+          "wizard"
+        ],
+        "castingClassId": "ranger",
+        "castingAbility": null,
+        "rollModifier": null,
+        "damageFormula": null,
+        "damageType": null,
+        "healingFormula": null,
+        "addSpellcastingModifierToEffect": false,
+        "additionalDicePerSlotLevel": 0,
+        "additionalModifierPerSlotLevel": 0,
+        "additionalDicePerCantripTier": 0,
+        "baseProjectiles": 1,
+        "additionalProjectilesPerSlotLevel": 0,
+        "additionalProjectilesPerCantripTier": 0,
+        "halfDamageOnSuccessfulSave": false,
+        "effectLabel": null,
+        "repeatableEffect": false,
+        "rollEffectOnCast": true,
+        "additionalEffects": [],
+        "school": "Transmutation",
+        "castingTime": "Action",
+        "range": "Touch",
+        "components": [
+          "V",
+          "S",
+          "M"
+        ],
+        "material": "a pinch of dirt",
+        "duration": "1 hour",
+        "concentration": false,
+        "ritual": false,
+        "ritualOnly": false,
+        "description": "You touch a creature. The target's Speed increases by 10 feet until the spell ends.",
+        "higherLevelDescription": "You can target one additional creature for each spell slot level above 1.",
+        "cantripUpgradeDescription": null,
+        "requiresAttackRoll": false,
+        "savingThrowAbility": null
+      },
+      {
+        "id": "dnd-lesser-restoration",
+        "name": "Lesser Restoration",
+        "level": 2,
+        "prepared": true,
+        "summary": "Bonus Action - Touch - Abjuration",
+        "classIds": [
+          "bard",
+          "cleric",
+          "druid",
+          "paladin",
+          "ranger"
+        ],
+        "castingClassId": "ranger",
+        "castingAbility": null,
+        "rollModifier": null,
+        "damageFormula": null,
+        "damageType": null,
+        "healingFormula": null,
+        "addSpellcastingModifierToEffect": false,
+        "additionalDicePerSlotLevel": 0,
+        "additionalModifierPerSlotLevel": 0,
+        "additionalDicePerCantripTier": 0,
+        "baseProjectiles": 1,
+        "additionalProjectilesPerSlotLevel": 0,
+        "additionalProjectilesPerCantripTier": 0,
+        "halfDamageOnSuccessfulSave": false,
+        "effectLabel": null,
+        "repeatableEffect": false,
+        "rollEffectOnCast": true,
+        "additionalEffects": [],
+        "school": "Abjuration",
+        "castingTime": "Bonus Action",
+        "range": "Touch",
+        "components": [
+          "V",
+          "S"
+        ],
+        "material": null,
+        "duration": "Instantaneous",
+        "concentration": false,
+        "ritual": false,
+        "ritualOnly": false,
+        "description": "You touch a creature and end one condition on it: Blinded, Deafened, Paralyzed, or Poisoned.",
+        "higherLevelDescription": null,
+        "cantripUpgradeDescription": null,
+        "requiresAttackRoll": false,
+        "savingThrowAbility": null
+      }
+    ],
+    "initiallyPinnedActionKeys": [
+      "feature:dnd-2024-class-ranger-1-favored-enemy",
+      "feature:dnd-2024-species-orc-adrenaline-rush",
+      "feature:dnd-2024-species-orc-relentless-endurance",
+      "feature:dnd-2024-subclass-ranger-3-hunter-s-prey",
+      "weapon:dnd-weapon-longbow",
+      "weapon:dnd-weapon-scimitar"
+    ],
+    "savingThrowProficiencies": [
+      "dexterity",
+      "strength"
+    ],
+    "resources": [
+      {
+        "id": "dnd-2024-level-1-slots",
+        "name": "Level 1 Spell Slots",
+        "maximum": 4,
+        "initialValue": 4,
+        "rechargePeriod": "longRest",
+        "spellSlotLevel": 1,
+        "useKind": "counter",
+        "useFormula": null,
+        "shortRestRecovery": null
+      },
+      {
+        "id": "dnd-2024-level-2-slots",
+        "name": "Level 2 Spell Slots",
+        "maximum": 2,
+        "initialValue": 2,
+        "rechargePeriod": "longRest",
+        "spellSlotLevel": 2,
+        "useKind": "counter",
+        "useFormula": null,
+        "shortRestRecovery": null
+      },
+      {
+        "id": "dnd-2024-class-ranger-favored-enemy",
+        "name": "Favored Enemy",
+        "maximum": 3,
+        "initialValue": 3,
+        "rechargePeriod": "longRest",
+        "spellSlotLevel": null,
+        "useKind": "counter",
+        "useFormula": null,
+        "shortRestRecovery": null
+      },
+      {
+        "id": "dnd-2024-species-adrenaline-rush",
+        "name": "Adrenaline Rush",
+        "maximum": 3,
+        "initialValue": 3,
+        "rechargePeriod": "shortRest",
+        "spellSlotLevel": null,
+        "useKind": "counter",
+        "useFormula": null,
+        "shortRestRecovery": null
+      },
+      {
+        "id": "dnd-2024-species-relentless-endurance",
+        "name": "Relentless Endurance",
+        "maximum": 1,
+        "initialValue": 1,
+        "rechargePeriod": "longRest",
+        "spellSlotLevel": null,
+        "useKind": "counter",
+        "useFormula": null,
+        "shortRestRecovery": null
+      }
+    ],
+    "initialInventory": [
+      {
+        "name": "Dagger",
+        "quantity": 2,
+        "weightPerItem": 1.0,
+        "cost": "2 GP",
+        "category": "weapon",
+        "id": "creator-starting:0",
+        "equipped": true,
+        "linkedWeaponId": "dnd-weapon-dagger"
+      },
+      {
+        "name": "Thieves’ Tools",
+        "quantity": 1,
+        "weightPerItem": 1.0,
+        "cost": "25 GP",
+        "description": "Dexterity. Pick a lock or disarm a trap (DC 15).",
+        "category": "tool",
+        "id": "creator-starting:1",
+        "equipped": false
+      },
+      {
+        "name": "Crowbar",
+        "quantity": 1,
+        "weightPerItem": 5.0,
+        "cost": "2 GP",
+        "description": "Grants Advantage on Strength checks where its leverage can be applied.",
+        "category": "tool",
+        "id": "creator-starting:2",
+        "equipped": false
+      },
+      {
+        "name": "Pouch",
+        "quantity": 2,
+        "weightPerItem": 1.0,
+        "cost": "5 SP",
+        "description": "Holds up to 6 pounds within one-fifth of a cubic foot.",
+        "category": "equipment",
+        "id": "creator-starting:3",
+        "equipped": false
+      },
+      {
+        "name": "Traveler’s Clothes",
+        "quantity": 1,
+        "weightPerItem": 4.0,
+        "cost": "2 GP",
+        "description": "Durable clothing suited to travel, including boots and a weather-resistant cloak.",
+        "category": "equipment",
+        "id": "creator-starting:4",
+        "equipped": false
+      },
+      {
+        "name": "Gold Pieces",
+        "quantity": 16,
+        "weightPerItem": 0.0,
+        "category": "general",
+        "id": "creator-starting:5",
+        "equipped": false
+      },
+      {
+        "name": "Studded Leather Armor",
+        "quantity": 1,
+        "weightPerItem": 13.0,
+        "cost": "45 GP",
+        "category": "armour",
+        "id": "creator-starting:6",
+        "equipped": true,
+        "armourDetails": {
+          "slot": "body",
+          "baseArmourClass": 12,
+          "armourClassBonus": 0,
+          "category": "light",
+          "stealthDisadvantage": false
+        }
+      },
+      {
+        "name": "Scimitar",
+        "quantity": 1,
+        "weightPerItem": 3.0,
+        "cost": "25 GP",
+        "category": "weapon",
+        "id": "creator-starting:7",
+        "equipped": true,
+        "linkedWeaponId": "dnd-weapon-scimitar"
+      },
+      {
+        "name": "Shortsword",
+        "quantity": 1,
+        "weightPerItem": 2.0,
+        "cost": "10 GP",
+        "category": "weapon",
+        "id": "creator-starting:8",
+        "equipped": true,
+        "linkedWeaponId": "dnd-weapon-shortsword"
+      },
+      {
+        "name": "Longbow",
+        "quantity": 1,
+        "weightPerItem": 2.0,
+        "cost": "50 GP",
+        "category": "weapon",
+        "id": "creator-starting:9",
+        "equipped": true,
+        "linkedWeaponId": "dnd-weapon-longbow"
+      },
+      {
+        "name": "Arrow",
+        "quantity": 20,
+        "weightPerItem": 0.05,
+        "cost": "1 GP / 20",
+        "description": "A bundle of 20 pieces of ammunition used by bows.",
+        "category": "consumable",
+        "id": "creator-starting:10",
+        "equipped": false
+      },
+      {
+        "name": "Quiver",
+        "quantity": 1,
+        "weightPerItem": 1.0,
+        "cost": "1 GP",
+        "description": "Holds up to 20 arrows.",
+        "category": "equipment",
+        "id": "creator-starting:11",
+        "equipped": false
+      },
+      {
+        "name": "Druidic Focus (Sprig of Mistletoe)",
+        "quantity": 1,
+        "weightPerItem": 0.0,
+        "cost": "1 GP",
+        "description": "Held as a Spellcasting Focus for Druid spells, replacing free Material components.",
+        "category": "equipment",
+        "id": "creator-starting:12",
+        "equipped": false
+      },
+      {
+        "name": "Backpack",
+        "quantity": 1,
+        "weightPerItem": 5.0,
+        "cost": "2 GP",
+        "description": "Holds up to 30 pounds within 1 cubic foot and can also serve as a saddlebag.",
+        "category": "equipment",
+        "id": "creator-starting:13",
+        "equipped": false
+      },
+      {
+        "name": "Bedroll",
+        "quantity": 1,
+        "weightPerItem": 7.0,
+        "cost": "1 GP",
+        "description": "Sleeps one Small or Medium creature and protects its occupant against extreme cold.",
+        "category": "equipment",
+        "id": "creator-starting:14",
+        "equipped": false
+      },
+      {
+        "name": "Oil",
+        "quantity": 2,
+        "weightPerItem": 1.0,
+        "cost": "1 SP",
+        "description": "Use as lamp fuel, pour it over an area, or throw it at a target to make later Fire damage more dangerous.",
+        "category": "consumable",
+        "id": "creator-starting:15",
+        "equipped": false
+      },
+      {
+        "name": "Rations",
+        "quantity": 10,
+        "weightPerItem": 2.0,
+        "cost": "5 SP",
+        "description": "One carried unit represents one day of preserved food.",
+        "category": "consumable",
+        "id": "creator-starting:16",
+        "equipped": false
+      },
+      {
+        "name": "Rope",
+        "quantity": 1,
+        "weightPerItem": 5.0,
+        "cost": "1 GP",
+        "description": "A 50-foot length of rope suitable for climbing, binding, hauling, and securing equipment.",
+        "category": "equipment",
+        "id": "creator-starting:17",
+        "equipped": false
+      },
+      {
+        "name": "Tinderbox",
+        "quantity": 1,
+        "weightPerItem": 1.0,
+        "cost": "5 SP",
+        "description": "Used to light torches, lamps, lanterns, and other suitable fuel.",
+        "category": "tool",
+        "id": "creator-starting:18",
+        "equipped": false
+      },
+      {
+        "name": "Torch",
+        "quantity": 10,
+        "weightPerItem": 1.0,
+        "cost": "1 CP",
+        "description": "Burns for 1 hour, providing Bright Light for 20 feet and Dim Light for another 20 feet; it can deal 1 Fire damage as a melee weapon.",
+        "category": "consumable",
+        "id": "creator-starting:19",
+        "equipped": false
+      },
+      {
+        "name": "Waterskin",
+        "quantity": 1,
+        "weightPerItem": 5.0,
+        "cost": "2 SP",
+        "description": "A full waterskin carries a portable supply of drinking water.",
+        "category": "equipment",
+        "id": "creator-starting:20",
+        "equipped": false
+      },
+      {
+        "name": "Gold Pieces",
+        "quantity": 7,
+        "weightPerItem": 0.0,
+        "category": "general",
+        "id": "creator-starting:21",
+        "equipped": false
+      }
+    ],
+    "features": [
+      {
+        "id": "dnd-2024-background-criminal-tool",
+        "name": "Thieves’ Tools proficiency",
+        "summary": "Tool proficiency granted by the Criminal background.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-class-ranger-1-spellcasting",
+        "name": "Spellcasting",
+        "summary": "Prepare and cast spells using this class’s spellcasting ability. Your class level determines prepared spells, cantrips, and spell slots.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-class-ranger-1-favored-enemy",
+        "name": "Favored Enemy",
+        "summary": "Cast Hunter’s Mark without spending a spell slot. Uses recover on a Long Rest.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-class-ranger-1-weapon-mastery",
+        "name": "Weapon Mastery",
+        "summary": "Choose weapons whose mastery properties you can use. Your number of mastery choices increases according to the class progression.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-class-ranger-2-deft-explorer",
+        "name": "Deft Explorer",
+        "summary": "Gain Expertise in one proficient skill and learn two additional languages.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-class-ranger-5-extra-attack",
+        "name": "Extra Attack",
+        "summary": "Make two attacks instead of one whenever you take the Attack action.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-subclass-ranger-3-hunter-s-lore",
+        "name": "Hunter’s Lore",
+        "summary": "While Hunter’s Mark is on a creature, learn whether that creature has damage Immunities, Resistances, or Vulnerabilities.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-subclass-ranger-3-hunter-s-prey",
+        "name": "Hunter’s Prey",
+        "summary": "Choose Colossus Slayer for extra damage against an injured target or Horde Breaker for an additional attack against a nearby second target.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-choice-ranger-hunters-prey",
+        "name": "Colossus Slayer",
+        "summary": "Once per turn, deal an extra 1d8 weapon damage to a creature that is missing any Hit Points.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-species-orc-adrenaline-rush",
+        "name": "Adrenaline Rush",
+        "summary": "Bonus Action: Dash and gain Temporary Hit Points equal to your Proficiency Bonus.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-species-orc-darkvision",
+        "name": "Darkvision",
+        "summary": "See in darkness within 120 feet.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      },
+      {
+        "id": "dnd-2024-species-orc-relentless-endurance",
+        "name": "Relentless Endurance",
+        "summary": "When reduced to 0 HP without being killed outright, drop to 1 HP instead. Recharges on a Long Rest.",
+        "rollModifier": null,
+        "sourceClassId": "",
+        "sourceClassLevel": null,
+        "modifiers": []
+      }
+    ],
+    "feats": [
+      {
+        "id": "quick-ranger-feat-4",
+        "definitionId": "dnd-2024-feat-ability-score-improvement",
+        "name": "Ability Score Improvement",
+        "summary": "Increase one ability score by 2 or two ability scores by 1, to a maximum of 20.",
+        "category": "general",
+        "prerequisite": "Level 4+",
+        "minimumLevel": 4,
+        "minimumAbilityScores": {},
+        "requiredFeature": "",
+        "repeatable": true,
+        "choices": {
+          "Ability increase dexterity": "Dexterity +2"
+        },
+        "source": "advancement",
+        "gainedAtLevel": 4,
+        "sourceClassId": ""
+      },
+      {
+        "id": "dnd-2024-feat-origin-background",
+        "definitionId": "dnd-2024-feat-alert",
+        "name": "Alert",
+        "summary": "Add your Proficiency Bonus to Initiative and, after rolling, you may swap Initiative with a willing ally who is not Incapacitated.",
+        "category": "origin",
+        "prerequisite": "",
+        "minimumLevel": 0,
+        "minimumAbilityScores": {},
+        "requiredFeature": "",
+        "repeatable": false,
+        "choices": {},
+        "source": "background",
+        "gainedAtLevel": 1,
+        "sourceClassId": ""
+      },
+      {
+        "id": "dnd-2024-feat-fighting-style",
+        "definitionId": "dnd-2024-feat-archery",
+        "name": "Archery",
+        "summary": "Gain a +2 bonus to attack rolls made with Ranged weapons.",
+        "category": "fightingStyle",
+        "prerequisite": "Fighting Style feature",
+        "minimumLevel": 0,
+        "minimumAbilityScores": {},
+        "requiredFeature": "Fighting Style",
+        "repeatable": false,
+        "choices": {},
+        "source": "class",
+        "gainedAtLevel": 2,
+        "sourceClassId": ""
+      }
+    ],
+    "journalEntries": [],
+    "identity": {
+      "ancestry": "Orc",
+      "background": "Criminal",
+      "subclass": "Hunter",
+      "classSkillIds": [
+        "nature",
+        "perception",
+        "survival"
+      ],
+      "classChoices": {
+        "starting-druidic-focus": "Druidic Focus (Sprig of Mistletoe)",
+        "weapon-mastery-1": "Longbow",
+        "weapon-mastery-2": "Scimitar",
+        "fighting-style": "Archery",
+        "deft-explorer-expertise": "Perception",
+        "deft-explorer-language-1": "Common Sign Language",
+        "deft-explorer-language-2": "Draconic",
+        "hunters-prey": "Colossus Slayer"
+      },
+      "backgroundChoices": {},
+      "speciesChoices": {},
+      "originFeatChoices": {},
+      "abilityScoreMethod": "standard-array",
+      "hitPointMethod": "average",
+      "backgroundAbilityBonuses": {
+        "dexterity": 2,
+        "constitution": 1
+      },
+      "age": "",
+      "pronouns": "",
+      "appearance": "",
+      "backstory": "",
+      "personalityTraits": "",
+      "motivations": "",
+      "creatureType": "Humanoid",
+      "size": "Medium",
+      "speed": 30,
+      "alignment": "",
+      "languages": [
+        "Common",
+        "Elvish",
+        "Dwarvish",
+        "Common Sign Language",
+        "Draconic"
+      ],
+      "senses": [
+        "Darkvision 120 ft"
+      ],
+      "toolProficiencies": [
+        "Thieves’ Tools"
+      ],
+      "weaponTraining": [
+        "Simple weapons",
+        "Martial weapons"
+      ],
+      "armourTraining": [
+        "Light armour",
+        "Medium armour",
+        "Shields"
+      ]
+    },
+    "ruleset": {
+      "packId": "whetstone-dnd-2024-srd",
+      "rulesetId": "dnd-2024-srd-5.2.1",
+      "name": "D&D 2024 (SRD 5.2.1)",
+      "gameSystem": "D&D 2024",
+      "version": "5.2.1"
+    },
+    "automation": {
+      "moduleId": "whetstone.dnd-2024-srd-5.2.1",
+      "name": "D&D 2024 (SRD 5.2.1)",
+      "version": "1.0.0"
+    },
+    "hitDieSize": 10
+  },
+  "session": {
+    "characterState": {
+      "currentHp": 44,
+      "maxHp": 44,
+      "temporaryHp": 0,
+      "armourClass": 16,
+      "initiativeModifier": 7,
+      "deathSaveSuccesses": 0,
+      "deathSaveFailures": 0,
+      "isStable": false,
+      "isDead": false,
+      "activeConditions": [],
+      "pinnedActionKeys": [
+        "feature:dnd-2024-class-ranger-1-favored-enemy",
+        "feature:dnd-2024-species-orc-adrenaline-rush",
+        "feature:dnd-2024-species-orc-relentless-endurance",
+        "feature:dnd-2024-subclass-ranger-3-hunter-s-prey",
+        "weapon:dnd-weapon-longbow",
+        "weapon:dnd-weapon-scimitar"
+      ],
+      "resourceValues": {
+        "dnd-2024-level-1-slots": 4,
+        "dnd-2024-level-2-slots": 2,
+        "dnd-2024-class-ranger-favored-enemy": 3,
+        "dnd-2024-species-adrenaline-rush": 3,
+        "dnd-2024-species-relentless-endurance": 1
+      },
+      "turnUses": [],
+      "usedActionEconomy": [],
+      "activeEffects": [],
+      "activeEffectTurnsRemaining": {},
+      "combatTurnNumber": 1,
+      "heroicInspiration": false,
+      "exhaustionLevel": 0,
+      "hitDiceRemaining": 5,
+      "hitDiceRemainingBySize": {
+        "10": 5
+      },
+      "attacksRemainingInAction": 0,
+      "additionalActionsAvailable": 0,
+      "extraMovementThisTurn": 0,
+      "movementSpentThisTurn": 0,
+      "relentlessRageUses": 0
+    },
+    "inventory": [
+      {
+        "name": "Dagger",
+        "quantity": 2,
+        "weightPerItem": 1.0,
+        "cost": "2 GP",
+        "category": "weapon",
+        "id": "creator-starting:0",
+        "equipped": true,
+        "linkedWeaponId": "dnd-weapon-dagger"
+      },
+      {
+        "name": "Thieves’ Tools",
+        "quantity": 1,
+        "weightPerItem": 1.0,
+        "cost": "25 GP",
+        "description": "Dexterity. Pick a lock or disarm a trap (DC 15).",
+        "category": "tool",
+        "id": "creator-starting:1",
+        "equipped": false
+      },
+      {
+        "name": "Crowbar",
+        "quantity": 1,
+        "weightPerItem": 5.0,
+        "cost": "2 GP",
+        "description": "Grants Advantage on Strength checks where its leverage can be applied.",
+        "category": "tool",
+        "id": "creator-starting:2",
+        "equipped": false
+      },
+      {
+        "name": "Pouch",
+        "quantity": 2,
+        "weightPerItem": 1.0,
+        "cost": "5 SP",
+        "description": "Holds up to 6 pounds within one-fifth of a cubic foot.",
+        "category": "equipment",
+        "id": "creator-starting:3",
+        "equipped": false
+      },
+      {
+        "name": "Traveler’s Clothes",
+        "quantity": 1,
+        "weightPerItem": 4.0,
+        "cost": "2 GP",
+        "description": "Durable clothing suited to travel, including boots and a weather-resistant cloak.",
+        "category": "equipment",
+        "id": "creator-starting:4",
+        "equipped": false
+      },
+      {
+        "name": "Studded Leather Armor",
+        "quantity": 1,
+        "weightPerItem": 13.0,
+        "cost": "45 GP",
+        "category": "armour",
+        "id": "creator-starting:6",
+        "equipped": true,
+        "armourDetails": {
+          "slot": "body",
+          "baseArmourClass": 12,
+          "armourClassBonus": 0,
+          "category": "light",
+          "stealthDisadvantage": false
+        }
+      },
+      {
+        "name": "Scimitar",
+        "quantity": 1,
+        "weightPerItem": 3.0,
+        "cost": "25 GP",
+        "category": "weapon",
+        "id": "creator-starting:7",
+        "equipped": true,
+        "linkedWeaponId": "dnd-weapon-scimitar"
+      },
+      {
+        "name": "Shortsword",
+        "quantity": 1,
+        "weightPerItem": 2.0,
+        "cost": "10 GP",
+        "category": "weapon",
+        "id": "creator-starting:8",
+        "equipped": true,
+        "linkedWeaponId": "dnd-weapon-shortsword"
+      },
+      {
+        "name": "Longbow",
+        "quantity": 1,
+        "weightPerItem": 2.0,
+        "cost": "50 GP",
+        "category": "weapon",
+        "id": "creator-starting:9",
+        "equipped": true,
+        "linkedWeaponId": "dnd-weapon-longbow"
+      },
+      {
+        "name": "Arrow",
+        "quantity": 20,
+        "weightPerItem": 0.05,
+        "cost": "1 GP / 20",
+        "description": "A bundle of 20 pieces of ammunition used by bows.",
+        "category": "consumable",
+        "id": "creator-starting:10",
+        "equipped": false
+      },
+      {
+        "name": "Quiver",
+        "quantity": 1,
+        "weightPerItem": 1.0,
+        "cost": "1 GP",
+        "description": "Holds up to 20 arrows.",
+        "category": "equipment",
+        "id": "creator-starting:11",
+        "equipped": false
+      },
+      {
+        "name": "Druidic Focus (Sprig of Mistletoe)",
+        "quantity": 1,
+        "weightPerItem": 0.0,
+        "cost": "1 GP",
+        "description": "Held as a Spellcasting Focus for Druid spells, replacing free Material components.",
+        "category": "equipment",
+        "id": "creator-starting:12",
+        "equipped": false
+      },
+      {
+        "name": "Backpack",
+        "quantity": 1,
+        "weightPerItem": 5.0,
+        "cost": "2 GP",
+        "description": "Holds up to 30 pounds within 1 cubic foot and can also serve as a saddlebag.",
+        "category": "equipment",
+        "id": "creator-starting:13",
+        "equipped": false
+      },
+      {
+        "name": "Bedroll",
+        "quantity": 1,
+        "weightPerItem": 7.0,
+        "cost": "1 GP",
+        "description": "Sleeps one Small or Medium creature and protects its occupant against extreme cold.",
+        "category": "equipment",
+        "id": "creator-starting:14",
+        "equipped": false
+      },
+      {
+        "name": "Oil",
+        "quantity": 2,
+        "weightPerItem": 1.0,
+        "cost": "1 SP",
+        "description": "Use as lamp fuel, pour it over an area, or throw it at a target to make later Fire damage more dangerous.",
+        "category": "consumable",
+        "id": "creator-starting:15",
+        "equipped": false
+      },
+      {
+        "name": "Rations",
+        "quantity": 10,
+        "weightPerItem": 2.0,
+        "cost": "5 SP",
+        "description": "One carried unit represents one day of preserved food.",
+        "category": "consumable",
+        "id": "creator-starting:16",
+        "equipped": false
+      },
+      {
+        "name": "Rope",
+        "quantity": 1,
+        "weightPerItem": 5.0,
+        "cost": "1 GP",
+        "description": "A 50-foot length of rope suitable for climbing, binding, hauling, and securing equipment.",
+        "category": "equipment",
+        "id": "creator-starting:17",
+        "equipped": false
+      },
+      {
+        "name": "Tinderbox",
+        "quantity": 1,
+        "weightPerItem": 1.0,
+        "cost": "5 SP",
+        "description": "Used to light torches, lamps, lanterns, and other suitable fuel.",
+        "category": "tool",
+        "id": "creator-starting:18",
+        "equipped": false
+      },
+      {
+        "name": "Torch",
+        "quantity": 10,
+        "weightPerItem": 1.0,
+        "cost": "1 CP",
+        "description": "Burns for 1 hour, providing Bright Light for 20 feet and Dim Light for another 20 feet; it can deal 1 Fire damage as a melee weapon.",
+        "category": "consumable",
+        "id": "creator-starting:19",
+        "equipped": false
+      },
+      {
+        "name": "Waterskin",
+        "quantity": 1,
+        "weightPerItem": 5.0,
+        "cost": "2 SP",
+        "description": "A full waterskin carries a portable supply of drinking water.",
+        "category": "equipment",
+        "id": "creator-starting:20",
+        "equipped": false
+      }
+    ],
+    "controlledCreatures": [],
+    "knownWildShapeFormIds": [],
+    "archivedInventory": [],
+    "isInCombat": false,
+    "purse": {
+      "copper": 0,
+      "silver": 0,
+      "electrum": 0,
+      "gold": 23,
+      "platinum": 0
+    },
+    "timeline": []
+  }
+}

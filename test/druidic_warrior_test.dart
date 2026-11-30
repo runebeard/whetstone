@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/class_spells.dart';
 import 'package:whetstone/content/druidic_warrior.dart';
+import 'package:whetstone/content/ranger_spells.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
@@ -43,6 +44,157 @@ Future<void> save(WidgetTester tester) =>
     helpers.tap(tester, find.text('Save Druidic Warrior cantrips'));
 
 void main() {
+  test(
+    'legacy replacement flags migrate to one credit and explicit budgets win',
+    () {
+      final c = warrior();
+      final legacy = CharacterState.fromCharacter(c).toJson()
+        ..['druidicWarriorReplacementAvailable'] = true;
+      expect(
+        CharacterState.fromJson(legacy).druidicWarriorReplacementsRemaining,
+        1,
+      );
+      expect(
+        CharacterState.fromJson({
+          ...legacy,
+          'druidicWarriorReplacementsRemaining': 0,
+        }).druidicWarriorReplacementAvailable,
+        isFalse,
+      );
+      expect(
+        CharacterState.fromJson({
+          ...legacy,
+          'druidicWarriorReplacementsRemaining': 999,
+        }).druidicWarriorReplacementsRemaining,
+        19,
+      );
+      final three = CharacterState.fromCharacter(
+        c,
+      ).copyWith(druidicWarriorReplacementsRemaining: 3);
+      expect(
+        three
+            .copyWith(druidicWarriorReplacementAvailable: true)
+            .druidicWarriorReplacementsRemaining,
+        3,
+      );
+      expect(
+        three
+            .copyWith(druidicWarriorReplacementAvailable: false)
+            .druidicWarriorReplacementsRemaining,
+        0,
+      );
+    },
+  );
+
+  test(
+    'skipped Ranger levels grant individual credits; other classes and new style choices do not',
+    () {
+      final c = warrior();
+      expect(earnedDruidicWarriorReplacements(c, c.copyWith(level: 5)), 3);
+      expect(
+        earnedDruidicWarriorReplacements(
+          c,
+          c.copyWith(level: 5, additionalClassLevels: {'Fighter': 3}),
+        ),
+        0,
+      );
+      expect(earnedDruidicWarriorReplacements(c.copyWith(level: 5), c), 0);
+      expect(earnedDruidicWarriorReplacements(ranger(), warrior(level: 5)), 0);
+    },
+  );
+
+  test(
+    'rests and portable saves retain pending credits; invalid ownership clears them',
+    () {
+      final c = warrior(level: 5);
+      final state = CharacterState.fromCharacter(
+        c,
+      ).copyWith(druidicWarriorReplacementsRemaining: 3);
+      for (final type in RestType.values) {
+        expect(
+          RestPlan.forCharacter(
+            type: type,
+            character: c,
+            currentState: state,
+          ).updatedState.druidicWarriorReplacementsRemaining,
+          3,
+        );
+      }
+      final doc = PortableCharacterDocument(
+        character: c,
+        session: CharacterSession(
+          characterState: state,
+          inventory: [],
+          archivedInventory: [],
+        ),
+      );
+      expect(
+        PortableCharacterDocument.decode(
+          doc.encode(),
+        ).session.characterState.druidicWarriorReplacementsRemaining,
+        3,
+      );
+      expect(
+        normalizeRangerEffects(
+          c.copyWith(druidicWarriorCantrips: {}),
+          state,
+        ).druidicWarriorReplacementsRemaining,
+        0,
+      );
+    },
+  );
+
+  testWidgets(
+    'skipping three Ranger levels preserves three optional replacements and unchanged saves spend none',
+    (tester) async {
+      var c = warrior();
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(
+          c,
+        ).copyWith(resourceValues: {favoredEnemyResourceId: 0}),
+        inventory: [],
+        archivedInventory: [],
+      );
+      await training.show(tester, c, s, (v) => c = v, (v) => s = v);
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '5',
+      );
+      await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
+      expect(s.characterState.druidicWarriorReplacementsRemaining, 3);
+      // Ranger 5 raises maximum uses by one; the two spent uses stay spent.
+      expect(s.characterState.resourceValues[favoredEnemyResourceId], 1);
+      await open(tester);
+      await save(tester);
+      expect(s.characterState.druidicWarriorReplacementsRemaining, 3);
+      await open(tester);
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(s.characterState.druidicWarriorReplacementsRemaining, 3);
+      for (final (old, replacement, remaining) in [
+        ('Poison Spray', 'Guidance', 2),
+        ('Guidance', 'Resistance', 1),
+        ('Starry Wisp', 'Druidcraft', 0),
+      ]) {
+        await open(tester);
+        await pick(tester, old);
+        await pick(tester, replacement);
+        await save(tester);
+        expect(s.characterState.druidicWarriorReplacementsRemaining, remaining);
+        expect(c.druidicWarriorCantrips, contains(replacement));
+        expect(s.characterState.resourceValues[favoredEnemyResourceId], 1);
+      }
+      expect(s.characterState.druidicWarriorReplacementAvailable, isFalse);
+      expect(c.druidicWarriorCantrips, {'Resistance', 'Druidcraft'});
+      await open(tester);
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Save Druidic Warrior cantrips'),
+      );
+      expect(button.onPressed, isNull);
+    },
+  );
+
   testWidgets(
     'casting managed Guidance tracks one minute without spending a spell slot',
     (tester) async {

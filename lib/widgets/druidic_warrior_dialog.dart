@@ -5,10 +5,12 @@ import '../models/character.dart';
 class DruidicWarriorDialog extends StatefulWidget {
   final Character character;
   final bool replacementAvailable;
+  final int replacementsRemaining;
   const DruidicWarriorDialog({
     super.key,
     required this.character,
     required this.replacementAvailable,
+    this.replacementsRemaining = 0,
   });
   @override
   State<DruidicWarriorDialog> createState() => _DruidicWarriorDialogState();
@@ -47,6 +49,11 @@ class _DruidicWarriorDialogState extends State<DruidicWarriorDialog> {
                 ? 'After gaining a Ranger level, you can replace one of these cantrips with another Druid cantrip. Keep at least one current choice. Rests do not grant a replacement.'
                 : 'Choose two Druid cantrips. They count as Ranger spells using Wisdom. Druidic Warrior replaces this class’s Fighting Style feat option; review any older manually recorded style before selecting it.',
           ),
+          if (existing && widget.replacementsRemaining > 0)
+            Text(
+              '${widget.replacementsRemaining} replacement(s) available. '
+              'Change at most one cantrip per save; keeping both uses none.',
+            ),
           if (!existing)
             CheckboxListTile(
               key: const ValueKey('druidic-warrior-style'),

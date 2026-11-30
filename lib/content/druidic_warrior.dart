@@ -22,8 +22,14 @@ bool hasDruidicWarrior(Character c) =>
     c.druidicWarriorCantrips.length == 2 &&
     c.druidicWarriorCantrips.every(druidicWarriorOptions.contains);
 bool unlockDruidicWarriorReplacement(Character before, Character after) =>
-    hasDruidicWarrior(after) &&
-    after.levelInClass('Ranger') > before.levelInClass('Ranger');
+    earnedDruidicWarriorReplacements(before, after) > 0;
+int earnedDruidicWarriorReplacements(Character before, Character after) =>
+    hasDruidicWarrior(before) && hasDruidicWarrior(after)
+    ? (after.levelInClass('Ranger') - before.levelInClass('Ranger')).clamp(
+        0,
+        19,
+      )
+    : 0;
 Spell druidicWarriorSpell(String name) => originSpell(
   'Druidic Warrior',
   name,

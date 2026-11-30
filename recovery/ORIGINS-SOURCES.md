@@ -68,3 +68,10 @@ does not end an already activated Resistance. Unknown types and invalid timers
 or class ownership are normalized away. This flow deliberately requires manual
 trigger confirmation before HP entry, with mixed types entered separately.
 Exploration reactions and exact original APK interaction remain unverified.
+
+Druidic Warrior follow-up: skipped recorded Ranger levels now retain individual
+replacement credits, and keeping both cantrips consumes none. Legacy true/false
+allowances migrate to one credit. Other-class advancement and a newly recorded
+style do not retroactively grant replacements. Pending credits survive rests
+and portable exports. This closes the earlier skipped-level limitation; other
+styles and exact original interaction parity remain open.

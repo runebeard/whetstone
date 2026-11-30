@@ -110,7 +110,9 @@ class CharacterState {
   final bool memorizeSpellAvailable;
   final bool hunterPreyChoiceAvailable;
   final bool hunterDefenseChoiceAvailable;
-  final bool druidicWarriorReplacementAvailable;
+  final int druidicWarriorReplacementsRemaining;
+  bool get druidicWarriorReplacementAvailable =>
+      druidicWarriorReplacementsRemaining > 0;
   final IncomingDamageType? fiendishResistance;
   final bool fiendishResilienceAvailable;
   final String? dragonCompanionSpellId;
@@ -157,7 +159,8 @@ class CharacterState {
     this.memorizeSpellAvailable = false,
     this.hunterPreyChoiceAvailable = false,
     this.hunterDefenseChoiceAvailable = false,
-    this.druidicWarriorReplacementAvailable = false,
+    bool druidicWarriorReplacementAvailable = false,
+    int? druidicWarriorReplacementsRemaining,
     this.fiendishResistance,
     this.fiendishResilienceAvailable = false,
     this.dragonCompanionSpellId,
@@ -184,7 +187,15 @@ class CharacterState {
     this.conditionTurns = const {},
     required this.pinnedActionKeys,
     required this.resourceValues,
-  }) : assert(exhaustionLevel >= 0 && exhaustionLevel <= 6),
+  }) : druidicWarriorReplacementsRemaining =
+           druidicWarriorReplacementsRemaining ??
+           (druidicWarriorReplacementAvailable ? 1 : 0),
+       assert(
+         druidicWarriorReplacementsRemaining == null ||
+             (druidicWarriorReplacementsRemaining >= 0 &&
+                 druidicWarriorReplacementsRemaining <= 19),
+       ),
+       assert(exhaustionLevel >= 0 && exhaustionLevel <= 6),
        assert(
          divineInterventionRestsRemaining >= 0 &&
              divineInterventionRestsRemaining <= 8,
@@ -230,6 +241,9 @@ class CharacterState {
       if (hunterDefenseChoiceAvailable) 'hunterDefenseChoiceAvailable': true,
       if (druidicWarriorReplacementAvailable)
         'druidicWarriorReplacementAvailable': true,
+      if (druidicWarriorReplacementsRemaining > 0)
+        'druidicWarriorReplacementsRemaining':
+            druidicWarriorReplacementsRemaining,
       if (naturalRecoveryCastUsed) 'naturalRecoveryCastUsed': true,
       'druidLand': ?druidLand?.name,
       'armourClass': armourClass,
@@ -301,6 +315,8 @@ class CharacterState {
           json['hunterDefenseChoiceAvailable'] as bool? ?? false,
       druidicWarriorReplacementAvailable:
           json['druidicWarriorReplacementAvailable'] as bool? ?? false,
+      druidicWarriorReplacementsRemaining:
+          (json['druidicWarriorReplacementsRemaining'] as int?)?.clamp(0, 19),
       naturalRecoveryCastUsed:
           json['naturalRecoveryCastUsed'] as bool? ?? false,
       druidLand: DruidLand.values
@@ -604,6 +620,7 @@ class CharacterState {
     bool? hunterPreyChoiceAvailable,
     bool? hunterDefenseChoiceAvailable,
     bool? druidicWarriorReplacementAvailable,
+    int? druidicWarriorReplacementsRemaining,
     bool? naturalRecoveryCastUsed,
     DruidLand? druidLand,
     int? armourClass,
@@ -664,9 +681,16 @@ class CharacterState {
           hunterPreyChoiceAvailable ?? this.hunterPreyChoiceAvailable,
       hunterDefenseChoiceAvailable:
           hunterDefenseChoiceAvailable ?? this.hunterDefenseChoiceAvailable,
-      druidicWarriorReplacementAvailable:
-          druidicWarriorReplacementAvailable ??
-          this.druidicWarriorReplacementAvailable,
+      druidicWarriorReplacementsRemaining:
+          (druidicWarriorReplacementsRemaining ??
+                  (druidicWarriorReplacementAvailable == null
+                      ? this.druidicWarriorReplacementsRemaining
+                      : druidicWarriorReplacementAvailable
+                      ? (this.druidicWarriorReplacementsRemaining > 0
+                            ? this.druidicWarriorReplacementsRemaining
+                            : 1)
+                      : 0))
+              .clamp(0, 19),
       naturalRecoveryCastUsed:
           naturalRecoveryCastUsed ?? this.naturalRecoveryCastUsed,
       druidLand: druidLand ?? this.druidLand,

@@ -53,6 +53,10 @@ CharacterState normalizeRangerEffects(
       activeConditions: {...updated.activeConditions}..removeAll(invalid),
     );
   }
+  if (!hasDruidicWarrior(character) &&
+      updated.druidicWarriorReplacementAvailable) {
+    updated = updated.copyWith(druidicWarriorReplacementsRemaining: 0);
+  }
   return updated;
 }
 
