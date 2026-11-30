@@ -25,6 +25,7 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onBeastMultiattack;
   final bool beastMultiattackAvailable;
   final int beastMultiattackCount;
+  final String? beastMultiattackDetails;
   final ValueChanged<CharacterState> onCharacterStateChanged;
   final ValueChanged<int>? onDamageTaken;
   final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
@@ -132,6 +133,7 @@ class CombatModeView extends StatelessWidget {
     this.onBeastMultiattack,
     this.beastMultiattackAvailable = false,
     this.beastMultiattackCount = 0,
+    this.beastMultiattackDetails,
     required this.onCharacterStateChanged,
     this.onDamageTaken,
     this.resolveDamage,
@@ -481,6 +483,7 @@ class CombatModeView extends StatelessWidget {
               child: const Text('Multiattack · Action'),
             ),
             Text('Beast Multiattack: $beastMultiattackCount attacks remaining'),
+            if (beastMultiattackDetails != null) Text(beastMultiattackDetails!),
           ],
           if (character.origin?.hasFeat('tavernBrawler') == true)
             Text(

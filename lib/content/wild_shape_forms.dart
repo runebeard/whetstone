@@ -43,6 +43,8 @@ class WildShapeForm {
   final List<BeastDamagePart> damageParts;
   final BeastSaveAction? saveAction;
   final Map<String, int> multiattack;
+  final List<Weapon> additionalCombatAttacks;
+  final Map<String, String> attackHitEffects;
 
   const WildShapeForm({
     required this.name,
@@ -74,7 +76,23 @@ class WildShapeForm {
     this.damageParts = const [],
     this.saveAction,
     this.multiattack = const {},
+    this.additionalCombatAttacks = const [],
+    this.attackHitEffects = const {},
   });
+
+  List<Weapon> get combatAttacks => [combatAttack, ...additionalCombatAttacks];
+
+  bool hasAttack(String id) => combatAttacks.any((attack) => attack.id == id);
+
+  String? hitEffectFor(String id) =>
+      attackHitEffects[id] ?? (id == combatAttack.id ? onHitEffect : null);
+
+  String describeAttacks(Map<String, int> counts) => counts.entries
+      .map(
+        (entry) =>
+            '${entry.value} ${combatAttacks.singleWhere((attack) => attack.id == entry.key).name}',
+      )
+      .join(' · ');
 }
 
 class BeastSaveAction {
@@ -119,7 +137,9 @@ Map<String, int> validBeastMultiattack({
       remaining.isEmpty ||
       remaining.entries.any(
         (entry) =>
-            entry.value < 1 || entry.value > (form.multiattack[entry.key] ?? 0),
+            !form.hasAttack(entry.key) ||
+            entry.value < 1 ||
+            entry.value > (form.multiattack[entry.key] ?? 0),
       )) {
     return const {};
   }
@@ -127,6 +147,51 @@ Map<String, int> validBeastMultiattack({
 }
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Brown Bear',
+    minimumDruidLevel: 8,
+    armourClass: 11,
+    speed: '40 ft., climb 30 ft.',
+    strength: 17,
+    dexterity: 12,
+    constitution: 15,
+    skillModifiers: {'perception': 3},
+    senses: 'Darkvision 60 ft; Passive Perception 13',
+    attack:
+        'Bite +5, reach 5 ft., 1d8 + 3 piercing. Claw +5, reach 5 ft., 1d4 + 3 slashing. Multiattack: one Bite and one Claw.',
+    trait:
+        'On a Claw hit, a Large or smaller creature falls Prone. Resolve the actual hit and target size at the table.',
+    multiattack: {
+      'wild-shape-brown-bear-bite': 1,
+      'wild-shape-brown-bear-claw': 1,
+    },
+    attackHitEffects: {
+      'wild-shape-brown-bear-claw':
+          'On a hit, a Large or smaller creature falls Prone.',
+    },
+    combatAttack: Weapon(
+      id: 'wild-shape-brown-bear-bite',
+      name: 'Brown Bear Bite',
+      attackModifier: 5,
+      damage: '1d8 + 3 piercing',
+      damageFormula: '1d8 + 3',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+    additionalCombatAttacks: [
+      Weapon(
+        id: 'wild-shape-brown-bear-claw',
+        name: 'Brown Bear Claw',
+        attackModifier: 5,
+        damage: '1d4 + 3 slashing',
+        damageFormula: '1d4 + 3',
+        damageType: 'slashing',
+        usesStrength: true,
+        range: '5 feet',
+      ),
+    ],
+  ),
   WildShapeForm(
     name: 'Black Bear',
     minimumDruidLevel: 4,

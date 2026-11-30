@@ -4951,7 +4951,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         title: Text('${form.name} Multiattack'),
         scrollable: true,
         content: Text(
-          'Spend one Action to queue $count Beast attacks. Roll each attack and its damage separately. '
+          'Spend one Action to queue $count Beast attacks: ${form.describeAttacks(form.multiattack)}. Roll each attack and its damage separately. '
           'This is the Beast’s Multiattack action; it does not use the Attack action, multiply Extra Attack, or grant readied attacks. '
           'Finish this queued Multiattack before using any separately remaining Attack-action attacks. Unused attacks end with your turn or form.',
         ),
@@ -6131,7 +6131,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool get canRetaliate =>
       hasRetaliation &&
       (activeWildShape == null ||
-          activeWildShape!.combatAttack.range == '5 feet') &&
+          activeWildShape!.combatAttacks.any(
+            (attack) => attack.range == '5 feet',
+          )) &&
       currentMode == CharacterMode.combat &&
       characterState.canConcentrate &&
       !usedCombatActions.contains(CombatActionCost.reaction);
@@ -6146,6 +6148,48 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<bool> confirmWeaponReactionTurn(String attackDescription) async {
+    if (!characterState.activeConditions.contains(steadyAimCondition) &&
+        pendingBeastMultiattack.isEmpty) {
+      return true;
+    }
+    final sameTurn = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          characterState.activeConditions.contains(steadyAimCondition)
+              ? 'Steady Aim · Reaction turn'
+              : 'Multiattack · Reaction turn',
+        ),
+        content: Text(
+          'Is this $attackDescription on your own current turn? Steady Aim and any remaining Beast Multiattack attacks expire when that turn ends.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Another creature’s turn'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Same turn'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        sameTurn == null ||
+        !characterState.canConcentrate ||
+        usedCombatActions.contains(CombatActionCost.reaction)) {
+      return false;
+    }
+    if (!sameTurn) beginAnotherCreatureTurn();
+    return true;
+  }
+
   Future<void> useRetaliation() async {
     if (!canRetaliate) return;
     final form = activeWildShape;
@@ -6153,7 +6197,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .where(
           (weapon) =>
               weapon.isMelee ||
-              (form?.combatAttack.id == weapon.id && weapon.range == '5 feet'),
+              (form?.hasAttack(weapon.id) == true && weapon.range == '5 feet'),
         )
         .toList();
     final choice = await showDialog<String>(
@@ -6186,6 +6230,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || choice == null || !canRetaliate) return;
+    if (!await confirmWeaponReactionTurn('Retaliation attack') ||
+        !mounted ||
+        !canRetaliate) {
+      return;
+    }
     if (choice == 'unarmed') {
       await useUnarmedStrike(asReaction: true);
     } else {
@@ -6514,7 +6563,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     bool canUseBeastAttack() =>
         !beastAttack ||
-        (activeWildShape?.combatAttack.id == action.id &&
+        (activeWildShape?.hasAttack(action.id) == true &&
             characterState.canConcentrate &&
             (currentMode != CharacterMode.combat ||
                 asReaction ||
@@ -6663,10 +6712,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (action is Weapon && ownWeaponAttack) {
       await resolveHordeBreaker(action);
     }
-    final hitEffect = activeWildShape?.onHitEffect;
-    if (activeWildShape?.combatAttack.id == action.id &&
-        hitEffect != null &&
-        !roll.isNaturalOne) {
+    final hitEffect = activeWildShape?.hitEffectFor(action.id);
+    if (hitEffect != null && !roll.isNaturalOne) {
       recordSessionEvent(
         SessionEventType.combat,
         '${action.name} effect',
@@ -13651,52 +13698,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    if (weapon != null &&
-        (characterState.activeConditions.contains(steadyAimCondition) ||
-            pendingBeastMultiattack.isNotEmpty)) {
-      final sameTurn = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(
-            characterState.activeConditions.contains(steadyAimCondition)
-                ? 'Steady Aim · Reaction turn'
-                : 'Multiattack · Reaction turn',
-          ),
-          content: Text(
-            'Is this readied attack on your own current turn? Steady Aim and any remaining Beast Multiattack attacks expire when that turn ends.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Another creature’s turn'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Same turn'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted ||
-          sameTurn == null ||
-          !characterState.canConcentrate ||
-          usedCombatActions.contains(CombatActionCost.reaction)) {
-        return;
-      }
-      if (!sameTurn) beginAnotherCreatureTurn();
+    if (weapon != null && !await confirmWeaponReactionTurn('readied attack')) {
+      return;
     }
+    if (!mounted) return;
     bool? beastTargetAdvantage;
     if (weapon != null &&
-        weapon.id == activeWildShape?.combatAttack.id &&
+        activeWildShape?.hasAttack(weapon.id) == true &&
         hasBeastTargetAdvantage) {
       beastTargetAdvantage = await chooseBeastTargetAdvantage();
       if (!mounted ||
           beastTargetAdvantage == null ||
-          activeWildShape?.combatAttack.id != weapon.id ||
+          activeWildShape?.hasAttack(weapon.id) != true ||
           !characterState.canConcentrate ||
           usedCombatActions.contains(CombatActionCost.reaction)) {
         return;
@@ -14078,7 +14091,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final physical = characterForPhysicalChecks;
     return form == null
         ? physical
-        : physical.copyWith(weapons: [form.combatAttack]);
+        : physical.copyWith(weapons: form.combatAttacks);
   }
 
   Widget buildExplorationMode() {
@@ -14367,6 +14380,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         0,
         (a, b) => a + b,
       ),
+      beastMultiattackDetails: pendingBeastMultiattack.isEmpty
+          ? null
+          : activeWildShape!.describeAttacks(pendingBeastMultiattack),
       onBeastSaveAction: activeWildShape?.saveAction != null
           ? useBeastSaveAction
           : null,
