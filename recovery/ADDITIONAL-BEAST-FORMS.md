@@ -38,7 +38,9 @@ cover original selector corroboration, published statistics, level/Fly gates,
 Pack Tactics cancellation/Advantage/readied costs, fixed critical damage,
 normal/critical/skipped Charge and natural-one suppression, preservation of the
 main critical, higher Expertise and narrow/large-text dialogs. The suggested
-list now has 15 forms; 49 captured original entries still lack a matching block.
+list had 15 forms at this checkpoint. The subsequent low-CR extension raises
+the current list to 20, with 44 captured original entries still lacking a block;
+see [the follow-up](LOW-CR-BEAST-FORMS.md).
 
 This work includes material from the System Reference Document 5.2.1
 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at

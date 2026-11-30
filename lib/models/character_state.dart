@@ -1,4 +1,5 @@
 import 'character.dart';
+import '../content/wild_shape_forms.dart';
 import 'built_in_class.dart';
 import 'metamagic.dart';
 
@@ -413,7 +414,22 @@ class CharacterState {
       ? druidLand?.resistance
       : null;
 
+  Set<IncomingDamageType> beastResistancesFor(Character character) {
+    final form = wildShapeFormNamed(wildShapeForm ?? '');
+    if (form == null ||
+        !canConcentrate ||
+        !wildShapeFormAvailableAt(form, character.levelInClass('Druid')) ||
+        (wildShapeTurnsRemaining != null && wildShapeTurnsRemaining! <= 0)) {
+      return {};
+    }
+    return {
+      for (final type in IncomingDamageType.values)
+        if (form.resistances.contains(type.name)) type,
+    };
+  }
+
   Set<IncomingDamageType> classResistancesFor(Character character) => {
+    ...beastResistancesFor(character),
     for (final type in IncomingDamageType.values)
       if (character.origin?.resistances.contains(type.name) ?? false) type,
     ?landResistanceFor(character),

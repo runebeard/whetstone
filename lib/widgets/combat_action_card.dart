@@ -9,6 +9,7 @@ class CombatActionCard extends StatelessWidget {
   final int? attackModifier;
   final String? ammunitionLabel;
   final String? damageFormula;
+  final int? fixedDamage;
   final VoidCallback onDetails;
   final VoidCallback? onAttack;
   final VoidCallback? onDamage;
@@ -24,6 +25,7 @@ class CombatActionCard extends StatelessWidget {
     this.attackModifier,
     this.ammunitionLabel,
     this.damageFormula,
+    this.fixedDamage,
     this.onAttack,
     this.onDamage,
     this.onLongPress,
@@ -42,6 +44,7 @@ class CombatActionCard extends StatelessWidget {
   }
 
   String get damageLabel {
+    if (fixedDamage != null) return 'Dmg $fixedDamage';
     final formula = (damageFormula ?? action.damageFormula)!.trim();
     final expression = DiceExpression.tryParse(formula);
     return 'Dmg ${expression?.notation ?? formula}';

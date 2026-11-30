@@ -7328,11 +7328,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final formAttack = activeWildShape;
     if (formAttack?.fixedDamage != null &&
         action.id == formAttack!.combatAttack.id) {
+      final fixedDamage = activeFormFixedDamage ?? formAttack.fixedDamage!;
+      final rageBonus = fixedDamage - formAttack.fixedDamage!;
       pendingCriticalActionKey = null;
       addRollNotice(
         title: '${action.name} Damage',
-        calculation: '${formAttack.fixedDamage} $damageType damage',
-        total: formAttack.fixedDamage!,
+        calculation:
+            '${formAttack.fixedDamage}${rageBonus == 0 ? '' : ' + $rageBonus Rage'} $damageType damage',
+        total: fixedDamage,
         tone: RollNoticeTone.damage,
         fixedEffect: true,
         detail: '$damageType damage',
@@ -13597,6 +13600,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : null;
   }
 
+  int? get activeFormFixedDamage {
+    final form = activeWildShape;
+    final fixed = form?.fixedDamage;
+    if (form == null || fixed == null) return null;
+    return fixed +
+        (characterState.isRaging
+            ? character.rageDamageBonusFor(form.combatAttack)
+            : 0);
+  }
+
   Character get characterForPhysicalChecks {
     final form = activeWildShape;
     final aura =
@@ -13736,6 +13749,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               : 'spent'} · ${character.attacksPerAction} per action',
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
+      formFixedDamage: activeFormFixedDamage,
       onCharacterStateChanged: updateCharacterState,
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,

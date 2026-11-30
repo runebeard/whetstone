@@ -19,6 +19,7 @@ class WildShapeForm {
   final int minimumDruidLevel;
   final bool nimbleEscape;
   final bool packTactics;
+  final Set<String> resistances;
 
   const WildShapeForm({
     required this.name,
@@ -38,6 +39,7 @@ class WildShapeForm {
     this.minimumDruidLevel = 2,
     this.nimbleEscape = false,
     this.packTactics = false,
+    this.resistances = const {},
   });
 }
 
@@ -45,6 +47,117 @@ bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Deer',
+    armourClass: 13,
+    speed: '50 ft.',
+    strength: 11,
+    dexterity: 16,
+    constitution: 11,
+    skillModifiers: {'perception': 4},
+    senses: 'Darkvision 60 ft; Passive Perception 14',
+    attack: 'Ram +2, reach 5 ft., 1d4 bludgeoning',
+    trait:
+        'Agile. Moving out of an enemy’s reach does not provoke an Opportunity Attack. Resolve actual movement at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-deer',
+      name: 'Deer Ram',
+      attackModifier: 2,
+      damage: '1d4 bludgeoning',
+      damageFormula: '1d4',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Draft Horse',
+    armourClass: 10,
+    speed: '40 ft.',
+    strength: 18,
+    dexterity: 10,
+    constitution: 15,
+    senses: 'Passive Perception 10',
+    attack: 'Hooves +6, reach 5 ft., 1d4 + 4 bludgeoning',
+    combatAttack: Weapon(
+      id: 'wild-shape-draft-horse',
+      name: 'Draft Horse Hooves',
+      attackModifier: 6,
+      damage: '1d4 + 4 bludgeoning',
+      damageFormula: '1d4 + 4',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Baboon',
+    armourClass: 12,
+    speed: '30 ft., climb 30 ft.',
+    strength: 8,
+    dexterity: 14,
+    constitution: 11,
+    packTactics: true,
+    senses: 'Passive Perception 11',
+    attack: 'Bite +1, reach 5 ft., 1d4 - 1 piercing',
+    trait:
+        'Pack Tactics. Confirm an ally within 5 feet of the target is not Incapacitated.',
+    combatAttack: Weapon(
+      id: 'wild-shape-baboon',
+      name: 'Baboon Bite',
+      attackModifier: 1,
+      damage: '1d4 - 1 piercing',
+      damageFormula: '1d4 - 1',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Badger',
+    armourClass: 11,
+    speed: '20 ft., burrow 5 ft.',
+    strength: 10,
+    dexterity: 11,
+    constitution: 16,
+    skillModifiers: {'perception': 3},
+    resistances: {'poison'},
+    senses: 'Darkvision 30 ft; Passive Perception 13',
+    fixedDamage: 1,
+    attack: 'Bite +2, reach 5 ft., 1 piercing',
+    trait: 'Poison resistance. Resolve burrowing and sight at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-badger',
+      name: 'Badger Bite',
+      attackModifier: 2,
+      damage: '1 piercing',
+      damageFormula: '1d1',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Camel',
+    armourClass: 10,
+    speed: '50 ft.',
+    strength: 15,
+    dexterity: 8,
+    constitution: 17,
+    saveModifiers: {Ability.constitution: 5},
+    senses: 'Darkvision 60 ft; Passive Perception 10',
+    attack: 'Bite +4, reach 5 ft., 1d4 + 2 bludgeoning',
+    combatAttack: Weapon(
+      id: 'wild-shape-camel',
+      name: 'Camel Bite',
+      attackModifier: 4,
+      damage: '1d4 + 2 bludgeoning',
+      damageFormula: '1d4 + 2',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   // Full statistics reconstructed from SRD 5.2.1, pp. 363-364;
   // names/CR/AC/movement corroborated by the original APK selector.
   WildShapeForm(
