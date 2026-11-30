@@ -34,7 +34,8 @@ and Strength/non-Strength Rage. Movement, target HP/defenses, hiding, later
 damage-dice feature combinations, known-form management, separate original
 form cards and full device/UI parity remain table-managed or unverified.
 There were 20 suggested forms at this checkpoint; the
-[subsequent trait group](TRAIT-BEAST-FORMS.md) raises this to 26, with 38
+[subsequent trait group](TRAIT-BEAST-FORMS.md) raised this to 26. The
+[latest utility group](UTILITY-BEAST-FORMS.md) brings the list to 45, with 19
 captured original entries still lacking a block.
 
 This work includes material from the System Reference Document 5.2.1

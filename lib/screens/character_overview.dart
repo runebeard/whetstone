@@ -10645,40 +10645,61 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? '½'
         : '¼';
     var otherForm = '';
+    final availableForms =
+        suggestedWildShapeForms
+            .where((form) => wildShapeFormAvailableAt(form, level))
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
     final form = await showDialog<String>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Choose a Wild Shape form'),
-        children: [
-          for (final form in suggestedWildShapeForms)
-            if (wildShapeFormAvailableAt(form, level))
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, form.name),
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(form.name),
-                  subtitle: Text('AC ${form.armourClass} · ${form.speed}'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => SimpleDialog(
+          title: const Text('Choose a Wild Shape form'),
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: TextField(
+                decoration: InputDecoration(
+                  labelText: 'Search or enter a known Beast',
+                  helperText:
+                      'CR $maxCr or lower${level < 8 ? ', no Fly Speed' : ''}',
+                ),
+                maxLength: 60,
+                onChanged: (name) => refresh(() => otherForm = name.trim()),
+              ),
+            ),
+            for (final form in availableForms)
+              if (form.name.toLowerCase().contains(otherForm.toLowerCase()))
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, form.name),
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(form.name),
+                    subtitle: Text('AC ${form.armourClass} · ${form.speed}'),
+                  ),
+                ),
+            if (!availableForms.any(
+              (form) =>
+                  form.name.toLowerCase().contains(otherForm.toLowerCase()),
+            ))
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'No suggested forms match. You can enter another known Beast within the limits above and use its statistics at the table.',
                 ),
               ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: TextField(
-              decoration: InputDecoration(
-                labelText: 'Another known Beast',
-                helperText:
-                    'CR $maxCr or lower${level < 8 ? ', no Fly Speed' : ''}',
-              ),
-              maxLength: 60,
-              onChanged: (name) => otherForm = name.trim(),
+            SimpleDialogOption(
+              onPressed: () {
+                if (otherForm.isNotEmpty) Navigator.pop(context, otherForm);
+              },
+              child: const Text('Use another known form'),
             ),
-          ),
-          SimpleDialogOption(
-            onPressed: () {
-              if (otherForm.isNotEmpty) Navigator.pop(context, otherForm);
-            },
-            child: const Text('Use another known form'),
-          ),
-        ],
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted ||
