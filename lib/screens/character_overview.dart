@@ -257,14 +257,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     characterState = widget.initialSession.characterState
         .normalizeDragonCompanion(character)
-        .normalizeSpellDamageTypes(character);
+        .normalizeSpellDamageTypes(character)
+        .normalizeWildShape(character);
     characterState = normalizeOriginTimedTraits(character, characterState);
     characterState = normalizeRangerEffects(character, characterState);
-    final savedForm = wildShapeFormNamed(characterState.wildShapeForm ?? '');
-    if (savedForm != null &&
-        !wildShapeFormAvailableAt(savedForm, character.levelInClass('Druid'))) {
-      characterState = characterState.copyWith(clearWildShape: true);
-    }
     if (!widget.initialSession.isInCombat) {
       characterState = characterState.endSuperiorHunterDefense();
     }
@@ -416,6 +412,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             widget.initialSession.beastMultiattackRemaining.length ||
         beastMultiattackSaveUsed !=
             widget.initialSession.beastMultiattackSaveUsed ||
+        characterState.wildShapeForm !=
+            widget.initialSession.characterState.wildShapeForm ||
         luckyAdvantageArmed != widget.initialSession.luckyAdvantageArmed ||
         characterState.activeConditions.length !=
             widget.initialSession.characterState.activeConditions.length ||
@@ -507,6 +505,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void updateCharacterState(CharacterState updatedState) {
+    updatedState = updatedState.normalizeWildShape(character);
     if (updatedState.wildShapeForm != characterState.wildShapeForm ||
         !updatedState.canConcentrate ||
         updatedState.wildShapeTurnsRemaining == 0) {
@@ -574,9 +573,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
         activeConditions: {...updatedState.activeConditions}
           ..remove('Poisoned'),
       );
-    }
-    if (updatedState.wildShapeForm != null && !updatedState.canConcentrate) {
-      updatedState = updatedState.copyWith(clearWildShape: true);
     }
     if (updatedState.isRaging &&
         character.subclasses['Barbarian'] == 'Path of the Berserker' &&

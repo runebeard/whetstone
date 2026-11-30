@@ -414,6 +414,22 @@ class CharacterState {
       ? druidLand?.resistance
       : null;
 
+  CharacterState normalizeWildShape(Character character) {
+    final form = wildShapeFormNamed(wildShapeForm ?? '');
+    if (wildShapeForm != null &&
+        (!canConcentrate ||
+            (wildShapeTurnsRemaining != null &&
+                wildShapeTurnsRemaining! <= 0) ||
+            (form != null &&
+                !wildShapeFormAvailableAt(
+                  form,
+                  character.levelInClass('Druid'),
+                )))) {
+      return copyWith(clearWildShape: true);
+    }
+    return this;
+  }
+
   Set<IncomingDamageType> beastResistancesFor(Character character) {
     final form = wildShapeFormNamed(wildShapeForm ?? '');
     if (form == null ||

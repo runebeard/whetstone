@@ -46,6 +46,19 @@ original selector entries lack blocks. Mixed-weapon Multiattack, remaining
 Beast abilities, original form cards/known choices/import conversion and
 complete original/device parity remain open.
 
+## Expired restored forms
+
+A later boundary check reproduced four failures: a loaded or live zero/
+negative duration could retain the form and its physical/attack benefits.
+Normalization now ends an expired, incapacitated or class-ineligible known
+form before applying benefits and persists that cleanup after opening.
+The Multiattack validator also rejects negative durations. Action costs,
+HP/temp HP and resources are preserved; stale queues and optional-save
+replacement flags clear with the form. An absent duration on a valid older
+manual form remains supported. Six new checks and 54 related Beast checks
+passed; the four reproductions now pass, with clean analysis. This extends
+expiry handling to restored state rather than changing a valid form's length.
+
 This work includes material from the System Reference Document 5.2.1
 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at
 https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative

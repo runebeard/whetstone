@@ -133,7 +133,7 @@ Map<String, int> validBeastMultiattack({
   if (!inCombat ||
       !canAct ||
       !actionPaid ||
-      formTurnsRemaining == 0 ||
+      (formTurnsRemaining != null && formTurnsRemaining <= 0) ||
       form == null ||
       !wildShapeFormAvailableAt(form, druidLevel) ||
       remaining.isEmpty ||
