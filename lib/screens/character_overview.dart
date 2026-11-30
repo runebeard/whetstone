@@ -12981,18 +12981,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get hasNimbleEscape => activeWildShape?.nimbleEscape == true;
 
-  Future<void> useBeastSaveAction() async {
+  String? get beastSaveEffectKey {
+    final form = activeWildShape;
+    return form?.saveAction == null
+        ? null
+        : 'beast-save:${form!.combatAttack.id}:${form.saveAction!.name}';
+  }
+
+  Future<void> useBeastSaveAction({bool asReaction = false}) async {
     final form = activeWildShape;
     final ability = form?.saveAction;
     final expression = DiceExpression.tryParse(ability?.damageFormula ?? '');
     if (form == null || ability == null || expression == null) return;
+    final plan = readiedAction;
+    final effectKey = beastSaveEffectKey;
+    final cost = asReaction ? 'Reaction' : 'Action';
     bool canUse() =>
         mounted &&
         currentMode == CharacterMode.combat &&
         activeWildShape?.name == form.name &&
         activeWildShape?.saveAction == ability &&
         characterState.canConcentrate &&
-        canUseNonMagicAction;
+        (asReaction
+            ? plan != null &&
+                  readiedAction == plan &&
+                  effectKey != null &&
+                  readiedEffect == effectKey &&
+                  !usedCombatActions.contains(CombatActionCost.reaction)
+            : canUseNonMagicAction);
     if (!canUse()) return;
     final failed = await showDialog<bool>(
       context: context,
@@ -13000,7 +13016,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         title: Text(ability.name),
         scrollable: true,
         content: Text(
-          'Confirm an eligible target: ${ability.target}. Spend one Action. '
+          'Confirm an eligible target: ${ability.target}. Spend one $cost. '
           'The target makes a DC ${ability.dc} ${ability.saveAbility.label} saving throw at the table. '
           'Failure: ${ability.damageFormula} ${ability.damageType} damage. ${ability.failureEffect} '
           'Success: no damage or effect. This is a saving-throw action; weapon criticals and attack damage bonuses do not apply.',
@@ -13023,19 +13039,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted || failed == null || !canUse()) return;
     setState(() {
-      if (actionSurge == ActionSurgeState.available) {
+      if (asReaction) {
+        usedCombatActions.add(CombatActionCost.reaction);
+        readiedAction = null;
+        readiedEffect = null;
+      } else if (actionSurge == ActionSurgeState.available) {
         actionSurge = ActionSurgeState.spent;
       } else {
         usedCombatActions.add(CombatActionCost.action);
       }
     });
     publishSession();
+    if (asReaction) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Readied action triggered',
+        detail: '$plan · ${ability.name}',
+      );
+    }
     if (!failed) {
       recordSessionEvent(
         SessionEventType.combat,
         '${ability.name} · Target saved',
         detail:
-            'Action spent · DC ${ability.dc} ${ability.saveAbility.label} · ${ability.target} · No damage or effect.',
+            '$cost spent · DC ${ability.dc} ${ability.saveAbility.label} · ${ability.target} · No damage or effect.',
       );
       return;
     }
@@ -13047,7 +13074,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       total: damage.total,
       tone: RollNoticeTone.damage,
       detail:
-          'Action spent · Eligible target failed DC ${ability.dc} ${ability.saveAbility.label} · '
+          '$cost spent · Eligible target failed DC ${ability.dc} ${ability.saveAbility.label} · '
           '${ability.damageType} damage · ${ability.failureEffect}',
     );
   }
@@ -13368,6 +13395,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       value: weapon.actionKey,
                       child: Text('Attack with ${weapon.name}'),
                     ),
+                  if (beastSaveEffectKey != null)
+                    DropdownMenuItem(
+                      value: beastSaveEffectKey,
+                      child: Text(
+                        '${activeWildShape!.saveAction!.name} (target save)',
+                      ),
+                    ),
                 ],
                 onChanged: (value) => effect = value ?? '',
               ),
@@ -13488,6 +13522,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final effect = readiedEffect;
+    if (effect?.startsWith('beast-save:') == true) {
+      if (effect != beastSaveEffectKey) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The readied Beast ability is no longer available.'),
+          ),
+        );
+        return;
+      }
+      await useBeastSaveAction(asReaction: true);
+      return;
+    }
     final weapon = characterInCombat.weapons
         .where((weapon) => weapon.actionKey == effect)
         .firstOrNull;

@@ -32,10 +32,29 @@ reversion/level gates, actual Bite controls and phone/large-text dialogs.
 
 There are now 51 suggested blocks, including recovery-only Crab. Thirteen
 captured original entries still lack blocks. Remaining attack/card/known-form
-work, readied save-based Beast actions, exploration use, target management,
+work, exploration use, target management,
 original import conversion and complete original/device parity remain open.
 This workflow restores the standalone combat Constrict action; it does not
 declare every original creature-action workflow complete.
+
+## Readied saving-throw actions
+
+The subsequent Ready integration offers Constrict alongside ordinary readied
+weapons and movement. Ready spends the ordinary Action and saves a
+form-bound effect with the described trigger. Portable character/session
+round trips retain this plan. Triggering confirms the eligible target and
+save result before spending a Reaction or clearing the plan. Cancellation
+preserves both; a changed or lost form rejects the stale ability without
+spending the Reaction. Success/failure uses the same target-save and damage
+rules as standalone Constrict, with Reaction in the history. It never spends
+another Action or an available Action Surge budget.
+
+Five further checks plus 39 related Beast checks passed with clean analysis.
+They cover the actual Ready picker, portable round trip, cancellation, both
+save outcomes, Reaction/Action Surge/resource accounting, form-loss guards
+and phone/large-text confirmation. This follows the normal reconstructed
+Ready action rules; exact original UI/device comparison for Constrict
+remains open.
 
 This work includes material from the System Reference Document 5.2.1
 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at
