@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/weapon.dart';
 import '../models/check_roll.dart';
+import 'beta5_weapon_reference_picker.dart';
 
 class WeaponEditorDialog extends StatefulWidget {
   final Weapon? weapon;
@@ -36,6 +37,9 @@ class _WeaponEditorDialogState extends State<WeaponEditorDialog> {
   late final TextEditingController longRangeController;
   WeaponCategory? category;
   WeaponMastery? mastery;
+  int referenceRevision = 0;
+  bool referenceSelected = false;
+  bool referenceReviewed = false;
 
   @override
   void initState() {
@@ -116,10 +120,38 @@ class _WeaponEditorDialogState extends State<WeaponEditorDialog> {
     return WeaponMastery.forWeapon(name);
   }
 
+  Future<void> browseReference() async {
+    FocusScope.of(context).unfocus();
+    final weapon = await Navigator.push<Weapon>(
+      context,
+      MaterialPageRoute(builder: (_) => const Beta5WeaponReferencePicker()),
+    );
+    if (!mounted || weapon == null) return;
+    setState(() {
+      referenceRevision++;
+      referenceSelected = true;
+      referenceReviewed = false;
+      nameController.text = weapon.name;
+      attackController.clear();
+      damageController.text = weapon.damageFormula!;
+      versatileDamageController.text = weapon.versatileDamageFormula ?? '';
+      damageTypeController.text = weapon.damageType ?? '';
+      rangeController.text = weapon.range ?? '';
+      usesStrength = false;
+      ammunitionController.clear();
+      category = weapon.category;
+      mastery = null;
+      propertiesController.text = weapon.properties.join(', ');
+      normalRangeController.text = weapon.normalRange?.toString() ?? '';
+      longRangeController.text = weapon.longRange?.toString() ?? '';
+    });
+  }
+
   void save() {
     if (!formKey.currentState!.validate()) {
       return;
     }
+    if (referenceSelected && !referenceReviewed) return;
     final damageFormula = DiceExpression.tryParse(
       damageController.text,
     )!.notation;
@@ -172,13 +204,34 @@ class _WeaponEditorDialogState extends State<WeaponEditorDialog> {
           child: Form(
             key: formKey,
             child: Column(
+              key: ValueKey(referenceRevision),
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (widget.weapon == null)
+                  OutlinedButton.icon(
+                    key: const ValueKey('browse-beta5-weapons'),
+                    onPressed: browseReference,
+                    icon: const Icon(Icons.search),
+                    label: const Text('Browse Beta 5 weapons'),
+                  ),
+                if (referenceSelected)
+                  const Text(
+                    'Enter your base attack total including ability, proficiency and item bonuses. Add applicable ability and item bonuses to both damage rolls, review Strength use, and choose ammunition if needed. Exclude automatic class bonuses.',
+                  ),
+                if (referenceSelected)
+                  CheckboxListTile(
+                    key: const ValueKey('weapon-reference-reviewed'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('I reviewed the modifiers'),
+                    value: referenceReviewed,
+                    onChanged: (value) =>
+                        setState(() => referenceReviewed = value ?? false),
+                  ),
                 TextFormField(
                   key: const ValueKey('weapon-name'),
                   controller: nameController,
                   onChanged: (_) => setState(() {}),
-                  autofocus: true,
+                  autofocus: referenceRevision == 0,
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(labelText: 'Weapon name'),
                   validator: requiredText,
@@ -263,6 +316,7 @@ class _WeaponEditorDialogState extends State<WeaponEditorDialog> {
                 const SizedBox(height: 12),
                 if (eligibleMastery case final choice?)
                   DropdownButtonFormField<WeaponMastery>(
+                    isExpanded: true,
                     key: ValueKey((choice, nameController.text)),
                     initialValue: mastery == choice ? mastery : null,
                     decoration: const InputDecoration(
@@ -279,6 +333,7 @@ class _WeaponEditorDialogState extends State<WeaponEditorDialog> {
                     onChanged: (choice) => setState(() => mastery = choice),
                   ),
                 DropdownButtonFormField<WeaponCategory>(
+                  isExpanded: true,
                   initialValue: category,
                   decoration: const InputDecoration(
                     labelText: 'Weapon category',
@@ -336,7 +391,7 @@ class _WeaponEditorDialogState extends State<WeaponEditorDialog> {
         ),
         FilledButton(
           key: const ValueKey('save-weapon'),
-          onPressed: save,
+          onPressed: referenceSelected && !referenceReviewed ? null : save,
           child: Text(widget.weapon == null ? 'Add Weapon' : 'Save Weapon'),
         ),
       ],

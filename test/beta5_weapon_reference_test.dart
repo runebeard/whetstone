@@ -1,0 +1,363 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/beta5_weapon_reference.dart';
+import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/weapon.dart';
+import 'package:whetstone/widgets/beta5_weapon_reference_picker.dart';
+import 'package:whetstone/widgets/weapon_editor_dialog.dart';
+import 'ranger_favored_enemy_test.dart' as marks;
+
+Future<void> tap(WidgetTester t, Finder finder) async {
+  if (t.widget(finder.last) is CheckboxListTile) {
+    finder = find.descendant(of: finder, matching: find.byType(Checkbox));
+  }
+  FocusManager.instance.primaryFocus?.unfocus();
+  await t.pumpAndSettle();
+  await t.ensureVisible(finder.last);
+  await t.pumpAndSettle();
+  await t.tap(finder.last);
+  await t.pumpAndSettle();
+}
+
+Future<void> choose(WidgetTester t, String name) async {
+  await tap(t, find.byKey(const ValueKey('browse-beta5-weapons')));
+  await t.enterText(
+    find.byKey(const ValueKey('reference-weapon-search')),
+    name,
+  );
+  await t.pumpAndSettle();
+  await tap(t, find.text(name));
+  await tap(t, find.text('Use weapon details'));
+}
+
+Future<void> openEditor(WidgetTester t, void Function(Weapon?) onResult) async {
+  await t.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              onResult(
+                await showDialog<Weapon>(
+                  context: context,
+                  builder: (_) =>
+                      const WeaponEditorDialog(canSelectMastery: true),
+                ),
+              );
+            },
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tap(t, find.text('Open'));
+}
+
+void main() {
+  test('all 39 entries exactly preserve the retained original source', () {
+    final source = jsonDecode(
+      File(
+        'recovery/beta5-reference/original-installed-srd-packs.json',
+      ).readAsStringSync(),
+    );
+    final weapons =
+        source['packs']['whetstone-dnd-2024-srd']['weapons'] as List;
+    expect(beta5WeaponReferenceData.length, 39);
+    for (final weapon in weapons) {
+      expect(beta5WeaponReferenceData[weapon['name']], weapon);
+    }
+  });
+
+  test(
+    '37 dice templates retain equipment details without granting mastery or stats',
+    () {
+      var count = 0;
+      for (final name in beta5WeaponReferenceData.keys) {
+        final data = beta5WeaponReferenceData[name]!;
+        final weapon = beta5ReferenceWeapon(name);
+        if (weapon == null) continue;
+        count++;
+        expect(weapon.damageFormula, data['damageFormula']);
+        expect(weapon.versatileDamageFormula, data['versatileDamageDice']);
+        expect(weapon.properties, data['properties']);
+        expect(weapon.category!.name, data['category']);
+        expect(weapon.normalRange, data['normalRange']);
+        expect(weapon.longRange, data['longRange']);
+        expect(weapon.attackModifier, 0);
+        expect(weapon.mastery, isNull);
+        expect(weapon.usesStrength, isFalse);
+        expect(weapon.ammunitionName, isNull);
+      }
+      expect(count, 37);
+      expect(beta5ReferenceWeapon('Blowgun'), isNull);
+      expect(beta5ReferenceWeapon('Unarmed Strike'), isNull);
+      expect(() => beta5ReferenceWeapon('Not a weapon'), throwsArgumentError);
+    },
+  );
+
+  testWidgets('property search and category filter combine and clear', (
+    t,
+  ) async {
+    await t.pumpWidget(const MaterialApp(home: Beta5WeaponReferencePicker()));
+    await t.enterText(
+      find.byKey(const ValueKey('reference-weapon-search')),
+      '  finesse ',
+    );
+    await t.pumpAndSettle();
+    final count = beta5WeaponReferenceData.values
+        .where((d) => (d['properties'] as List).contains('finesse'))
+        .length;
+    expect(find.text('$count weapons'), findsOneWidget);
+    await tap(t, find.text('All categories'));
+    await tap(t, find.text('Simple ranged'));
+    expect(find.text('1 weapon'), findsOneWidget);
+    expect(find.text('Dart'), findsOneWidget);
+    await t.enterText(
+      find.byKey(const ValueKey('reference-weapon-search')),
+      'no-such-weapon',
+    );
+    await t.pumpAndSettle();
+    expect(find.text('0 weapons'), findsOneWidget);
+    await t.enterText(
+      find.byKey(const ValueKey('reference-weapon-search')),
+      '',
+    );
+    await t.pumpAndSettle();
+    await tap(t, find.text('Simple ranged'));
+    await tap(t, find.text('All categories'));
+    expect(find.text('39 weapons'), findsOneWidget);
+  });
+
+  testWidgets('fixed damage remains accurate reference with no invented roll', (
+    t,
+  ) async {
+    await t.pumpWidget(const MaterialApp(home: Beta5WeaponReferencePicker()));
+    await t.enterText(
+      find.byKey(const ValueKey('reference-weapon-search')),
+      'Blowgun',
+    );
+    await t.pumpAndSettle();
+    await tap(t, find.text('Blowgun'));
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('1 Piercing · Martial ranged'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Fixed damage reference only'), findsOneWidget);
+    expect(find.textContaining('CC BY 4.0'), findsOneWidget);
+    expect(find.text('Use weapon details'), findsNothing);
+    await tap(t, find.text('Back'));
+    expect(find.text('1 weapon'), findsOneWidget);
+  });
+
+  testWidgets(
+    'dirty draft is replaced and saving requires base modifiers and review',
+    (t) async {
+      Weapon? result;
+      await openEditor(t, (value) => result = value);
+      await t.enterText(
+        find.byKey(const ValueKey('weapon-name')),
+        'Dirty sword',
+      );
+      await t.enterText(
+        find.byKey(const ValueKey('weapon-attack-modifier')),
+        '11',
+      );
+      await t.enterText(find.byKey(const ValueKey('weapon-damage')), '5d12+9');
+      await choose(t, 'Longbow');
+      expect(
+        t
+            .widget<TextFormField>(
+              find.byKey(const ValueKey('weapon-attack-modifier')),
+            )
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        t
+            .widget<TextFormField>(find.byKey(const ValueKey('weapon-damage')))
+            .controller!
+            .text,
+        '1d8',
+      );
+      expect(
+        t
+            .widget<FilledButton>(find.byKey(const ValueKey('save-weapon')))
+            .onPressed,
+        isNull,
+      );
+      await tap(t, find.byKey(const ValueKey('weapon-reference-reviewed')));
+      await tap(t, find.byKey(const ValueKey('save-weapon')));
+      expect(result, isNull);
+      expect(find.text('-20–20'), findsOneWidget);
+      await t.ensureVisible(
+        find.byKey(const ValueKey('weapon-attack-modifier')),
+      );
+      await t.enterText(
+        find.byKey(const ValueKey('weapon-attack-modifier')),
+        '5',
+      );
+      await t.ensureVisible(find.byKey(const ValueKey('weapon-damage')));
+      await t.enterText(find.byKey(const ValueKey('weapon-damage')), '1d8+3');
+      await tap(t, find.byKey(const ValueKey('save-weapon')));
+      expect(result!.name, 'Longbow');
+      expect(result!.attackModifier, 5);
+      expect(result!.damageFormula, '1d8 + 3');
+      expect(result!.category, WeaponCategory.martialRanged);
+      expect(result!.mastery, isNull);
+      expect(result!.usesStrength, isFalse);
+      final character = marks
+          .ranger(2)
+          .copyWith(weapons: [result!], rangerArchery: true);
+      final restored = Character.fromJson(
+        jsonDecode(jsonEncode(character.toJson())),
+      );
+      expect(restored.weapons.single.damageFormula, '1d8 + 3');
+      expect(restored.attackModifierFor(restored.weapons.single), 7);
+      expect(restored.weapons.single.normalRange, 150);
+      expect(restored.weapons.single.longRange, 600);
+    },
+  );
+
+  testWidgets('second template resets confirmation and category', (t) async {
+    await openEditor(t, (_) {});
+    await choose(t, 'Longbow');
+    await tap(t, find.byKey(const ValueKey('weapon-reference-reviewed')));
+    await choose(t, 'Battleaxe');
+    expect(
+      t
+          .widget<CheckboxListTile>(
+            find.byKey(const ValueKey('weapon-reference-reviewed')),
+          )
+          .value,
+      isFalse,
+    );
+    expect(
+      t
+          .widget<FilledButton>(find.byKey(const ValueKey('save-weapon')))
+          .onPressed,
+      isNull,
+    );
+    final categories = find.byWidgetPredicate(
+      (widget) => widget is DropdownButtonFormField<WeaponCategory>,
+    );
+    expect(
+      t
+          .widget<DropdownButtonFormField<WeaponCategory>>(categories)
+          .initialValue,
+      WeaponCategory.martialMelee,
+    );
+    expect(
+      t
+          .widget<TextFormField>(
+            find.byKey(const ValueKey('weapon-versatile-damage')),
+          )
+          .controller!
+          .text,
+      '1d10',
+    );
+  });
+
+  testWidgets(
+    'cancel preview or browser retains draft and existing edits remain manual',
+    (t) async {
+      await openEditor(t, (_) {});
+      await t.enterText(
+        find.byKey(const ValueKey('weapon-name')),
+        'Keep draft',
+      );
+      await tap(t, find.byKey(const ValueKey('browse-beta5-weapons')));
+      await t.enterText(
+        find.byKey(const ValueKey('reference-weapon-search')),
+        'Battleaxe',
+      );
+      await t.pumpAndSettle();
+      await tap(t, find.text('Battleaxe'));
+      await tap(t, find.text('Back'));
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.text('Keep draft'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('weapon-reference-reviewed')),
+        findsNothing,
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: Scaffold(
+            body: WeaponEditorDialog(weapon: beta5ReferenceWeapon('Longbow')),
+          ),
+        ),
+      );
+      expect(find.byKey(const ValueKey('browse-beta5-weapons')), findsNothing);
+    },
+  );
+
+  testWidgets('catalog and preview fit narrow screens with larger text', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(320, 568);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    await t.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: const Beta5WeaponReferencePicker(),
+      ),
+    );
+    await t.ensureVisible(
+      find.byKey(const ValueKey('reference-weapon-search')),
+    );
+    await t.enterText(
+      find.byKey(const ValueKey('reference-weapon-search')),
+      'Longbow',
+    );
+    await t.pumpAndSettle();
+    await tap(t, find.text('Longbow'));
+    expect(t.takeException(), isNull);
+    await tap(t, find.text('Back'));
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(1.6)),
+          child: child!,
+        ),
+        home: const Scaffold(body: WeaponEditorDialog()),
+      ),
+    );
+    await choose(t, 'Longsword');
+    await tap(t, find.byKey(const ValueKey('weapon-reference-reviewed')));
+    expect(
+      t
+          .widget<CheckboxListTile>(
+            find.byKey(const ValueKey('weapon-reference-reviewed')),
+          )
+          .value,
+      isTrue,
+    );
+    await t.ensureVisible(
+      find.byWidgetPredicate(
+        (w) => w is DropdownButtonFormField<WeaponCategory>,
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+  });
+}
