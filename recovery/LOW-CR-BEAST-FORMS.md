@@ -33,7 +33,9 @@ Baboon zero damage, Camel saves, distinct horse actions, fixed-damage labels
 and Strength/non-Strength Rage. Movement, target HP/defenses, hiding, later
 damage-dice feature combinations, known-form management, separate original
 form cards and full device/UI parity remain table-managed or unverified.
-There are now 20 suggested forms; 44 captured original entries lack a block.
+There were 20 suggested forms at this checkpoint; the
+[subsequent trait group](TRAIT-BEAST-FORMS.md) raises this to 26, with 38
+captured original entries still lacking a block.
 
 This work includes material from the System Reference Document 5.2.1
 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at

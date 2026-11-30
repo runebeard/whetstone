@@ -20,6 +20,11 @@ class WildShapeForm {
   final bool nimbleEscape;
   final bool packTactics;
   final Set<String> resistances;
+  final bool bloodiedFury;
+  final String? bloodiedTargetDamageFormula;
+  final String? chargeDamageFormula;
+  final String? chargeTargetSize;
+  final String? onHitEffect;
 
   const WildShapeForm({
     required this.name,
@@ -40,6 +45,11 @@ class WildShapeForm {
     this.nimbleEscape = false,
     this.packTactics = false,
     this.resistances = const {},
+    this.bloodiedFury = false,
+    this.bloodiedTargetDamageFormula,
+    this.chargeDamageFormula,
+    this.chargeTargetSize,
+    this.onHitEffect,
   });
 }
 
@@ -47,6 +57,160 @@ bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Blood Hawk',
+    armourClass: 12,
+    speed: '10 ft., fly 60 ft.',
+    strength: 6,
+    dexterity: 14,
+    constitution: 10,
+    flies: true,
+    packTactics: true,
+    skillModifiers: {'perception': 6},
+    senses: 'Passive Perception 16',
+    bloodiedTargetDamageFormula: '1d8 + 2',
+    attack:
+        'Beak +4, reach 5 ft., 1d4 + 2 piercing; 1d8 + 2 against a Bloodied target',
+    trait:
+        'Pack Tactics. Beak uses its larger damage die against a Bloodied target; confirm the target’s state before rolling damage.',
+    combatAttack: Weapon(
+      id: 'wild-shape-blood-hawk',
+      name: 'Blood Hawk Beak',
+      attackModifier: 4,
+      damage: '1d4 + 2 piercing',
+      damageFormula: '1d4 + 2',
+      damageType: 'piercing',
+      range: '5 feet',
+      properties: ['Bloodied target: 1d8 + 2 piercing'],
+    ),
+  ),
+  WildShapeForm(
+    name: 'Boar',
+    armourClass: 11,
+    speed: '40 ft.',
+    strength: 13,
+    dexterity: 11,
+    constitution: 14,
+    senses: 'Passive Perception 9',
+    bloodiedFury: true,
+    chargeDamageFormula: '1d6',
+    chargeTargetSize: 'Medium',
+    attack: 'Gore +3, reach 5 ft., 1d6 + 1 piercing',
+    trait:
+        'Bloodied Fury gives attack Advantage while your retained character HP is at most half maximum. Charge requires a confirmed hit on a Medium or smaller creature immediately after moving 20 feet straight toward it; add 1d6 Piercing and Prone.',
+    combatAttack: Weapon(
+      id: 'wild-shape-boar',
+      name: 'Boar Gore',
+      attackModifier: 3,
+      damage: '1d6 + 1 piercing',
+      damageFormula: '1d6 + 1',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Dire Wolf',
+    minimumDruidLevel: 8,
+    armourClass: 14,
+    speed: '50 ft.',
+    strength: 17,
+    dexterity: 15,
+    constitution: 15,
+    packTactics: true,
+    skillModifiers: {'perception': 5, 'stealth': 4},
+    senses: 'Darkvision 60 ft; Passive Perception 15',
+    attack: 'Bite +5, reach 5 ft., 1d10 + 3 piercing',
+    onHitEffect:
+        'On a hit, a Large or smaller target falls Prone. Resolve target eligibility at the table.',
+    trait: 'Pack Tactics. Bite can knock a Large or smaller target Prone.',
+    combatAttack: Weapon(
+      id: 'wild-shape-dire-wolf',
+      name: 'Dire Wolf Bite',
+      attackModifier: 5,
+      damage: '1d10 + 3 piercing',
+      damageFormula: '1d10 + 3',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Elk',
+    armourClass: 10,
+    speed: '50 ft.',
+    strength: 16,
+    dexterity: 10,
+    constitution: 11,
+    skillModifiers: {'perception': 2},
+    senses: 'Darkvision 60 ft; Passive Perception 12',
+    chargeDamageFormula: '1d6',
+    chargeTargetSize: 'Large',
+    attack: 'Ram +5, reach 5 ft., 1d6 + 3 bludgeoning',
+    trait:
+        'Charge: confirm a hit on a Large or smaller creature immediately after moving at least 20 feet straight toward it; add 1d6 Bludgeoning and Prone.',
+    combatAttack: Weapon(
+      id: 'wild-shape-elk',
+      name: 'Elk Ram',
+      attackModifier: 5,
+      damage: '1d6 + 3 bludgeoning',
+      damageFormula: '1d6 + 3',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Goat',
+    minimumDruidLevel: 4,
+    armourClass: 11,
+    speed: '40 ft., climb 30 ft.',
+    strength: 17,
+    dexterity: 13,
+    constitution: 12,
+    skillModifiers: {'perception': 3},
+    saveModifiers: {Ability.strength: 5},
+    senses: 'Darkvision 60 ft; Passive Perception 13',
+    chargeDamageFormula: '2d4',
+    chargeTargetSize: 'Large',
+    attack: 'Ram +5, reach 5 ft., 1d6 + 3 bludgeoning',
+    trait:
+        'Charge: confirm a hit on a Large or smaller creature immediately after moving at least 20 feet straight toward it; add 2d4 Bludgeoning and Prone.',
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-goat',
+      name: 'Giant Goat Ram',
+      attackModifier: 5,
+      damage: '1d6 + 3 bludgeoning',
+      damageFormula: '1d6 + 3',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Fire Beetle',
+    armourClass: 13,
+    speed: '30 ft., climb 30 ft.',
+    strength: 8,
+    dexterity: 10,
+    constitution: 12,
+    resistances: {'fire'},
+    fixedDamage: 1,
+    senses: 'Blindsight 30 ft; Passive Perception 8',
+    attack: 'Bite +1, reach 5 ft., 1 Fire',
+    trait:
+        'Illumination: Bright Light within 10 feet and Dim Light for another 10 feet. Resolve light, sight and climbing at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-fire-beetle',
+      name: 'Giant Fire Beetle Bite',
+      attackModifier: 1,
+      damage: '1 fire',
+      damageFormula: '1d1',
+      damageType: 'fire',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Deer',
     armourClass: 13,
@@ -207,6 +371,8 @@ const suggestedWildShapeForms = [
   ),
   WildShapeForm(
     name: 'Warhorse',
+    chargeDamageFormula: '2d4',
+    chargeTargetSize: 'Large',
     minimumDruidLevel: 4,
     armourClass: 11,
     speed: '60 ft.',
@@ -233,6 +399,8 @@ const suggestedWildShapeForms = [
   // See recovery/BETA5-DRUID8-TIGER.md. Skills use SRD 5.2.1, p. 363.
   WildShapeForm(
     name: 'Tiger',
+    onHitEffect:
+        'On a hit, a Large or smaller target falls Prone. Resolve target eligibility at the table.',
     skillModifiers: {'perception': 3, 'stealth': 7},
     minimumDruidLevel: 8,
     nimbleEscape: true,
@@ -410,6 +578,7 @@ const suggestedWildShapeForms = [
   ),
   WildShapeForm(
     name: 'Wolf',
+    onHitEffect: 'On a hit, a Medium or smaller target falls Prone.',
     packTactics: true,
     senses: 'Darkvision 60 feet',
     skillModifiers: {'perception': 5, 'stealth': 4},

@@ -6535,16 +6535,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (action case Weapon(mastery: final mastery?)) {
       await resolveWeaponMastery(action, mastery, roll);
     }
-    if (action.id == 'wild-shape-warhorse' && !roll.isNaturalOne) {
-      await resolveWarhorseCharge(roll);
+    if (action is Weapon &&
+        activeWildShape?.combatAttack.id == action.id &&
+        activeWildShape?.chargeDamageFormula != null &&
+        !roll.isNaturalOne) {
+      await resolveBeastCharge(action, roll);
     }
     if (action is Weapon && !asReaction) await resolveNick(action);
     if (action is Weapon && ownWeaponAttack) await resolveHordeBreaker(action);
-    if (action.id == 'wild-shape-wolf' && !roll.isNaturalOne) {
+    final hitEffect = activeWildShape?.onHitEffect;
+    if (activeWildShape?.combatAttack.id == action.id &&
+        hitEffect != null &&
+        !roll.isNaturalOne) {
       recordSessionEvent(
         SessionEventType.combat,
-        'Wolf Bite effect',
-        detail: 'On a hit, a Medium or smaller target falls Prone.',
+        '${action.name} effect',
+        detail: hitEffect,
       );
     }
     if (action is Spell &&
@@ -6761,19 +6767,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
-  Future<void> resolveWarhorseCharge(CheckRoll attack) async {
+  Future<void> resolveBeastCharge(Weapon weapon, CheckRoll attack) async {
+    final form = activeWildShape;
+    final base = DiceExpression.tryParse(form?.chargeDamageFormula ?? '');
+    if (form == null || base == null || form.chargeTargetSize == null) return;
     bool eligible() =>
         mounted &&
-        activeWildShape?.name == 'Warhorse' &&
+        activeWildShape?.name == form.name &&
+        activeWildShape?.combatAttack.id == weapon.id &&
         characterState.canConcentrate;
     if (!eligible()) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Warhorse Charge'),
+        title: Text('${form.name} Charge'),
         scrollable: true,
         content: Text(
-          'Attack total ${attack.total}. Confirm this attack hit a Large or smaller creature immediately after you moved at least 20 feet straight toward it. Charge adds 2d4 Bludgeoning damage and the target is Prone. Resolve movement, the actual hit, target defenses and Prone at the table. This adds no action cost. ${attack.naturalRoll >= character.weaponCriticalThreshold ? 'Critical hit: double Charge dice.' : ''}',
+          'Attack total ${attack.total}. Confirm this attack hit a ${form.chargeTargetSize} or smaller creature immediately after you moved at least 20 feet straight toward it. Charge adds ${form.chargeDamageFormula} ${weapon.damageType} damage and the target is Prone. Resolve movement, the actual hit, target defenses and Prone at the table. This adds no action cost. ${attack.naturalRoll >= character.weaponCriticalThreshold ? 'Critical hit: double Charge dice.' : ''}',
         ),
         actions: [
           TextButton(
@@ -6788,18 +6798,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (confirmed != true || !eligible()) return;
-    var expression = const DiceExpression(diceCount: 2, dieSides: 4);
+    var expression = base;
     final critical = attack.naturalRoll >= character.weaponCriticalThreshold;
     if (critical) expression = expression.withCriticalHitDice();
-    final damage = expression.roll('Warhorse Charge', diceRoller);
+    final damage = expression.roll('${form.name} Charge', diceRoller);
     addRollNotice(
-      title: 'Warhorse Charge Damage',
+      title: '${form.name} Charge Damage',
       calculation:
           '${expression.notation} · ${damage.dice.join(' + ')} = ${damage.total}',
       total: damage.total,
       tone: RollNoticeTone.damage,
       detail:
-          'Bludgeoning · Confirmed qualifying hit; target is Prone. Resolve target defenses and any later damage-dice features at the table.',
+          '${weapon.damageType} · Confirmed qualifying hit; target is Prone. Resolve target defenses and any later damage-dice features at the table.',
     );
   }
 
@@ -7454,6 +7464,41 @@ class _CharacterOverviewState extends State<CharacterOverview>
       raging: characterState.isRaging,
       applyPotentSpellcasting: scrollName == null,
     );
+    final conditionalForm = activeWildShape;
+    if (conditionalForm?.combatAttack.id == action.id &&
+        conditionalForm?.bloodiedTargetDamageFormula != null) {
+      final bloodied = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${action.name} damage'),
+          scrollable: true,
+          content: const Text(
+            'Was the creature hit already Bloodied, at no more than half its maximum HP, before this hit’s damage? This attack uses its larger damage die against a Bloodied target. Confirm the target’s HP and defenses at the table.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel damage'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Target not Bloodied'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Target already Bloodied'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          bloodied == null ||
+          activeWildShape?.combatAttack.id != action.id ||
+          !characterState.canConcentrate) {
+        return;
+      }
+      if (bloodied) formula = conditionalForm!.bloodiedTargetDamageFormula;
+    }
     final twoHanded = action is Weapon
         ? character.damageFormulaFor(
             action,
@@ -7975,7 +8020,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? pendingPreciseHunterTarget
         : null;
     pendingPreciseHunterTarget = null;
-    hasAdvantage = hasAdvantage || preciseTarget != null;
+    final bloodiedFury =
+        attackRoll &&
+        activeWildShape?.bloodiedFury == true &&
+        characterState.canConcentrate &&
+        characterState.currentHp * 2 <= characterState.maxHp;
+    hasAdvantage = hasAdvantage || preciseTarget != null || bloodiedFury;
     pendingClericVitalitySpellId = null;
     tacticalMindCheck = null;
     peerlessSkillRoll = null;
@@ -8056,6 +8106,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       title: label,
       calculation: [
         if (preciseTarget != null) 'Precise Hunter · $preciseTarget ·',
+        if (bloodiedFury) 'Bloodied Fury ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
         if (luckyAttempt)
           luckySpent

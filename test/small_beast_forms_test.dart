@@ -54,7 +54,6 @@ void main() {
         5,
       );
       expect(wildShapeFormNamed('Deer')!.trait, contains('Opportunity Attack'));
-      expect(suggestedWildShapeForms, hasLength(20));
     },
   );
 

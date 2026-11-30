@@ -179,7 +179,10 @@ void main() {
         t,
         find.byKey(const ValueKey('attack-attacks-weapon:wild-shape-tiger')),
       );
-      expect(s.timeline.first.title, 'Tiger Rend Attack: 25');
+      expect(
+        s.timeline.any((event) => event.title == 'Tiger Rend Attack: 25'),
+        isTrue,
+      );
       await helpers.tap(
         t,
         find.byKey(const ValueKey('damage-attacks-weapon:wild-shape-tiger')),
