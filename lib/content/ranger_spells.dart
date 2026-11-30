@@ -11,6 +11,22 @@ import 'druidic_warrior.dart';
 const huntersMarkSpellId = '${Spell.rangerGrantPrefix}hunters-mark';
 bool isHuntersMark(Spell spell) =>
     Spell.normalizedName(spell.name) == "hunter's mark";
+
+String? preciseHunterTarget(Character character, CharacterState state) {
+  if (character.levelInClass('Ranger') < 17 ||
+      !state.canConcentrate ||
+      (state.concentrationTurnsRemaining != null &&
+          state.concentrationTurnsRemaining! <= 0)) {
+    return null;
+  }
+  final spell = character.spells
+      .where((spell) => spell.id == state.concentrationSpellId)
+      .firstOrNull;
+  if (spell == null || !isHuntersMark(spell)) return null;
+  final target = state.concentrationTarget?.trim();
+  return target == null || target.isEmpty ? null : target;
+}
+
 int huntersMarkTurns(int? slotLevel) => (slotLevel ?? 1) >= 5
     ? 14400
     : (slotLevel ?? 1) >= 3
@@ -95,7 +111,7 @@ Character withRangerSpellGrants(Character character) {
           Ability.wisdom,
           id: huntersMarkSpellId,
           summary:
-              'Favored Enemy · Always prepared. Use the free-cast option or spend a spell slot; either casting uses a Bonus Action and Concentration. Mark a creature you can see within 90 feet. Confirm attack-roll hits to roll extra Force damage from the concentration menu. To move the mark, confirm the old target dropped to 0 HP, then use a Bonus Action. Perception/Survival checks to find it and Precise Hunter attack Advantage remain table-managed. Relentless Hunter at Ranger 13 prevents damage from breaking this concentration; Incapacitated still ends it.',
+              'Favored Enemy · Always prepared. Use the free-cast option or spend a spell slot; either casting uses a Bonus Action and Concentration. Mark a creature you can see within 90 feet. Confirm attack-roll hits to roll extra Force damage from the concentration menu. To move the mark, confirm the old target dropped to 0 HP, then use a Bonus Action. Perception/Survival checks to find it remain table-managed. At Ranger 17, use the Precise Hunter toolbar control to confirm your next attack targets the mark. Relentless Hunter at Ranger 13 prevents damage from breaking this concentration; Incapacitated still ends it.',
         ),
     ],
     resources: [
@@ -262,7 +278,7 @@ Character withRangerSpellGrants(Character character) {
           id: 'whetstone:ranger:precise-hunter',
           name: 'Precise Hunter',
           summary:
-              'Gain Advantage on attacks against the creature marked by your Hunter’s Mark. Confirm the target and select Advantage before rolling; other attacks do not gain this benefit.',
+              'Gain Advantage on attacks against the creature marked by your Hunter’s Mark. In combat, use the Precise Hunter toolbar control to confirm the next attack targets that creature. This combines with other Advantage and cancels Disadvantage; unrelated attacks gain no benefit. Confirm again for each attack.',
         ),
       if (level >= 14)
         const Feature(

@@ -151,6 +151,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   (String, int)? pendingAttackSlot;
   D20Mode nextRollMode = D20Mode.normal;
   bool luckyAdvantageArmed = false;
+  String? pendingPreciseHunterTarget;
   late Character character;
   late CharacterState characterState;
   @override
@@ -583,6 +584,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (updatedState.concentrationSpellId != null &&
         !updatedState.canConcentrate) {
       updatedState = updatedState.copyWith(clearConcentration: true);
+    }
+    if (!updatedState.canConcentrate ||
+        characterState.concentrationSpellId !=
+            updatedState.concentrationSpellId ||
+        characterState.concentrationTarget !=
+            updatedState.concentrationTarget ||
+        characterState.concentrationTurnsRemaining !=
+            updatedState.concentrationTurnsRemaining) {
+      pendingPreciseHunterTarget = null;
     }
     final events = sessionEventRecorder.stateChanges(
       previous: characterState,
@@ -4729,6 +4739,52 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return true;
   }
 
+  String? get eligiblePreciseHunterTarget => currentMode == CharacterMode.combat
+      ? preciseHunterTarget(character, characterState)
+      : null;
+
+  bool get preciseHunterArmed =>
+      pendingPreciseHunterTarget != null &&
+      pendingPreciseHunterTarget == eligiblePreciseHunterTarget;
+
+  Future<void> confirmPreciseHunter() async {
+    final target = eligiblePreciseHunterTarget;
+    if (target == null) return;
+    if (preciseHunterArmed) {
+      setState(() => pendingPreciseHunterTarget = null);
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Precise Hunter · Confirm target'),
+        scrollable: true,
+        content: Text(
+          'Confirm your next attack roll targets $target, the creature currently marked by your Hunter’s Mark. Only that roll gains this source of Advantage. Other Advantage does not stack, and Disadvantage cancels it.\n\nThis confirmation spends nothing. A different D20 roll, changed concentration, turn transition, rest or closing the character clears it. Confirm each attack separately. Damage and target eligibility remain at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Next attack targets marked creature'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        eligiblePreciseHunterTarget != target) {
+      return;
+    }
+    setState(() => pendingPreciseHunterTarget = target);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Precise Hunter · Next attack targets $target')),
+    );
+  }
+
   Future<bool?> choosePackTactics() => showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -4979,6 +5035,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void beginAnotherCreatureTurn() {
+    pendingPreciseHunterTarget = null;
     colossusSlayerUsedThisTurn = false;
     superiorHunterPreyUsedThisTurn = false;
     apotheosisArmed = false;
@@ -7746,6 +7803,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? characterState.exhaustionPenalty
         : 0;
     modifier -= exhaustionPenalty;
+    final preciseTarget = attackRoll && preciseHunterArmed
+        ? pendingPreciseHunterTarget
+        : null;
+    pendingPreciseHunterTarget = null;
+    hasAdvantage = hasAdvantage || preciseTarget != null;
     pendingClericVitalitySpellId = null;
     tacticalMindCheck = null;
     peerlessSkillRoll = null;
@@ -7825,6 +7887,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     addRollNotice(
       title: label,
       calculation: [
+        if (preciseTarget != null) 'Precise Hunter · $preciseTarget ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
         if (luckyAttempt)
           luckySpent
@@ -11145,6 +11208,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           roller: diceRoller,
         );
     if (useSorcerousRestoration) plan = plan.recoverSorceryPoints(character);
+    pendingPreciseHunterTarget = null;
     luckyAdvantageArmed = false;
     levelledSpellCastThisTurn = false;
     quickenedSpellUsedThisTurn = false;
@@ -12253,6 +12317,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   // ------------------------------------------------------------
 
   void beginCombat() {
+    pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
     superiorHunterPreyUsedThisTurn = false;
@@ -13027,6 +13092,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void advanceCombatTurn() {
+    pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
     superiorHunterPreyUsedThisTurn = false;
@@ -13109,6 +13175,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void endCombat() {
+    pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
     superiorHunterPreyUsedThisTurn = false;
@@ -14391,6 +14458,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (eligiblePreciseHunterTarget != null)
+              IconButton(
+                key: const ValueKey('precise-hunter'),
+                tooltip: preciseHunterArmed
+                    ? 'Precise Hunter · Next attack: $pendingPreciseHunterTarget · Tap to clear'
+                    : 'Precise Hunter · Confirm next attack target',
+                icon: Icon(
+                  preciseHunterArmed ? Icons.gps_fixed : Icons.gps_not_fixed,
+                ),
+                onPressed: confirmPreciseHunter,
+              ),
             if (character.hasDefensiveTactics &&
                 character.hunterDefense == HunterDefense.multiattackDefense &&
                 currentMode == CharacterMode.combat)
