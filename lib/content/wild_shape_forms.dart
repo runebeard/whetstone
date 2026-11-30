@@ -18,6 +18,7 @@ class WildShapeForm {
   final String senses;
   final int minimumDruidLevel;
   final bool nimbleEscape;
+  final bool packTactics;
 
   const WildShapeForm({
     required this.name,
@@ -36,6 +37,7 @@ class WildShapeForm {
     this.senses = '',
     this.minimumDruidLevel = 2,
     this.nimbleEscape = false,
+    this.packTactics = false,
   });
 }
 
@@ -43,10 +45,82 @@ bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
 const suggestedWildShapeForms = [
+  // Full statistics reconstructed from SRD 5.2.1, pp. 363-364;
+  // names/CR/AC/movement corroborated by the original APK selector.
+  WildShapeForm(
+    name: 'Vulture',
+    armourClass: 10,
+    speed: '10 ft., fly 50 ft.',
+    strength: 7,
+    dexterity: 10,
+    constitution: 13,
+    flies: true,
+    packTactics: true,
+    skillModifiers: {'perception': 3},
+    senses: 'Passive Perception 13',
+    attack: 'Beak +2, reach 5 ft., 1d4 piercing',
+    trait:
+        'Pack Tactics. Confirm an ally is within 5 feet of the target and is not Incapacitated before applying attack Advantage.',
+    combatAttack: Weapon(
+      id: 'wild-shape-vulture',
+      name: 'Vulture Beak',
+      attackModifier: 2,
+      damage: '1d4 piercing',
+      damageFormula: '1d4',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Weasel',
+    armourClass: 13,
+    speed: '30 ft., climb 30 ft.',
+    strength: 3,
+    dexterity: 16,
+    constitution: 8,
+    skillModifiers: {'acrobatics': 5, 'perception': 3, 'stealth': 5},
+    senses: 'Darkvision 60 ft; Passive Perception 13',
+    fixedDamage: 1,
+    attack: 'Bite +5, reach 5 ft., 1 piercing',
+    combatAttack: Weapon(
+      id: 'wild-shape-weasel',
+      name: 'Weasel Bite',
+      attackModifier: 5,
+      damage: '1 piercing',
+      damageFormula: '1d1',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Warhorse',
+    minimumDruidLevel: 4,
+    armourClass: 11,
+    speed: '60 ft.',
+    strength: 18,
+    dexterity: 12,
+    constitution: 13,
+    saveModifiers: {Ability.wisdom: 3},
+    senses: 'Passive Perception 11',
+    attack: 'Hooves +6, reach 5 ft., 2d4 + 4 bludgeoning',
+    trait:
+        'Charge. On a hit against a Large or smaller creature immediately after moving at least 20 feet straight toward it, add 2d4 Bludgeoning damage and the target is Prone. Confirm movement, hit and target eligibility at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-warhorse',
+      name: 'Warhorse Hooves',
+      attackModifier: 6,
+      damage: '2d4 + 4 bludgeoning',
+      damageFormula: '2d4 + 4',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   // Directly retained from the original APK's synthetic Druid 8 Tiger export.
-  // See recovery/BETA5-DRUID8-TIGER.md. Unexported Beast skills/saves remain open.
+  // See recovery/BETA5-DRUID8-TIGER.md. Skills use SRD 5.2.1, p. 363.
   WildShapeForm(
     name: 'Tiger',
+    skillModifiers: {'perception': 3, 'stealth': 7},
     minimumDruidLevel: 8,
     nimbleEscape: true,
     armourClass: 13,
@@ -223,6 +297,7 @@ const suggestedWildShapeForms = [
   ),
   WildShapeForm(
     name: 'Wolf',
+    packTactics: true,
     senses: 'Darkvision 60 feet',
     skillModifiers: {'perception': 5, 'stealth': 4},
     combatAttack: Weapon(

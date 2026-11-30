@@ -6438,10 +6438,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     var packTactics = packTacticsChoice ?? false;
     if (packTacticsChoice == null &&
-        action.id == 'wild-shape-wolf' &&
-        activeWildShape?.name == 'Wolf') {
+        beastAttack &&
+        activeWildShape?.packTactics == true) {
       final advantage = await choosePackTactics();
-      if (!mounted || advantage == null || activeWildShape?.name != 'Wolf') {
+      if (!mounted || advantage == null || !canUseBeastAttack()) {
         return;
       }
       packTactics = advantage;
@@ -6534,6 +6534,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action case Weapon(mastery: final mastery?)) {
       await resolveWeaponMastery(action, mastery, roll);
+    }
+    if (action.id == 'wild-shape-warhorse' && !roll.isNaturalOne) {
+      await resolveWarhorseCharge(roll);
     }
     if (action is Weapon && !asReaction) await resolveNick(action);
     if (action is Weapon && ownWeaponAttack) await resolveHordeBreaker(action);
@@ -6756,6 +6759,48 @@ class _CharacterOverviewState extends State<CharacterOverview>
             : 'The target stays standing (DC $toppleDc Constitution save).',
       );
     }
+  }
+
+  Future<void> resolveWarhorseCharge(CheckRoll attack) async {
+    bool eligible() =>
+        mounted &&
+        activeWildShape?.name == 'Warhorse' &&
+        characterState.canConcentrate;
+    if (!eligible()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Warhorse Charge'),
+        scrollable: true,
+        content: Text(
+          'Attack total ${attack.total}. Confirm this attack hit a Large or smaller creature immediately after you moved at least 20 feet straight toward it. Charge adds 2d4 Bludgeoning damage and the target is Prone. Resolve movement, the actual hit, target defenses and Prone at the table. This adds no action cost. ${attack.naturalRoll >= character.weaponCriticalThreshold ? 'Critical hit: double Charge dice.' : ''}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Skip Charge'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Qualifying hit · Roll Charge'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !eligible()) return;
+    var expression = const DiceExpression(diceCount: 2, dieSides: 4);
+    final critical = attack.naturalRoll >= character.weaponCriticalThreshold;
+    if (critical) expression = expression.withCriticalHitDice();
+    final damage = expression.roll('Warhorse Charge', diceRoller);
+    addRollNotice(
+      title: 'Warhorse Charge Damage',
+      calculation:
+          '${expression.notation} · ${damage.dice.join(' + ')} = ${damage.total}',
+      total: damage.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'Bludgeoning · Confirmed qualifying hit; target is Prone. Resolve target defenses and any later damage-dice features at the table.',
+    );
   }
 
   Future<void> resolveNick(Weapon original) async {
@@ -13207,11 +13252,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!sameTurn) beginAnotherCreatureTurn();
     }
     bool? packTactics;
-    if (weapon?.id == 'wild-shape-wolf') {
+    if (weapon != null &&
+        weapon.id == activeWildShape?.combatAttack.id &&
+        activeWildShape?.packTactics == true) {
       packTactics = await choosePackTactics();
       if (!mounted ||
           packTactics == null ||
-          activeWildShape?.combatAttack.id != weapon!.id ||
+          activeWildShape?.combatAttack.id != weapon.id ||
           !characterState.canConcentrate ||
           usedCombatActions.contains(CombatActionCost.reaction)) {
         return;

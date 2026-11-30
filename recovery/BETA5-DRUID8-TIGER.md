@@ -14,8 +14,9 @@ AC and movement. These observations are retained in
 `beta5-reference/original-druid8-visible-forms.json`; SHA-256
 `445aed7cf599af4811d00f64a633b21aa43438dcd44176e768a3a7af283ff60e`.
 This is observed selector metadata, not 63 recovered attack/stat blocks. The
-rebuild now has 12 suggested stat blocks including Tiger; 52 of the captured
-original entries still lack a corresponding block. The rebuild also has Crab,
+Tiger checkpoint had 12 suggested stat blocks; the subsequent Vulture, Weasel
+and Warhorse extension raises this to 15. Forty-nine of the captured original
+entries still lack a corresponding block. The rebuild also has Crab,
 which was not captured in this original selector. Known-form selection and its
 count/replacement rules still need recovery.
 
@@ -53,7 +54,8 @@ action availability, costs no additional Wild Shape use, and uses Tiger
 Dexterity for Hide. Cancelling spends nothing. A qualifying Rogue retains its
 broader Cunning Action including Dash. The form/details dialog is scrollable
 for narrow screens and larger text. Prone eligibility/effects, actual hiding
-and movement remain table-managed; unexported Beast skills/saves, other forms,
+and movement remain table-managed. Tiger Perception/Stealth were subsequently
+filled from SRD 5.2.1, preserving higher character bonuses. Other forms,
 known-form management and full UI/device parity remain open.
 
 Ten focused tests cover original-data equality, the original import guard,

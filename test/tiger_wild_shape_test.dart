@@ -225,7 +225,7 @@ void main() {
   );
 
   testWidgets(
-    'Nimble Escape Hide uses Tiger Dexterity and ordinary DC fifteen guidance',
+    'Nimble Escape Hide uses Tiger Stealth and ordinary DC fifteen guidance',
     (t) async {
       final c = druid().copyWith(skillProficiencies: {});
       var s = tigerSession(c);
@@ -235,7 +235,7 @@ void main() {
         find.widgetWithText(OutlinedButton, 'Nimble Escape'),
       );
       await helpers.tap(t, find.text('Hide'));
-      expect(s.timeline.first.title, 'Nimble Escape · Hide · Stealth: 15');
+      expect(s.timeline.first.title, 'Nimble Escape · Hide · Stealth: 19');
       expect(s.usedCombatActions, {CombatActionCost.bonusAction});
       expect(s.timeline.first.detail, contains('Confirm hiding conditions'));
     },
