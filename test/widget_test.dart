@@ -658,6 +658,7 @@ void main() {
     expect(session.characterState.resourceValues[wildShapeResourceId], 2);
     await tester.tap(find.byTooltip('Wild Shape'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Cat'));
     await tester.tap(find.text('Cat'));
     await tester.pumpAndSettle();
     final attack = find.byKey(
