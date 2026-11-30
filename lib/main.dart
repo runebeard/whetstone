@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'app_info.dart';
+import 'app_theme.dart';
+import 'models/app_settings.dart';
 import 'models/check_roll.dart';
 import 'persistence/character_session_repository.dart';
 import 'persistence/character_definition_repository.dart';
@@ -19,7 +21,7 @@ void main() {
   );
 }
 
-class WhetstoneApp extends StatelessWidget {
+class WhetstoneApp extends StatefulWidget {
   final CharacterSessionRepository? repository;
   final CharacterDefinitionRepository? definitionRepository;
   final DiceRoller? diceRoller;
@@ -36,24 +38,28 @@ class WhetstoneApp extends StatelessWidget {
   });
 
   @override
+  State<WhetstoneApp> createState() => _WhetstoneAppState();
+}
+
+class _WhetstoneAppState extends State<WhetstoneApp> {
+  AppAppearance appearance = AppAppearance.classic;
+  @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: appDisplayName,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.amber,
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-      ),
+      theme: whetstoneTheme(appearance),
       home: CharacterVault(
-        repository: repository,
-        definitionRepository: definitionRepository,
-        diceRoller: diceRoller,
-        contentPackRepository: contentPackRepository,
-        settingsRepository: settingsRepository,
+        repository: widget.repository,
+        definitionRepository: widget.definitionRepository,
+        diceRoller: widget.diceRoller,
+        contentPackRepository: widget.contentPackRepository,
+        settingsRepository: widget.settingsRepository,
+        onSettingsChanged: (settings) {
+          if (mounted && appearance != settings.appearance) {
+            setState(() => appearance = settings.appearance);
+          }
+        },
       ),
     );
   }

@@ -5,6 +5,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.FlutterInjector
 import io.flutter.plugin.common.MethodChannel
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.SoundPool
 import android.util.Log
 
@@ -43,7 +44,9 @@ class MainActivity : FlutterActivity() {
                 } else {
                     val name = call.arguments as? String
                     val sample = if (name == null) null else samples[name]
-                    val played = sample != null && loaded.contains(sample) &&
+                    val audio = getSystemService(AUDIO_SERVICE) as AudioManager
+                    val played = audio.ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+                        sample != null && loaded.contains(sample) &&
                         pool.play(sample, 1f, 1f, 1, 0, 1f) != 0
                     result.success(played)
                 }

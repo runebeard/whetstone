@@ -53,3 +53,10 @@ The headless emulator has audio output disabled. These checks verify asset
 loading, native playback requests and persistence, not audibility or physical
 vibration. Physical-device feedback and the remaining original Settings
 appearance controls remain open, as does full Beta 5 parity.
+
+Follow-up: the original Classic/Gothic appearance options are now restored;
+see [APPEARANCE.md](APPEARANCE.md). The original silent-mode requirement was
+also verified from the Settings UI and added to native playback. An emulator
+preview was accepted in Normal mode, suppressed in Silent, and accepted again
+after restoring Normal. Physical sound/vibration and exact feedback timing
+remain open.

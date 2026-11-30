@@ -46,7 +46,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           content: Text(
             played
                 ? 'Playing sound preview.'
-                : 'Sound preview is unavailable on this device.',
+                : 'Sound preview is unavailable or muted on this device.',
           ),
         ),
       );
@@ -64,7 +64,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           SwitchListTile(
             key: const ValueKey('roll-sounds-setting'),
             title: const Text('Roll sounds'),
-            subtitle: const Text('Play sounds for rolls on Android.'),
+            subtitle: const Text(
+              'Play sounds for rolls on Android. Respects silent mode.',
+            ),
             value: settings.rollSoundsEnabled,
             onChanged: saving
                 ? null
@@ -72,7 +74,7 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
           ),
           SwitchListTile(
             key: const ValueKey('roll-haptics-setting'),
-            title: const Text('Roll haptics'),
+            title: const Text('Roll vibration'),
             subtitle: const Text(
               'Vibrate for rolls when supported by your device.',
             ),
@@ -82,6 +84,28 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                 : (v) => save(settings.copyWith(rollHapticsEnabled: v)),
           ),
           if (saving) const LinearProgressIndicator(),
+          const SizedBox(height: 16),
+          Text('Appearance', style: Theme.of(context).textTheme.titleLarge),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              for (final appearance in AppAppearance.values)
+                ChoiceChip(
+                  key: ValueKey('appearance-${appearance.name}'),
+                  label: Text(appearance.label),
+                  selected: settings.appearance == appearance,
+                  onSelected: saving
+                      ? null
+                      : (selected) {
+                          if (selected) {
+                            save(settings.copyWith(appearance: appearance));
+                          }
+                        },
+                ),
+            ],
+          ),
+          Text(settings.appearance.description),
           const SizedBox(height: 16),
           const Text('Preview sounds'),
           for (final (sound, label) in [

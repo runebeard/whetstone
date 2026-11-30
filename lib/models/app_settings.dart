@@ -1,14 +1,25 @@
+enum AppAppearance {
+  classic('Classic', 'The familiar amber-and-dark Whetstone look.'),
+  gothic('Gothic', 'Charcoal, muted rose and warm parchment tones.');
+
+  const AppAppearance(this.label, this.description);
+  final String label;
+  final String description;
+}
+
 class AppSettings {
   final bool onboardingComplete;
   final bool sampleCharactersEnabled;
   final bool rollSoundsEnabled;
   final bool rollHapticsEnabled;
+  final AppAppearance appearance;
 
   const AppSettings({
     this.onboardingComplete = false,
     this.sampleCharactersEnabled = false,
     this.rollSoundsEnabled = true,
     this.rollHapticsEnabled = true,
+    this.appearance = AppAppearance.classic,
   });
 
   AppSettings copyWith({
@@ -16,6 +27,7 @@ class AppSettings {
     bool? sampleCharactersEnabled,
     bool? rollSoundsEnabled,
     bool? rollHapticsEnabled,
+    AppAppearance? appearance,
   }) {
     return AppSettings(
       onboardingComplete: onboardingComplete ?? this.onboardingComplete,
@@ -23,6 +35,7 @@ class AppSettings {
           sampleCharactersEnabled ?? this.sampleCharactersEnabled,
       rollSoundsEnabled: rollSoundsEnabled ?? this.rollSoundsEnabled,
       rollHapticsEnabled: rollHapticsEnabled ?? this.rollHapticsEnabled,
+      appearance: appearance ?? this.appearance,
     );
   }
 
@@ -33,6 +46,7 @@ class AppSettings {
       'sampleCharactersEnabled': sampleCharactersEnabled,
       'rollSoundsEnabled': rollSoundsEnabled,
       'rollHapticsEnabled': rollHapticsEnabled,
+      'appearance': appearance.name,
     };
   }
 
@@ -46,6 +60,10 @@ class AppSettings {
           json['sampleCharactersEnabled'] as bool? ?? false,
       rollSoundsEnabled: json['rollSoundsEnabled'] as bool? ?? true,
       rollHapticsEnabled: json['rollHapticsEnabled'] as bool? ?? true,
+      appearance: AppAppearance.values.firstWhere(
+        (a) => a.name == json['appearance'],
+        orElse: () => AppAppearance.classic,
+      ),
     );
   }
 }

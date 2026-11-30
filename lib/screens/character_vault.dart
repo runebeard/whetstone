@@ -39,6 +39,7 @@ class CharacterVault extends StatefulWidget {
   final DiceRoller? diceRoller;
   final ContentPackRepository? contentPackRepository;
   final AppSettingsRepository? settingsRepository;
+  final ValueChanged<AppSettings>? onSettingsChanged;
 
   const CharacterVault({
     super.key,
@@ -47,6 +48,7 @@ class CharacterVault extends StatefulWidget {
     this.diceRoller,
     this.contentPackRepository,
     this.settingsRepository,
+    this.onSettingsChanged,
   });
 
   @override
@@ -132,6 +134,7 @@ class _CharacterVaultState extends State<CharacterVault> {
         appSettings = loadedSettings;
         isLoading = false;
       });
+      widget.onSettingsChanged?.call(loadedSettings);
 
       if (loadedSessions.length != mergedSessions.length) {
         await repository.saveSessions(mergedSessions);
@@ -289,6 +292,7 @@ class _CharacterVaultState extends State<CharacterVault> {
           onSave: (updated) async {
             await settingsRepository.saveSettings(updated);
             if (mounted) setState(() => appSettings = updated);
+            if (mounted) widget.onSettingsChanged?.call(updated);
           },
         ),
       ),
