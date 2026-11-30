@@ -249,6 +249,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .normalizeSpellDamageTypes(character);
     characterState = normalizeOriginTimedTraits(character, characterState);
     characterState = normalizeRangerEffects(character, characterState);
+    if (!widget.initialSession.isInCombat) {
+      characterState = characterState.endSuperiorHunterDefense();
+    }
     luckyAdvantageArmed =
         widget.initialSession.luckyAdvantageArmed && canUseLucky;
     if (!character.hasDragonWings) {
@@ -4981,7 +4984,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     steadyAimAttackPending = false;
     final afterTurn = characterState
         .endNaturesVeilAfterOwnTurn()
-        .endHunterMultiattackDefense();
+        .endHunterMultiattackDefense()
+        .endSuperiorHunterDefense();
     updateCharacterState(
       afterTurn.copyWith(
         activeConditions: {...afterTurn.activeConditions}
@@ -4993,6 +4997,92 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'New creature turn confirmed',
       detail:
           'Sneak Attack, Colossus Slayer, Savage Attacker and Stunning Strike refreshed; Steady Aim ended. Action, Bonus Action and Reaction are unchanged.',
+    );
+  }
+
+  bool get canUseSuperiorHunterDefense =>
+      character.hasHunterSubclass &&
+      character.levelInClass('Ranger') >= 15 &&
+      currentMode == CharacterMode.combat &&
+      characterState.canConcentrate &&
+      !usedCombatActions.contains(CombatActionCost.reaction);
+
+  Future<void> useSuperiorHunterDefense() async {
+    if (characterState.hunterSuperiorDefenseMarkers.isNotEmpty) {
+      final ended = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('End Superior Hunter’s Defense?'),
+          content: const Text(
+            'End the resistance when the current turn actually ends. '
+            'Ending it early does not refund your Reaction.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Keep resistance'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Current turn ended'),
+            ),
+          ],
+        ),
+      );
+      if (mounted && ended == true) {
+        updateCharacterState(characterState.endSuperiorHunterDefense());
+      }
+      return;
+    }
+    if (!canUseSuperiorHunterDefense) return;
+    final type = await showDialog<IncomingDamageType>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Superior Hunter’s Defense'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm you are taking damage of the chosen type. Spend your Reaction '
+              'before entering that damage in HP. Resistance applies to this damage '
+              'and further damage of the same type until the current turn ends. '
+              'Enter the raw amount and matching type; do not halve it first. '
+              'Other resistances do not stack. Resolve mixed damage types separately.',
+            ),
+          ),
+          for (final t in IncomingDamageType.values)
+            if (t != IncomingDamageType.other)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, t),
+                child: Text(t.label),
+              ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        type == null ||
+        type == IncomingDamageType.other ||
+        !canUseSuperiorHunterDefense) {
+      return;
+    }
+    final marker = '$hunterSuperiorDefensePrefix${type.label}';
+    usedCombatActions.add(CombatActionCost.reaction);
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {...characterState.activeConditions, marker},
+        conditionTurns: {...characterState.conditionTurns, marker: 1},
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Superior Hunter’s Defense',
+      detail:
+          '${type.label} Resistance until the current turn ends. Reaction spent; '
+          'no resource or spell slot cost. Enter raw matching-type damage in HP.',
     );
   }
 
@@ -6883,6 +6973,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (currentMode != CharacterMode.combat ||
         (!sneakAttackUsedThisTurn &&
             characterState.hunterDefenseMarkers.isEmpty &&
+            characterState.hunterSuperiorDefenseMarkers.isEmpty &&
             !colossusSlayerUsedThisTurn &&
             !superiorHunterPreyUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
@@ -6895,7 +6986,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => AlertDialog(
         title: const Text('Another creature’s turn'),
         content: const Text(
-          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Superior Hunter’s Prey, Savage Attacker and Stunning Strike, ends Steady Aim and Multiattack Defense reminders, and clears pending Flurry strikes. '
+          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Superior Hunter’s Prey, Savage Attacker and Stunning Strike, ends Steady Aim and Hunter defense effects, and clears pending Flurry strikes. '
           'It does not restore your Action, Bonus Action, or Reaction.',
         ),
         actions: [
@@ -6915,6 +7006,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         currentMode != CharacterMode.combat ||
         (!sneakAttackUsedThisTurn &&
             characterState.hunterDefenseMarkers.isEmpty &&
+            characterState.hunterSuperiorDefenseMarkers.isEmpty &&
             !colossusSlayerUsedThisTurn &&
             !superiorHunterPreyUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
@@ -13018,7 +13110,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     apotheosisArmed = false;
     attackRollMadeThisTurn = false;
     recklessAttackArmed = false;
-    var ended = characterState.endRage();
+    var ended = characterState.endRage().endSuperiorHunterDefense();
     const turnEffects = {
       recklessAttackCondition,
       dodgingCondition,
@@ -14235,12 +14327,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (character.hasHunterSubclass &&
                 (colossusSlayerUsedThisTurn ||
                     superiorHunterPreyUsedThisTurn ||
+                    characterState.hunterSuperiorDefenseMarkers.isNotEmpty ||
                     characterState.hunterDefenseMarkers.isNotEmpty))
               IconButton(
                 key: const ValueKey('hunter-another-turn'),
                 tooltip: 'Hunter · Another creature’s turn',
                 icon: const Icon(Icons.update),
                 onPressed: confirmNewSneakAttackTurn,
+              ),
+            if (character.hasHunterSubclass &&
+                character.levelInClass('Ranger') >= 15)
+              IconButton(
+                key: const ValueKey('superior-hunter-defense'),
+                tooltip: 'Superior Hunter’s Defense',
+                icon: const Icon(Icons.shield_outlined),
+                onPressed:
+                    canUseSuperiorHunterDefense ||
+                        characterState.hunterSuperiorDefenseMarkers.isNotEmpty
+                    ? useSuperiorHunterDefense
+                    : null,
               ),
             if (character.levelInClass('Ranger') >= 14)
               IconButton(

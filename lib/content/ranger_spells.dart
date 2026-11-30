@@ -35,6 +35,19 @@ CharacterState normalizeRangerEffects(
             updated.conditionTurns[m] != 1,
       )
       .toSet();
+  final validSuperior = {
+    for (final type in updated.hunterSuperiorDefenseTypes)
+      '$hunterSuperiorDefensePrefix${type.label}',
+  };
+  invalid.addAll(
+    updated.hunterSuperiorDefenseMarkers.where(
+      (m) =>
+          !character.hasHunterSubclass ||
+          character.levelInClass('Ranger') < 15 ||
+          !validSuperior.contains(m) ||
+          updated.conditionTurns[m] != 1,
+    ),
+  );
   if (invalid.isNotEmpty) {
     updated = updated.copyWith(
       activeConditions: {...updated.activeConditions}..removeAll(invalid),
@@ -193,6 +206,13 @@ Character withRangerSpellGrants(Character character) {
           name: 'Superior Hunter’s Prey',
           summary:
               'Once per turn after you damage your Hunter’s Mark target, use the concentration controls to confirm a different visible creature within 30 feet of it and roll the spell’s extra Force damage for that creature. No extra action or casting resource is spent. Target eligibility, HP and resistance remain table-managed.',
+        ),
+      if (character.hasHunterSubclass && level >= 15)
+        const Feature(
+          id: 'whetstone:ranger:superior-hunters-defense',
+          name: 'Superior Hunter’s Defense',
+          summary:
+              'When taking damage in tracked combat, use the toolbar control before entering HP damage. Confirm the known damage type and spend your Reaction to gain Resistance to that damage and further damage of that type until the current turn ends. Enter raw damage with its type; Resistance is applied once before temporary HP. Confirm the next creature turn or end the effect explicitly at actual turn end. Mixed types and trigger eligibility remain table-confirmed.',
         ),
       if (level >= 6)
         const Feature(

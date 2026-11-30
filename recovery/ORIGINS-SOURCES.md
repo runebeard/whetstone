@@ -56,3 +56,15 @@ separate attack, so this workflow offers no critical-hit doubling. Eligibility,
 HP and resistance stay at the table. Exact original APK interaction and Superior
 Hunter's Defense remain open. The saved limit is independent of ordinary mark
 damage and does not reset when concentration ends.
+
+Superior Hunter's Defense is reconstructed from Hunter level 15 in the official
+Character Classes reference above. The combat toolbar asks the player to confirm
+incoming damage and its known type before applying damage in the HP dialog. It
+spends the shared Reaction and grants typed Resistance through the current turn;
+the existing HP pipeline halves once before temporary HP. Type, active effect
+and one-turn timer survive reload/export. Turn transitions, explicit actual
+turn-end, rest and encounter exit end the effect; losing consciousness alone
+does not end an already activated Resistance. Unknown types and invalid timers
+or class ownership are normalized away. This flow deliberately requires manual
+trigger confirmation before HP entry, with mixed types entered separately.
+Exploration reactions and exact original APK interaction remain unverified.

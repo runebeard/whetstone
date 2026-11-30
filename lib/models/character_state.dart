@@ -21,6 +21,7 @@ const draconicFlightCondition = 'Draconic Flight';
 const largeFormCondition = 'Large Form';
 const naturesVeilCondition = 'Nature’s Veil · Invisible';
 const hunterMultiattackDefensePrefix = 'Multiattack Defense · ';
+const hunterSuperiorDefensePrefix = 'Superior Hunter’s Defense · ';
 
 enum IncomingDamageType {
   other('Other or unspecified'),
@@ -402,7 +403,30 @@ class CharacterState {
     ?landResistanceFor(character),
     if (character.hasElementalAffinity && character.elementalAffinity != null)
       IncomingDamageType.values.byName(character.elementalAffinity!.name),
+    if (character.hasHunterSubclass && character.levelInClass('Ranger') >= 15)
+      ...hunterSuperiorDefenseTypes,
   };
+
+  Set<String> get hunterSuperiorDefenseMarkers => activeConditions
+      .where((c) => c.startsWith(hunterSuperiorDefensePrefix))
+      .toSet();
+
+  Set<IncomingDamageType> get hunterSuperiorDefenseTypes => {
+    for (final type in IncomingDamageType.values)
+      if (type != IncomingDamageType.other &&
+          activeConditions.contains(
+            '$hunterSuperiorDefensePrefix${type.label}',
+          ))
+        type,
+  };
+
+  CharacterState endSuperiorHunterDefense() =>
+      hunterSuperiorDefenseMarkers.isEmpty
+      ? this
+      : copyWith(
+          activeConditions: {...activeConditions}
+            ..removeAll(hunterSuperiorDefenseMarkers),
+        );
 
   int damageAfterResistance(
     int amount,

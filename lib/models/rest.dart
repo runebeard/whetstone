@@ -212,7 +212,9 @@ class RestPlan {
         naturesVeilCondition,
       });
     restConditions.removeWhere(
-      (c) => c.startsWith(hunterMultiattackDefensePrefix),
+      (c) =>
+          c.startsWith(hunterMultiattackDefensePrefix) ||
+          c.startsWith(hunterSuperiorDefensePrefix),
     );
     final elapsedTurns = type == RestType.shortRest
         ? 600
