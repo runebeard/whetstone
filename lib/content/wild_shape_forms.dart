@@ -16,6 +16,8 @@ class WildShapeForm {
   final bool flies;
   final int? fixedDamage;
   final String senses;
+  final int minimumDruidLevel;
+  final bool nimbleEscape;
 
   const WildShapeForm({
     required this.name,
@@ -32,10 +34,41 @@ class WildShapeForm {
     this.flies = false,
     this.fixedDamage,
     this.senses = '',
+    this.minimumDruidLevel = 2,
+    this.nimbleEscape = false,
   });
 }
 
+bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
+    level >= form.minimumDruidLevel && (!form.flies || level >= 8);
+
 const suggestedWildShapeForms = [
+  // Directly retained from the original APK's synthetic Druid 8 Tiger export.
+  // See recovery/BETA5-DRUID8-TIGER.md. Unexported Beast skills/saves remain open.
+  WildShapeForm(
+    name: 'Tiger',
+    minimumDruidLevel: 8,
+    nimbleEscape: true,
+    armourClass: 13,
+    speed: '40 ft.',
+    strength: 17,
+    dexterity: 16,
+    constitution: 14,
+    senses: 'Darkvision 60 ft; Passive Perception 13',
+    attack: 'Rend +5, reach 5 ft., 2d6 + 3 slashing',
+    trait:
+        'Nimble Escape: Disengage or Hide as a Bonus Action. Rend can knock a Large or smaller target Prone; resolve target eligibility and the effect at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-tiger',
+      name: 'Tiger Rend',
+      attackModifier: 5,
+      damage: '2d6 + 3 slashing',
+      damageFormula: '2d6 + 3',
+      damageType: 'slashing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Owl',
     armourClass: 11,

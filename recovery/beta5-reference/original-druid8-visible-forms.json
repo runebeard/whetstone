@@ -1,0 +1,254 @@
+[
+  {
+    "Name": "Ape",
+    "Details": "1/2 • AC 12 • Speed 30 ft"
+  },
+  {
+    "Name": "Baboon",
+    "Details": "0 • AC 12 • Speed 30 ft"
+  },
+  {
+    "Name": "Badger",
+    "Details": "0 • AC 11 • Speed 20 ft"
+  },
+  {
+    "Name": "Bat",
+    "Details": "0 • AC 12 • Speed 5 ft • Fly 30 ft"
+  },
+  {
+    "Name": "Black Bear",
+    "Details": "1/2 • AC 11 • Speed 30 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Blood Hawk",
+    "Details": "1/8 • AC 12 • Speed 10 ft • Fly 60 ft"
+  },
+  {
+    "Name": "Boar",
+    "Details": "1/4 • AC 11 • Speed 40 ft"
+  },
+  {
+    "Name": "Brown Bear",
+    "Details": "1 • AC 11 • Speed 40 ft"
+  },
+  {
+    "Name": "Camel",
+    "Details": "1/8 • AC 10 • Speed 50 ft"
+  },
+  {
+    "Name": "Cat",
+    "Details": "0 • AC 12 • Speed 40 ft"
+  },
+  {
+    "Name": "Constrictor Snake",
+    "Details": "1/4 • AC 13 • Speed 30 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Crocodile",
+    "Details": "1/2 • AC 12 • Speed 20 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Deer",
+    "Details": "0 • AC 13 • Speed 50 ft"
+  },
+  {
+    "Name": "Dire Wolf",
+    "Details": "1 • AC 14 • Speed 50 ft"
+  },
+  {
+    "Name": "Draft Horse",
+    "Details": "1/4 • AC 10 • Speed 40 ft"
+  },
+  {
+    "Name": "Eagle",
+    "Details": "0 • AC 12 • Speed 10 ft • Fly 60 ft"
+  },
+  {
+    "Name": "Elk",
+    "Details": "1/4 • AC 10 • Speed 50 ft"
+  },
+  {
+    "Name": "Frog",
+    "Details": "0 • AC 11 • Speed 20 ft • Swim 20 ft"
+  },
+  {
+    "Name": "Giant Badger",
+    "Details": "1/4 • AC 13 • Speed 30 ft"
+  },
+  {
+    "Name": "Giant Bat",
+    "Details": "1/4 • AC 13 • Speed 10 ft • Fly 60 ft"
+  },
+  {
+    "Name": "Giant Centipede",
+    "Details": "1/4 • AC 14 • Speed 30 ft"
+  },
+  {
+    "Name": "Giant Crab",
+    "Details": "1/8 • AC 15 • Speed 30 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Giant Fire Beetle",
+    "Details": "0 • AC 13 • Speed 30 ft"
+  },
+  {
+    "Name": "Giant Frog",
+    "Details": "1/4 • AC 11 • Speed 30 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Giant Goat",
+    "Details": "1/2 • AC 11 • Speed 40 ft"
+  },
+  {
+    "Name": "Giant Hyena",
+    "Details": "1 • AC 12 • Speed 50 ft"
+  },
+  {
+    "Name": "Giant Lizard",
+    "Details": "1/4 • AC 12 • Speed 40 ft"
+  },
+  {
+    "Name": "Giant Octopus",
+    "Details": "1 • AC 11 • Speed 10 ft • Swim 60 ft"
+  },
+  {
+    "Name": "Giant Rat",
+    "Details": "1/8 • AC 13 • Speed 30 ft"
+  },
+  {
+    "Name": "Giant Seahorse",
+    "Details": "1/2 • AC 14 • Speed 5 ft • Swim 40 ft"
+  },
+  {
+    "Name": "Giant Spider",
+    "Details": "1 • AC 14 • Speed 30 ft"
+  },
+  {
+    "Name": "Giant Toad",
+    "Details": "1 • AC 11 • Speed 30 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Giant Venomous Snake",
+    "Details": "1/4 • AC 14 • Speed 40 ft • Swim 40 ft"
+  },
+  {
+    "Name": "Giant Wasp",
+    "Details": "1/2 • AC 13 • Speed 10 ft • Fly 50 ft"
+  },
+  {
+    "Name": "Giant Weasel",
+    "Details": "1/8 • AC 13 • Speed 40 ft"
+  },
+  {
+    "Name": "Giant Wolf Spider",
+    "Details": "1/4 • AC 13 • Speed 40 ft"
+  },
+  {
+    "Name": "Goat",
+    "Details": "0 • AC 10 • Speed 40 ft"
+  },
+  {
+    "Name": "Hawk",
+    "Details": "1/8 • AC 12 • Speed 10 ft • Fly 60 ft"
+  },
+  {
+    "Name": "Hyena",
+    "Details": "0 • AC 11 • Speed 50 ft"
+  },
+  {
+    "Name": "Jackal",
+    "Details": "0 • AC 12 • Speed 40 ft"
+  },
+  {
+    "Name": "Lion",
+    "Details": "1 • AC 12 • Speed 50 ft"
+  },
+  {
+    "Name": "Lizard",
+    "Details": "0 • AC 10 • Speed 20 ft"
+  },
+  {
+    "Name": "Mastiff",
+    "Details": "1/8 • AC 12 • Speed 40 ft"
+  },
+  {
+    "Name": "Mule",
+    "Details": "1/8 • AC 10 • Speed 40 ft"
+  },
+  {
+    "Name": "Octopus",
+    "Details": "0 • AC 12 • Speed 5 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Owl",
+    "Details": "0 • AC 11 • Speed 5 ft • Fly 60 ft"
+  },
+  {
+    "Name": "Panther",
+    "Details": "1/4 • AC 13 • Speed 50 ft"
+  },
+  {
+    "Name": "Piranha",
+    "Details": "0 • AC 13 • Speed 5 ft • Swim 40 ft"
+  },
+  {
+    "Name": "Pony",
+    "Details": "1/8 • AC 10 • Speed 40 ft"
+  },
+  {
+    "Name": "Pteranodon",
+    "Details": "1/4 • AC 13 • Speed 10 ft • Fly 60 ft"
+  },
+  {
+    "Name": "Rat",
+    "Details": "0 • AC 10 • Speed 20 ft"
+  },
+  {
+    "Name": "Raven",
+    "Details": "0 • AC 12 • Speed 10 ft • Fly 50 ft"
+  },
+  {
+    "Name": "Reef Shark",
+    "Details": "1/2 • AC 12 • Speed 5 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Riding Horse",
+    "Details": "1/4 • AC 11 • Speed 60 ft"
+  },
+  {
+    "Name": "Scorpion",
+    "Details": "0 • AC 11 • Speed 10 ft"
+  },
+  {
+    "Name": "Seahorse",
+    "Details": "0 • AC 12 • Speed 5 ft • Swim 20 ft"
+  },
+  {
+    "Name": "Spider",
+    "Details": "0 • AC 12 • Speed 20 ft"
+  },
+  {
+    "Name": "Tiger",
+    "Details": "1 • AC 13 • Speed 40 ft"
+  },
+  {
+    "Name": "Venomous Snake",
+    "Details": "1/8 • AC 12 • Speed 30 ft • Swim 30 ft"
+  },
+  {
+    "Name": "Vulture",
+    "Details": "0 • AC 10 • Speed 10 ft • Fly 50 ft"
+  },
+  {
+    "Name": "Warhorse",
+    "Details": "1/2 • AC 11 • Speed 60 ft"
+  },
+  {
+    "Name": "Weasel",
+    "Details": "0 • AC 13 • Speed 30 ft"
+  },
+  {
+    "Name": "Wolf",
+    "Details": "1/4 • AC 12 • Speed 40 ft"
+  }
+]

@@ -258,6 +258,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .normalizeSpellDamageTypes(character);
     characterState = normalizeOriginTimedTraits(character, characterState);
     characterState = normalizeRangerEffects(character, characterState);
+    final savedForm = wildShapeFormNamed(characterState.wildShapeForm ?? '');
+    if (savedForm != null &&
+        !wildShapeFormAvailableAt(savedForm, character.levelInClass('Druid'))) {
+      characterState = characterState.copyWith(clearWildShape: true);
+    }
     if (!widget.initialSession.isInCombat) {
       characterState = characterState.endSuperiorHunterDefense();
     }
@@ -10464,7 +10469,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         title: const Text('Choose a Wild Shape form'),
         children: [
           for (final form in suggestedWildShapeForms)
-            if (!form.flies || level >= 8)
+            if (wildShapeFormAvailableAt(form, level))
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, form.name),
                 child: ListTile(
@@ -10501,6 +10506,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final selectedForm = wildShapeFormNamed(form);
+    if (selectedForm != null && level < selectedForm.minimumDruidLevel) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${selectedForm.name} requires Druid level ${selectedForm.minimumDruidLevel}.',
+          ),
+        ),
+      );
+      return;
+    }
     if (selectedForm?.flies == true && character.levelInClass('Druid') < 8) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -10550,6 +10565,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       context: context,
       builder: (context) => AlertDialog(
         title: Text(name),
+        scrollable: true,
         content: form == null
             ? Text(
                 'Use the chosen Beast’s statistics at the table.\n'
@@ -12749,6 +12765,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       character.levelInClass('Rogue') >= 3 &&
       character.subclasses['Rogue'] == 'Thief';
 
+  bool get hasNimbleEscape => activeWildShape?.nimbleEscape == true;
+
   bool get hasThievesTools => inventory.any(
     (item) =>
         item.quantity > 0 &&
@@ -12765,16 +12783,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (asBonusAction
             ? (fastHands
                       ? hasFastHands
-                      : character.levelInClass('Rogue') >= 2) &&
+                      : (character.levelInClass('Rogue') >= 2 ||
+                            hasNimbleEscape)) &&
                   !usedCombatActions.contains(CombatActionCost.bonusAction)
             : !fastHands && canUseNonMagicAction);
     if (!canUse()) {
       return;
     }
+    final bonusActionName = character.levelInClass('Rogue') >= 2
+        ? 'Cunning Action'
+        : 'Nimble Escape';
     final prefix = fastHands
         ? 'Fast Hands · '
         : asBonusAction
-        ? 'Cunning Action · '
+        ? '$bonusActionName · '
         : '';
     const actions = {
       'Pick a pocket': 'Roll Dexterity (Sleight of Hand).',
@@ -12801,7 +12823,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           fastHands
               ? 'Fast Hands'
               : asBonusAction
-              ? 'Cunning Action'
+              ? bonusActionName
               : 'Use an Action',
         ),
         children: [
@@ -12814,7 +12836,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     'Magic Item',
                   }.contains(action.key)
                 : asBonusAction
-                ? const {'Dash', 'Disengage', 'Hide'}.contains(action.key)
+                ? (character.levelInClass('Rogue') >= 2
+                          ? const {'Dash', 'Disengage', 'Hide'}
+                          : const {'Disengage', 'Hide'})
+                      .contains(action.key)
                 : !const {
                     'Pick a pocket',
                     'Pick a lock / disarm trap',
@@ -13517,8 +13542,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
   // MODE VIEWS
   // ------------------------------------------------------------
 
-  WildShapeForm? get activeWildShape =>
-      wildShapeFormNamed(characterState.wildShapeForm ?? '');
+  WildShapeForm? get activeWildShape {
+    final form = wildShapeFormNamed(characterState.wildShapeForm ?? '');
+    return form != null &&
+            wildShapeFormAvailableAt(form, character.levelInClass('Druid'))
+        ? form
+        : null;
+  }
 
   Character get characterForPhysicalChecks {
     final form = activeWildShape;
@@ -13803,9 +13833,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onFastHands: hasFastHands
           ? () => chooseCombatAction(asBonusAction: true, fastHands: true)
           : null,
-      onCunningAction: character.levelInClass('Rogue') >= 2
+      onCunningAction: character.levelInClass('Rogue') >= 2 || hasNimbleEscape
           ? () => chooseCombatAction(asBonusAction: true)
           : null,
+      cunningActionLabel: character.levelInClass('Rogue') >= 2
+          ? 'Cunning Action'
+          : 'Nimble Escape',
       onTriggerReadiedAction: triggerReadiedAction,
       combatInitiative: combatInitiative,
       onInitiativeRecorded: recordCombatInitiative,
