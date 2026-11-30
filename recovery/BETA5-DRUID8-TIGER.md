@@ -15,8 +15,8 @@ AC and movement. These observations are retained in
 `445aed7cf599af4811d00f64a633b21aa43438dcd44176e768a3a7af283ff60e`.
 This is observed selector metadata, not 63 recovered attack/stat blocks. The
 Tiger checkpoint had 12 suggested stat blocks; subsequent extensions raise
-this to 45; see [the latest form and picker notes](UTILITY-BEAST-FORMS.md).
-Nineteen of the captured original
+this to 52; see [the latest original Hawk evidence](ORIGINAL-HAWK.md).
+Twelve of the captured original
 entries still lack a corresponding block. The rebuild also has Crab,
 which was not captured in this original selector. Known-form selection and its
 count/replacement rules still need recovery.

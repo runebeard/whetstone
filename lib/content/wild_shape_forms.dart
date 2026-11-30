@@ -99,6 +99,34 @@ bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
 const suggestedWildShapeForms = [
+  // Preserve the original Beta 5 Hawk export, which differs from SRD Hawk.
+  // See recovery/ORIGINAL-HAWK.md before changing this profile.
+  WildShapeForm(
+    name: 'Hawk',
+    armourClass: 12,
+    speed: '10 ft., fly 60 ft.',
+    strength: 6,
+    dexterity: 14,
+    constitution: 10,
+    flies: true,
+    packTactics: true,
+    skillModifiers: {'perception': 6},
+    senses: 'Passive Perception 16',
+    bloodiedTargetDamageFormula: '1d8 + 2',
+    attack:
+        'Beak +4, reach 5 ft., 1d4 + 2 piercing; 1d8 + 2 against a Bloodied target',
+    trait:
+        'Pack Tactics. Confirm an able ally within 5 feet of the target. Beak uses its larger damage die against a target that was already Bloodied before this damage.',
+    combatAttack: Weapon(
+      id: 'wild-shape-hawk',
+      name: 'Hawk Beak',
+      attackModifier: 4,
+      damage: '1d4 + 2 piercing',
+      damageFormula: '1d4 + 2',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Constrictor Snake',
     armourClass: 13,

@@ -27,14 +27,14 @@ recovery list). Remaining Beast abilities, known-form management, original
 form cards, original import conversion and full device/workflow parity remain
 open.
 
-## Hawk discrepancy retained
+## Hawk discrepancy resolved by later direct export
 
 The original selector fixture records Hawk as CR 1/8, AC 12, Speed 10 ft,
 Fly 60 ft. SRD 5.2.1 page 355 instead lists Hawk as CR 0, AC 13 with the same
-movement. The underlying original Hawk creature has not been exported, so
-this change leaves Hawk pending rather than combining incompatible records
-or changing the captured evidence. A targeted individual original export can
-resolve the discrepancy without requiring the user's lost source code.
+movement. Hawk was left pending at the scouting checkpoint. A subsequent
+[targeted individual original export](ORIGINAL-HAWK.md) confirmed the original
+Blood Hawk-like profile under the Hawk name, and that exact profile is now
+mapped separately. The captured selector evidence remains unchanged.
 
 This work includes material from the System Reference Document 5.2.1
 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at
