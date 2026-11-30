@@ -1,6 +1,18 @@
 import '../models/weapon.dart';
 import '../models/ability.dart';
 
+class BeastDamagePart {
+  final String damageType;
+  final String? formula;
+  final int? fixedDamage;
+
+  const BeastDamagePart({
+    required this.damageType,
+    this.formula,
+    this.fixedDamage,
+  }) : assert((formula == null) != (fixedDamage == null));
+}
+
 class WildShapeForm {
   final String name;
   final int armourClass;
@@ -27,6 +39,7 @@ class WildShapeForm {
   final String? onHitEffect;
   final String? movingHitDamageFormula;
   final bool bubbleDash;
+  final List<BeastDamagePart> damageParts;
 
   const WildShapeForm({
     required this.name,
@@ -54,6 +67,7 @@ class WildShapeForm {
     this.onHitEffect,
     this.movingHitDamageFormula,
     this.bubbleDash = false,
+    this.damageParts = const [],
   });
 }
 
@@ -61,6 +75,106 @@ bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Giant Venomous Snake',
+    armourClass: 14,
+    speed: '40 ft., swim 40 ft.',
+    strength: 10,
+    dexterity: 18,
+    constitution: 13,
+    skillModifiers: {'perception': 2},
+    senses: 'Blindsight 10 ft; Passive Perception 12',
+    attack: 'Bite +6, reach 10 ft., 1d4 + 4 piercing plus 1d8 poison',
+    damageParts: [
+      BeastDamagePart(damageType: 'piercing', formula: '1d4 + 4'),
+      BeastDamagePart(damageType: 'poison', formula: '1d8'),
+    ],
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-venomous-snake',
+      name: 'Giant Venomous Snake Bite',
+      attackModifier: 6,
+      damage: '1d4 + 4 piercing plus 1d8 poison',
+      damageFormula: '1d4 + 4',
+      damageType: 'piercing',
+      range: '10 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Venomous Snake',
+    armourClass: 12,
+    speed: '30 ft., swim 30 ft.',
+    strength: 2,
+    dexterity: 15,
+    constitution: 11,
+    senses: 'Blindsight 10 ft; Passive Perception 10',
+    attack: 'Bite +4, reach 5 ft., 1d4 + 2 piercing plus 1d6 poison',
+    damageParts: [
+      BeastDamagePart(damageType: 'piercing', formula: '1d4 + 2'),
+      BeastDamagePart(damageType: 'poison', formula: '1d6'),
+    ],
+    combatAttack: Weapon(
+      id: 'wild-shape-venomous-snake',
+      name: 'Venomous Snake Bite',
+      attackModifier: 4,
+      damage: '1d4 + 2 piercing plus 1d6 poison',
+      damageFormula: '1d4 + 2',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Wolf Spider',
+    armourClass: 13,
+    speed: '40 ft., climb 40 ft.',
+    strength: 12,
+    dexterity: 16,
+    constitution: 13,
+    skillModifiers: {'perception': 3, 'stealth': 7},
+    senses: 'Blindsight 10 ft; Darkvision 60 ft; Passive Perception 13',
+    attack: 'Bite +5, reach 5 ft., 1d4 + 3 piercing plus 2d4 poison',
+    trait:
+        'Spider Climb. Climb difficult surfaces, including ceilings, without an ability check. Resolve movement and position at the table.',
+    damageParts: [
+      BeastDamagePart(damageType: 'piercing', formula: '1d4 + 3'),
+      BeastDamagePart(damageType: 'poison', formula: '2d4'),
+    ],
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-wolf-spider',
+      name: 'Giant Wolf Spider Bite',
+      attackModifier: 5,
+      damage: '1d4 + 3 piercing plus 2d4 poison',
+      damageFormula: '1d4 + 3',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Wasp',
+    minimumDruidLevel: 4,
+    armourClass: 13,
+    speed: '10 ft., fly 50 ft.',
+    strength: 10,
+    dexterity: 14,
+    constitution: 10,
+    flies: true,
+    senses: 'Passive Perception 10',
+    attack: 'Sting +4, reach 5 ft., 1d6 + 2 piercing plus 2d4 poison',
+    trait:
+        'Flyby. Flying out of an enemy’s reach does not provoke an Opportunity Attack. Other movement and actual eligibility are resolved at the table.',
+    damageParts: [
+      BeastDamagePart(damageType: 'piercing', formula: '1d6 + 2'),
+      BeastDamagePart(damageType: 'poison', formula: '2d4'),
+    ],
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-wasp',
+      name: 'Giant Wasp Sting',
+      attackModifier: 4,
+      damage: '1d6 + 2 piercing plus 2d4 poison',
+      damageFormula: '1d6 + 2',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Goat',
     armourClass: 10,
@@ -749,6 +863,10 @@ const suggestedWildShapeForms = [
   ),
   WildShapeForm(
     name: 'Spider',
+    damageParts: [
+      BeastDamagePart(damageType: 'piercing', fixedDamage: 1),
+      BeastDamagePart(damageType: 'poison', formula: '1d4'),
+    ],
     senses: 'Darkvision 30 feet',
     skillModifiers: {'stealth': 4},
     combatAttack: Weapon(

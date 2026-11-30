@@ -7395,20 +7395,53 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    if (action.id == 'wild-shape-spider' && activeWildShape?.name == 'Spider') {
+    if (formAttack != null &&
+        action.id == formAttack.combatAttack.id &&
+        formAttack.damageParts.isNotEmpty) {
+      // Validate every component before spending the pending critical or dice.
+      if (formAttack.damageParts.any(
+        (part) =>
+            part.formula != null &&
+            DiceExpression.tryParse(part.formula!) == null,
+      )) {
+        return;
+      }
       final critical = pendingCriticalActionKey == action.actionKey;
       pendingCriticalActionKey = null;
-      final expression = DiceExpression(
-        diceCount: critical ? 2 : 1,
-        dieSides: 4,
-      );
-      final poison = expression.roll('Spider Bite poison', diceRoller);
+      final amounts = <String>[];
+      final diceDetails = <String>[];
+      var total = 0;
+      for (var index = 0; index < formAttack.damageParts.length; index++) {
+        final part = formAttack.damageParts[index];
+        final bonus = index == 0 && characterState.isRaging
+            ? character.rageDamageBonusFor(action)
+            : 0;
+        var value = (part.fixedDamage ?? 0) + bonus;
+        if (part.formula != null) {
+          var expression = DiceExpression.tryParse(
+            part.formula!,
+          )!.withModifierBonus(bonus);
+          if (critical) expression = expression.withCriticalHitDice();
+          final roll = expression.roll(
+            '${action.name} ${part.damageType}',
+            diceRoller,
+          );
+          value = roll.total;
+          diceDetails.add(
+            '${part.damageType}: ${expression.notation} [${roll.dice.join(', ')}]',
+          );
+        }
+        if (value < 0) value = 0;
+        total += value;
+        amounts.add('$value ${part.damageType}');
+      }
       addRollNotice(
-        title: critical ? 'Spider Bite Critical Damage' : 'Spider Bite Damage',
-        calculation: '1 piercing + ${poison.total} poison',
-        total: 1 + poison.total,
+        title: '${action.name} ${critical ? 'Critical Damage' : 'Damage'}',
+        calculation: amounts.join(' + '),
+        total: total,
         tone: RollNoticeTone.damage,
-        detail: 'Apply piercing and poison resistance separately.',
+        detail:
+            '${diceDetails.join(' · ')} · Apply each damage type’s resistance, immunity and other defenses separately at the table.',
       );
       return;
     }
@@ -13892,6 +13925,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       formFixedDamage: activeFormFixedDamage,
+      formDamageFormula: activeWildShape?.damageParts.isNotEmpty == true
+          ? activeWildShape!.damageParts.indexed
+                .map((entry) {
+                  final (index, part) = entry;
+                  final bonus = index == 0 && characterState.isRaging
+                      ? character.rageDamageBonusFor(
+                          activeWildShape!.combatAttack,
+                        )
+                      : 0;
+                  return part.formula == null
+                      ? '${part.fixedDamage! + bonus}'
+                      : DiceExpression.tryParse(
+                          part.formula!,
+                        )!.withModifierBonus(bonus).notation;
+                })
+                .join(' + ')
+          : null,
       onCharacterStateChanged: updateCharacterState,
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,

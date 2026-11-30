@@ -20,6 +20,7 @@ class CombatModeView extends StatelessWidget {
   final CharacterState characterState;
   final int? formArmourClass;
   final int? formFixedDamage;
+  final String? formDamageFormula;
   final String? attackActionStatus;
   final ValueChanged<CharacterState> onCharacterStateChanged;
   final ValueChanged<int>? onDamageTaken;
@@ -120,6 +121,7 @@ class CombatModeView extends StatelessWidget {
     required this.characterState,
     this.formArmourClass,
     this.formFixedDamage,
+    this.formDamageFormula,
     this.attackActionStatus,
     required this.onCharacterStateChanged,
     this.onDamageTaken,
@@ -324,10 +326,14 @@ class CombatModeView extends StatelessWidget {
               fixedDamage: action.id.startsWith('wild-shape-')
                   ? formFixedDamage
                   : null,
-              damageFormula: character.damageFormulaFor(
-                action,
-                raging: characterState.isRaging,
-              ),
+              damageFormula:
+                  (action.id.startsWith('wild-shape-')
+                      ? formDamageFormula
+                      : null) ??
+                  character.damageFormulaFor(
+                    action,
+                    raging: characterState.isRaging,
+                  ),
               onAttack: character.attackModifierFor(action) == null
                   ? null
                   : () => onAttackRoll(action),
