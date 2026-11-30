@@ -31,6 +31,7 @@ import 'quick_character_creator.dart';
 import 'character_overview.dart';
 import 'content_pack_library.dart';
 import 'first_launch_screen.dart';
+import 'app_settings_screen.dart';
 
 class CharacterVault extends StatefulWidget {
   final CharacterSessionRepository? repository;
@@ -101,7 +102,7 @@ class _CharacterVaultState extends State<CharacterVault> {
           catalog.characters.isNotEmpty ||
           catalog.deletedCharacterIds.isNotEmpty;
       if (!loadedSettings.onboardingComplete && hasExistingData) {
-        loadedSettings = const AppSettings(
+        loadedSettings = loadedSettings.copyWith(
           onboardingComplete: true,
           sampleCharactersEnabled: true,
         );
@@ -269,7 +270,7 @@ class _CharacterVaultState extends State<CharacterVault> {
   List<Character> get characters => mergedCharacters(savedDefinitions);
 
   Future<void> startCreatingCharacter({bool quick = false}) async {
-    final updatedSettings = const AppSettings(
+    final updatedSettings = appSettings.copyWith(
       onboardingComplete: true,
       sampleCharactersEnabled: false,
     );
@@ -279,9 +280,24 @@ class _CharacterVaultState extends State<CharacterVault> {
     await createCharacter(quick: quick);
   }
 
+  Future<void> openSettings() async {
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AppSettingsScreen(
+          initialSettings: appSettings,
+          onSave: (updated) async {
+            await settingsRepository.saveSettings(updated);
+            if (mounted) setState(() => appSettings = updated);
+          },
+        ),
+      ),
+    );
+  }
+
   Future<void> enableSampleCharacters() async {
     final sampleIds = seedCharacters.map((character) => character.id).toSet();
-    final updatedSettings = const AppSettings(
+    final updatedSettings = appSettings.copyWith(
       onboardingComplete: true,
       sampleCharactersEnabled: true,
     );
@@ -653,7 +669,7 @@ class _CharacterVaultState extends State<CharacterVault> {
     );
     if (!mounted || replace != true) return;
 
-    const restoredSettings = AppSettings(
+    final restoredSettings = appSettings.copyWith(
       onboardingComplete: true,
       sampleCharactersEnabled: false,
     );
@@ -898,17 +914,23 @@ class _CharacterVaultState extends State<CharacterVault> {
       appBar: AppBar(
         title: const WhetstoneAppTitle(),
         actions: [
-          TextButton.icon(
+          IconButton(
+            key: const ValueKey('app-settings'),
+            tooltip: 'Settings',
+            onPressed: openSettings,
+            icon: const Icon(Icons.settings_outlined),
+          ),
+          IconButton(
             key: const ValueKey('content-library'),
+            tooltip: 'Library',
             onPressed: openContentLibrary,
             icon: const Icon(Icons.library_books_outlined, size: 20),
-            label: const Text('Library'),
           ),
-          TextButton.icon(
+          IconButton(
             key: const ValueKey('transfer-characters'),
+            tooltip: 'Transfer',
             onPressed: showCharacterTransferOptions,
             icon: const Icon(Icons.import_export, size: 20),
-            label: const Text('Transfer'),
           ),
         ],
       ),
@@ -936,6 +958,8 @@ class _CharacterVaultState extends State<CharacterVault> {
                           onCharacterChanged: updateCharacterDefinition,
                           diceRoller: widget.diceRoller,
                           contentPacks: installedContentPacks.values.toList(),
+                          rollSoundsEnabled: appSettings.rollSoundsEnabled,
+                          rollHapticsEnabled: appSettings.rollHapticsEnabled,
                         ),
                       ),
                     );

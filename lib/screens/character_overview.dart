@@ -49,6 +49,7 @@ import '../models/spell_slots.dart';
 import '../models/weapon.dart';
 import '../models/session_event.dart';
 import '../services/session_event_recorder.dart';
+import '../services/roll_feedback.dart';
 
 import '../widgets/dialogue_action_button.dart';
 import '../widgets/empowered_spell_dialog.dart';
@@ -76,6 +77,8 @@ class CharacterOverview extends StatefulWidget {
   final ValueChanged<Character> onCharacterChanged;
   final DiceRoller? diceRoller;
   final List<ContentPack> contentPacks;
+  final bool rollSoundsEnabled;
+  final bool rollHapticsEnabled;
 
   const CharacterOverview({
     super.key,
@@ -85,6 +88,8 @@ class CharacterOverview extends StatefulWidget {
     required this.onCharacterChanged,
     this.diceRoller,
     this.contentPacks = const [],
+    this.rollSoundsEnabled = true,
+    this.rollHapticsEnabled = true,
   });
 
   @override
@@ -7105,6 +7110,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         calculation: '${formAttack.fixedDamage} $damageType damage',
         total: formAttack.fixedDamage!,
         tone: RollNoticeTone.damage,
+        fixedEffect: true,
         detail: '$damageType damage',
       );
       return;
@@ -7319,7 +7325,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!iceStorm && affinityBonus != 0) {
       expression = expression.withModifierBonus(affinityBonus);
     }
-    HapticFeedback.selectionClick();
     String savageDetails = '';
     DamageRoll roll;
     if (action is Weapon) {
@@ -7814,13 +7819,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
       peerlessSkillRoll = roll;
     }
     final critical = roll.naturalRoll >= criticalThreshold;
-    if (critical) {
-      HapticFeedback.heavyImpact();
-    } else if (roll.isNaturalOne && !minimumApplied && !totalMinimumApplied) {
-      HapticFeedback.mediumImpact();
-    } else {
-      HapticFeedback.selectionClick();
-    }
     final operator = modifier >= 0 ? '+' : '-';
     addRollNotice(
       title: label,
@@ -7864,7 +7862,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
     required int total,
     required RollNoticeTone tone,
     String? detail,
+    bool fixedEffect = false,
   }) {
+    unawaited(
+      RollFeedback.play(
+        tone,
+        sounds: widget.rollSoundsEnabled,
+        haptics: widget.rollHapticsEnabled,
+        fixedEffect: fixedEffect,
+      ),
+    );
     final notice = RollNotice(
       id: nextRollNoticeId++,
       title: title,

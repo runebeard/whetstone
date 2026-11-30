@@ -35,7 +35,7 @@ class FileAppSettingsRepository implements AppSettingsRepository {
   @override
   Future<void> saveSettings(AppSettings settings) {
     final snapshot = jsonEncode(settings.toJson());
-    _pendingWrite = _pendingWrite.then((_) async {
+    _pendingWrite = _pendingWrite.catchError((Object _) {}).then((_) async {
       final file = await _saveFile;
       await file.writeAsString(snapshot, flush: true);
     });
