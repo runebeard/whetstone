@@ -40,3 +40,5 @@ preview cancellation, editor handoff, draft replacement and small-screen layout.
 Original UI equivalence and full spell-effect parity remain open.
 
 Android check: installed the verified 1,236-test milestone APK in the isolated Android 35 emulator, opened the sample Eldrin Spellbook, searched Wish, previewed the original description and saved it. Wish appeared unprepared under Other Spells with its reference text. The app cold-restarted successfully; the subsequent bounded UI sequence did not reach the saved spell, so restart persistence is not claimed as an emulator-verified result. No crash-buffer entries were reported. The emulator was shut down.
+
+Follow-up, 30 November: the 1,246-test Recovery identity APK was installed over the earlier APK without clearing test data. After a cold start, the sample Eldrin Spellbook retained exactly one Wish entry with its original reference text under Other Spells. This completes the previously unconfirmed restart/update persistence check for this sample. Screenshot: parent workspace `outputs/recovery-emulator-saved-spell-after-update.png`. No crash-buffer entries were reported; the emulator was shut down.
