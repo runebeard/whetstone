@@ -12981,6 +12981,77 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get hasNimbleEscape => activeWildShape?.nimbleEscape == true;
 
+  Future<void> useBeastSaveAction() async {
+    final form = activeWildShape;
+    final ability = form?.saveAction;
+    final expression = DiceExpression.tryParse(ability?.damageFormula ?? '');
+    if (form == null || ability == null || expression == null) return;
+    bool canUse() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        activeWildShape?.name == form.name &&
+        activeWildShape?.saveAction == ability &&
+        characterState.canConcentrate &&
+        canUseNonMagicAction;
+    if (!canUse()) return;
+    final failed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(ability.name),
+        scrollable: true,
+        content: Text(
+          'Confirm an eligible target: ${ability.target}. Spend one Action. '
+          'The target makes a DC ${ability.dc} ${ability.saveAbility.label} saving throw at the table. '
+          'Failure: ${ability.damageFormula} ${ability.damageType} damage. ${ability.failureEffect} '
+          'Success: no damage or effect. This is a saving-throw action; weapon criticals and attack damage bonuses do not apply.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Eligible target · Save succeeded'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eligible target · Save failed'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || failed == null || !canUse()) return;
+    setState(() {
+      if (actionSurge == ActionSurgeState.available) {
+        actionSurge = ActionSurgeState.spent;
+      } else {
+        usedCombatActions.add(CombatActionCost.action);
+      }
+    });
+    publishSession();
+    if (!failed) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        '${ability.name} · Target saved',
+        detail:
+            'Action spent · DC ${ability.dc} ${ability.saveAbility.label} · ${ability.target} · No damage or effect.',
+      );
+      return;
+    }
+    final damage = expression.roll(ability.name, diceRoller);
+    addRollNotice(
+      title: '${ability.name} Damage',
+      calculation:
+          '${expression.notation}: ${damage.dice.join(' + ')} = ${damage.total}',
+      total: damage.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'Action spent · Eligible target failed DC ${ability.dc} ${ability.saveAbility.label} · '
+          '${ability.damageType} damage · ${ability.failureEffect}',
+    );
+  }
+
   Future<void> useBubbleDash() async {
     final formName = activeWildShape?.name;
     bool canUse() =>
@@ -14125,6 +14196,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? 'Cunning Action'
           : 'Nimble Escape',
       onBubbleDash: activeWildShape?.bubbleDash == true ? useBubbleDash : null,
+      onBeastSaveAction: activeWildShape?.saveAction != null
+          ? useBeastSaveAction
+          : null,
+      beastSaveActionLabel: activeWildShape?.saveAction?.name,
+      beastSaveActionAvailable: canUseNonMagicAction,
       onTriggerReadiedAction: triggerReadiedAction,
       combatInitiative: combatInitiative,
       onInitiativeRecorded: recordCombatInitiative,

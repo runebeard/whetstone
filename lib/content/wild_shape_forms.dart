@@ -41,6 +41,7 @@ class WildShapeForm {
   final String? movingHitDamageFormula;
   final bool bubbleDash;
   final List<BeastDamagePart> damageParts;
+  final BeastSaveAction? saveAction;
 
   const WildShapeForm({
     required this.name,
@@ -70,6 +71,27 @@ class WildShapeForm {
     this.movingHitDamageFormula,
     this.bubbleDash = false,
     this.damageParts = const [],
+    this.saveAction,
+  });
+}
+
+class BeastSaveAction {
+  final String name;
+  final Ability saveAbility;
+  final int dc;
+  final String damageFormula;
+  final String damageType;
+  final String target;
+  final String failureEffect;
+
+  const BeastSaveAction({
+    required this.name,
+    required this.saveAbility,
+    required this.dc,
+    required this.damageFormula,
+    required this.damageType,
+    required this.target,
+    required this.failureEffect,
   });
 }
 
@@ -77,6 +99,40 @@ bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Constrictor Snake',
+    armourClass: 13,
+    speed: '30 ft., swim 30 ft.',
+    strength: 15,
+    dexterity: 14,
+    constitution: 12,
+    skillModifiers: {'perception': 2, 'stealth': 4},
+    senses: 'Blindsight 10 ft; Passive Perception 12',
+    attack:
+        'Bite +4, reach 5 ft., 1d8 + 2 piercing. Constrict: Action, DC 12 Strength save, 3d4 bludgeoning and Grappled (escape DC 12) on failure.',
+    saveAction: BeastSaveAction(
+      name: 'Constrict',
+      saveAbility: Ability.strength,
+      dc: 12,
+      damageFormula: '3d4',
+      damageType: 'bludgeoning',
+      target: 'one Medium or smaller creature you can see within 5 feet',
+      failureEffect:
+          'The target is Grappled (escape DC 12). Resolve target defenses, escape and ending the grapple at the table.',
+    ),
+    trait:
+        'Constrict is a separate Action with a target saving throw. It is not an extra Bite or a replacement for one Attack-action attack. Resolve movement and target state at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-constrictor-snake',
+      name: 'Constrictor Snake Bite',
+      attackModifier: 4,
+      damage: '1d8 + 2 piercing',
+      damageFormula: '1d8 + 2',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Crocodile',
     minimumDruidLevel: 4,
