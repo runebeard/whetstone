@@ -143,6 +143,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   SpellSaveEffect? pendingSaveEffect;
   int flurryAttacksRemaining = 0;
   int attackActionAttacksRemaining = 0;
+  Map<String, int> beastMultiattackRemaining = {};
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
   CheckRoll? darkLuckRoll;
@@ -366,6 +367,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     currentMode = widget.initialSession.isInCombat
         ? CharacterMode.combat
         : CharacterMode.exploration;
+    beastMultiattackRemaining = widget.initialSession.beastMultiattackRemaining;
+    beastMultiattackRemaining = pendingBeastMultiattack;
     final circleSpells = withClassSpells(character, characterState.druidLand);
     if (circleSpells.length != character.spells.length ||
         circleSpells.any(
@@ -406,7 +409,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       });
     }
-    if (luckyAdvantageArmed != widget.initialSession.luckyAdvantageArmed ||
+    if (beastMultiattackRemaining.length !=
+            widget.initialSession.beastMultiattackRemaining.length ||
+        luckyAdvantageArmed != widget.initialSession.luckyAdvantageArmed ||
         characterState.activeConditions.length !=
             widget.initialSession.characterState.activeConditions.length ||
         !characterState.canConcentrate ||
@@ -437,6 +442,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void publishSession() {
+    beastMultiattackRemaining = pendingBeastMultiattack;
     widget.onSessionChanged(
       CharacterSession(
         elementalAffinityUsedSpellIds: {...elementalAffinityUsedSpellIds},
@@ -478,6 +484,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         apotheosisArmed: apotheosisArmed,
         flurryAttacksRemaining: flurryAttacksRemaining,
         attackActionAttacksRemaining: attackActionAttacksRemaining,
+        beastMultiattackRemaining: {...beastMultiattackRemaining},
         timeline: [...timeline],
       ),
     );
@@ -490,6 +497,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void updateCharacterState(CharacterState updatedState) {
+    if (updatedState.wildShapeForm != characterState.wildShapeForm ||
+        !updatedState.canConcentrate ||
+        updatedState.wildShapeTurnsRemaining == 0) {
+      beastMultiattackRemaining = {};
+    }
     updatedState = normalizeOriginTimedTraits(character, updatedState);
     updatedState = normalizeRangerEffects(character, updatedState);
     if (!updatedState.canConcentrate) pendingClericVitalitySpellId = null;
@@ -4905,7 +4917,72 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get canUseAttackAction =>
       characterState.canConcentrate &&
+      pendingBeastMultiattack.isEmpty &&
       (attackActionAttacksRemaining > 0 || canUseNonMagicAction);
+
+  Map<String, int> get pendingBeastMultiattack => validBeastMultiattack(
+    remaining: beastMultiattackRemaining,
+    formName: characterState.wildShapeForm,
+    druidLevel: character.levelInClass('Druid'),
+    inCombat: currentMode == CharacterMode.combat,
+    canAct: characterState.canConcentrate,
+    actionPaid:
+        usedCombatActions.contains(CombatActionCost.action) ||
+        actionSurge == ActionSurgeState.spent,
+    formTurnsRemaining: characterState.wildShapeTurnsRemaining,
+  );
+
+  Future<void> startBeastMultiattack() async {
+    final form = activeWildShape;
+    bool canUse() =>
+        mounted &&
+        form != null &&
+        form.multiattack.isNotEmpty &&
+        activeWildShape?.name == form.name &&
+        currentMode == CharacterMode.combat &&
+        characterState.canConcentrate &&
+        canUseNonMagicAction &&
+        pendingBeastMultiattack.isEmpty;
+    if (!canUse()) return;
+    final count = form!.multiattack.values.fold(0, (a, b) => a + b);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${form.name} Multiattack'),
+        scrollable: true,
+        content: Text(
+          'Spend one Action to queue $count Beast attacks. Roll each attack and its damage separately. '
+          'This is the Beast’s Multiattack action; it does not use the Attack action, multiply Extra Attack, or grant readied attacks. '
+          'Finish this queued Multiattack before using any separately remaining Attack-action attacks. Unused attacks end with your turn or form.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Use Multiattack'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canUse()) return;
+    setState(() {
+      if (actionSurge == ActionSurgeState.available) {
+        actionSurge = ActionSurgeState.spent;
+      } else {
+        usedCombatActions.add(CombatActionCost.action);
+      }
+      beastMultiattackRemaining = {...form.multiattack};
+    });
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${form.name} Multiattack prepared',
+      detail:
+          'Action spent · $count Beast attacks queued. Targets and actual hits remain table-confirmed.',
+    );
+  }
 
   void spendAttackActionAttack() {
     setState(() {
@@ -5133,6 +5210,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void beginAnotherCreatureTurn() {
+    beastMultiattackRemaining = {};
     pendingPreciseHunterTarget = null;
     colossusSlayerUsedThisTurn = false;
     superiorHunterPreyUsedThisTurn = false;
@@ -6419,7 +6497,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final beastAttack = action.id.startsWith('wild-shape-');
     final ownWeaponAttack =
         action is Weapon && !asReaction && currentMode == CharacterMode.combat;
-    bool canMakeWeaponAttack() => !ownWeaponAttack || canUseAttackAction;
+    bool canMakeWeaponAttack() =>
+        !ownWeaponAttack ||
+        (beastAttack && pendingBeastMultiattack.isNotEmpty
+            ? (pendingBeastMultiattack[action.id] ?? 0) > 0
+            : canUseAttackAction);
     if (!canMakeWeaponAttack()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -6491,9 +6573,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (action case Weapon(ammunitionName: final name?)) {
       if (!spendInventoryItem(name)) return;
     }
+    var multiattackAttack = false;
     if (ownWeaponAttack) {
       if (!canMakeWeaponAttack()) return;
-      spendAttackActionAttack();
+      multiattackAttack = beastAttack && pendingBeastMultiattack.isNotEmpty;
+      if (multiattackAttack) {
+        setState(() {
+          final remaining = {...pendingBeastMultiattack};
+          final next = remaining[action.id]! - 1;
+          if (next == 0) {
+            remaining.remove(action.id);
+          } else {
+            remaining[action.id] = next;
+          }
+          beastMultiattackRemaining = remaining;
+        });
+        publishSession();
+      } else {
+        spendAttackActionAttack();
+      }
     }
     if (action is Weapon && characterState.isRaging && !asReaction) {
       extendRage();
@@ -6559,8 +6657,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !roll.isNaturalOne) {
       await resolveBeastCharge(action, roll);
     }
-    if (action is Weapon && !asReaction) await resolveNick(action);
-    if (action is Weapon && ownWeaponAttack) await resolveHordeBreaker(action);
+    if (action is Weapon && !asReaction && !multiattackAttack) {
+      await resolveNick(action);
+    }
+    if (action is Weapon && ownWeaponAttack) {
+      await resolveHordeBreaker(action);
+    }
     final hitEffect = activeWildShape?.onHitEffect;
     if (activeWildShape?.combatAttack.id == action.id &&
         hitEffect != null &&
@@ -7236,6 +7338,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             !superiorHunterPreyUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
+            pendingBeastMultiattack.isEmpty &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
     }
@@ -7245,7 +7348,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         title: const Text('Another creature’s turn'),
         content: const Text(
           'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Superior Hunter’s Prey, Savage Attacker and Stunning Strike, ends Steady Aim and Hunter defense effects, and clears pending Flurry strikes. '
-          'It does not restore your Action, Bonus Action, or Reaction.',
+          'It clears pending Beast Multiattack attacks and does not restore your Action, Bonus Action, or Reaction.',
         ),
         actions: [
           TextButton(
@@ -7269,6 +7372,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             !superiorHunterPreyUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
+            pendingBeastMultiattack.isEmpty &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
     }
@@ -11553,6 +11657,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           roller: diceRoller,
         );
     if (useSorcerousRestoration) plan = plan.recoverSorceryPoints(character);
+    beastMultiattackRemaining = {};
     pendingPreciseHunterTarget = null;
     luckyAdvantageArmed = false;
     levelledSpellCastThisTurn = false;
@@ -12695,6 +12800,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
       attackActionAttacksRemaining = 0;
+      beastMultiattackRemaining = {};
       selfRestorationUsedThisTurn = false;
       fleetStepUsedThisTurn = false;
       stepOfWindUsedThisTurn = false;
@@ -13546,13 +13652,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (weapon != null &&
-        characterState.activeConditions.contains(steadyAimCondition)) {
+        (characterState.activeConditions.contains(steadyAimCondition) ||
+            pendingBeastMultiattack.isNotEmpty)) {
       final sameTurn = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Steady Aim · Reaction turn'),
-          content: const Text(
-            'Is this readied attack on your own current turn? Steady Aim expires when that turn ends.',
+          title: Text(
+            characterState.activeConditions.contains(steadyAimCondition)
+                ? 'Steady Aim · Reaction turn'
+                : 'Multiattack · Reaction turn',
+          ),
+          content: Text(
+            'Is this readied attack on your own current turn? Steady Aim and any remaining Beast Multiattack attacks expire when that turn ends.',
           ),
           actions: [
             TextButton(
@@ -13656,6 +13767,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
       attackActionAttacksRemaining = 0;
+      beastMultiattackRemaining = {};
       selfRestorationUsedThisTurn = false;
       fleetStepUsedThisTurn = false;
       stepOfWindUsedThisTurn = false;
@@ -13696,7 +13808,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (used) {
         usedCombatActions.add(cost);
       } else {
-        if (cost == CombatActionCost.action) attackActionAttacksRemaining = 0;
+        if (cost == CombatActionCost.action) {
+          attackActionAttacksRemaining = 0;
+          beastMultiattackRemaining = {};
+        }
         usedCombatActions.remove(cost);
       }
     });
@@ -13754,6 +13869,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
       attackActionAttacksRemaining = 0;
+      beastMultiattackRemaining = {};
       selfRestorationUsedThisTurn = false;
       fleetStepUsedThisTurn = false;
       stepOfWindUsedThisTurn = false;
@@ -14242,6 +14358,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? 'Cunning Action'
           : 'Nimble Escape',
       onBubbleDash: activeWildShape?.bubbleDash == true ? useBubbleDash : null,
+      onBeastMultiattack: activeWildShape?.multiattack.isNotEmpty == true
+          ? startBeastMultiattack
+          : null,
+      beastMultiattackAvailable:
+          canUseNonMagicAction && pendingBeastMultiattack.isEmpty,
+      beastMultiattackCount: pendingBeastMultiattack.values.fold(
+        0,
+        (a, b) => a + b,
+      ),
       onBeastSaveAction: activeWildShape?.saveAction != null
           ? useBeastSaveAction
           : null,

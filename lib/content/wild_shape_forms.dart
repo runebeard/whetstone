@@ -42,6 +42,7 @@ class WildShapeForm {
   final bool bubbleDash;
   final List<BeastDamagePart> damageParts;
   final BeastSaveAction? saveAction;
+  final Map<String, int> multiattack;
 
   const WildShapeForm({
     required this.name,
@@ -72,6 +73,7 @@ class WildShapeForm {
     this.bubbleDash = false,
     this.damageParts = const [],
     this.saveAction,
+    this.multiattack = const {},
   });
 }
 
@@ -98,7 +100,59 @@ class BeastSaveAction {
 bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
+Map<String, int> validBeastMultiattack({
+  required Map<String, int> remaining,
+  required String? formName,
+  required int druidLevel,
+  required bool inCombat,
+  required bool canAct,
+  required bool actionPaid,
+  required int? formTurnsRemaining,
+}) {
+  final form = wildShapeFormNamed(formName ?? '');
+  if (!inCombat ||
+      !canAct ||
+      !actionPaid ||
+      formTurnsRemaining == 0 ||
+      form == null ||
+      !wildShapeFormAvailableAt(form, druidLevel) ||
+      remaining.isEmpty ||
+      remaining.entries.any(
+        (entry) =>
+            entry.value < 1 || entry.value > (form.multiattack[entry.key] ?? 0),
+      )) {
+    return const {};
+  }
+  return {...remaining};
+}
+
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Black Bear',
+    minimumDruidLevel: 4,
+    armourClass: 11,
+    speed: '30 ft., climb 30 ft., swim 30 ft.',
+    strength: 15,
+    dexterity: 12,
+    constitution: 14,
+    skillModifiers: {'perception': 5},
+    senses: 'Darkvision 60 ft; Passive Perception 15',
+    attack:
+        'Rend +4, reach 5 ft., 1d6 + 2 slashing. Multiattack: two Rend attacks.',
+    trait:
+        'Multiattack is its own Action. Each Rend is resolved separately; it does not use the Attack action or grant extra readied attacks.',
+    multiattack: {'wild-shape-black-bear': 2},
+    combatAttack: Weapon(
+      id: 'wild-shape-black-bear',
+      name: 'Black Bear Rend',
+      attackModifier: 4,
+      damage: '1d6 + 2 slashing',
+      damageFormula: '1d6 + 2',
+      damageType: 'slashing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   // Preserve the original Beta 5 Hawk export, which differs from SRD Hawk.
   // See recovery/ORIGINAL-HAWK.md before changing this profile.
   WildShapeForm(

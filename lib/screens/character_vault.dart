@@ -473,6 +473,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       apotheosisArmed: session.apotheosisArmed,
       flurryAttacksRemaining: session.flurryAttacksRemaining,
       attackActionAttacksRemaining: session.attackActionAttacksRemaining,
+      beastMultiattackRemaining: session.validBeastMultiattackFor(character),
       timeline: session.timeline,
     );
     setState(() {

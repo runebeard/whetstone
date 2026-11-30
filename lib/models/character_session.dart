@@ -2,6 +2,7 @@ import 'character.dart';
 import 'character_state.dart';
 import 'inventory_item.dart';
 import 'session_event.dart';
+import '../content/wild_shape_forms.dart';
 
 enum CombatActionCost {
   action('Action'),
@@ -53,6 +54,7 @@ class CharacterSession {
   final bool apotheosisArmed;
   final int flurryAttacksRemaining;
   final int attackActionAttacksRemaining;
+  final Map<String, int> beastMultiattackRemaining;
   final List<SessionEvent> timeline;
   final Set<String> elementalAffinityUsedSpellIds;
 
@@ -95,6 +97,7 @@ class CharacterSession {
     this.apotheosisArmed = false,
     this.flurryAttacksRemaining = 0,
     this.attackActionAttacksRemaining = 0,
+    this.beastMultiattackRemaining = const {},
     this.timeline = const [],
     this.elementalAffinityUsedSpellIds = const {},
   });
@@ -107,6 +110,19 @@ class CharacterSession {
       isInCombat: false,
     );
   }
+
+  Map<String, int> validBeastMultiattackFor(Character character) =>
+      validBeastMultiattack(
+        remaining: beastMultiattackRemaining,
+        formName: characterState.wildShapeForm,
+        druidLevel: character.levelInClass('Druid'),
+        inCombat: isInCombat,
+        canAct: characterState.canConcentrate,
+        actionPaid:
+            usedCombatActions.contains(CombatActionCost.action) ||
+            actionSurge == ActionSurgeState.spent,
+        formTurnsRemaining: characterState.wildShapeTurnsRemaining,
+      );
 
   Map<String, Object> toJson() {
     return {
@@ -162,6 +178,8 @@ class CharacterSession {
         'flurryAttacksRemaining': flurryAttacksRemaining,
       if (isInCombat && attackActionAttacksRemaining > 0)
         'attackActionAttacksRemaining': attackActionAttacksRemaining,
+      if (isInCombat && beastMultiattackRemaining.isNotEmpty)
+        'beastMultiattackRemaining': beastMultiattackRemaining,
       if (isInCombat) 'combatInitiative': ?combatInitiative,
       if (isInCombat) 'readiedAction': ?readiedAction,
       if (isInCombat && readiedAction != null) 'readiedEffect': ?readiedEffect,
@@ -176,6 +194,16 @@ class CharacterSession {
   }
 
   factory CharacterSession.fromJson(Map<String, Object?> json) {
+    Map<String, int> beastAttacks() {
+      final raw = json['beastMultiattackRemaining'];
+      if (raw is! Map ||
+          raw.length > 6 ||
+          raw.entries.any((e) => e.key is! String || e.value is! int)) {
+        return const {};
+      }
+      return {for (final e in raw.entries) e.key as String: e.value as int};
+    }
+
     List<InventoryItem> items(String key) {
       return (json[key] as List<Object?>)
           .map((item) => InventoryItem.fromJson(item as Map<String, Object?>))
@@ -240,6 +268,7 @@ class CharacterSession {
           .clamp(0, 3),
       attackActionAttacksRemaining:
           ((json['attackActionAttacksRemaining'] as int?) ?? 0).clamp(0, 3),
+      beastMultiattackRemaining: beastAttacks(),
       actionSurge: ActionSurgeState.values
           .where((state) => state.name == json['actionSurge'])
           .firstOrNull,

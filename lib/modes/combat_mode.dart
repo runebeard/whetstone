@@ -22,6 +22,9 @@ class CombatModeView extends StatelessWidget {
   final int? formFixedDamage;
   final String? formDamageFormula;
   final String? attackActionStatus;
+  final VoidCallback? onBeastMultiattack;
+  final bool beastMultiattackAvailable;
+  final int beastMultiattackCount;
   final ValueChanged<CharacterState> onCharacterStateChanged;
   final ValueChanged<int>? onDamageTaken;
   final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
@@ -126,6 +129,9 @@ class CombatModeView extends StatelessWidget {
     this.formFixedDamage,
     this.formDamageFormula,
     this.attackActionStatus,
+    this.onBeastMultiattack,
+    this.beastMultiattackAvailable = false,
+    this.beastMultiattackCount = 0,
     required this.onCharacterStateChanged,
     this.onDamageTaken,
     this.resolveDamage,
@@ -466,6 +472,16 @@ class CombatModeView extends StatelessWidget {
                   : onChooseCombatAction,
               child: const Text('Use an Action'),
             ),
+          if (onBeastMultiattack != null) ...[
+            OutlinedButton(
+              onPressed:
+                  characterState.canConcentrate && beastMultiattackAvailable
+                  ? onBeastMultiattack
+                  : null,
+              child: const Text('Multiattack · Action'),
+            ),
+            Text('Beast Multiattack: $beastMultiattackCount attacks remaining'),
+          ],
           if (character.origin?.hasFeat('tavernBrawler') == true)
             Text(
               'Tavern Brawler Push: ${tavernBrawlerPushUsedThisTurn ? 'unavailable this turn' : 'available after your Attack-action hit deals damage'}',
@@ -480,6 +496,7 @@ class CombatModeView extends StatelessWidget {
               'Sneak Attack: ${character.sneakAttackDice}d6 · ${sneakAttackUsedThisTurn ? 'used this turn' : 'available after an eligible hit'}',
             ),
             if ((sneakAttackUsedThisTurn ||
+                    beastMultiattackCount > 0 ||
                     savageAttackerUsedThisTurn ||
                     stunningStrikeUsedThisTurn ||
                     characterState.activeConditions.contains(
@@ -492,7 +509,9 @@ class CombatModeView extends StatelessWidget {
               ),
           ],
           if (character.sneakAttackDice == 0 &&
-              (stunningStrikeUsedThisTurn || savageAttackerUsedThisTurn) &&
+              (stunningStrikeUsedThisTurn ||
+                  savageAttackerUsedThisTurn ||
+                  beastMultiattackCount > 0) &&
               onNewSneakAttackTurn != null)
             OutlinedButton(
               onPressed: onNewSneakAttackTurn,
