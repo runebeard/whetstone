@@ -1,0 +1,2 @@
+# Keep captured original exports and their recorded checksums byte-exact.
+/recovery/beta5-reference/original-*.json -text whitespace=cr-at-eol

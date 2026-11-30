@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "recovery/beta5-reference/original-druid8-hawk.character.json",
+      "bytes": 69652,
+      "sha256": "074f9003e874108b42a05cfb1929f883b6de7490d737001c45a8dbefaec92068"
+    },
+    {
+      "path": "recovery/beta5-reference/original-druid8-visible-forms.json",
+      "bytes": 5610,
+      "sha256": "445aed7cf599af4811d00f64a633b21aa43438dcd44176e768a3a7af283ff60e"
+    },
+    {
+      "path": "recovery/beta5-reference/original-enabled-settings.json",
+      "bytes": 152,
+      "sha256": "9a3892037d7400626b3d514e6e9c1db446f672046fe7b5ae1abc7a43542ebb5c"
+    },
+    {
+      "path": "recovery/beta5-reference/original-gothic-settings.json",
+      "bytes": 151,
+      "sha256": "ded38305a1c3032cbd000b7398aa1c7f46213c6ae59b00d2c816271700e0e43b"
+    },
+    {
+      "path": "recovery/beta5-reference/original-installed-srd-packs.json",
+      "bytes": 977977,
+      "sha256": "d51d5fcaf822522ac8cfc18c14f47a1256288c0a5706f33078cd6fe027cde619"
+    },
+    {
+      "path": "recovery/beta5-reference/original-quick-druid8-tiger.character.json",
+      "bytes": 68599,
+      "sha256": "aff08e08229d189a63adc63410c38614b9f59dadc2b0cf08fe1477967ff6fb2c"
+    },
+    {
+      "path": "recovery/beta5-reference/original-quick-ranger5.character.json",
+      "bytes": 38813,
+      "sha256": "7dcd21a8c410c0b06b5bdf764c382fc6d1f8a024dcd79e708aa1aa743993d5ba"
+    }
+  ]
+}

@@ -63,6 +63,7 @@ try {
     $commit = Invoke-Checked git @('rev-parse', 'HEAD')
     $tag = "milestone/$Milestone"
 
+    & (Join-Path $PSScriptRoot 'Verify-RecoveryEvidence.ps1')
     Invoke-RecoveryFlutter @('analyze', '--no-pub')
     $logDirectory = Join-Path (Get-Location) 'build/milestones'
     New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
