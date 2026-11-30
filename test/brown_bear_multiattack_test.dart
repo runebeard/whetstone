@@ -17,6 +17,35 @@ const biteId = 'wild-shape-brown-bear-bite';
 const clawId = 'wild-shape-brown-bear-claw';
 
 void main() {
+  test('Brown Bear matches the original Beta 5 individual creature export', () {
+    final original = jsonDecode(
+      File(
+        'recovery/beta5-reference/brown-bear-reference-stats.json',
+      ).readAsStringSync(),
+    );
+    final f = wildShapeFormNamed('Brown Bear')!;
+    expect(original['name'], f.name);
+    expect(original['armourClass'], f.armourClass);
+    expect(original['speed'], 40);
+    expect(original['senses'], f.senses);
+    expect(original['abilityScores']['strength'], f.strength);
+    expect(original['abilityScores']['dexterity'], f.dexterity);
+    expect(original['abilityScores']['constitution'], f.constitution);
+    expect(original['traits'], contains('Multiattack: one Bite and one Claw.'));
+    final attacks = original['actions'] as List;
+    expect(attacks.length, f.combatAttacks.length);
+    for (var i = 0; i < attacks.length; i++) {
+      final current = f.combatAttacks[i];
+      expect(attacks[i]['attackModifier'], current.attackModifier);
+      expect(attacks[i]['damageFormula'], current.damageFormula);
+      expect(
+        (attacks[i]['damageType'] as String).toLowerCase(),
+        current.damageType,
+      );
+    }
+    expect(attacks[1]['summary'], contains('Large or smaller target Prone'));
+  });
+
   test(
     'Brown Bear source, original selector and distinct attack definitions agree',
     () {

@@ -65,6 +65,8 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onBeastSaveAction;
   final String? beastSaveActionLabel;
   final bool beastSaveActionAvailable;
+  final VoidCallback? onBeastMultiattackSave;
+  final bool beastMultiattackSaveAvailable;
   final VoidCallback? onCuttingWords;
   final VoidCallback? onCountercharm;
   final VoidCallback? onBardicInspiration;
@@ -173,6 +175,8 @@ class CombatModeView extends StatelessWidget {
     this.onBeastSaveAction,
     this.beastSaveActionLabel,
     this.beastSaveActionAvailable = false,
+    this.onBeastMultiattackSave,
+    this.beastMultiattackSaveAvailable = false,
     this.onCuttingWords,
     this.onCountercharm,
     this.onBardicInspiration,
@@ -546,6 +550,16 @@ class CombatModeView extends StatelessWidget {
                   : null,
               child: Text(
                 '${beastSaveActionLabel ?? 'Beast ability'} · Action',
+              ),
+            ),
+          if (onBeastMultiattackSave != null)
+            OutlinedButton(
+              onPressed:
+                  characterState.canConcentrate && beastMultiattackSaveAvailable
+                  ? onBeastMultiattackSave
+                  : null,
+              child: Text(
+                '${beastSaveActionLabel ?? 'Beast ability'} · Replace one Multiattack attack',
               ),
             ),
           if (onCuttingWords != null)

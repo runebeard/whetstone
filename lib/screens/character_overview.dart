@@ -144,6 +144,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   int flurryAttacksRemaining = 0;
   int attackActionAttacksRemaining = 0;
   Map<String, int> beastMultiattackRemaining = {};
+  bool beastMultiattackSaveUsed = false;
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
   CheckRoll? darkLuckRoll;
@@ -369,6 +370,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : CharacterMode.exploration;
     beastMultiattackRemaining = widget.initialSession.beastMultiattackRemaining;
     beastMultiattackRemaining = pendingBeastMultiattack;
+    beastMultiattackSaveUsed = widget.initialSession
+        .validBeastMultiattackSaveUsedFor(character);
     final circleSpells = withClassSpells(character, characterState.druidLand);
     if (circleSpells.length != character.spells.length ||
         circleSpells.any(
@@ -411,6 +414,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (beastMultiattackRemaining.length !=
             widget.initialSession.beastMultiattackRemaining.length ||
+        beastMultiattackSaveUsed !=
+            widget.initialSession.beastMultiattackSaveUsed ||
         luckyAdvantageArmed != widget.initialSession.luckyAdvantageArmed ||
         characterState.activeConditions.length !=
             widget.initialSession.characterState.activeConditions.length ||
@@ -443,6 +448,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void publishSession() {
     beastMultiattackRemaining = pendingBeastMultiattack;
+    if (beastMultiattackRemaining.isEmpty ||
+        activeWildShape?.saveAction?.replacesMultiattackAttackId == null) {
+      beastMultiattackSaveUsed = false;
+    }
     widget.onSessionChanged(
       CharacterSession(
         elementalAffinityUsedSpellIds: {...elementalAffinityUsedSpellIds},
@@ -485,6 +494,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         flurryAttacksRemaining: flurryAttacksRemaining,
         attackActionAttacksRemaining: attackActionAttacksRemaining,
         beastMultiattackRemaining: {...beastMultiattackRemaining},
+        beastMultiattackSaveUsed: beastMultiattackSaveUsed,
         timeline: [...timeline],
       ),
     );
@@ -4975,6 +4985,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         usedCombatActions.add(CombatActionCost.action);
       }
       beastMultiattackRemaining = {...form.multiattack};
+      beastMultiattackSaveUsed = false;
     });
     recordSessionEvent(
       SessionEventType.combat,
@@ -13141,14 +13152,33 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : 'beast-save:${form!.combatAttack.id}:${form.saveAction!.name}';
   }
 
-  Future<void> useBeastSaveAction({bool asReaction = false}) async {
+  bool get canReplaceBeastMultiattackAttack {
+    final id = activeWildShape?.saveAction?.replacesMultiattackAttackId;
+    return id != null &&
+        !beastMultiattackSaveUsed &&
+        (pendingBeastMultiattack[id] ?? 0) > 0;
+  }
+
+  Future<void> useBeastSaveAction({
+    bool asReaction = false,
+    bool replaceMultiattackAttack = false,
+  }) async {
     final form = activeWildShape;
     final ability = form?.saveAction;
     final expression = DiceExpression.tryParse(ability?.damageFormula ?? '');
-    if (form == null || ability == null || expression == null) return;
+    if (form == null ||
+        ability == null ||
+        (ability.damageFormula != null && expression == null) ||
+        (asReaction && replaceMultiattackAttack)) {
+      return;
+    }
     final plan = readiedAction;
     final effectKey = beastSaveEffectKey;
-    final cost = asReaction ? 'Reaction' : 'Action';
+    final cost = replaceMultiattackAttack
+        ? 'Multiattack attack'
+        : asReaction
+        ? 'Reaction'
+        : 'Action';
     bool canUse() =>
         mounted &&
         currentMode == CharacterMode.combat &&
@@ -13161,8 +13191,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   effectKey != null &&
                   readiedEffect == effectKey &&
                   !usedCombatActions.contains(CombatActionCost.reaction)
+            : replaceMultiattackAttack
+            ? canReplaceBeastMultiattackAttack
             : canUseNonMagicAction);
     if (!canUse()) return;
+    if (asReaction &&
+        !await confirmWeaponReactionTurn('readied ${ability.name}')) {
+      return;
+    }
+    if (!mounted || !canUse()) return;
     final failed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -13171,7 +13208,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         content: Text(
           'Confirm an eligible target: ${ability.target}. Spend one $cost. '
           'The target makes a DC ${ability.dc} ${ability.saveAbility.label} saving throw at the table. '
-          'Failure: ${ability.damageFormula} ${ability.damageType} damage. ${ability.failureEffect} '
+          'Failure: ${expression == null ? '' : '${ability.damageFormula} ${ability.damageType} damage. '}${ability.failureEffect} '
+          '${replaceMultiattackAttack ? 'This replaces one queued attack, at most once in this Multiattack. ' : ''}'
           'Success: no damage or effect. This is a saving-throw action; weapon criticals and attack damage bonuses do not apply.',
         ),
         actions: [
@@ -13192,7 +13230,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted || failed == null || !canUse()) return;
     setState(() {
-      if (asReaction) {
+      if (replaceMultiattackAttack) {
+        final id = ability.replacesMultiattackAttackId!;
+        final remaining = {...pendingBeastMultiattack};
+        final count = remaining[id]! - 1;
+        if (count == 0) {
+          remaining.remove(id);
+        } else {
+          remaining[id] = count;
+        }
+        beastMultiattackRemaining = remaining;
+        beastMultiattackSaveUsed = true;
+      } else if (asReaction) {
         usedCombatActions.add(CombatActionCost.reaction);
         readiedAction = null;
         readiedEffect = null;
@@ -13216,6 +13265,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         '${ability.name} · Target saved',
         detail:
             '$cost spent · DC ${ability.dc} ${ability.saveAbility.label} · ${ability.target} · No damage or effect.',
+      );
+      return;
+    }
+    if (expression == null) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        '${ability.name} · Target failed save',
+        detail:
+            '$cost spent · Eligible target failed DC ${ability.dc} ${ability.saveAbility.label} · ${ability.failureEffect}',
       );
       return;
     }
@@ -14388,6 +14446,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : null,
       beastSaveActionLabel: activeWildShape?.saveAction?.name,
       beastSaveActionAvailable: canUseNonMagicAction,
+      onBeastMultiattackSave:
+          pendingBeastMultiattack.isNotEmpty &&
+              activeWildShape?.saveAction?.replacesMultiattackAttackId != null
+          ? () => useBeastSaveAction(replaceMultiattackAttack: true)
+          : null,
+      beastMultiattackSaveAvailable: canReplaceBeastMultiattackAttack,
       onTriggerReadiedAction: triggerReadiedAction,
       combatInitiative: combatInitiative,
       onInitiativeRecorded: recordCombatInitiative,

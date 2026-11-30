@@ -99,8 +99,9 @@ class BeastSaveAction {
   final String name;
   final Ability saveAbility;
   final int dc;
-  final String damageFormula;
-  final String damageType;
+  final String? damageFormula;
+  final String? damageType;
+  final String? replacesMultiattackAttackId;
   final String target;
   final String failureEffect;
 
@@ -108,11 +109,12 @@ class BeastSaveAction {
     required this.name,
     required this.saveAbility,
     required this.dc,
-    required this.damageFormula,
-    required this.damageType,
+    this.damageFormula,
+    this.damageType,
+    this.replacesMultiattackAttackId,
     required this.target,
     required this.failureEffect,
-  });
+  }) : assert((damageFormula == null) == (damageType == null));
 }
 
 bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
@@ -147,6 +149,42 @@ Map<String, int> validBeastMultiattack({
 }
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Lion',
+    minimumDruidLevel: 8,
+    armourClass: 12,
+    speed: '50 ft.',
+    strength: 17,
+    dexterity: 15,
+    constitution: 11,
+    skillModifiers: {'perception': 3, 'stealth': 4},
+    senses: 'Darkvision 60 ft; Passive Perception 13',
+    packTactics: true,
+    attack:
+        'Rend +5, reach 5 ft., 1d8 + 3 slashing. Multiattack: two Rends, replacing at most one with Roar.',
+    trait:
+        'Pack Tactics. Running Leap: with a 10-foot running start, Long Jump up to 25 feet; resolve movement at the table.',
+    multiattack: {'wild-shape-lion': 2},
+    saveAction: BeastSaveAction(
+      name: 'Roar',
+      saveAbility: Ability.wisdom,
+      dc: 11,
+      target: 'one creature within 15 feet',
+      failureEffect:
+          'The target is Frightened until the start of your next turn. Resolve the target condition and expiry at the table.',
+      replacesMultiattackAttackId: 'wild-shape-lion',
+    ),
+    combatAttack: Weapon(
+      id: 'wild-shape-lion',
+      name: 'Lion Rend',
+      attackModifier: 5,
+      damage: '1d8 + 3 slashing',
+      damageFormula: '1d8 + 3',
+      damageType: 'slashing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Brown Bear',
     minimumDruidLevel: 8,

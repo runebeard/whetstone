@@ -4,8 +4,13 @@ Brown Bear is available from Druid class level 8. Its captured original
 selector entry corroborates CR 1, AC 11 and ground speed 40 feet. Physical
 scores, climb speed, skills, senses and attacks follow
 [SRD 5.2.1, page 346](https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf#page=346),
-checked 30 November 2026. This is a reconstructed block, not an original
-exported creature record.
+checked 30 November 2026. A subsequent individual export from the original
+APK now directly corroborates its physical scores, AC, senses, two attacks,
+damage formulas/types and Multiattack. The original Perception floor still
+uses the SRD reference. See `BEAR-ANDROID-SMOKE.md` for capture provenance,
+the locally retained export checksum and installed-Recovery checks. The
+published comparison fixture contains only public creature statistics,
+without the character envelope, IDs or live session data.
 
 Forms can now expose multiple distinct weapons. Brown Bear has Bite +5,
 1d8 + 3 Piercing, and Claw +5, 1d4 + 3 Slashing. Its Multiattack queues

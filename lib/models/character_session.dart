@@ -55,6 +55,7 @@ class CharacterSession {
   final int flurryAttacksRemaining;
   final int attackActionAttacksRemaining;
   final Map<String, int> beastMultiattackRemaining;
+  final bool beastMultiattackSaveUsed;
   final List<SessionEvent> timeline;
   final Set<String> elementalAffinityUsedSpellIds;
 
@@ -98,6 +99,7 @@ class CharacterSession {
     this.flurryAttacksRemaining = 0,
     this.attackActionAttacksRemaining = 0,
     this.beastMultiattackRemaining = const {},
+    this.beastMultiattackSaveUsed = false,
     this.timeline = const [],
     this.elementalAffinityUsedSpellIds = const {},
   });
@@ -123,6 +125,14 @@ class CharacterSession {
             actionSurge == ActionSurgeState.spent,
         formTurnsRemaining: characterState.wildShapeTurnsRemaining,
       );
+
+  bool validBeastMultiattackSaveUsedFor(Character character) =>
+      beastMultiattackSaveUsed &&
+      validBeastMultiattackFor(character).isNotEmpty &&
+      wildShapeFormNamed(
+            characterState.wildShapeForm ?? '',
+          )?.saveAction?.replacesMultiattackAttackId !=
+          null;
 
   Map<String, Object> toJson() {
     return {
@@ -180,6 +190,10 @@ class CharacterSession {
         'attackActionAttacksRemaining': attackActionAttacksRemaining,
       if (isInCombat && beastMultiattackRemaining.isNotEmpty)
         'beastMultiattackRemaining': beastMultiattackRemaining,
+      if (isInCombat &&
+          beastMultiattackRemaining.isNotEmpty &&
+          beastMultiattackSaveUsed)
+        'beastMultiattackSaveUsed': true,
       if (isInCombat) 'combatInitiative': ?combatInitiative,
       if (isInCombat) 'readiedAction': ?readiedAction,
       if (isInCombat && readiedAction != null) 'readiedEffect': ?readiedEffect,
@@ -269,6 +283,7 @@ class CharacterSession {
       attackActionAttacksRemaining:
           ((json['attackActionAttacksRemaining'] as int?) ?? 0).clamp(0, 3),
       beastMultiattackRemaining: beastAttacks(),
+      beastMultiattackSaveUsed: json['beastMultiattackSaveUsed'] == true,
       actionSurge: ActionSurgeState.values
           .where((state) => state.name == json['actionSurge'])
           .firstOrNull,

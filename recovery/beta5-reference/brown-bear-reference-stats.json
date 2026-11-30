@@ -1,0 +1,31 @@
+{
+  "name": "Brown Bear",
+  "armourClass": 11,
+  "speed": 40,
+  "abilityScores": {
+    "strength": 17,
+    "dexterity": 12,
+    "constitution": 15
+  },
+  "senses": "Darkvision 60 ft; Passive Perception 13",
+  "traits": [
+    "Climb 30 ft.",
+    "Multiattack: one Bite and one Claw."
+  ],
+  "actions": [
+    {
+      "name": "Bite",
+      "summary": "Melee attack • reach 5 ft",
+      "attackModifier": 5,
+      "damageFormula": "1d8 + 3",
+      "damageType": "Piercing"
+    },
+    {
+      "name": "Claw",
+      "summary": "Melee attack • can knock Large or smaller target Prone",
+      "attackModifier": 5,
+      "damageFormula": "1d4 + 3",
+      "damageType": "Slashing"
+    }
+  ]
+}

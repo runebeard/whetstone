@@ -1,6 +1,6 @@
 # Captured evidence survives Git checkout byte for byte
 
-The seven retained `original-*.json` fixtures now have a manifest of their
+The retained `original-*.json` fixtures have a manifest of their
 captured byte lengths and SHA-256 values:
 `beta5-reference/captured-fixture-checksums.json`.
 `scripts/Verify-RecoveryEvidence.ps1` checks every listed file and rejects
@@ -33,5 +33,16 @@ Verification completed in isolated workspace copies:
 Run `./scripts/Verify-RecoveryEvidence.ps1` for a read-only check. New original
 captures require a reviewed manifest entry. Do not regenerate hashes simply
 to accept an unexplained change to surviving evidence. Binary screenshots,
-APKs and WAVs are outside this seven-JSON manifest; the existing APK milestone
+APKs and WAVs are outside this JSON manifest; the existing APK milestone
 source/test/package/signature/checksum verification remains separate.
+
+The subsequent original Brown Bear individual export is retained locally,
+70,998 bytes, SHA-256
+`81e41253dd16dc0fa91bcb386426eff072bdecb447fd25150db1bc10907957eb`.
+It was captured through the explicit synthetic character's Export Character
+UI and validated. Automatic publication review rejected uploading the raw
+export and UI captures as potentially sensitive live data. Those files stay
+outside the repository in `outputs/local-bear-evidence`; the published
+`brown-bear-reference-stats.json` contains only public creature statistics,
+without character identity, IDs or a session envelope. The original JSON
+manifest remains at seven fixtures; its guard passes unchanged.
