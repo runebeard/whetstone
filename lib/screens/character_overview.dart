@@ -4872,12 +4872,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return selected;
   }
 
-  Future<bool?> choosePackTactics() => showDialog<bool>(
+  bool get hasBeastTargetAdvantage =>
+      activeWildShape?.packTactics == true ||
+      activeWildShape?.woundedTargetAdvantage == true;
+
+  Future<bool?> chooseBeastTargetAdvantage() => showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Pack Tactics'),
-      content: const Text(
-        'Is an ally within 5 feet of the target and able to act?',
+      title: Text(
+        activeWildShape?.woundedTargetAdvantage == true
+            ? 'Wounded target'
+            : 'Pack Tactics',
+      ),
+      scrollable: true,
+      content: Text(
+        activeWildShape?.woundedTargetAdvantage == true
+            ? 'Is the creature you are attacking missing at least 1 HP from its maximum? Confirm its HP at the table before applying Bite Advantage.'
+            : 'Is an ally within 5 feet of the target and able to act?',
       ),
       actions: [
         TextButton(
@@ -6398,7 +6409,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? scrollName,
     bool asReaction = false,
     bool retaliation = false,
-    bool? packTacticsChoice,
+    bool? beastTargetAdvantageChoice,
   }) async {
     if (retaliation && !canRetaliate) return;
     final modifier = scrollName != null && action is Spell
@@ -6436,15 +6447,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    var packTactics = packTacticsChoice ?? false;
-    if (packTacticsChoice == null &&
+    var beastTargetAdvantage = beastTargetAdvantageChoice ?? false;
+    if (beastTargetAdvantageChoice == null &&
         beastAttack &&
-        activeWildShape?.packTactics == true) {
-      final advantage = await choosePackTactics();
+        hasBeastTargetAdvantage) {
+      final advantage = await chooseBeastTargetAdvantage();
       if (!mounted || advantage == null || !canUseBeastAttack()) {
         return;
       }
-      packTactics = advantage;
+      beastTargetAdvantage = advantage;
     }
     if (!canUseBeastAttack()) return;
     int? slotLevel;
@@ -6507,7 +6518,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         attackDice = dice;
       },
       hasAdvantage:
-          packTactics ||
+          beastTargetAdvantage ||
           aimed ||
           (scrollName == null &&
               action is Spell &&
@@ -13450,13 +13461,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       if (!sameTurn) beginAnotherCreatureTurn();
     }
-    bool? packTactics;
+    bool? beastTargetAdvantage;
     if (weapon != null &&
         weapon.id == activeWildShape?.combatAttack.id &&
-        activeWildShape?.packTactics == true) {
-      packTactics = await choosePackTactics();
+        hasBeastTargetAdvantage) {
+      beastTargetAdvantage = await chooseBeastTargetAdvantage();
       if (!mounted ||
-          packTactics == null ||
+          beastTargetAdvantage == null ||
           activeWildShape?.combatAttack.id != weapon.id ||
           !characterState.canConcentrate ||
           usedCombatActions.contains(CombatActionCost.reaction)) {
@@ -13487,7 +13498,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await rollAttack(
         weapon,
         asReaction: true,
-        packTacticsChoice: packTactics,
+        beastTargetAdvantageChoice: beastTargetAdvantage,
       );
     }
   }

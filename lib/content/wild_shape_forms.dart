@@ -31,6 +31,7 @@ class WildShapeForm {
   final int minimumDruidLevel;
   final bool nimbleEscape;
   final bool packTactics;
+  final bool woundedTargetAdvantage;
   final Set<String> resistances;
   final bool bloodiedFury;
   final String? bloodiedTargetDamageFormula;
@@ -59,6 +60,7 @@ class WildShapeForm {
     this.minimumDruidLevel = 2,
     this.nimbleEscape = false,
     this.packTactics = false,
+    this.woundedTargetAdvantage = false,
     this.resistances = const {},
     this.bloodiedFury = false,
     this.bloodiedTargetDamageFormula,
@@ -75,6 +77,130 @@ bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Crocodile',
+    minimumDruidLevel: 4,
+    armourClass: 12,
+    speed: '20 ft., swim 30 ft.',
+    strength: 15,
+    dexterity: 10,
+    constitution: 13,
+    saveModifiers: {Ability.constitution: 3},
+    skillModifiers: {'stealth': 2},
+    senses: 'Passive Perception 10',
+    attack: 'Bite +4, reach 5 ft., 1d8 + 2 piercing',
+    trait:
+        'Hold Breath. Hold your breath for up to 1 hour. Resolve breathing, movement and targets at the table.',
+    onHitEffect:
+        'On a hit, a Medium or smaller creature is Grappled (escape DC 12) and is Restrained while Grappled. Resolve target defenses, escape and ending the grapple at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-crocodile',
+      name: 'Crocodile Bite',
+      attackModifier: 4,
+      damage: '1d8 + 2 piercing',
+      damageFormula: '1d8 + 2',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Crab',
+    armourClass: 15,
+    speed: '30 ft., swim 30 ft.',
+    strength: 13,
+    dexterity: 13,
+    constitution: 11,
+    skillModifiers: {'stealth': 3},
+    senses: 'Blindsight 30 ft; Passive Perception 9',
+    attack: 'Claw +3, reach 5 ft., 1d6 + 1 bludgeoning',
+    trait:
+        'Amphibious. Breathe air and water. Track which of your two claws holds a creature at the table; this does not grant an extra attack.',
+    onHitEffect:
+        'On a hit, a Medium or smaller creature is Grappled (escape DC 11) from one of two claws. Resolve claw availability, target defenses, escape and ending the grapple at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-crab',
+      name: 'Giant Crab Claw',
+      attackModifier: 3,
+      damage: '1d6 + 1 bludgeoning',
+      damageFormula: '1d6 + 1',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Reef Shark',
+    minimumDruidLevel: 4,
+    armourClass: 12,
+    speed: '5 ft., swim 30 ft.',
+    strength: 14,
+    dexterity: 15,
+    constitution: 13,
+    packTactics: true,
+    skillModifiers: {'perception': 2},
+    senses: 'Blindsight 30 ft; Passive Perception 12',
+    attack: 'Bite +4, reach 5 ft., 2d4 + 2 piercing',
+    trait:
+        'Pack Tactics. Water Breathing: breathe only underwater. Resolve breathing and swimming at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-reef-shark',
+      name: 'Reef Shark Bite',
+      attackModifier: 4,
+      damage: '2d4 + 2 piercing',
+      damageFormula: '2d4 + 2',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Piranha',
+    armourClass: 13,
+    speed: '5 ft., swim 40 ft.',
+    strength: 2,
+    dexterity: 16,
+    constitution: 9,
+    woundedTargetAdvantage: true,
+    fixedDamage: 1,
+    senses: 'Darkvision 60 ft; Passive Perception 8',
+    attack:
+        'Bite +5, reach 5 ft., 1 piercing; Advantage against a creature below its maximum HP',
+    trait:
+        'Water Breathing: breathe only underwater. Confirm the target is missing HP before applying Bite Advantage. Resolve breathing and movement at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-piranha',
+      name: 'Piranha Bite',
+      attackModifier: 5,
+      damage: '1 piercing',
+      damageFormula: '1d1',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Panther',
+    armourClass: 13,
+    speed: '50 ft., climb 40 ft.',
+    strength: 14,
+    dexterity: 16,
+    constitution: 10,
+    nimbleEscape: true,
+    skillModifiers: {'perception': 4, 'stealth': 7},
+    senses: 'Darkvision 60 ft; Passive Perception 14',
+    attack: 'Rend +5, reach 5 ft., 1d6 + 3 slashing',
+    trait:
+        'Nimble Escape. Take Disengage or Hide as a Bonus Action. Resolve movement and hiding eligibility at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-panther',
+      name: 'Panther Rend',
+      attackModifier: 5,
+      damage: '1d6 + 3 slashing',
+      damageFormula: '1d6 + 3',
+      damageType: 'slashing',
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Giant Badger',
     armourClass: 13,
