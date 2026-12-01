@@ -58,8 +58,9 @@ pending criticals/modes, actual Vault editing and narrow-phone large-text
 selection with scrollable filtered results.
 
 This is reconstructed recovery behavior backed by the captured management
-sequence and published limits. A new installed-APK comparison, original
-form-ID/import conversion, separate form HP/size cards, other remaining
+sequence and published limits. The subsequent bounded installed-APK check
+is recorded in [KNOWN-FORMS-ANDROID-SMOKE.md](KNOWN-FORMS-ANDROID-SMOKE.md).
+Original form-ID/import conversion, separate form HP/size cards, other remaining
 abilities and full Druid/Beta 5 parity remain open.
 
 This work includes material from the System Reference Document 5.2.1
