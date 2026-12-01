@@ -77,9 +77,12 @@ void main() {
         suggestedWildShapeForms.map((f) => f.name).toSet(),
         hasLength(suggestedWildShapeForms.length),
       );
+      final attacks = suggestedWildShapeForms
+          .expand((f) => f.combatAttacks)
+          .toList();
       expect(
-        suggestedWildShapeForms.map((f) => f.combatAttack!.id).toSet(),
-        hasLength(suggestedWildShapeForms.length),
+        attacks.map((attack) => attack.id).toSet(),
+        hasLength(attacks.length),
       );
     },
   );

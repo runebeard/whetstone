@@ -37,7 +37,7 @@ Cancellation preserves the plan/Reaction and an available Action Surge.
 Changed forms reject stale movement plans; Giant Seahorse's Bonus Action is
 not offered as a readied Action.
 
-Nineteen new checks and fourteen existing movement/readied-save checks passed
+Eighteen new checks and fifteen existing movement/readied-save checks passed
 with clean analysis. They cover source/gates, both fixed Bite outcomes, actual
 search activation/resource costs, attackless UI, budgets/cancellation, mode
 preservation, portable reload/Next Turn, Action Surge/Extra Attack, stale
