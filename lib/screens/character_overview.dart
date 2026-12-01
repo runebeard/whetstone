@@ -13384,10 +13384,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<void> useBeastSwallow({bool resolveAcid = false}) async {
+  String? get beastSwallowEffectKey => activeWildShape?.swallow == null
+      ? null
+      : 'beast-swallow:${activeWildShape!.name}';
+
+  Future<void> useBeastSwallow({
+    bool resolveAcid = false,
+    bool asReaction = false,
+  }) async {
     final form = activeWildShape;
     final swallow = form?.swallow;
-    if (form == null || swallow == null) return;
+    if (form == null || swallow == null || (resolveAcid && asReaction)) return;
+    final plan = readiedAction;
+    final effect = beastSwallowEffectKey;
+    final cost = asReaction ? 'Reaction' : 'Action';
     final expression = DiceExpression.tryParse(swallow.acidFormula);
     if (expression == null) return;
     bool canUse() =>
@@ -13395,8 +13405,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         currentMode == CharacterMode.combat &&
         characterState.canConcentrate &&
         activeWildShape?.name == form.name &&
-        (resolveAcid || canUseNonMagicAction);
+        (asReaction
+            ? plan != null &&
+                  readiedAction == plan &&
+                  effect != null &&
+                  readiedEffect == effect &&
+                  !usedCombatActions.contains(CombatActionCost.reaction)
+            : resolveAcid || canUseNonMagicAction);
     if (!canUse()) return;
+    if (asReaction && !await confirmWeaponReactionTurn('readied Swallow')) {
+      return;
+    }
+    if (!mounted || !canUse()) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -13407,7 +13427,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         content: Text(
           '${swallow.rules} '
           'Manage the swallowed target, conditions, Bite restriction and turn timing at the table. '
-          '${resolveAcid ? 'Confirm the target is still inside and this is the correct ending turn described above. Resolve this damage only once for that ending turn. Roll Acid without another action cost; it is not Bite damage and cannot critically hit.' : 'Confirm the target size, existing grapple and that you have no other swallowed target. Spend a separate Action to swallow; this is not an attack roll, saving throw or replacement for an Extra Attack. No Acid damage occurs immediately from this Action.'}',
+          '${resolveAcid ? 'Confirm the target is still inside and this is the correct ending turn described above. Resolve this damage only once for that ending turn. Roll Acid without another action cost; it is not Bite damage and cannot critically hit.' : 'Confirm the target size, existing grapple and that you have no other swallowed target. Spend one $cost to swallow; this is not an attack roll, saving throw or replacement for an Extra Attack. No Acid damage occurs immediately from Swallow.'}',
         ),
         actions: [
           TextButton(
@@ -13428,17 +13448,28 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || confirmed != true || !canUse()) return;
     if (!resolveAcid) {
       setState(() {
-        if (actionSurge == ActionSurgeState.available) {
+        if (asReaction) {
+          usedCombatActions.add(CombatActionCost.reaction);
+          readiedAction = null;
+          readiedEffect = null;
+        } else if (actionSurge == ActionSurgeState.available) {
           actionSurge = ActionSurgeState.spent;
         } else {
           usedCombatActions.add(CombatActionCost.action);
         }
       });
+      if (asReaction) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Readied action triggered',
+          detail: '$plan · ${form.name} Swallow',
+        );
+      }
       recordSessionEvent(
         SessionEventType.combat,
         '${form.name} Swallow',
         detail:
-            'Action spent; eligible grappled target confirmed. ${swallow.rules} Target, Bite restriction and timing are managed at the table.',
+            '$cost spent; eligible grappled target confirmed. ${swallow.rules} Target, Bite restriction and timing are managed at the table.',
       );
       return;
     }
@@ -13938,6 +13969,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
                         '${activeWildShape!.saveAction!.name} (target save)',
                       ),
                     ),
+                  if (beastSwallowEffectKey != null)
+                    DropdownMenuItem(
+                      value: beastSwallowEffectKey,
+                      child: const Text('Swallow (grappled target)'),
+                    ),
                   if (beastMoveEffectKey != null)
                     DropdownMenuItem(
                       value: beastMoveEffectKey,
@@ -14063,6 +14099,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final effect = readiedEffect;
+    if (effect?.startsWith('beast-swallow:') == true) {
+      if (effect != beastSwallowEffectKey) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The readied Swallow is no longer available.'),
+          ),
+        );
+        return;
+      }
+      await useBeastSwallow(asReaction: true);
+      return;
+    }
     if (effect?.startsWith('beast-move:') == true) {
       if (effect != beastMoveEffectKey) {
         ScaffoldMessenger.of(context).showSnackBar(

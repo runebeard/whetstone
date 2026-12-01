@@ -67,10 +67,19 @@ Next Turn, which starts an own turn and would be the wrong timing.
 Swallowed-target identity, occupancy, Bite lock, target conditions, timing,
 duplicate-resolution prevention, defenses and escape remain table-managed.
 The UI tells the user to enforce these restrictions; it does not persist
-or enforce an NPC tracker. Readied Swallow, exploration use, original cards,
+or enforce an NPC tracker. Exploration use, original cards,
 known-form management/import conversion, and full device/parity work remain
 open. This milestone restores the explicit Action and Acid assistance,
 not those unimplemented workflows.
+
+Readied Swallow is now supported separately: Ready offers a form-bound
+grappled-target effect and prepays the Action. The saved plan survives a
+portable/session round trip. Triggering confirms the same target restrictions
+before spending Reaction and clearing the plan; cancellation preserves both.
+An available Action Surge and pending Bite critical/D20 mode are retained.
+Changed, reverted or otherwise unavailable forms reject a stale plan without
+costs. Passive Acid is not offered as a readied Action. Six new checks and
+twenty-six related Frog/Toad/Hyena checks passed with clean analysis.
 
 Twelve Hyena tests and fourteen Frog/Toad tests passed; thirty existing
 Octopus/Spider checks also passed with clean analysis. Coverage includes
