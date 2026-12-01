@@ -36,6 +36,7 @@ import '../widgets/sneak_attack_dialog.dart';
 import '../models/content_pack.dart';
 import '../models/character_resource.dart';
 import '../models/character_session.dart';
+import '../models/beast_swallow_state.dart';
 import '../models/character_mode.dart';
 import '../models/character_state.dart';
 import '../models/feature.dart';
@@ -148,6 +149,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool beastMultiattackSaveUsed = false;
   Set<String> expendedBeastAttacks = {};
   Set<String> usedBeastDailyAbilities = {};
+  BeastSwallowState? beastSwallowState;
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
   CheckRoll? darkLuckRoll;
@@ -376,6 +378,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     usedBeastDailyAbilities = widget.initialSession
         .validUsedBeastDailyAbilitiesFor(character);
+    beastSwallowState = widget.initialSession.validBeastSwallowFor(character);
     final circleSpells = withClassSpells(character, characterState.druidLand);
     if (circleSpells.length != character.spells.length ||
         circleSpells.any(
@@ -416,7 +419,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       });
     }
-    if (usedBeastDailyAbilities.length !=
+    if (beastSwallowState != widget.initialSession.beastSwallow ||
+        usedBeastDailyAbilities.length !=
             widget.initialSession.usedBeastDailyAbilities.length ||
         expendedBeastAttacks.length !=
             widget.initialSession.expendedBeastAttacks.length ||
@@ -457,6 +461,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void publishSession() {
+    if (activeWildShape?.swallow == null || !characterState.canConcentrate) {
+      beastSwallowState = null;
+    } else if (beastSwallowState != null &&
+        beastSwallowState!.formName != activeWildShape!.name) {
+      beastSwallowState = BeastSwallowState(formName: activeWildShape!.name);
+    }
     usedBeastDailyAbilities = characterState.canConcentrate
         ? usedBeastDailyAbilities.intersection(
             activeWildShape?.dailyAbilityKeys ?? {},
@@ -517,6 +527,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         beastMultiattackSaveUsed: beastMultiattackSaveUsed,
         expendedBeastAttacks: {...expendedBeastAttacks},
         usedBeastDailyAbilities: {...usedBeastDailyAbilities},
+        beastSwallow: beastSwallowState,
         timeline: [...timeline],
       ),
     );
@@ -529,6 +540,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void clearBeastFormInstance() {
+    beastSwallowState = null;
     beastMultiattackRemaining = {};
     beastMultiattackSaveUsed = false;
     expendedBeastAttacks = {};
@@ -4956,6 +4968,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
   );
 
   bool requireBeastAttackReady(Weapon weapon) {
+    if (hasSwallowedTarget && activeWildShape?.hasAttack(weapon.id) == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Bite is unavailable while a target is swallowed.'),
+        ),
+      );
+      return false;
+    }
     if (!expendedBeastAttacks.contains(weapon.id)) return true;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -6217,6 +6237,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get canRetaliate =>
       hasRetaliation &&
+      !hasSwallowedTarget &&
       (activeWildShape == null ||
           activeWildShape!.combatAttacks.any((attack) => !attack.isRanged)) &&
       currentMode == CharacterMode.combat &&
@@ -11084,6 +11105,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         },
       ),
     );
+    if (selectedForm?.swallow != null) {
+      setState(
+        () =>
+            beastSwallowState = BeastSwallowState(formName: selectedForm!.name),
+      );
+    }
     recordSessionEvent(
       SessionEventType.combat,
       'Wild Shape · $form',
@@ -13040,6 +13067,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       readiedAction = null;
       readiedEffect = null;
     });
+    advanceBeastSwallowTurn();
     rechargeBeastAbilities();
     recordSessionEvent(SessionEventType.combat, 'Combat began');
   }
@@ -13478,6 +13506,130 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get hasSwallowedTarget =>
+      beastSwallowState?.occupied == true &&
+      beastSwallowState?.formName == activeWildShape?.name;
+  bool get canResolveSwallowAcid =>
+      activeWildShape?.swallow != null &&
+      (beastSwallowState == null || beastSwallowState!.canResolveAcid);
+  String get swallowTrackingStatus {
+    final state = beastSwallowState;
+    if (state == null) return 'Swallow: table-managed · no saved target slot';
+    if (!state.occupied) return 'Swallow: no target';
+    if (state.turnsUntilAcid > 0) {
+      return 'Swallow: target inside · Acid waits for your next turn';
+    }
+    if (state.acidResolved) {
+      return activeWildShape?.swallow?.acidOnNextTurnOnly == true
+          ? 'Swallow: target inside · one-time Acid already resolved'
+          : 'Swallow: target inside · Acid already resolved this turn';
+    }
+    return 'Swallow: target inside · confirm ending turn for Acid';
+  }
+
+  void advanceBeastSwallowTurn() {
+    final swallow = activeWildShape?.swallow;
+    if (swallow == null || beastSwallowState == null) return;
+    beastSwallowState = beastSwallowState!.advanceTurn(
+      repeats: !swallow.acidOnNextTurnOnly,
+    );
+  }
+
+  Future<void> clearSwallowedTarget() async {
+    final state = beastSwallowState;
+    if (state == null || !hasSwallowedTarget) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm swallowed target left'),
+        scrollable: true,
+        content: const Text(
+          'Confirm the target has left under the rules resolved at the table. Clear the occupied slot and restore Bite availability. This only updates tracking; it does not grant a free escape or disgorgement, move the target, change its conditions or spend an action.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Target left · Clear slot'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        beastSwallowState != state ||
+        activeWildShape?.name != state.formName) {
+      return;
+    }
+    setState(
+      () => beastSwallowState = BeastSwallowState(formName: state.formName),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${state.formName} Swallow cleared',
+      detail:
+          'Target departure confirmed at the table; no action cost. Bite available again.',
+    );
+  }
+
+  Future<void> trackExistingSwallowedTarget() async {
+    final form = activeWildShape;
+    final swallow = form?.swallow;
+    if (form == null || swallow == null || beastSwallowState != null) return;
+    final timing = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Track an existing swallowed target'),
+        scrollable: true,
+        content: Text(
+          'Confirm one eligible target was already swallowed and all Swallow action costs were previously paid. This records an existing table-managed target, not a new Swallow. ${swallow.acidTiming}. Choose its current timing; NPC HP, defenses and conditions remain at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          if (swallow.acidOnNextTurnOnly)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 1),
+              child: const Text('Waiting for next turn'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 2),
+            child: const Text('Acid already resolved'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 0),
+            child: const Text('Acid due at this ending turn'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        timing == null ||
+        activeWildShape?.name != form.name ||
+        beastSwallowState != null) {
+      return;
+    }
+    setState(
+      () => beastSwallowState = BeastSwallowState(
+        formName: form.name,
+        occupied: true,
+        turnsUntilAcid: timing == 1 ? 1 : 0,
+        acidResolved: timing == 2,
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${form.name} existing Swallow tracked',
+      detail:
+          'Existing target and previously paid costs confirmed. $swallowTrackingStatus. No additional action or resource spent.',
+    );
+  }
+
   String? get beastSwallowEffectKey => activeWildShape?.swallow == null
       ? null
       : 'beast-swallow:${activeWildShape!.name}';
@@ -13489,6 +13641,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final form = activeWildShape;
     final swallow = form?.swallow;
     if (form == null || swallow == null || (resolveAcid && asReaction)) return;
+    if (!resolveAcid && hasSwallowedTarget) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'A target is already swallowed; resolve its departure before another Swallow.',
+          ),
+        ),
+      );
+      return;
+    }
     final plan = readiedAction;
     final effect = beastSwallowEffectKey;
     final cost = asReaction ? 'Reaction' : 'Action';
@@ -13499,6 +13661,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         currentMode == CharacterMode.combat &&
         characterState.canConcentrate &&
         activeWildShape?.name == form.name &&
+        (resolveAcid ? canResolveSwallowAcid : !hasSwallowedTarget) &&
         (asReaction
             ? plan != null &&
                   readiedAction == plan &&
@@ -13520,7 +13683,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         scrollable: true,
         content: Text(
           '${swallow.rules} '
-          'Manage the swallowed target, conditions, Bite restriction and turn timing at the table. '
+          'NPC HP, defenses, conditions and actual target eligibility remain at the table. ${beastSwallowState == null ? 'No saved target slot exists yet; current restrictions and timing are table-managed.' : 'The saved slot blocks Bite and a second Swallow while occupied; Acid timing and duplicate use are tracked.'} '
           '${resolveAcid ? 'Confirm the target is still inside and this is the correct ending turn described above. Resolve this damage only once for that ending turn. Roll Acid without another action cost; it is not Bite damage and cannot critically hit.' : 'Confirm the target size, existing grapple and that you have no other swallowed target. Spend one $cost to swallow; this is not an attack roll, saving throw or replacement for an Extra Attack. No Acid damage occurs immediately from Swallow.'}',
         ),
         actions: [
@@ -13542,6 +13705,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || confirmed != true || !canUse()) return;
     if (!resolveAcid) {
       setState(() {
+        beastSwallowState = BeastSwallowState(
+          formName: form.name,
+          occupied: true,
+          turnsUntilAcid: swallow.acidOnNextTurnOnly ? 1 : 0,
+        );
         if (asReaction) {
           usedCombatActions.add(CombatActionCost.reaction);
           readiedAction = null;
@@ -13563,10 +13731,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         SessionEventType.combat,
         '${form.name} Swallow',
         detail:
-            '$cost spent; eligible grappled target confirmed. ${swallow.rules} Target, Bite restriction and timing are managed at the table.',
+            '$cost spent; eligible grappled target confirmed. ${swallow.rules} Occupied target slot saved; Bite blocked. NPC HP, defenses and actual conditions remain at the table.',
       );
       return;
     }
+    final tracked = beastSwallowState?.resolveAcid();
+    if (tracked != null) setState(() => beastSwallowState = tracked);
     final damage = expression.roll('${form.name} Swallow Acid', diceRoller);
     addRollNotice(
       title: '${form.name} Swallow Acid Damage',
@@ -13577,6 +13747,47 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail:
           'Acid · ${swallow.acidTiming} confirmed; target still inside. ${swallow.afterAcid} Apply target defenses at the table. No additional Action, Bonus Action or Reaction spent.',
     );
+    if (tracked != null && swallow.acidOnNextTurnOnly) {
+      final survived = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Giant Frog · Swallow outcome'),
+          scrollable: true,
+          content: Text(
+            '${damage.total} Acid rolled. Resolve defenses and target HP at the table. If this damage did not kill the target, it is disgorged and exits Prone. Acid is already recorded and cannot be rolled again for this Swallow, even if you resolve the outcome later.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Resolve outcome later'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Target killed · Keep slot occupied'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Target survived · Disgorge'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          survived != true ||
+          beastSwallowState != tracked ||
+          activeWildShape?.name != form.name) {
+        return;
+      }
+      setState(
+        () => beastSwallowState = BeastSwallowState(formName: form.name),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Giant Frog survivor disgorged',
+        detail:
+            'Survival confirmed after defenses; target exits Prone at the table. Occupied slot cleared; Bite available.',
+      );
+    }
   }
 
   bool get canUseBeastRampage =>
@@ -14357,6 +14568,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     if (!identical(updated, characterState)) updateCharacterState(updated);
+    advanceBeastSwallowTurn();
     rechargeBeastAbilities();
     recordSessionEvent(SessionEventType.combat, 'Round $combatRound began');
   }
@@ -14922,7 +15134,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onBeastSwallowAcid: activeWildShape?.swallow != null
           ? () => useBeastSwallow(resolveAcid: true)
           : null,
-      beastSwallowAvailable: canUseNonMagicAction,
+      beastSwallowAvailable: canUseNonMagicAction && !hasSwallowedTarget,
+      beastSwallowAcidAvailable: canResolveSwallowAcid,
+      beastSwallowStatus: activeWildShape?.swallow != null
+          ? swallowTrackingStatus
+          : null,
+      onClearBeastSwallow: hasSwallowedTarget ? clearSwallowedTarget : null,
+      onTrackExistingSwallow:
+          activeWildShape?.swallow != null && beastSwallowState == null
+          ? trackExistingSwallowedTarget
+          : null,
       onBeastRampage: activeWildShape?.rampage == true ? useBeastRampage : null,
       beastRampageAvailable: canUseBeastRampage,
       beastRampageUsed: usedBeastDailyAbilities.contains(

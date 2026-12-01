@@ -88,7 +88,10 @@ void main() {
         expect(s.attackActionAttacksRemaining, 0);
         expect(dice.requestedSides, isEmpty);
         expect(t.widget<OutlinedButton>(swallow).onPressed, isNull);
-        expect(t.widget<OutlinedButton>(acid).onPressed, isNotNull);
+        expect(
+          t.widget<OutlinedButton>(acid).onPressed,
+          form == 'Giant Frog' ? isNull : isNotNull,
+        );
       },
     );
 
@@ -243,8 +246,10 @@ void main() {
       await lucky.show(t, c, s, RecordedDice([2, 3]), (v) => s = v);
       await helpers.tap(t, swallow);
       await confirmSwallow(t);
+      await helpers.tap(t, find.text('Next Turn'));
       await helpers.tap(t, acid);
       await confirmAcid(t);
+      await helpers.tap(t, find.text('Resolve outcome later'));
       expect(s.timeline.first.title, 'Giant Frog Swallow Acid Damage: 5');
       expect(t.takeException(), isNull);
     },

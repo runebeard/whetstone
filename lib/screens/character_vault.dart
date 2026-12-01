@@ -481,6 +481,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       usedBeastDailyAbilities: session.validUsedBeastDailyAbilitiesFor(
         character,
       ),
+      beastSwallow: session.validBeastSwallowFor(character),
       timeline: session.timeline,
     );
     setState(() {

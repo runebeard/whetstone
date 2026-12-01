@@ -26,11 +26,13 @@ class BeastSwallow {
   final String acidFormula;
   final String acidTiming;
   final String afterAcid;
+  final bool acidOnNextTurnOnly;
   const BeastSwallow({
     required this.targetSize,
     required this.acidFormula,
     required this.acidTiming,
     required this.afterAcid,
+    this.acidOnNextTurnOnly = false,
   });
   String get rules =>
       'Swallow a $targetSize or smaller target you are already grappling. The target is no longer Grappled, but is Blinded and Restrained and has Total Cover against attacks and other effects outside you. You cannot use Bite while a target is swallowed; keep at most one swallowed target. If you die, the target is no longer Restrained and can escape using 5 feet of movement, exiting Prone. $acidTiming: $acidFormula Acid damage. $afterAcid';
@@ -247,6 +249,7 @@ const suggestedWildShapeForms = [
     swallow: BeastSwallow(
       targetSize: 'Small',
       acidFormula: '2d4',
+      acidOnNextTurnOnly: true,
       acidTiming: 'At the end of your next turn after swallowing',
       afterAcid:
           'If this damage does not kill the target, disgorge it; it exits Prone. This is not repeating damage every turn.',

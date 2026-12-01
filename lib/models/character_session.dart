@@ -2,6 +2,7 @@ import 'character.dart';
 import 'character_state.dart';
 import 'inventory_item.dart';
 import 'session_event.dart';
+import 'beast_swallow_state.dart';
 import '../content/wild_shape_forms.dart';
 
 enum CombatActionCost {
@@ -59,6 +60,7 @@ class CharacterSession {
   // Retain the session key while supporting weapon and save-action recharge.
   final Set<String> expendedBeastAttacks;
   final Set<String> usedBeastDailyAbilities;
+  final BeastSwallowState? beastSwallow;
   final List<SessionEvent> timeline;
   final Set<String> elementalAffinityUsedSpellIds;
 
@@ -105,6 +107,7 @@ class CharacterSession {
     this.beastMultiattackSaveUsed = false,
     this.expendedBeastAttacks = const {},
     this.usedBeastDailyAbilities = const {},
+    this.beastSwallow,
     this.timeline = const [],
     this.elementalAffinityUsedSpellIds = const {},
   });
@@ -166,6 +169,24 @@ class CharacterSession {
     return usedBeastDailyAbilities.intersection(form.dailyAbilityKeys);
   }
 
+  BeastSwallowState? validBeastSwallowFor(Character character) {
+    final form = wildShapeFormNamed(characterState.wildShapeForm ?? '');
+    final turns = characterState.wildShapeTurnsRemaining;
+    if (beastSwallow == null ||
+        form?.swallow == null ||
+        !characterState.canConcentrate ||
+        (turns != null && turns <= 0) ||
+        !wildShapeFormAvailableAt(form!, character.levelInClass('Druid'))) {
+      return null;
+    }
+    if (beastSwallow!.formName != form.name ||
+        (!form.swallow!.acidOnNextTurnOnly &&
+            beastSwallow!.turnsUntilAcid > 0)) {
+      return BeastSwallowState(formName: form.name);
+    }
+    return beastSwallow;
+  }
+
   Map<String, Object> toJson() {
     return {
       'characterState': characterState.toJson(),
@@ -174,6 +195,8 @@ class CharacterSession {
           .map((item) => item.toJson())
           .toList(),
       'isInCombat': isInCombat,
+      if (characterState.wildShapeForm != null && beastSwallow != null)
+        'beastSwallow': beastSwallow!.toJson(),
       if (characterState.wildShapeForm != null &&
           expendedBeastAttacks.isNotEmpty)
         'expendedBeastAttacks': expendedBeastAttacks.toList()..sort(),
@@ -332,6 +355,9 @@ class CharacterSession {
       beastMultiattackSaveUsed: json['beastMultiattackSaveUsed'] == true,
       expendedBeastAttacks: beastUses('expendedBeastAttacks'),
       usedBeastDailyAbilities: beastUses('usedBeastDailyAbilities'),
+      beastSwallow: json['beastSwallow'] == null
+          ? null
+          : BeastSwallowState.fromJson(json['beastSwallow']),
       actionSurge: ActionSurgeState.values
           .where((state) => state.name == json['actionSurge'])
           .firstOrNull,

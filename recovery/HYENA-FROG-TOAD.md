@@ -64,10 +64,12 @@ The confirmation requires a still-swallowed target, correct ending turn and
 only one resolution for that ending turn. No damage runs automatically on
 Next Turn, which starts an own turn and would be the wrong timing.
 
-Swallowed-target identity, occupancy, Bite lock, target conditions, timing,
-duplicate-resolution prevention, defenses and escape remain table-managed.
-The UI tells the user to enforce these restrictions; it does not persist
-or enforce an NPC tracker. Exploration use, original cards,
+The later [Swallow tracking checkpoint](SWALLOW-TRACKING.md) adds saved
+occupancy, Bite/second-Swallow restrictions, own-turn timing and duplicate
+guards for tracked forms, plus legacy adoption and explicit departure/
+Frog-survivor handling. Older untracked forms retain their manual path until
+tracking is established. Target identity, HP, actual conditions, defenses
+and escape still remain at the table. Exploration use, original cards,
 known-form management/import conversion, and full device/parity work remain
 open. This milestone restores the explicit Action and Acid assistance,
 not those unimplemented workflows.

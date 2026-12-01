@@ -32,6 +32,10 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onBeastSwallow;
   final VoidCallback? onBeastSwallowAcid;
   final bool beastSwallowAvailable;
+  final bool beastSwallowAcidAvailable;
+  final String? beastSwallowStatus;
+  final VoidCallback? onClearBeastSwallow;
+  final VoidCallback? onTrackExistingSwallow;
   final VoidCallback? onBeastMultiattack;
   final bool beastMultiattackAvailable;
   final int beastMultiattackCount;
@@ -154,6 +158,10 @@ class CombatModeView extends StatelessWidget {
     this.onBeastSwallow,
     this.onBeastSwallowAcid,
     this.beastSwallowAvailable = false,
+    this.beastSwallowAcidAvailable = true,
+    this.beastSwallowStatus,
+    this.onClearBeastSwallow,
+    this.onTrackExistingSwallow,
     this.onBeastMultiattack,
     this.beastMultiattackAvailable = false,
     this.beastMultiattackCount = 0,
@@ -589,11 +597,23 @@ class CombatModeView extends StatelessWidget {
               child: const Text('Swallow · Action'),
             ),
             OutlinedButton(
-              onPressed: characterState.canConcentrate
+              onPressed:
+                  characterState.canConcentrate && beastSwallowAcidAvailable
                   ? onBeastSwallowAcid
                   : null,
               child: const Text('Roll Swallow Acid · End of turn'),
             ),
+            if (beastSwallowStatus != null) Text(beastSwallowStatus!),
+            if (onClearBeastSwallow != null)
+              TextButton(
+                onPressed: onClearBeastSwallow,
+                child: const Text('Target left · Clear Swallow'),
+              ),
+            if (onTrackExistingSwallow != null)
+              TextButton(
+                onPressed: onTrackExistingSwallow,
+                child: const Text('Track an existing swallowed target'),
+              ),
           ],
           if (onBeastRampage != null) ...[
             OutlinedButton(
