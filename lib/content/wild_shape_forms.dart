@@ -91,6 +91,23 @@ class WildShapeForm {
   String? hitEffectFor(String id) =>
       attackHitEffects[id] ?? (id == combatAttack?.id ? onHitEffect : null);
 
+  String? get saveActionKey => saveAction == null
+      ? null
+      : 'beast-save:${combatAttack?.id ?? name}:${saveAction!.name}';
+
+  Map<String, ({String name, int minimum})> get rechargeAbilities => {
+    for (final entry in attackRecharge.entries)
+      entry.key: (
+        name: combatAttacks.singleWhere((a) => a.id == entry.key).name,
+        minimum: entry.value,
+      ),
+    if (saveAction?.rechargeMinimum != null)
+      saveActionKey!: (
+        name: '$name ${saveAction!.name}',
+        minimum: saveAction!.rechargeMinimum!,
+      ),
+  };
+
   String describeAttacks(Map<String, int> counts) => counts.entries
       .map(
         (entry) =>
@@ -106,6 +123,7 @@ class BeastSaveAction {
   final String? damageFormula;
   final String? damageType;
   final String? replacesMultiattackAttackId;
+  final int? rechargeMinimum;
   final String target;
   final String failureEffect;
 
@@ -116,6 +134,7 @@ class BeastSaveAction {
     this.damageFormula,
     this.damageType,
     this.replacesMultiattackAttackId,
+    this.rechargeMinimum,
     required this.target,
     required this.failureEffect,
   }) : assert((damageFormula == null) == (damageType == null));
@@ -153,6 +172,43 @@ Map<String, int> validBeastMultiattack({
 }
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Giant Spider',
+    minimumDruidLevel: 8,
+    armourClass: 14,
+    speed: '30 ft., climb 30 ft.',
+    strength: 14,
+    dexterity: 16,
+    constitution: 12,
+    skillModifiers: {'perception': 4, 'stealth': 7},
+    senses: 'Darkvision 60 ft; Passive Perception 14',
+    attack:
+        'Bite +5, reach 5 ft., 1d8 + 3 piercing plus 2d6 poison. Web (Recharge 5–6): DC 13 Dexterity save, one visible creature within 60 feet.',
+    trait:
+        'Spider Climb: climb difficult surfaces, including ceilings, without an ability check. Web Walker: ignore movement restrictions caused by webs and know the location of other creatures in contact with the same web. Resolve contact and movement at the table.',
+    damageParts: [
+      BeastDamagePart(damageType: 'piercing', formula: '1d8 + 3'),
+      BeastDamagePart(damageType: 'poison', formula: '2d6'),
+    ],
+    saveAction: BeastSaveAction(
+      name: 'Web',
+      saveAbility: Ability.dexterity,
+      dc: 13,
+      rechargeMinimum: 5,
+      target: 'one creature you can see within 60 feet',
+      failureEffect:
+          'The target is Restrained until the web is destroyed. Web: AC 10, HP 5, Vulnerability to Fire damage, Immunity to Poison and Psychic damage. Resolve target conditions, the web object and its destruction at the table.',
+    ),
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-spider',
+      name: 'Giant Spider Bite',
+      attackModifier: 5,
+      damage: '1d8 + 3 piercing plus 2d6 poison',
+      damageFormula: '1d8 + 3',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Ape',
     minimumDruidLevel: 4,

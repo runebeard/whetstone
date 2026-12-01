@@ -56,6 +56,7 @@ class CharacterSession {
   final int attackActionAttacksRemaining;
   final Map<String, int> beastMultiattackRemaining;
   final bool beastMultiattackSaveUsed;
+  // Retain the session key while supporting weapon and save-action recharge.
   final Set<String> expendedBeastAttacks;
   final List<SessionEvent> timeline;
   final Set<String> elementalAffinityUsedSpellIds;
@@ -147,7 +148,7 @@ class CharacterSession {
     }
     return {
       for (final id in expendedBeastAttacks)
-        if (form.hasAttack(id) && form.attackRecharge.containsKey(id)) id,
+        if (form.rechargeAbilities.containsKey(id)) id,
     };
   }
 
