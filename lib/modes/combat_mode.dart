@@ -36,6 +36,7 @@ class CombatModeView extends StatelessWidget {
   final String? beastSwallowStatus;
   final VoidCallback? onClearBeastSwallow;
   final VoidCallback? onTrackExistingSwallow;
+  final VoidCallback? onResolveFrogSwallow;
   final VoidCallback? onBeastMultiattack;
   final bool beastMultiattackAvailable;
   final int beastMultiattackCount;
@@ -162,6 +163,7 @@ class CombatModeView extends StatelessWidget {
     this.beastSwallowStatus,
     this.onClearBeastSwallow,
     this.onTrackExistingSwallow,
+    this.onResolveFrogSwallow,
     this.onBeastMultiattack,
     this.beastMultiattackAvailable = false,
     this.beastMultiattackCount = 0,
@@ -613,6 +615,11 @@ class CombatModeView extends StatelessWidget {
               TextButton(
                 onPressed: onTrackExistingSwallow,
                 child: const Text('Track an existing swallowed target'),
+              ),
+            if (onResolveFrogSwallow != null)
+              TextButton(
+                onPressed: onResolveFrogSwallow,
+                child: const Text('Resolve Frog Swallow outcome'),
               ),
           ],
           if (onBeastRampage != null) ...[

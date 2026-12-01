@@ -72,6 +72,21 @@ conditions, defenses, escape and outside-combat elapsed-time adjudication
 remain at the table. Separate original form cards/import and full parity
 remain open.
 
+## Deferred Frog outcomes
+
+After Acid has been recorded for an occupied Frog slot, Resolve Frog Swallow
+outcome reopens the same survival/disgorgement decision, including after a
+portable/session reload. It refers the player to the recorded Timeline
+damage rather than inventing a new total. Reviewing/canceling rolls no dice,
+does not spend/refund actions, and does not reopen the Acid use. Confirming
+survival clears the slot and records Prone/disgorgement guidance; confirming
+a killed target or deferring again retains occupancy and the spent Acid flag.
+The control is absent for empty/untracked Frogs and Toads. A changed or
+cleared form cannot complete a stale outcome dialog. Seven new checks and
+fifty-one related checks passed with clean analysis, including cancellation,
+actual damage → defer → portable reload → outcome completion, killed-target
+limits, absent controls and narrow-phone large-text layout.
+
 Thirty-one new checks and forty-six existing Frog/Toad/Ready/fresh-instance/
 known-form checks passed with clean analysis. Coverage includes strict state
 decoding, new/legacy/occupied forms, both digestion schedules/outcomes,

@@ -13748,46 +13748,57 @@ class _CharacterOverviewState extends State<CharacterOverview>
           'Acid · ${swallow.acidTiming} confirmed; target still inside. ${swallow.afterAcid} Apply target defenses at the table. No additional Action, Bonus Action or Reaction spent.',
     );
     if (tracked != null && swallow.acidOnNextTurnOnly) {
-      final survived = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Giant Frog · Swallow outcome'),
-          scrollable: true,
-          content: Text(
-            '${damage.total} Acid rolled. Resolve defenses and target HP at the table. If this damage did not kill the target, it is disgorged and exits Prone. Acid is already recorded and cannot be rolled again for this Swallow, even if you resolve the outcome later.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Resolve outcome later'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Target killed · Keep slot occupied'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Target survived · Disgorge'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted ||
-          survived != true ||
-          beastSwallowState != tracked ||
-          activeWildShape?.name != form.name) {
-        return;
-      }
-      setState(
-        () => beastSwallowState = BeastSwallowState(formName: form.name),
-      );
-      recordSessionEvent(
-        SessionEventType.combat,
-        'Giant Frog survivor disgorged',
-        detail:
-            'Survival confirmed after defenses; target exits Prone at the table. Occupied slot cleared; Bite available.',
-      );
+      await resolveFrogSwallowOutcome(rolledDamage: damage.total);
     }
+  }
+
+  Future<void> resolveFrogSwallowOutcome({int? rolledDamage}) async {
+    final tracked = beastSwallowState;
+    final form = activeWildShape;
+    if (tracked == null ||
+        !tracked.occupied ||
+        !tracked.acidResolved ||
+        form?.swallow?.acidOnNextTurnOnly != true ||
+        tracked.formName != form!.name) {
+      return;
+    }
+    final survived = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Giant Frog · Swallow outcome'),
+        scrollable: true,
+        content: Text(
+          '${rolledDamage == null ? 'Acid was already rolled. Review the recorded damage in Session Timeline.' : '$rolledDamage Acid rolled.'} Resolve defenses and target HP at the table. If this damage did not kill the target, it is disgorged and exits Prone. Acid is already recorded and cannot be rolled again for this Swallow, even if you resolve the outcome later. Reviewing the outcome spends no action and rolls no dice.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve outcome later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Target killed · Keep slot occupied'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Target survived · Disgorge'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        survived != true ||
+        beastSwallowState != tracked ||
+        activeWildShape?.name != form.name) {
+      return;
+    }
+    setState(() => beastSwallowState = BeastSwallowState(formName: form.name));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Giant Frog survivor disgorged',
+      detail:
+          'Survival confirmed after defenses; target exits Prone at the table. Occupied slot cleared; Bite available.',
+    );
   }
 
   bool get canUseBeastRampage =>
@@ -15143,6 +15154,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onTrackExistingSwallow:
           activeWildShape?.swallow != null && beastSwallowState == null
           ? trackExistingSwallowedTarget
+          : null,
+      onResolveFrogSwallow:
+          activeWildShape?.swallow?.acidOnNextTurnOnly == true &&
+              hasSwallowedTarget &&
+              beastSwallowState?.acidResolved == true
+          ? () => resolveFrogSwallowOutcome()
           : null,
       onBeastRampage: activeWildShape?.rampage == true ? useBeastRampage : null,
       beastRampageAvailable: canUseBeastRampage,
