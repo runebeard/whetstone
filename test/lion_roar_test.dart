@@ -62,8 +62,8 @@ void main() {
       expect(f.skillModifiers, {'perception': 3, 'stealth': 4});
       expect(f.packTactics, isTrue);
       expect(f.trait, contains('25 feet'));
-      expect(f.combatAttack.attackModifier, 5);
-      expect(f.combatAttack.damageFormula, '1d8 + 3');
+      expect(f.combatAttack!.attackModifier, 5);
+      expect(f.combatAttack!.damageFormula, '1d8 + 3');
       expect(f.multiattack, {lionId: 2});
       expect(f.saveAction!.saveAbility, Ability.wisdom);
       expect(f.saveAction!.dc, 11);

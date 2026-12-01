@@ -61,8 +61,8 @@ void main() {
       );
       expect((f.strength, f.dexterity, f.constitution), (15, 12, 14));
       expect(f.skillModifiers['perception'], 5);
-      expect(f.combatAttack.attackModifier, 4);
-      expect(f.combatAttack.damageFormula, '1d6 + 2');
+      expect(f.combatAttack!.attackModifier, 4);
+      expect(f.combatAttack!.damageFormula, '1d6 + 2');
       expect(f.multiattack, {bearId: 2});
       expect(wildShapeFormAvailableAt(f, 3), isFalse);
       expect(wildShapeFormAvailableAt(f, 4), isTrue);

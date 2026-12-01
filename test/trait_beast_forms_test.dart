@@ -52,8 +52,8 @@ void main() {
           (form.strength, form.dexterity, form.constitution),
           (str, dex, con),
         );
-        expect(form.combatAttack.attackModifier, modifier);
-        expect(form.combatAttack.damageFormula, formula);
+        expect(form.combatAttack!.attackModifier, modifier);
+        expect(form.combatAttack!.damageFormula, formula);
       }
       expect(
         wildShapeFormNamed('Blood Hawk')!.bloodiedTargetDamageFormula,
@@ -78,7 +78,7 @@ void main() {
         hasLength(suggestedWildShapeForms.length),
       );
       expect(
-        suggestedWildShapeForms.map((f) => f.combatAttack.id).toSet(),
+        suggestedWildShapeForms.map((f) => f.combatAttack!.id).toSet(),
         hasLength(suggestedWildShapeForms.length),
       );
     },

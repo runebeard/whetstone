@@ -55,8 +55,8 @@ void main() {
         expect(form.strength, str);
         expect(form.dexterity, dex);
         expect(form.constitution, con);
-        expect(form.combatAttack.attackModifier, attackBonus);
-        expect(form.combatAttack.damageFormula, formula);
+        expect(form.combatAttack!.attackModifier, attackBonus);
+        expect(form.combatAttack!.damageFormula, formula);
       }
       expect(
         wildShapeFormAvailableAt(wildShapeFormNamed('Warhorse')!, 3),

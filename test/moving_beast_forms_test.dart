@@ -38,16 +38,16 @@ void main() {
       expect(goat.saveModifiers[Ability.strength], 2);
       expect(goat.fixedDamage, 1);
       expect(goat.movingHitDamageFormula, '1d4');
-      expect(goat.combatAttack.attackModifier, 2);
+      expect(goat.combatAttack!.attackModifier, 2);
       expect(wildShapeFormAvailableAt(goat, 2), isTrue);
       expect(
         (horse.strength, horse.dexterity, horse.constitution),
         (15, 12, 11),
       );
-      expect(horse.combatAttack.attackModifier, 4);
-      expect(horse.combatAttack.damageFormula, '2d6 + 2');
+      expect(horse.combatAttack!.attackModifier, 4);
+      expect(horse.combatAttack!.damageFormula, '2d6 + 2');
       expect(horse.movingHitDamageFormula, '2d8 + 2');
-      expect(horse.bubbleDash, isTrue);
+      expect(horse.bubbleDash, BeastBubbleDash.bonusHalfSpeed);
       expect(horse.trait, contains('only underwater'));
       expect(wildShapeFormAvailableAt(horse, 3), isFalse);
       expect(wildShapeFormAvailableAt(horse, 4), isTrue);

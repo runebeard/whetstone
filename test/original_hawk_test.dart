@@ -35,10 +35,10 @@ void main() {
       expect(f.speed, '${source['speed']} ft., fly ${source['flySpeed']} ft.');
       expect(f.senses, source['senses']);
       final attack = (source['actions'] as List).single;
-      expect(f.combatAttack.attackModifier, attack['attackModifier']);
-      expect(f.combatAttack.damageFormula, attack['damageFormula']);
+      expect(f.combatAttack!.attackModifier, attack['attackModifier']);
+      expect(f.combatAttack!.damageFormula, attack['damageFormula']);
       expect(
-        f.combatAttack.damageType,
+        f.combatAttack!.damageType,
         (attack['damageType'] as String).toLowerCase(),
       );
       expect(attack['summary'], contains('1d8 + 2'));

@@ -6689,7 +6689,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       character.damageFormulaFor(action) ?? '',
                     ) !=
                     null ||
-                (activeWildShape?.combatAttack.id == action.id &&
+                (activeWildShape?.combatAttack?.id == action.id &&
                     DiceExpression.tryParse(
                           activeWildShape?.movingHitDamageFormula ?? '',
                         ) !=
@@ -6708,7 +6708,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await resolveWeaponMastery(action, mastery, roll);
     }
     if (action is Weapon &&
-        activeWildShape?.combatAttack.id == action.id &&
+        activeWildShape?.combatAttack?.id == action.id &&
         activeWildShape?.chargeDamageFormula != null &&
         !roll.isNaturalOne) {
       await resolveBeastCharge(action, roll);
@@ -6948,7 +6948,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool eligible() =>
         mounted &&
         activeWildShape?.name == form.name &&
-        activeWildShape?.combatAttack.id == weapon.id &&
+        activeWildShape?.combatAttack?.id == weapon.id &&
         characterState.canConcentrate;
     if (!eligible()) return;
     final confirmed = await showDialog<bool>(
@@ -7513,7 +7513,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : action.damageType;
     final formAttack = activeWildShape;
     String? movingHitFormula;
-    if (formAttack?.combatAttack.id == action.id &&
+    if (formAttack?.combatAttack?.id == action.id &&
         formAttack?.movingHitDamageFormula != null) {
       final movingHit = await showDialog<bool>(
         context: context,
@@ -7541,7 +7541,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted ||
           movingHit == null ||
-          activeWildShape?.combatAttack.id != action.id ||
+          activeWildShape?.combatAttack?.id != action.id ||
           !characterState.canConcentrate) {
         return;
       }
@@ -7549,7 +7549,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (formAttack?.fixedDamage != null &&
         movingHitFormula == null &&
-        action.id == formAttack!.combatAttack.id) {
+        action.id == formAttack!.combatAttack?.id) {
       final fixedDamage = activeFormFixedDamage ?? formAttack.fixedDamage!;
       final rageBonus = fixedDamage - formAttack.fixedDamage!;
       pendingCriticalActionKey = null;
@@ -7565,7 +7565,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (formAttack != null &&
-        action.id == formAttack.combatAttack.id &&
+        action.id == formAttack.combatAttack?.id &&
         formAttack.damageParts.isNotEmpty) {
       // Validate every component before spending the pending critical or dice.
       if (formAttack.damageParts.any(
@@ -7717,7 +7717,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           .notation;
     }
     final conditionalForm = activeWildShape;
-    if (conditionalForm?.combatAttack.id == action.id &&
+    if (conditionalForm?.combatAttack?.id == action.id &&
         conditionalForm?.bloodiedTargetDamageFormula != null) {
       final bloodied = await showDialog<bool>(
         context: context,
@@ -7745,7 +7745,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted ||
           bloodied == null ||
-          activeWildShape?.combatAttack.id != action.id ||
+          activeWildShape?.combatAttack?.id != action.id ||
           !characterState.canConcentrate) {
         return;
       }
@@ -13145,7 +13145,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final form = activeWildShape;
     return form?.saveAction == null
         ? null
-        : 'beast-save:${form!.combatAttack.id}:${form.saveAction!.name}';
+        : 'beast-save:${form!.combatAttack?.id ?? form.name}:${form.saveAction!.name}';
   }
 
   bool get canReplaceBeastMultiattackAttack {
@@ -13286,23 +13286,54 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<void> useBubbleDash() async {
+  String? get beastMoveEffectKey =>
+      activeWildShape?.bubbleDash == BeastBubbleDash.actionFullSpeed
+      ? 'beast-move:${activeWildShape!.name}:bubble-dash'
+      : null;
+
+  Future<void> useBubbleDash({bool asReaction = false}) async {
     final formName = activeWildShape?.name;
+    final dash = activeWildShape?.bubbleDash;
+    final asAction = dash == BeastBubbleDash.actionFullSpeed;
+    final plan = readiedAction;
+    final effect = beastMoveEffectKey;
+    final cost = asReaction
+        ? 'Reaction'
+        : asAction
+        ? 'Action'
+        : 'Bonus Action';
+    final distance = asAction
+        ? 'current Swim Speed'
+        : 'half current Swim Speed';
     bool canUse() =>
         mounted &&
         currentMode == CharacterMode.combat &&
         activeWildShape?.name == formName &&
-        activeWildShape?.bubbleDash == true &&
+        dash != null &&
+        activeWildShape?.bubbleDash == dash &&
         characterState.canConcentrate &&
-        !usedCombatActions.contains(CombatActionCost.bonusAction);
+        (asReaction
+            ? asAction &&
+                  plan != null &&
+                  readiedAction == plan &&
+                  effect != null &&
+                  readiedEffect == effect &&
+                  !usedCombatActions.contains(CombatActionCost.reaction)
+            : asAction
+            ? canUseNonMagicAction
+            : !usedCombatActions.contains(CombatActionCost.bonusAction));
     if (!canUse()) return;
+    if (asReaction && !await confirmWeaponReactionTurn('readied Bubble Dash')) {
+      return;
+    }
+    if (!mounted || !canUse()) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Bubble Dash'),
         scrollable: true,
-        content: const Text(
-          'Confirm you are underwater. Spend your Bonus Action to move up to half your current Swim Speed (normally 20 feet). This movement does not provoke Opportunity Attacks. Resolve actual movement, terrain and Speed restrictions at the table; this does not grant a full Dash or protect later movement.',
+        content: Text(
+          'Confirm you are underwater. Spend your $cost to move up to ${asAction ? 'your' : 'half your'} current Swim Speed (normally 20 feet). This movement does not provoke Opportunity Attacks. Resolve actual movement, terrain and Speed restrictions at the table; this does not grant extra movement beyond the ability or protect later movement.',
         ),
         actions: [
           TextButton(
@@ -13317,13 +13348,32 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || confirmed != true || !canUse()) return;
-    setState(() => usedCombatActions.add(CombatActionCost.bonusAction));
+    setState(() {
+      if (asReaction) {
+        usedCombatActions.add(CombatActionCost.reaction);
+        readiedAction = null;
+        readiedEffect = null;
+      } else if (asAction && actionSurge == ActionSurgeState.available) {
+        actionSurge = ActionSurgeState.spent;
+      } else {
+        usedCombatActions.add(
+          asAction ? CombatActionCost.action : CombatActionCost.bonusAction,
+        );
+      }
+    });
     publishSession();
+    if (asReaction) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Readied action triggered',
+        detail: '$plan · Bubble Dash',
+      );
+    }
     recordSessionEvent(
       SessionEventType.combat,
       'Bubble Dash',
       detail:
-          'Bonus Action spent · Underwater confirmed · Move up to half current Swim Speed without Opportunity Attacks during this movement only. Resolve movement and restrictions at the table.',
+          '$cost spent · Underwater confirmed · Move up to $distance without Opportunity Attacks during this movement only. Resolve movement and restrictions at the table.',
     );
   }
 
@@ -13609,6 +13659,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
                         '${activeWildShape!.saveAction!.name} (target save)',
                       ),
                     ),
+                  if (beastMoveEffectKey != null)
+                    DropdownMenuItem(
+                      value: beastMoveEffectKey,
+                      child: const Text('Bubble Dash (underwater movement)'),
+                    ),
                 ],
                 onChanged: (value) => effect = value ?? '',
               ),
@@ -13729,6 +13784,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final effect = readiedEffect;
+    if (effect?.startsWith('beast-move:') == true) {
+      if (effect != beastMoveEffectKey) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The readied Beast movement is no longer available.'),
+          ),
+        );
+        return;
+      }
+      await useBubbleDash(asReaction: true);
+      return;
+    }
     if (effect?.startsWith('beast-save:') == true) {
       if (effect != beastSaveEffectKey) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -14110,11 +14177,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   int? get activeFormFixedDamage {
     final form = activeWildShape;
     final fixed = form?.fixedDamage;
-    if (form == null || fixed == null) return null;
+    final attack = form?.combatAttack;
+    if (form == null || fixed == null || attack == null) return null;
     return fixed +
-        (characterState.isRaging
-            ? character.rageDamageBonusFor(form.combatAttack)
-            : 0);
+        (characterState.isRaging ? character.rageDamageBonusFor(attack) : 0);
   }
 
   Character get characterForPhysicalChecks {
@@ -14263,7 +14329,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   final (index, part) = entry;
                   final bonus = index == 0 && characterState.isRaging
                       ? character.rageDamageBonusFor(
-                          activeWildShape!.combatAttack,
+                          activeWildShape!.combatAttack!,
                         )
                       : 0;
                   return part.formula == null
@@ -14424,7 +14490,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       cunningActionLabel: character.levelInClass('Rogue') >= 2
           ? 'Cunning Action'
           : 'Nimble Escape',
-      onBubbleDash: activeWildShape?.bubbleDash == true ? useBubbleDash : null,
+      onBubbleDash: activeWildShape?.bubbleDash != null ? useBubbleDash : null,
+      bubbleDashLabel:
+          activeWildShape?.bubbleDash == BeastBubbleDash.actionFullSpeed
+          ? 'Bubble Dash · Action'
+          : 'Bubble Dash',
+      bubbleDashAvailable:
+          activeWildShape?.bubbleDash == BeastBubbleDash.actionFullSpeed
+          ? canUseNonMagicAction
+          : !usedCombatActions.contains(CombatActionCost.bonusAction),
       onBeastMultiattack: activeWildShape?.multiattack.isNotEmpty == true
           ? startBeastMultiattack
           : null,

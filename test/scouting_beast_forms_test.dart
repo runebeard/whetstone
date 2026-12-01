@@ -40,8 +40,8 @@ void main() {
           (form.strength, form.dexterity, form.constitution),
           (str, dex, con),
         );
-        expect(form.combatAttack.attackModifier, bonus);
-        expect(form.combatAttack.damageFormula, formula);
+        expect(form.combatAttack!.attackModifier, bonus);
+        expect(form.combatAttack!.damageFormula, formula);
         expect(wildShapeFormAvailableAt(form, 1), isFalse);
         expect(wildShapeFormAvailableAt(form, 2), isTrue);
       }

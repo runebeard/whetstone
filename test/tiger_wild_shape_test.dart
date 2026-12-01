@@ -55,15 +55,15 @@ void main() {
       expect(form.constitution, beast['abilityScores']['constitution']);
       expect(form.senses, beast['senses']);
       expect(
-        form.combatAttack.attackModifier,
+        form.combatAttack!.attackModifier,
         beast['actions'][0]['attackModifier'],
       );
       expect(
-        form.combatAttack.damageFormula,
+        form.combatAttack!.damageFormula,
         beast['actions'][0]['damageFormula'],
       );
       expect(
-        form.combatAttack.damageType!.toLowerCase(),
+        form.combatAttack!.damageType!.toLowerCase(),
         (beast['actions'][0]['damageType'] as String).toLowerCase(),
       );
       expect(form.nimbleEscape, isTrue);

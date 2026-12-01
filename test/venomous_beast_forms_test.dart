@@ -35,12 +35,12 @@ void main() {
           contains('AC ${f.armourClass}'),
         );
         expect((f.strength, f.dexterity, f.constitution), (str, dex, con));
-        expect(f.combatAttack.attackModifier, bonus);
+        expect(f.combatAttack!.attackModifier, bonus);
         expect(f.damageParts.map((p) => (p.formula, p.damageType)), [
           (primary, 'piercing'),
           (poison, 'poison'),
         ]);
-        expect(f.combatAttack.usesStrength, isFalse);
+        expect(f.combatAttack!.usesStrength, isFalse);
         expect(wildShapeFormAvailableAt(f, 1), isFalse);
         expect(
           wildShapeFormAvailableAt(f, name == 'Giant Wasp' ? 8 : 2),
@@ -52,7 +52,7 @@ void main() {
         isFalse,
       );
       expect(
-        wildShapeFormNamed('Giant Venomous Snake')!.combatAttack.range,
+        wildShapeFormNamed('Giant Venomous Snake')!.combatAttack!.range,
         '10 feet',
       );
       expect(wildShapeFormNamed('Giant Wasp')!.trait, contains('Flyby'));

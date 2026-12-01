@@ -39,8 +39,8 @@ void main() {
           contains('AC ${f.armourClass}'),
         );
         expect((f.strength, f.dexterity, f.constitution), (str, dex, con));
-        expect(f.combatAttack.attackModifier, bonus);
-        expect(f.combatAttack.damageFormula, formula);
+        expect(f.combatAttack!.attackModifier, bonus);
+        expect(f.combatAttack!.damageFormula, formula);
         expect(wildShapeFormAvailableAt(f, 1), isFalse);
         expect(wildShapeFormAvailableAt(f, f.flies ? 8 : 2), isTrue);
         if (f.flies) expect(wildShapeFormAvailableAt(f, 7), isFalse);

@@ -13,6 +13,8 @@ class BeastDamagePart {
   }) : assert((formula == null) != (fixedDamage == null));
 }
 
+enum BeastBubbleDash { bonusHalfSpeed, actionFullSpeed }
+
 class WildShapeForm {
   final String name;
   final int armourClass;
@@ -22,7 +24,7 @@ class WildShapeForm {
   final int constitution;
   final String attack;
   final String? trait;
-  final Weapon combatAttack;
+  final Weapon? combatAttack;
   final Map<String, int> skillModifiers;
   final Map<Ability, int> saveModifiers;
   final bool flies;
@@ -39,7 +41,7 @@ class WildShapeForm {
   final String? chargeTargetSize;
   final String? onHitEffect;
   final String? movingHitDamageFormula;
-  final bool bubbleDash;
+  final BeastBubbleDash? bubbleDash;
   final List<BeastDamagePart> damageParts;
   final BeastSaveAction? saveAction;
   final Map<String, int> multiattack;
@@ -55,7 +57,7 @@ class WildShapeForm {
     required this.constitution,
     required this.attack,
     this.trait,
-    required this.combatAttack,
+    this.combatAttack,
     this.skillModifiers = const {},
     this.saveModifiers = const {},
     this.flies = false,
@@ -72,7 +74,7 @@ class WildShapeForm {
     this.chargeTargetSize,
     this.onHitEffect,
     this.movingHitDamageFormula,
-    this.bubbleDash = false,
+    this.bubbleDash,
     this.damageParts = const [],
     this.saveAction,
     this.multiattack = const {},
@@ -80,12 +82,12 @@ class WildShapeForm {
     this.attackHitEffects = const {},
   });
 
-  List<Weapon> get combatAttacks => [combatAttack, ...additionalCombatAttacks];
+  List<Weapon> get combatAttacks => [?combatAttack, ...additionalCombatAttacks];
 
   bool hasAttack(String id) => combatAttacks.any((attack) => attack.id == id);
 
   String? hitEffectFor(String id) =>
-      attackHitEffects[id] ?? (id == combatAttack.id ? onHitEffect : null);
+      attackHitEffects[id] ?? (id == combatAttack?.id ? onHitEffect : null);
 
   String describeAttacks(Map<String, int> counts) => counts.entries
       .map(
@@ -149,6 +151,44 @@ Map<String, int> validBeastMultiattack({
 }
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Frog',
+    armourClass: 11,
+    speed: '20 ft., swim 20 ft.',
+    strength: 1,
+    dexterity: 13,
+    constitution: 8,
+    skillModifiers: {'perception': 1, 'stealth': 3},
+    senses: 'Darkvision 30 ft; Passive Perception 11',
+    fixedDamage: 1,
+    attack: 'Bite +3, reach 5 ft., 1 piercing damage.',
+    trait:
+        'Amphibious: breathe air and water. Standing Leap: Long Jump up to 10 feet and High Jump up to 5 feet, with or without a running start. Resolve movement at the table.',
+    combatAttack: Weapon(
+      id: 'wild-shape-frog',
+      name: 'Frog Bite',
+      attackModifier: 3,
+      damage: '1 piercing',
+      damageFormula: '1d1',
+      damageType: 'piercing',
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Seahorse',
+    armourClass: 12,
+    speed: '5 ft., swim 20 ft.',
+    strength: 1,
+    dexterity: 12,
+    constitution: 8,
+    skillModifiers: {'perception': 2, 'stealth': 5},
+    senses: 'Passive Perception 12',
+    attack:
+        'No listed weapon attacks. Bubble Dash (Action): while underwater, move up to your Swim Speed without provoking Opportunity Attacks during that movement.',
+    trait:
+        'Water Breathing: breathe only underwater. Resolve actual movement, terrain, Speed changes and later Opportunity Attacks at the table.',
+    bubbleDash: BeastBubbleDash.actionFullSpeed,
+  ),
   WildShapeForm(
     name: 'Lion',
     minimumDruidLevel: 8,
@@ -732,7 +772,7 @@ const suggestedWildShapeForms = [
     constitution: 11,
     senses: 'Passive Perception 11',
     movingHitDamageFormula: '2d8 + 2',
-    bubbleDash: true,
+    bubbleDash: BeastBubbleDash.bonusHalfSpeed,
     attack:
         'Ram +4, reach 5 ft., 2d6 + 2 bludgeoning; 2d8 + 2 after moving 20 feet straight toward the target immediately before the hit',
     trait:

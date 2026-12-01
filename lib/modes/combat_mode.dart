@@ -62,6 +62,8 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onCunningAction;
   final String cunningActionLabel;
   final VoidCallback? onBubbleDash;
+  final bool? bubbleDashAvailable;
+  final String bubbleDashLabel;
   final VoidCallback? onBeastSaveAction;
   final String? beastSaveActionLabel;
   final bool beastSaveActionAvailable;
@@ -172,6 +174,8 @@ class CombatModeView extends StatelessWidget {
     this.onCunningAction,
     this.cunningActionLabel = 'Cunning Action',
     this.onBubbleDash,
+    this.bubbleDashAvailable,
+    this.bubbleDashLabel = 'Bubble Dash',
     this.onBeastSaveAction,
     this.beastSaveActionLabel,
     this.beastSaveActionAvailable = false,
@@ -536,11 +540,14 @@ class CombatModeView extends StatelessWidget {
           if (onBubbleDash != null)
             OutlinedButton(
               onPressed:
-                  !characterState.canConcentrate ||
-                      usedCombatActions.contains(CombatActionCost.bonusAction)
-                  ? null
-                  : onBubbleDash,
-              child: const Text('Bubble Dash'),
+                  characterState.canConcentrate &&
+                      (bubbleDashAvailable ??
+                          !usedCombatActions.contains(
+                            CombatActionCost.bonusAction,
+                          ))
+                  ? onBubbleDash
+                  : null,
+              child: Text(bubbleDashLabel),
             ),
           if (onBeastSaveAction != null)
             OutlinedButton(

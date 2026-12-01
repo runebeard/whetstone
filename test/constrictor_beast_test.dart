@@ -34,8 +34,8 @@ void main() {
       );
       expect((f.strength, f.dexterity, f.constitution), (15, 14, 12));
       expect(f.skillModifiers, {'perception': 2, 'stealth': 4});
-      expect(f.combatAttack.attackModifier, 4);
-      expect(f.combatAttack.damageFormula, '1d8 + 2');
+      expect(f.combatAttack!.attackModifier, 4);
+      expect(f.combatAttack!.damageFormula, '1d8 + 2');
       expect(f.onHitEffect, isNull);
       final a = f.saveAction!;
       expect(
