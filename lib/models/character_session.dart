@@ -58,6 +58,7 @@ class CharacterSession {
   final bool beastMultiattackSaveUsed;
   // Retain the session key while supporting weapon and save-action recharge.
   final Set<String> expendedBeastAttacks;
+  final Set<String> usedBeastDailyAbilities;
   final List<SessionEvent> timeline;
   final Set<String> elementalAffinityUsedSpellIds;
 
@@ -103,6 +104,7 @@ class CharacterSession {
     this.beastMultiattackRemaining = const {},
     this.beastMultiattackSaveUsed = false,
     this.expendedBeastAttacks = const {},
+    this.usedBeastDailyAbilities = const {},
     this.timeline = const [],
     this.elementalAffinityUsedSpellIds = const {},
   });
@@ -152,6 +154,18 @@ class CharacterSession {
     };
   }
 
+  Set<String> validUsedBeastDailyAbilitiesFor(Character character) {
+    final form = wildShapeFormNamed(characterState.wildShapeForm ?? '');
+    final turns = characterState.wildShapeTurnsRemaining;
+    if (form == null ||
+        !characterState.canConcentrate ||
+        (turns != null && turns <= 0) ||
+        !wildShapeFormAvailableAt(form, character.levelInClass('Druid'))) {
+      return {};
+    }
+    return usedBeastDailyAbilities.intersection(form.dailyAbilityKeys);
+  }
+
   Map<String, Object> toJson() {
     return {
       'characterState': characterState.toJson(),
@@ -163,6 +177,9 @@ class CharacterSession {
       if (characterState.wildShapeForm != null &&
           expendedBeastAttacks.isNotEmpty)
         'expendedBeastAttacks': expendedBeastAttacks.toList()..sort(),
+      if (characterState.wildShapeForm != null &&
+          usedBeastDailyAbilities.isNotEmpty)
+        'usedBeastDailyAbilities': usedBeastDailyAbilities.toList()..sort(),
       if (luckyAdvantageArmed) 'luckyAdvantageArmed': true,
       'pendingClericVitalitySpellId': ?pendingClericVitalitySpellId,
       if (isInCombat) 'combatRound': combatRound,
@@ -229,8 +246,8 @@ class CharacterSession {
   }
 
   factory CharacterSession.fromJson(Map<String, Object?> json) {
-    Set<String> beastRechargeUses() {
-      final raw = json['expendedBeastAttacks'];
+    Set<String> beastUses(String key) {
+      final raw = json[key];
       if (raw is! List || raw.length > 16 || raw.any((id) => id is! String)) {
         return {};
       }
@@ -313,7 +330,8 @@ class CharacterSession {
           ((json['attackActionAttacksRemaining'] as int?) ?? 0).clamp(0, 3),
       beastMultiattackRemaining: beastAttacks(),
       beastMultiattackSaveUsed: json['beastMultiattackSaveUsed'] == true,
-      expendedBeastAttacks: beastRechargeUses(),
+      expendedBeastAttacks: beastUses('expendedBeastAttacks'),
+      usedBeastDailyAbilities: beastUses('usedBeastDailyAbilities'),
       actionSurge: ActionSurgeState.values
           .where((state) => state.name == json['actionSurge'])
           .firstOrNull,

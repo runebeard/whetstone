@@ -15,6 +15,12 @@ class BeastDamagePart {
 
 enum BeastBubbleDash { bonusHalfSpeed, actionFullSpeed }
 
+class BeastInkCloud {
+  final int cubeFeet;
+  final String trigger;
+  const BeastInkCloud({required this.cubeFeet, required this.trigger});
+}
+
 class WildShapeForm {
   final String name;
   final int armourClass;
@@ -48,6 +54,7 @@ class WildShapeForm {
   final List<Weapon> additionalCombatAttacks;
   final Map<String, String> attackHitEffects;
   final Map<String, int> attackRecharge;
+  final BeastInkCloud? inkCloud;
 
   const WildShapeForm({
     required this.name,
@@ -82,6 +89,7 @@ class WildShapeForm {
     this.additionalCombatAttacks = const [],
     this.attackHitEffects = const {},
     this.attackRecharge = const {},
+    this.inkCloud,
   });
 
   List<Weapon> get combatAttacks => [?combatAttack, ...additionalCombatAttacks];
@@ -94,6 +102,10 @@ class WildShapeForm {
   String? get saveActionKey => saveAction == null
       ? null
       : 'beast-save:${combatAttack?.id ?? name}:${saveAction!.name}';
+
+  String? get inkCloudKey =>
+      inkCloud == null ? null : 'beast-daily:$name:ink-cloud';
+  Set<String> get dailyAbilityKeys => {?inkCloudKey};
 
   Map<String, ({String name, int minimum})> get rechargeAbilities => {
     for (final entry in attackRecharge.entries)
@@ -172,6 +184,65 @@ Map<String, int> validBeastMultiattack({
 }
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Octopus',
+    armourClass: 12,
+    speed: '5 ft., swim 30 ft.',
+    strength: 4,
+    dexterity: 15,
+    constitution: 11,
+    skillModifiers: {'perception': 2, 'stealth': 6},
+    senses: 'Darkvision 30 ft; Passive Perception 12',
+    fixedDamage: 1,
+    attack: 'Tentacles +4, reach 5 ft., 1 bludgeoning damage.',
+    trait:
+        'Compression: move through spaces as narrow as 1 inch without extra movement. Water Breathing: breathe only underwater. Ink Cloud (1/Day): Reaction when a creature ends its turn within 5 feet while you are underwater; create a 5-foot Cube of ink and move up to your Swim Speed.',
+    inkCloud: BeastInkCloud(
+      cubeFeet: 5,
+      trigger:
+          'a creature just ended its turn within 5 feet of you while you are underwater',
+    ),
+    combatAttack: Weapon(
+      id: 'wild-shape-octopus',
+      name: 'Octopus Tentacles',
+      attackModifier: 4,
+      damage: '1 bludgeoning',
+      damageFormula: '1d1',
+      damageType: 'bludgeoning',
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Octopus',
+    minimumDruidLevel: 8,
+    armourClass: 11,
+    speed: '10 ft., swim 60 ft.',
+    strength: 17,
+    dexterity: 13,
+    constitution: 13,
+    skillModifiers: {'perception': 4, 'stealth': 5},
+    senses: 'Darkvision 60 ft; Passive Perception 14',
+    attack: 'Tentacles +5, reach 10 ft., 2d6 + 3 bludgeoning damage.',
+    trait:
+        'Water Breathing: breathe only underwater, but hold breath for 1 hour outside water. Ink Cloud (1/Day): Reaction when you take damage underwater; create a 10-foot Cube of ink and move up to your Swim Speed.',
+    onHitEffect:
+        'On a hit, a Medium or smaller creature is Grappled (escape DC 13) by all eight tentacles. While Grappled, it is Restrained. Resolve the actual hit, target size, tentacle availability and escape at the table.',
+    inkCloud: BeastInkCloud(
+      cubeFeet: 10,
+      trigger:
+          'you just took damage while underwater; enter that damage separately before using this Reaction',
+    ),
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-octopus',
+      name: 'Giant Octopus Tentacles',
+      attackModifier: 5,
+      damage: '2d6 + 3 bludgeoning',
+      damageFormula: '2d6 + 3',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '10 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Giant Spider',
     minimumDruidLevel: 8,

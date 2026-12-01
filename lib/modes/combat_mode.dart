@@ -23,6 +23,9 @@ class CombatModeView extends StatelessWidget {
   final String? formDamageFormula;
   final String? attackActionStatus;
   final String? beastRechargeStatus;
+  final VoidCallback? onBeastInkCloud;
+  final bool beastInkCloudAvailable;
+  final bool beastInkCloudUsed;
   final VoidCallback? onBeastMultiattack;
   final bool beastMultiattackAvailable;
   final int beastMultiattackCount;
@@ -136,6 +139,9 @@ class CombatModeView extends StatelessWidget {
     this.formDamageFormula,
     this.attackActionStatus,
     this.beastRechargeStatus,
+    this.onBeastInkCloud,
+    this.beastInkCloudAvailable = false,
+    this.beastInkCloudUsed = false,
     this.onBeastMultiattack,
     this.beastMultiattackAvailable = false,
     this.beastMultiattackCount = 0,
@@ -563,6 +569,17 @@ class CombatModeView extends StatelessWidget {
                 '${beastSaveActionLabel ?? 'Beast ability'} · Action',
               ),
             ),
+          if (onBeastInkCloud != null) ...[
+            OutlinedButton(
+              onPressed: characterState.canConcentrate && beastInkCloudAvailable
+                  ? onBeastInkCloud
+                  : null,
+              child: const Text('Ink Cloud · Reaction'),
+            ),
+            Text(
+              'Ink Cloud: ${beastInkCloudUsed ? 'used' : 'available'} · 1/Day',
+            ),
+          ],
           if (onBeastMultiattackSave != null)
             OutlinedButton(
               onPressed:

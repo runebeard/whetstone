@@ -146,6 +146,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Map<String, int> beastMultiattackRemaining = {};
   bool beastMultiattackSaveUsed = false;
   Set<String> expendedBeastAttacks = {};
+  Set<String> usedBeastDailyAbilities = {};
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
   CheckRoll? darkLuckRoll;
@@ -372,6 +373,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     expendedBeastAttacks = widget.initialSession.validExpendedBeastAttacksFor(
       character,
     );
+    usedBeastDailyAbilities = widget.initialSession
+        .validUsedBeastDailyAbilitiesFor(character);
     final circleSpells = withClassSpells(character, characterState.druidLand);
     if (circleSpells.length != character.spells.length ||
         circleSpells.any(
@@ -412,7 +415,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       });
     }
-    if (expendedBeastAttacks.length !=
+    if (usedBeastDailyAbilities.length !=
+            widget.initialSession.usedBeastDailyAbilities.length ||
+        expendedBeastAttacks.length !=
             widget.initialSession.expendedBeastAttacks.length ||
         beastMultiattackRemaining.length !=
             widget.initialSession.beastMultiattackRemaining.length ||
@@ -451,6 +456,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void publishSession() {
+    usedBeastDailyAbilities = characterState.canConcentrate
+        ? usedBeastDailyAbilities.intersection(
+            activeWildShape?.dailyAbilityKeys ?? {},
+          )
+        : {};
     expendedBeastAttacks = characterState.canConcentrate
         ? expendedBeastAttacks.intersection(
             activeWildShape?.rechargeAbilities.keys.toSet() ?? {},
@@ -505,6 +515,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         beastMultiattackRemaining: {...beastMultiattackRemaining},
         beastMultiattackSaveUsed: beastMultiattackSaveUsed,
         expendedBeastAttacks: {...expendedBeastAttacks},
+        usedBeastDailyAbilities: {...usedBeastDailyAbilities},
         timeline: [...timeline],
       ),
     );
@@ -523,6 +534,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         updatedState.wildShapeTurnsRemaining == 0) {
       beastMultiattackRemaining = {};
       expendedBeastAttacks = {};
+      usedBeastDailyAbilities = {};
     }
     updatedState = normalizeOriginTimedTraits(character, updatedState);
     updatedState = normalizeRangerEffects(character, updatedState);
@@ -6197,9 +6209,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool get canRetaliate =>
       hasRetaliation &&
       (activeWildShape == null ||
-          activeWildShape!.combatAttacks.any(
-            (attack) => attack.range == '5 feet',
-          )) &&
+          activeWildShape!.combatAttacks.any((attack) => !attack.isRanged)) &&
       currentMode == CharacterMode.combat &&
       characterState.canConcentrate &&
       !usedCombatActions.contains(CombatActionCost.reaction);
@@ -6263,7 +6273,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .where(
           (weapon) =>
               weapon.isMelee ||
-              (form?.hasAttack(weapon.id) == true && weapon.range == '5 feet'),
+              (form?.hasAttack(weapon.id) == true && !weapon.isRanged),
         )
         .toList();
     final choice = await showDialog<String>(
@@ -11749,6 +11759,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         additionalBenefits: [
           if (expendedBeastAttacks.isNotEmpty)
             'Recharge expended Beast abilities',
+          if (restType == RestType.longRest &&
+              usedBeastDailyAbilities.isNotEmpty)
+            'Restore used Beast daily abilities',
           if (musicianInstruments.isNotEmpty)
             'Offer Musician performance for up to ${character.proficiencyBonus} listening allies',
           if (luckyAdvantageArmed)
@@ -11781,6 +11794,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           roller: diceRoller,
         );
     if (useSorcerousRestoration) plan = plan.recoverSorceryPoints(character);
+    if (restType == RestType.longRest) usedBeastDailyAbilities = {};
     expendedBeastAttacks = {};
     beastMultiattackRemaining = {};
     pendingPreciseHunterTarget = null;
@@ -13370,6 +13384,63 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get canUseBeastInkCloud =>
+      currentMode == CharacterMode.combat &&
+      activeWildShape?.inkCloud != null &&
+      characterState.canConcentrate &&
+      !usedCombatActions.contains(CombatActionCost.reaction) &&
+      !usedBeastDailyAbilities.contains(activeWildShape?.inkCloudKey);
+
+  Future<void> useBeastInkCloud() async {
+    final form = activeWildShape;
+    final ink = form?.inkCloud;
+    if (form == null || ink == null || !canUseBeastInkCloud) return;
+    bool canUse() =>
+        mounted && canUseBeastInkCloud && activeWildShape?.name == form.name;
+    if (!await confirmWeaponReactionTurn('Ink Cloud reaction') ||
+        !mounted ||
+        !canUse()) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${form.name} · Ink Cloud'),
+        scrollable: true,
+        content: Text(
+          'Confirm the trigger: ${ink.trigger}. '
+          'Spend one Reaction and this form’s 1/Day use. Release ink in a ${ink.cubeFeet}-foot Cube centered on yourself, then move up to your current Swim Speed. '
+          'The Cube is Heavily Obscured for up to 1 minute or until a strong current or similar effect disperses it. '
+          'Resolve actual movement, Speed restrictions, visibility and Opportunity Attacks at the table. This does not add a full-turn Dash or Disengage benefit. '
+          'Daily uses return after a Long Rest; a Short Rest or new turn does not restore them.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Trigger confirmed · Use Ink Cloud'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canUse()) return;
+    setState(() {
+      usedCombatActions.add(CombatActionCost.reaction);
+      usedBeastDailyAbilities.add(form.inkCloudKey!);
+    });
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${form.name} Ink Cloud',
+      detail:
+          'Reaction and 1/Day use spent · Trigger confirmed: ${ink.trigger}. '
+          '${ink.cubeFeet}-foot Cube centered on yourself, Heavily Obscured for up to 1 minute or until dispersed. '
+          'Move up to current Swim Speed; resolve actual movement, Speed restrictions, visibility and Opportunity Attacks at the table.',
+    );
+  }
+
   String? get beastMoveEffectKey =>
       activeWildShape?.bubbleDash == BeastBubbleDash.actionFullSpeed
       ? 'beast-move:${activeWildShape!.name}:bubble-dash'
@@ -14579,6 +14650,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? 'Cunning Action'
           : 'Nimble Escape',
       onBubbleDash: activeWildShape?.bubbleDash != null ? useBubbleDash : null,
+      onBeastInkCloud: activeWildShape?.inkCloud != null
+          ? useBeastInkCloud
+          : null,
+      beastInkCloudAvailable: canUseBeastInkCloud,
+      beastInkCloudUsed: usedBeastDailyAbilities.contains(
+        activeWildShape?.inkCloudKey,
+      ),
       bubbleDashLabel:
           activeWildShape?.bubbleDash == BeastBubbleDash.actionFullSpeed
           ? 'Bubble Dash · Action'
