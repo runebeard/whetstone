@@ -175,6 +175,32 @@ class BeastSaveAction {
 bool wildShapeFormAvailableAt(WildShapeForm form, int level) =>
     level >= form.minimumDruidLevel && (!form.flies || level >= 8);
 
+int wildShapeKnownFormLimit(int druidLevel) => switch (druidLevel) {
+  >= 8 => 8,
+  >= 4 => 6,
+  >= 2 => 4,
+  _ => 0,
+};
+
+// Unknown names remain table-approved Beast references, not authored content.
+List<String> eligibleKnownWildShapeForms(Iterable<String> names, int level) {
+  final result = <String, String>{};
+  for (final raw in names) {
+    final name = raw.trim();
+    if (name.isEmpty ||
+        name.length > 60 ||
+        RegExp(r'[\x00-\x1f\x7f]').hasMatch(name) ||
+        level < 2) {
+      continue;
+    }
+    final form = wildShapeFormNamed(name);
+    if (form != null && !wildShapeFormAvailableAt(form, level)) continue;
+    final canonical = form?.name ?? name;
+    result.putIfAbsent(canonical.toLowerCase(), () => canonical);
+  }
+  return result.values.toList()..sort((a, b) => a.compareTo(b));
+}
+
 Map<String, int> validBeastMultiattack({
   required Map<String, int> remaining,
   required String? formName,

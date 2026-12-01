@@ -65,6 +65,7 @@ import '../widgets/resource_adjust_dialog.dart';
 import '../widgets/rest_confirmation_dialog.dart';
 import '../widgets/musician_performance_dialog.dart';
 import '../widgets/grapple_escape_dialog.dart';
+import '../widgets/wild_shape_known_forms_dialog.dart';
 import '../widgets/roll_notice_stack.dart';
 import '../widgets/spell_editor_dialog.dart';
 import 'character_advancement.dart';
@@ -10883,9 +10884,50 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<bool> manageKnownWildShapeForms() async {
+    final level = character.levelInClass('Druid');
+    if (level < 2) return false;
+    final selected = await showDialog<List<String>>(
+      context: context,
+      builder: (_) => WildShapeKnownFormsDialog(
+        druidLevel: level,
+        initialForms: character.knownWildShapeForms ?? const [],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        character.levelInClass('Druid') != level) {
+      return false;
+    }
+    final eligible = eligibleKnownWildShapeForms(selected, level);
+    if (eligible.length != wildShapeKnownFormLimit(level)) return false;
+    final updated = character.copyWith(knownWildShapeForms: eligible);
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Known Wild Shape forms saved',
+      detail:
+          '${eligible.length} known forms · ${eligible.join(', ')} · No action or Wild Shape use spent.',
+    );
+    return true;
+  }
+
   Future<void> useWildShape(CharacterResource resource) async {
     if (!canUseWildShape || remainingUses(resource) <= 0) return;
     final level = character.levelInClass('Druid');
+    final savedForms = character.knownWildShapeForms;
+    final knownForms = savedForms == null
+        ? null
+        : eligibleKnownWildShapeForms(savedForms, level);
+    if (knownForms != null &&
+        (knownForms.length != wildShapeKnownFormLimit(level) ||
+            savedForms!.length != knownForms.length)) {
+      if (await manageKnownWildShapeForms() && mounted) {
+        await useWildShape(resource);
+      }
+      return;
+    }
     final maxCr = level >= 8
         ? '1'
         : level >= 4
@@ -10894,7 +10936,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var otherForm = '';
     final availableForms =
         suggestedWildShapeForms
-            .where((form) => wildShapeFormAvailableAt(form, level))
+            .where(
+              (form) =>
+                  wildShapeFormAvailableAt(form, level) &&
+                  (knownForms == null || knownForms.contains(form.name)),
+            )
             .toList()
           ..sort((a, b) => a.name.compareTo(b.name));
     final form = await showDialog<String>(
@@ -10903,6 +10949,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         builder: (context, refresh) => SimpleDialog(
           title: const Text('Choose a Wild Shape form'),
           children: [
+            SimpleDialogOption(
+              onPressed: () =>
+                  Navigator.pop(context, '\u0000manage-known-forms'),
+              child: const Text('Manage known forms'),
+            ),
             Padding(
               padding: const EdgeInsets.all(16),
               child: TextField(
@@ -10925,14 +10976,31 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     subtitle: Text('AC ${form.armourClass} · ${form.speed}'),
                   ),
                 ),
+            if (knownForms != null)
+              for (final name in knownForms.where(
+                (name) =>
+                    wildShapeFormNamed(name) == null &&
+                    name.toLowerCase().contains(otherForm.toLowerCase()),
+              ))
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, name),
+                  child: ListTile(
+                    title: Text(name),
+                    subtitle: const Text(
+                      'Statistics and eligibility confirmed at the table',
+                    ),
+                  ),
+                ),
             if (!availableForms.any(
               (form) =>
                   form.name.toLowerCase().contains(otherForm.toLowerCase()),
             ))
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Text(
-                  'No suggested forms match. You can enter another known Beast within the limits above and use its statistics at the table.',
+                  knownForms == null
+                      ? 'No suggested forms match. You can enter another known Beast within the limits above and use its statistics at the table.'
+                      : 'Choose one of your saved known forms, or update your choices in Manage known forms.',
                 ),
               ),
             SimpleDialogOption(
@@ -10951,8 +11019,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted ||
         form == null ||
+        character.levelInClass('Druid') != level ||
         !canUseWildShape ||
         remainingUses(resource) <= 0) {
+      return;
+    }
+    if (form == '\u0000manage-known-forms') {
+      if (await manageKnownWildShapeForms() && mounted) {
+        await useWildShape(resource);
+      }
+      return;
+    }
+    if (knownForms != null &&
+        !knownForms.any(
+          (name) => name.toLowerCase() == form.trim().toLowerCase(),
+        )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose one of your saved known forms.')),
+      );
       return;
     }
     final selectedForm = wildShapeFormNamed(form);
@@ -10979,7 +11063,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     updateCharacterState(
       characterState.copyWith(
-        wildShapeForm: form,
+        wildShapeForm: selectedForm?.name ?? form,
         wildShapeTurnsRemaining: (level ~/ 2) * 600,
         temporaryHp: characterState.temporaryHp < level
             ? level
@@ -15738,6 +15822,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       moveNaturesSanctuary();
                     case 'shape-pool':
                       if (wildShapePool case final pool?) adjustResource(pool);
+                    case 'known-forms':
+                      manageKnownWildShapeForms();
                     case 'shape-form':
                       showWildShapeForm();
                     case 'shape-time':
@@ -15798,6 +15884,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       value: 'shape-pool',
                       child: Text('Manage Wild Shape'),
                     ),
+                  const PopupMenuItem(
+                    value: 'known-forms',
+                    child: Text('Manage known forms'),
+                  ),
                   if (characterState.wildShapeForm != null)
                     const PopupMenuItem(
                       value: 'shape-form',

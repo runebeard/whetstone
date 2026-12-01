@@ -125,6 +125,8 @@ class Character {
   final bool rangerArchery;
   bool get hasRangerArchery => rangerArchery && levelInClass('Ranger') >= 2;
   final Set<String> druidicWarriorCantrips;
+  // Null preserves older recovery saves with table-managed known forms.
+  final List<String>? knownWildShapeForms;
   bool get hasDefensiveTactics =>
       hasHunterSubclass && levelInClass('Ranger') >= 7;
   bool get hasHunterSubclass =>
@@ -182,6 +184,7 @@ class Character {
     this.hunterDefense,
     this.rangerArchery = false,
     this.druidicWarriorCantrips = const {},
+    this.knownWildShapeForms,
     this.weapons = const [],
     this.spells = const [],
     this.initiallyPinnedActionKeys = const {},
@@ -232,6 +235,7 @@ class Character {
     HunterDefense? hunterDefense,
     bool? rangerArchery,
     Set<String>? druidicWarriorCantrips,
+    List<String>? knownWildShapeForms,
     Set<Ability>? savingThrowProficiencies,
     Set<String>? initiallyPinnedActionKeys,
     List<InventoryItem>? initialInventory,
@@ -285,6 +289,7 @@ class Character {
       rangerArchery: rangerArchery ?? this.rangerArchery,
       druidicWarriorCantrips:
           druidicWarriorCantrips ?? this.druidicWarriorCantrips,
+      knownWildShapeForms: knownWildShapeForms ?? this.knownWildShapeForms,
       weapons: weapons ?? this.weapons,
       spells: spells ?? this.spells,
       initiallyPinnedActionKeys:
@@ -308,6 +313,8 @@ class Character {
       if (rangerArchery) 'rangerArchery': true,
       if (druidicWarriorCantrips.isNotEmpty)
         'druidicWarriorCantrips': druidicWarriorCantrips.toList(),
+      if (knownWildShapeForms != null)
+        'knownWildShapeForms': [...knownWildShapeForms!],
       if (additionalLanguages.isNotEmpty)
         'additionalLanguages': additionalLanguages.toList(),
       'origin': ?origin?.toJson(),
@@ -436,6 +443,21 @@ class Character {
     }
     final abilityScoresJson = json['abilityScores'] as Map<String, Object?>;
     final skillsJson = json['skillProficiencies'] as Map<String, Object?>;
+    final rawForms = json['knownWildShapeForms'];
+    if (rawForms != null &&
+        (rawForms is! List ||
+            rawForms.length > 64 ||
+            rawForms.any(
+              (name) =>
+                  name is! String ||
+                  name.trim().isEmpty ||
+                  name.length > 60 ||
+                  RegExp(r'[\x00-\x1f\x7f]').hasMatch(name),
+            ))) {
+      throw const FormatException(
+        'Known Wild Shape forms must be a list of up to 64 nonempty Beast names, each at most 60 characters.',
+      );
+    }
     return Character(
       id: json['id'] as String,
       name: json['name'] as String,
@@ -444,6 +466,9 @@ class Character {
           ((json['druidicWarriorCantrips'] as List?) ?? const [])
               .cast<String>()
               .toSet(),
+      knownWildShapeForms: rawForms == null
+          ? null
+          : List<String>.from(rawForms as List),
       hunterPrey: HunterPrey.values
           .where((v) => v.name == json['hunterPrey'])
           .firstOrNull,

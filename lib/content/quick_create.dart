@@ -297,6 +297,7 @@ Character buildQuickCharacter({
     id: id,
     name: name.trim(),
     characterClass: selected.label,
+    knownWildShapeForms: selected == BuiltInClass.druid ? const [] : null,
     level: 1,
     origin: origin,
     abilityScores: {...scores},
