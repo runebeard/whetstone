@@ -40,3 +40,26 @@ https://creativecommons.org/licenses/by/4.0/legalcode.
 Recovery changes are the original Hawk override, source mapping, read-only cards,
 safe previews and live-state compatibility.
 
+
+## Expanded table reference
+
+The shared dialog also exposes the existing form skill modifiers, saving-throw
+modifiers, damage resistances, conditional on-hit guidance and complete
+save-action/Swallow rules. These are creature reference values, explicitly
+labelled Beast skills/saving throws, not replacements for the Druid's combined
+live check modifiers. This makes Web object AC/HP/defenses and Swallow's target
+size, cover, Acid and exit guidance available before transformation as well as
+from the active card. It grants no action, attack, target condition or damage.
+
+Nine additional checks and 36 card/known-form checks passed with clean analysis.
+They cover the exact Hawk skill reference, Pony save, Badger resistance, full Web
+and Frog/Toad rules, attackless Seahorse's real skills without fabricated saves,
+Web preview cancellation without writes/dice/costs and expanded Swallow details
+on a narrow large-text phone. No new combat automation or original import support
+is claimed by this reference-only extension.
+
+The initial card milestone was verified at `dd13262aabc7dac95673c646e14b8fc7f86673b8`
+with all 1,664 tests, clean analysis and Android package/label/signature checks.
+Preserved APK: `Whetstone-recovery-druid-form-reference-cards-2026-12-01-debug.apk`,
+SHA-256 `11475865f83449a140610e8b16b7657b8c2df6a2498695da92f8a0f1ffaf2ab8`.
+The recovery branch and milestone tag were backed up on GitHub.
