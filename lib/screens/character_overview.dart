@@ -528,14 +528,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
     publishSession();
   }
 
+  void clearBeastFormInstance() {
+    beastMultiattackRemaining = {};
+    beastMultiattackSaveUsed = false;
+    expendedBeastAttacks = {};
+    usedBeastDailyAbilities = {};
+    if (pendingCriticalActionKey?.startsWith('weapon:wild-shape-') == true) {
+      pendingCriticalActionKey = null;
+    }
+  }
+
   void updateCharacterState(CharacterState updatedState) {
     updatedState = updatedState.normalizeWildShape(character);
     if (updatedState.wildShapeForm != characterState.wildShapeForm ||
         !updatedState.canConcentrate ||
         updatedState.wildShapeTurnsRemaining == 0) {
-      beastMultiattackRemaining = {};
-      expendedBeastAttacks = {};
-      usedBeastDailyAbilities = {};
+      clearBeastFormInstance();
     }
     updatedState = normalizeOriginTimedTraits(character, updatedState);
     updatedState = normalizeRangerEffects(character, updatedState);
@@ -11058,6 +11066,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
+    // Every paid transformation ends the previous instance, even with the same name.
+    clearBeastFormInstance();
     if (currentMode == CharacterMode.combat) {
       usedCombatActions.add(CombatActionCost.bonusAction);
     }
