@@ -477,6 +477,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       beastMultiattackSaveUsed: session.validBeastMultiattackSaveUsedFor(
         character,
       ),
+      expendedBeastAttacks: session.validExpendedBeastAttacksFor(character),
       timeline: session.timeline,
     );
     setState(() {

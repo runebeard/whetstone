@@ -47,6 +47,7 @@ class WildShapeForm {
   final Map<String, int> multiattack;
   final List<Weapon> additionalCombatAttacks;
   final Map<String, String> attackHitEffects;
+  final Map<String, int> attackRecharge;
 
   const WildShapeForm({
     required this.name,
@@ -80,6 +81,7 @@ class WildShapeForm {
     this.multiattack = const {},
     this.additionalCombatAttacks = const [],
     this.attackHitEffects = const {},
+    this.attackRecharge = const {},
   });
 
   List<Weapon> get combatAttacks => [?combatAttack, ...additionalCombatAttacks];
@@ -151,6 +153,46 @@ Map<String, int> validBeastMultiattack({
 }
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Ape',
+    minimumDruidLevel: 4,
+    armourClass: 12,
+    speed: '30 ft., climb 30 ft.',
+    strength: 16,
+    dexterity: 14,
+    constitution: 14,
+    skillModifiers: {'athletics': 5, 'perception': 3},
+    senses: 'Passive Perception 13',
+    attack:
+        'Fist +5, reach 5 ft., 1d4 + 3 bludgeoning. Rock +5, range 25/50 ft., 2d6 + 3 bludgeoning (Recharge 6). Multiattack: two Fists.',
+    trait:
+        'Rock recharges on a 6 at the start of your turn or after a completed Short or Long Rest. Resolve rock availability, target range and actual hits at the table.',
+    multiattack: {'wild-shape-ape-fist': 2},
+    attackRecharge: {'wild-shape-ape-rock': 6},
+    combatAttack: Weapon(
+      id: 'wild-shape-ape-fist',
+      name: 'Ape Fist',
+      attackModifier: 5,
+      damage: '1d4 + 3 bludgeoning',
+      damageFormula: '1d4 + 3',
+      damageType: 'bludgeoning',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+    additionalCombatAttacks: [
+      Weapon(
+        id: 'wild-shape-ape-rock',
+        name: 'Ape Rock',
+        attackModifier: 5,
+        damage: '2d6 + 3 bludgeoning',
+        damageFormula: '2d6 + 3',
+        damageType: 'bludgeoning',
+        usesStrength: true,
+        range: '25/50 feet',
+        category: WeaponCategory.simpleRanged,
+      ),
+    ],
+  ),
   WildShapeForm(
     name: 'Frog',
     armourClass: 11,

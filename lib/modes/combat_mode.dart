@@ -22,6 +22,7 @@ class CombatModeView extends StatelessWidget {
   final int? formFixedDamage;
   final String? formDamageFormula;
   final String? attackActionStatus;
+  final String? beastRechargeStatus;
   final VoidCallback? onBeastMultiattack;
   final bool beastMultiattackAvailable;
   final int beastMultiattackCount;
@@ -134,6 +135,7 @@ class CombatModeView extends StatelessWidget {
     this.formFixedDamage,
     this.formDamageFormula,
     this.attackActionStatus,
+    this.beastRechargeStatus,
     this.onBeastMultiattack,
     this.beastMultiattackAvailable = false,
     this.beastMultiattackCount = 0,
@@ -333,6 +335,8 @@ class CombatModeView extends StatelessWidget {
           ),
         if (title == 'Attacks' && attackActionStatus != null)
           Text(attackActionStatus!),
+        if (title == 'Attacks' && beastRechargeStatus != null)
+          Text(beastRechargeStatus!),
         const SizedBox(height: 8),
         for (final action in actions)
           if (showRollControls &&

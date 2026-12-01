@@ -145,6 +145,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   int attackActionAttacksRemaining = 0;
   Map<String, int> beastMultiattackRemaining = {};
   bool beastMultiattackSaveUsed = false;
+  Set<String> expendedBeastAttacks = {};
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
   CheckRoll? darkLuckRoll;
@@ -368,6 +369,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     beastMultiattackRemaining = pendingBeastMultiattack;
     beastMultiattackSaveUsed = widget.initialSession
         .validBeastMultiattackSaveUsedFor(character);
+    expendedBeastAttacks = widget.initialSession.validExpendedBeastAttacksFor(
+      character,
+    );
     final circleSpells = withClassSpells(character, characterState.druidLand);
     if (circleSpells.length != character.spells.length ||
         circleSpells.any(
@@ -408,7 +412,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       });
     }
-    if (beastMultiattackRemaining.length !=
+    if (expendedBeastAttacks.length !=
+            widget.initialSession.expendedBeastAttacks.length ||
+        beastMultiattackRemaining.length !=
             widget.initialSession.beastMultiattackRemaining.length ||
         beastMultiattackSaveUsed !=
             widget.initialSession.beastMultiattackSaveUsed ||
@@ -445,6 +451,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void publishSession() {
+    expendedBeastAttacks = characterState.canConcentrate
+        ? expendedBeastAttacks.intersection(
+            activeWildShape?.attackRecharge.keys.toSet() ?? {},
+          )
+        : {};
     beastMultiattackRemaining = pendingBeastMultiattack;
     if (beastMultiattackRemaining.isEmpty ||
         activeWildShape?.saveAction?.replacesMultiattackAttackId == null) {
@@ -493,6 +504,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         attackActionAttacksRemaining: attackActionAttacksRemaining,
         beastMultiattackRemaining: {...beastMultiattackRemaining},
         beastMultiattackSaveUsed: beastMultiattackSaveUsed,
+        expendedBeastAttacks: {...expendedBeastAttacks},
         timeline: [...timeline],
       ),
     );
@@ -510,6 +522,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !updatedState.canConcentrate ||
         updatedState.wildShapeTurnsRemaining == 0) {
       beastMultiattackRemaining = {};
+      expendedBeastAttacks = {};
     }
     updatedState = normalizeOriginTimedTraits(character, updatedState);
     updatedState = normalizeRangerEffects(character, updatedState);
@@ -4921,6 +4934,52 @@ class _CharacterOverviewState extends State<CharacterOverview>
     ),
   );
 
+  bool requireBeastAttackReady(Weapon weapon) {
+    if (!expendedBeastAttacks.contains(weapon.id)) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${weapon.name} must recharge before another attack.'),
+      ),
+    );
+    return false;
+  }
+
+  String? get beastAttackRechargeStatus {
+    final form = activeWildShape;
+    if (form == null || form.attackRecharge.isEmpty) return null;
+    return form.attackRecharge.entries
+        .map((entry) {
+          final name = form.combatAttacks
+              .singleWhere((a) => a.id == entry.key)
+              .name;
+          return '$name: ${expendedBeastAttacks.contains(entry.key) ? 'expended' : 'ready'} · Recharge ${entry.value}';
+        })
+        .join(' · ');
+  }
+
+  void rechargeBeastAttacks() {
+    final form = activeWildShape;
+    if (form == null ||
+        currentMode != CharacterMode.combat ||
+        !characterState.canConcentrate) {
+      return;
+    }
+    for (final id in [...expendedBeastAttacks]) {
+      final threshold = form.attackRecharge[id];
+      if (threshold == null) continue;
+      final value = diceRoller.rollDie(6);
+      final ready = value >= threshold;
+      if (ready) setState(() => expendedBeastAttacks.remove(id));
+      final name = form.combatAttacks.singleWhere((a) => a.id == id).name;
+      recordSessionEvent(
+        SessionEventType.combat,
+        '$name recharge: $value',
+        detail:
+            '1d6 · Needs $threshold–6 · ${ready ? 'Ready again' : 'Still expended'} · No action spent.',
+      );
+    }
+  }
+
   bool get canUseAttackAction =>
       characterState.canConcentrate &&
       pendingBeastMultiattack.isEmpty &&
@@ -6551,6 +6610,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : character.attackModifierFor(action);
     if (modifier == null) return;
     final beastAttack = action.id.startsWith('wild-shape-');
+    if (beastAttack && action is Weapon && !requireBeastAttackReady(action)) {
+      return;
+    }
     final ownWeaponAttack =
         action is Weapon && !asReaction && currentMode == CharacterMode.combat;
     bool canMakeWeaponAttack() =>
@@ -6571,6 +6633,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool canUseBeastAttack() =>
         !beastAttack ||
         (activeWildShape?.hasAttack(action.id) == true &&
+            !expendedBeastAttacks.contains(action.id) &&
             characterState.canConcentrate &&
             (currentMode != CharacterMode.combat ||
                 asReaction ||
@@ -6648,6 +6711,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       } else {
         spendAttackActionAttack();
       }
+    }
+    if (beastAttack &&
+        activeWildShape?.attackRecharge.containsKey(action.id) == true) {
+      setState(() => expendedBeastAttacks.add(action.id));
+      publishSession();
     }
     if (action is Weapon && characterState.isRaging && !asReaction) {
       extendRage();
@@ -11679,6 +11747,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => RestConfirmationDialog(
         plan: preview,
         additionalBenefits: [
+          if (expendedBeastAttacks.isNotEmpty)
+            'Recharge expended Beast attacks',
           if (musicianInstruments.isNotEmpty)
             'Offer Musician performance for up to ${character.proficiencyBonus} listening allies',
           if (luckyAdvantageArmed)
@@ -11711,6 +11781,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           roller: diceRoller,
         );
     if (useSorcerousRestoration) plan = plan.recoverSorceryPoints(character);
+    expendedBeastAttacks = {};
     beastMultiattackRemaining = {};
     pendingPreciseHunterTarget = null;
     luckyAdvantageArmed = false;
@@ -12861,6 +12932,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       readiedAction = null;
       readiedEffect = null;
     });
+    rechargeBeastAttacks();
     recordSessionEvent(SessionEventType.combat, 'Combat began');
   }
 
@@ -13819,6 +13891,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
+    if (weapon != null && !requireBeastAttackReady(weapon)) return;
     if (weapon != null && !await confirmWeaponReactionTurn('readied attack')) {
       return;
     }
@@ -13836,6 +13909,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    if (weapon != null && !requireBeastAttackReady(weapon)) return;
     if (weapon case Weapon(ammunitionName: final name?)) {
       if (!inventory.any(
         (item) => item.quantity > 0 && matchesAmmunition(item, name),
@@ -13934,6 +14008,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     if (!identical(updated, characterState)) updateCharacterState(updated);
+    rechargeBeastAttacks();
     recordSessionEvent(SessionEventType.combat, 'Round $combatRound began');
   }
 
@@ -14314,6 +14389,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Widget buildCombatMode() {
     return CombatModeView(
       character: characterInCombat,
+      beastRechargeStatus: beastAttackRechargeStatus,
       attackActionStatus:
           'Attack action: ${attackActionAttacksRemaining > 0
               ? '$attackActionAttacksRemaining attacks remaining'
