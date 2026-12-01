@@ -26,6 +26,12 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onBeastInkCloud;
   final bool beastInkCloudAvailable;
   final bool beastInkCloudUsed;
+  final VoidCallback? onBeastRampage;
+  final bool beastRampageAvailable;
+  final bool beastRampageUsed;
+  final VoidCallback? onBeastSwallow;
+  final VoidCallback? onBeastSwallowAcid;
+  final bool beastSwallowAvailable;
   final VoidCallback? onBeastMultiattack;
   final bool beastMultiattackAvailable;
   final int beastMultiattackCount;
@@ -142,6 +148,12 @@ class CombatModeView extends StatelessWidget {
     this.onBeastInkCloud,
     this.beastInkCloudAvailable = false,
     this.beastInkCloudUsed = false,
+    this.onBeastRampage,
+    this.beastRampageAvailable = false,
+    this.beastRampageUsed = false,
+    this.onBeastSwallow,
+    this.onBeastSwallowAcid,
+    this.beastSwallowAvailable = false,
     this.onBeastMultiattack,
     this.beastMultiattackAvailable = false,
     this.beastMultiattackCount = 0,
@@ -569,6 +581,29 @@ class CombatModeView extends StatelessWidget {
                 '${beastSaveActionLabel ?? 'Beast ability'} · Action',
               ),
             ),
+          if (onBeastSwallow != null) ...[
+            OutlinedButton(
+              onPressed: characterState.canConcentrate && beastSwallowAvailable
+                  ? onBeastSwallow
+                  : null,
+              child: const Text('Swallow · Action'),
+            ),
+            OutlinedButton(
+              onPressed: characterState.canConcentrate
+                  ? onBeastSwallowAcid
+                  : null,
+              child: const Text('Roll Swallow Acid · End of turn'),
+            ),
+          ],
+          if (onBeastRampage != null) ...[
+            OutlinedButton(
+              onPressed: characterState.canConcentrate && beastRampageAvailable
+                  ? onBeastRampage
+                  : null,
+              child: const Text('Rampage · Bonus Action'),
+            ),
+            Text('Rampage: ${beastRampageUsed ? 'used' : 'available'} · 1/Day'),
+          ],
           if (onBeastInkCloud != null) ...[
             OutlinedButton(
               onPressed: characterState.canConcentrate && beastInkCloudAvailable

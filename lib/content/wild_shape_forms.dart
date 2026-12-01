@@ -21,6 +21,21 @@ class BeastInkCloud {
   const BeastInkCloud({required this.cubeFeet, required this.trigger});
 }
 
+class BeastSwallow {
+  final String targetSize;
+  final String acidFormula;
+  final String acidTiming;
+  final String afterAcid;
+  const BeastSwallow({
+    required this.targetSize,
+    required this.acidFormula,
+    required this.acidTiming,
+    required this.afterAcid,
+  });
+  String get rules =>
+      'Swallow a $targetSize or smaller target you are already grappling. The target is no longer Grappled, but is Blinded and Restrained and has Total Cover against attacks and other effects outside you. You cannot use Bite while a target is swallowed; keep at most one swallowed target. If you die, the target is no longer Restrained and can escape using 5 feet of movement, exiting Prone. $acidTiming: $acidFormula Acid damage. $afterAcid';
+}
+
 class WildShapeForm {
   final String name;
   final int armourClass;
@@ -55,6 +70,8 @@ class WildShapeForm {
   final Map<String, String> attackHitEffects;
   final Map<String, int> attackRecharge;
   final BeastInkCloud? inkCloud;
+  final bool rampage;
+  final BeastSwallow? swallow;
 
   const WildShapeForm({
     required this.name,
@@ -90,6 +107,8 @@ class WildShapeForm {
     this.attackHitEffects = const {},
     this.attackRecharge = const {},
     this.inkCloud,
+    this.rampage = false,
+    this.swallow,
   });
 
   List<Weapon> get combatAttacks => [?combatAttack, ...additionalCombatAttacks];
@@ -105,7 +124,8 @@ class WildShapeForm {
 
   String? get inkCloudKey =>
       inkCloud == null ? null : 'beast-daily:$name:ink-cloud';
-  Set<String> get dailyAbilityKeys => {?inkCloudKey};
+  String? get rampageKey => rampage ? 'beast-daily:$name:rampage' : null;
+  Set<String> get dailyAbilityKeys => {?inkCloudKey, ?rampageKey};
 
   Map<String, ({String name, int minimum})> get rechargeAbilities => {
     for (final entry in attackRecharge.entries)
@@ -184,6 +204,100 @@ Map<String, int> validBeastMultiattack({
 }
 
 const suggestedWildShapeForms = [
+  WildShapeForm(
+    name: 'Giant Frog',
+    armourClass: 11,
+    speed: '30 ft., swim 30 ft.',
+    strength: 12,
+    dexterity: 13,
+    constitution: 11,
+    skillModifiers: {'perception': 2, 'stealth': 4},
+    senses: 'Darkvision 30 ft; Passive Perception 12',
+    attack: 'Bite +3, reach 5 ft., 1d6 + 2 piercing damage.',
+    trait:
+        'Amphibious: breathe air and water. Standing Leap: Long Jump up to 20 feet and High Jump up to 10 feet, with or without a running start. Swallow requires a Small or smaller grappled target; no Bite while swallowing. Acid occurs at the end of your next turn, with surviving target disgorged Prone. Manage swallowed target and timing at the table.',
+    onHitEffect:
+        'On a hit, a Medium or smaller creature is Grappled (escape DC 11). Resolve the actual hit, target size and escape at the table. You cannot use Bite while a target is swallowed.',
+    swallow: BeastSwallow(
+      targetSize: 'Small',
+      acidFormula: '2d4',
+      acidTiming: 'At the end of your next turn after swallowing',
+      afterAcid:
+          'If this damage does not kill the target, disgorge it; it exits Prone. This is not repeating damage every turn.',
+    ),
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-frog',
+      name: 'Giant Frog Bite',
+      attackModifier: 3,
+      damage: '1d6 + 2 piercing',
+      damageFormula: '1d6 + 2',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Toad',
+    minimumDruidLevel: 8,
+    armourClass: 11,
+    speed: '30 ft., swim 30 ft.',
+    strength: 15,
+    dexterity: 13,
+    constitution: 13,
+    senses: 'Darkvision 60 ft; Passive Perception 10',
+    attack: 'Bite +4, reach 5 ft., 1d6 + 2 piercing plus 2d4 poison damage.',
+    trait:
+        'Amphibious: breathe air and water. Standing Leap: Long Jump up to 20 feet and High Jump up to 10 feet, with or without a running start. Swallow requires a Medium or smaller grappled target; only one swallowed target, and no Bite while swallowing. Acid occurs at the end of each of your turns. Manage swallowed target and timing at the table.',
+    onHitEffect:
+        'On a hit, a Medium or smaller creature is Grappled (escape DC 12). Resolve the actual hit, target size and escape at the table. You cannot use Bite while a target is swallowed.',
+    damageParts: [
+      BeastDamagePart(damageType: 'piercing', formula: '1d6 + 2'),
+      BeastDamagePart(damageType: 'poison', formula: '2d4'),
+    ],
+    swallow: BeastSwallow(
+      targetSize: 'Medium',
+      acidFormula: '3d6',
+      acidTiming:
+          'At the end of each of your turns while the target is swallowed',
+      afterAcid:
+          'The target remains swallowed until it leaves or another table-resolved effect ends Swallow; this damage does not automatically disgorge it.',
+    ),
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-toad',
+      name: 'Giant Toad Bite',
+      attackModifier: 4,
+      damage: '1d6 + 2 piercing plus 2d4 poison',
+      damageFormula: '1d6 + 2',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
+  WildShapeForm(
+    name: 'Giant Hyena',
+    minimumDruidLevel: 8,
+    armourClass: 12,
+    speed: '50 ft.',
+    strength: 16,
+    dexterity: 14,
+    constitution: 14,
+    skillModifiers: {'perception': 3},
+    senses: 'Darkvision 60 ft; Passive Perception 13',
+    attack: 'Bite +5, reach 5 ft., 2d6 + 3 piercing damage.',
+    trait:
+        'Rampage (1/Day): immediately after dealing damage to a creature that was already Bloodied, use a Bonus Action to move up to half your Speed and make one Bite attack. Confirm the trigger and resolve actual movement at the table.',
+    rampage: true,
+    combatAttack: Weapon(
+      id: 'wild-shape-giant-hyena',
+      name: 'Giant Hyena Bite',
+      attackModifier: 5,
+      damage: '2d6 + 3 piercing',
+      damageFormula: '2d6 + 3',
+      damageType: 'piercing',
+      usesStrength: true,
+      range: '5 feet',
+    ),
+  ),
   WildShapeForm(
     name: 'Octopus',
     armourClass: 12,

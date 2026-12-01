@@ -13384,6 +13384,130 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> useBeastSwallow({bool resolveAcid = false}) async {
+    final form = activeWildShape;
+    final swallow = form?.swallow;
+    if (form == null || swallow == null) return;
+    final expression = DiceExpression.tryParse(swallow.acidFormula);
+    if (expression == null) return;
+    bool canUse() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        characterState.canConcentrate &&
+        activeWildShape?.name == form.name &&
+        (resolveAcid || canUseNonMagicAction);
+    if (!canUse()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          '${form.name} · ${resolveAcid ? 'Swallow Acid' : 'Swallow'}',
+        ),
+        scrollable: true,
+        content: Text(
+          '${swallow.rules} '
+          'Manage the swallowed target, conditions, Bite restriction and turn timing at the table. '
+          '${resolveAcid ? 'Confirm the target is still inside and this is the correct ending turn described above. Resolve this damage only once for that ending turn. Roll Acid without another action cost; it is not Bite damage and cannot critically hit.' : 'Confirm the target size, existing grapple and that you have no other swallowed target. Spend a separate Action to swallow; this is not an attack roll, saving throw or replacement for an Extra Attack. No Acid damage occurs immediately from this Action.'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(
+              resolveAcid
+                  ? 'Ending turn confirmed · Roll Acid'
+                  : 'Eligible grappled target · Swallow',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canUse()) return;
+    if (!resolveAcid) {
+      setState(() {
+        if (actionSurge == ActionSurgeState.available) {
+          actionSurge = ActionSurgeState.spent;
+        } else {
+          usedCombatActions.add(CombatActionCost.action);
+        }
+      });
+      recordSessionEvent(
+        SessionEventType.combat,
+        '${form.name} Swallow',
+        detail:
+            'Action spent; eligible grappled target confirmed. ${swallow.rules} Target, Bite restriction and timing are managed at the table.',
+      );
+      return;
+    }
+    final damage = expression.roll('${form.name} Swallow Acid', diceRoller);
+    addRollNotice(
+      title: '${form.name} Swallow Acid Damage',
+      calculation:
+          '${expression.notation}: ${damage.dice.join(' + ')} = ${damage.total}',
+      total: damage.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'Acid · ${swallow.acidTiming} confirmed; target still inside. ${swallow.afterAcid} Apply target defenses at the table. No additional Action, Bonus Action or Reaction spent.',
+    );
+  }
+
+  bool get canUseBeastRampage =>
+      currentMode == CharacterMode.combat &&
+      activeWildShape?.rampage == true &&
+      characterState.canConcentrate &&
+      !usedCombatActions.contains(CombatActionCost.bonusAction) &&
+      !usedBeastDailyAbilities.contains(activeWildShape?.rampageKey);
+
+  Future<void> useBeastRampage() async {
+    final form = activeWildShape;
+    final weapon = form?.combatAttack;
+    if (form == null || weapon == null || !canUseBeastRampage) return;
+    bool canUse() =>
+        mounted && canUseBeastRampage && activeWildShape?.name == form.name;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Rampage · Confirm triggering damage'),
+        scrollable: true,
+        content: const Text(
+          'Confirm this is your own current turn and you just dealt damage to a creature that was already Bloodied before that damage. Merely making an attack or reducing a previously healthy target to Bloodied does not qualify. '
+          'Spend your Bonus Action and this form’s 1/Day use. Move up to half your current Speed, then make exactly one Bite attack. Resolve actual movement, Speed restrictions and Opportunity Attacks at the table; choose an eligible target within Bite reach after moving. '
+          'This does not grant an Attack action or extra attacks from Extra Attack, and does not apply the triggering damage again. The daily use returns after a Long Rest.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Trigger confirmed · Make Rampage Bite'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canUse()) return;
+    setState(() {
+      usedCombatActions.add(CombatActionCost.bonusAction);
+      usedBeastDailyAbilities.add(form.rampageKey!);
+    });
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${form.name} Rampage',
+      detail:
+          'Own-turn damage to an already Bloodied creature confirmed. Bonus Action and 1/Day use spent. Move up to half current Speed; movement, restrictions, Opportunity Attacks and the Bite target are resolved at the table. One Bite; existing Action/Extra Attack budget unchanged.',
+    );
+    await rollMasteryExtraAttack(weapon, 'Rampage', fullWeaponDamage: true);
+    if (mounted &&
+        characterState.canConcentrate &&
+        activeWildShape?.name == form.name) {
+      await resolveHordeBreaker(weapon);
+    }
+  }
+
   bool get canUseBeastInkCloud =>
       currentMode == CharacterMode.combat &&
       activeWildShape?.inkCloud != null &&
@@ -14650,6 +14774,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? 'Cunning Action'
           : 'Nimble Escape',
       onBubbleDash: activeWildShape?.bubbleDash != null ? useBubbleDash : null,
+      onBeastSwallow: activeWildShape?.swallow != null
+          ? () => useBeastSwallow()
+          : null,
+      onBeastSwallowAcid: activeWildShape?.swallow != null
+          ? () => useBeastSwallow(resolveAcid: true)
+          : null,
+      beastSwallowAvailable: canUseNonMagicAction,
+      onBeastRampage: activeWildShape?.rampage == true ? useBeastRampage : null,
+      beastRampageAvailable: canUseBeastRampage,
+      beastRampageUsed: usedBeastDailyAbilities.contains(
+        activeWildShape?.rampageKey,
+      ),
       onBeastInkCloud: activeWildShape?.inkCloud != null
           ? useBeastInkCloud
           : null,
