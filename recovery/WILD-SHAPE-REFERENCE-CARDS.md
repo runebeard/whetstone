@@ -63,3 +63,21 @@ with all 1,664 tests, clean analysis and Android package/label/signature checks.
 Preserved APK: `Whetstone-recovery-druid-form-reference-cards-2026-12-01-debug.apk`,
 SHA-256 `11475865f83449a140610e8b16b7657b8c2df6a2498695da92f8a0f1ffaf2ab8`.
 The recovery branch and milestone tag were backed up on GitHub.
+
+## Preview focus correction
+
+Installed Android testing reproduced the search keyboard reopening when a
+preview closed, even after the user had hidden it before preview. The shared
+preview helper now explicitly releases the search focus before pushing the
+reference dialog. The query, selected/draft forms and live session remain intact.
+Four failures reproduced before the fix; all four and 45 related checks passed
+after it with clean analysis. Tests deliberately use real taps rather than the
+generic test helper that would otherwise hide this focus defect.
+
+The expanded-reference milestone `4938ff071dffd4a6e4d099463da04a817fef8fa3`
+passed all 1,673 tests, clean analysis and Android package/label/signature checks.
+Its immutable APK SHA-256 is
+`c2836f73f3a96ea1c78a6d3f2f34681e11baf70876ad4aa9ccf72d0339e6faa3`;
+the recovery branch and milestone tag are backed up on GitHub.
+Installed scopes and the first APK's real HP/reload checks are in
+[FORM-REFERENCE-ANDROID-SMOKE.md](FORM-REFERENCE-ANDROID-SMOKE.md).

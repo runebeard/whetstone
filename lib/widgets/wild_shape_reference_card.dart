@@ -5,20 +5,24 @@ import '../models/skill.dart';
 Future<void> showWildShapeReferenceDialog(
   BuildContext context,
   WildShapeForm form,
-) => showDialog<void>(
-  context: context,
-  builder: (context) => AlertDialog(
-    title: Text(form.name),
-    scrollable: true,
-    content: WildShapeStatBlock(form: form),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Close'),
-      ),
-    ],
-  ),
-);
+) {
+  // Do not restore the search field/keyboard when the preview closes.
+  FocusManager.instance.primaryFocus?.unfocus();
+  return showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(form.name),
+      scrollable: true,
+      content: WildShapeStatBlock(form: form),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+}
 
 /// Read-only reference, separate from the character's HP controls.
 class WildShapeReferenceCard extends StatelessWidget {
