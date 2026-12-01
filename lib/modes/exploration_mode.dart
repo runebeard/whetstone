@@ -19,6 +19,7 @@ class ExplorationModeView extends StatelessWidget {
   final Character character;
   final CharacterState characterState;
   final int? formArmourClass;
+  final Widget? formReferenceCard;
   final ValueChanged<CharacterState> onCharacterStateChanged;
   final ValueChanged<int>? onDamageTaken;
   final Future<int?> Function(int)? adjustIncomingDamage;
@@ -74,6 +75,7 @@ class ExplorationModeView extends StatelessWidget {
     required this.character,
     required this.characterState,
     this.formArmourClass,
+    this.formReferenceCard,
     required this.onCharacterStateChanged,
     this.onDamageTaken,
     this.adjustIncomingDamage,
@@ -160,6 +162,7 @@ class ExplorationModeView extends StatelessWidget {
             adjustIncomingDamage: adjustIncomingDamage,
             resolveDamage: resolveDamage,
           ),
+          ?formReferenceCard,
           const SizedBox(height: 16),
           if (onMonkDefense != null)
             OutlinedButton(

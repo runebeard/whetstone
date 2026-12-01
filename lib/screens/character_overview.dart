@@ -67,6 +67,7 @@ import '../widgets/rest_confirmation_dialog.dart';
 import '../widgets/musician_performance_dialog.dart';
 import '../widgets/grapple_escape_dialog.dart';
 import '../widgets/wild_shape_known_forms_dialog.dart';
+import '../widgets/wild_shape_reference_card.dart';
 import '../widgets/roll_notice_stack.dart';
 import '../widgets/spell_editor_dialog.dart';
 import 'character_advancement.dart';
@@ -11002,7 +11003,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(form.name),
-                    subtitle: Text('AC ${form.armourClass} · ${form.speed}'),
+                    subtitle: Text(
+                      '${form.reference == null ? '' : '${form.reference!.description} · HP ${form.reference!.hitPoints}\n'}AC ${form.armourClass} · ${form.speed}',
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Preview ${form.name}',
+                      onPressed: () =>
+                          showWildShapeReferenceDialog(context, form),
+                      icon: const Icon(Icons.info_outline),
+                    ),
                   ),
                 ),
             if (knownForms != null)
@@ -11142,13 +11151,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 'Use the chosen Beast’s statistics at the table.\n'
                 '${characterState.wildShapeTurnsRemaining ?? 0} combat turns remaining.',
               )
-            : Text(
-                'AC ${form.armourClass} · Speed ${form.speed}\n'
-                'STR ${form.strength} · DEX ${form.dexterity} · CON ${form.constitution}\n\n'
-                '${form.senses.isEmpty ? '' : '${form.senses}\n\n'}'
-                '${form.attack}${form.trait == null ? '' : '\n\n${form.trait}'}\n\n'
-                '${characterState.wildShapeTurnsRemaining ?? 0} combat turns remaining. '
-                'Track elapsed time outside combat at the table.',
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WildShapeStatBlock(form: form),
+                  const SizedBox(height: 16),
+                  Text(
+                    '${characterState.wildShapeTurnsRemaining ?? 0} combat turns remaining. '
+                    'Track elapsed time outside combat at the table.',
+                  ),
+                ],
               ),
         actions: [
           TextButton(
@@ -14870,6 +14882,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       character: characterForPhysicalChecks,
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
+      formReferenceCard: buildWildShapeReferenceCard(),
       onCharacterStateChanged: updateCharacterState,
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,
@@ -14958,6 +14971,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Widget? buildWildShapeReferenceCard() {
+    final form = activeWildShape;
+    return form == null
+        ? null
+        : WildShapeReferenceCard(form: form, onDetails: showWildShapeForm);
+  }
+
   Widget buildCombatMode() {
     return CombatModeView(
       character: characterInCombat,
@@ -14970,6 +14990,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               : 'spent'} · ${character.attacksPerAction} per action',
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
+      formReferenceCard: buildWildShapeReferenceCard(),
       formFixedDamage: activeFormFixedDamage,
       formDamageFormula: activeWildShape?.damageParts.isNotEmpty == true
           ? activeWildShape!.damageParts.indexed

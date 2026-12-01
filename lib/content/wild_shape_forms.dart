@@ -1,5 +1,6 @@
 import '../models/weapon.dart';
 import '../models/ability.dart';
+import 'wild_shape_references.dart';
 
 class BeastDamagePart {
   final String damageType;
@@ -39,6 +40,8 @@ class BeastSwallow {
 }
 
 class WildShapeForm {
+  WildShapeReference? get reference => wildShapeReferences[name];
+
   final String name;
   final int armourClass;
   final String speed;

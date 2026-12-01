@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../content/wild_shape_forms.dart';
+import 'wild_shape_reference_card.dart';
 
 class WildShapeKnownFormsDialog extends StatefulWidget {
   final int druidLevel;
@@ -23,7 +24,7 @@ class _WildShapeKnownFormsDialogState extends State<WildShapeKnownFormsDialog> {
     final form = wildShapeFormNamed(name);
     return form == null
         ? 'Statistics and eligibility confirmed at the table'
-        : 'AC ${form.armourClass} · ${form.speed}';
+        : '${form.reference == null ? '' : '${form.reference!.description} · HP ${form.reference!.hitPoints}\n'}AC ${form.armourClass} · ${form.speed}';
   }
 
   @override
@@ -86,22 +87,36 @@ class _WildShapeKnownFormsDialogState extends State<WildShapeKnownFormsDialog> {
                 primary: false,
                 children: [
                   for (final name in matching)
-                    CheckboxListTile(
-                      key: ValueKey('known-form-$name'),
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(name),
-                      subtitle: Text(details(name)),
-                      value: selected.contains(name),
-                      onChanged:
-                          selected.contains(name) || selected.length < limit
-                          ? (checked) => setState(() {
-                              if (checked == true) {
-                                selected.add(name);
-                              } else {
-                                selected.remove(name);
-                              }
-                            })
-                          : null,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: CheckboxListTile(
+                            key: ValueKey('known-form-$name'),
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(name),
+                            subtitle: Text(details(name)),
+                            value: selected.contains(name),
+                            onChanged:
+                                selected.contains(name) ||
+                                    selected.length < limit
+                                ? (checked) => setState(() {
+                                    if (checked == true) {
+                                      selected.add(name);
+                                    } else {
+                                      selected.remove(name);
+                                    }
+                                  })
+                                : null,
+                          ),
+                        ),
+                        if (wildShapeFormNamed(name) case final form?)
+                          IconButton(
+                            tooltip: 'Preview $name',
+                            onPressed: () =>
+                                showWildShapeReferenceDialog(context, form),
+                            icon: const Icon(Icons.info_outline),
+                          ),
+                      ],
                     ),
                   if (canAddOther)
                     TextButton(

@@ -75,3 +75,7 @@ The character editor now offers a first playable slice for noncasting schema-3 c
 
 Authored class creation and first advancement now handle grantLevels and baseByLevel. A maximum change preserves the number of spent uses. The advancement dialog previews later feature grants and resource changes, including Deathstalker's Mark Prey and Deathmarks. Levels 3–20 have no save path. Advanced choices, training and action rules still need implementation.
 
+
+## Wild Shape reference cards and safe previews — 1 December 2026
+
+Restored read-only active-form cards in Combat and Exploration, HP/size reference metadata for all 64 recovery forms and independent previews in transformation and saved-form management. Full lists still permit preview without selecting another form. Exact original Hawk/Tiger exports take precedence; the remaining metadata follows individually paged SRD 5.2.1 entries. Viewing never changes live HP/temp HP or spends a use/action; draft replacements survive the nested preview. Twenty new checks and 64 related checks passed with clean analysis. See `recovery/WILD-SHAPE-REFERENCE-CARDS.md`. Separate original HP editing, form IDs/import conversion, installed validation and full parity remain open.
