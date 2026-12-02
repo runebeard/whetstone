@@ -54,3 +54,17 @@ boundaries, unknown/Fly gating and narrow-phone large text.
 Automatic form-condition effects/immunities, timers, general companions, original
 form-ID/import conversion and complete Druid/Beta 5 parity remain open.
 
+
+## Verified milestone and installed scope
+
+Source `2bd5d1914601fb95b8757f2ac2e1a347a839540a` passed all 1,718 tests,
+clean analysis and Android identity/signature checks. The immutable APK is
+`Whetstone-recovery-druid-form-conditions-2026-12-02-debug.apk`, SHA-256
+`65025a25702955f02bdfd13615654c6ee7eb2e03031ae64ff4da46ff57017577`.
+The recovery branch and milestone tag are backed up on GitHub.
+
+Installed checks confirmed immediate save through barrier dismissal, unchanged
+owner conditions/HP/temp HP and spent budgets, force-stop persistence, clearing,
+large-text selection and paid same-form cleanup with exact use/Bonus Action costs.
+Font scale was restored. See
+[FORM-CONDITIONS-ANDROID-SMOKE.md](FORM-CONDITIONS-ANDROID-SMOKE.md) for exact scope.
