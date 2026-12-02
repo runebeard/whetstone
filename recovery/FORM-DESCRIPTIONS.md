@@ -41,3 +41,11 @@ fields in both modes, multiline notes, cancel/no-op/validation, portable and
 actual Vault persistence, canonical known-form identity, pending critical damage,
 fresh same-form reset, stale dialog rejection, rests, turns, encounter end,
 expiry/reversion/incapacitation, foreign/class gates and narrow large-text access.
+
+Milestone source `2ae59631b09d2d258b4f2e6c09caf69ced651e31` passed all 1,749
+tests, clean analysis and Android identity/signature checks. APK SHA-256:
+`addc0287d1fb9a730565c8006a85b41cc734414bb62e426f0fb0c941b0f27156`.
+The exact installed APK passed cancel/save/six-field force-stop persistence,
+separate canonical/HP/condition/budget checks and 1.6-font scrolling/unchanged
+saving, with normal font restored. See FORM-DESCRIPTION-ANDROID-SMOKE.md for
+bounded scope; full parity remains open. Source and tag are backed up on GitHub.
