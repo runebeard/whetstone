@@ -53,3 +53,18 @@ Other original form-editor fields (name/kind, size/type, AC, movement, senses,
 languages, notes), generic companion editing, temporary HP on forms, automatic
 condition effects, old-schema import conversion and full parity remain open.
 
+
+## Verified milestone and installed scope
+
+Source `0f405438274b77ed767683815c9d4ff060be81dc` passed all 1,731 tests,
+clean analysis and Android identity/signature checks. The immutable APK is
+`Whetstone-recovery-druid-form-hp-maximum-2026-12-02-debug.apk`, SHA-256
+`8e216b999b875ee8b226423650821db15d1d29320b38a5903a6abf5907e9d2f5`.
+Its recovery branch and milestone tag are backed up on GitHub.
+
+Installed checks replayed the same missing-HP rule on a synthetic Toad, confirmed
+cancel/no-op, separate reference and owner HP, custom-maximum reload, the active
+zero bound and a reachable 1.6-font preview/save dialog. The test restored normal
+font and Form HP 39/39, preserved the prior spent Bonus Action and shut down the
+owned emulator. See [FORM-MAXIMUM-ANDROID-SMOKE.md](FORM-MAXIMUM-ANDROID-SMOKE.md)
+for the exact bounded scope.
