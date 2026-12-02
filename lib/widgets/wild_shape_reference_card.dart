@@ -95,6 +95,10 @@ class WildShapeReferenceCard extends StatelessWidget {
               Text(
                 'Manual form card: AC ${stats.armourClass} · Walking speed ${stats.walkingSpeed} ft.',
               ),
+            if (cardStats?.hasAdditionalMovement == true)
+              Text(
+                'Manual movement: Flying ${cardStats!.flyingSpeed == null ? 'None' : '${cardStats!.flyingSpeed} ft.'} · Swimming ${cardStats!.swimmingSpeed == null ? 'None' : '${cardStats!.swimmingSpeed} ft.'}',
+              ),
             const Text(
               'Character HP and temporary HP are separate from this form card.',
             ),

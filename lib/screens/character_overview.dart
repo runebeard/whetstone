@@ -15241,12 +15241,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (walking == null) return;
     final saved = formCardStats;
     final generation = formInstanceGeneration;
-    final defaults = FormCardStats(
-      formName: form.name,
-      armourClass: form.armourClass,
-      walkingSpeed: walking,
-    );
-    final initial = saved ?? defaults;
+    final defaults = FormCardStats.fromReference(form);
+    final initial = saved?.withReferenceMovement(defaults) ?? defaults;
     final next = await showDialog<FormCardStats>(
       context: context,
       builder: (context) => FormCardStatsDialog(initial: initial),
@@ -15265,7 +15261,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       SessionEventType.combat,
       '${form.name} card values changed',
       detail:
-          'Form card AC ${next.armourClass}, walking speed ${next.walkingSpeed} ft.',
+          'Form card AC ${next.armourClass}, walking speed ${next.walkingSpeed} ft., '
+          'flying ${next.flyingSpeed == null ? 'None' : '${next.flyingSpeed} ft.'}, '
+          'swimming ${next.swimmingSpeed == null ? 'None' : '${next.swimmingSpeed} ft.'}.',
     );
   }
 

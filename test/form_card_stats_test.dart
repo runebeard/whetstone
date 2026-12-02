@@ -83,7 +83,11 @@ void main() {
         final owner = s.characterState.toJson();
         final budget = s.usedCombatActions.toSet();
         await change(t, '14', '45');
-        expect(s.formCardStats!.sameValues(stats), isTrue);
+        expect(
+          (s.formCardStats!.armourClass, s.formCardStats!.walkingSpeed),
+          (14, 45),
+        );
+        expect(s.formCardStats!.hasAdditionalMovement, isTrue);
         expect(s.characterState.toJson(), owner);
         expect(s.usedCombatActions, budget);
         expect(s.formProfile!.displayName, 'Lantern');

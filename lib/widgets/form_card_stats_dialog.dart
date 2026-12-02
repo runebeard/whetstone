@@ -14,10 +14,18 @@ class _FormCardStatsDialogState extends State<FormCardStatsDialog> {
   late final speed = TextEditingController(
     text: '${widget.initial.walkingSpeed}',
   );
+  late final flying = TextEditingController(
+    text: '${widget.initial.flyingSpeed ?? ''}',
+  );
+  late final swimming = TextEditingController(
+    text: '${widget.initial.swimmingSpeed ?? ''}',
+  );
   @override
   void dispose() {
     ac.dispose();
     speed.dispose();
+    flying.dispose();
+    swimming.dispose();
     super.dispose();
   }
 
@@ -58,6 +66,29 @@ class _FormCardStatsDialogState extends State<FormCardStatsDialog> {
             decoration: const InputDecoration(labelText: 'Walking speed (ft.)'),
             validator: (value) => validate(value, 0),
           ),
+          const Text(
+            'Leave flying or swimming speed blank to record none. These manual values do not grant movement or change form eligibility.',
+          ),
+          TextFormField(
+            key: const ValueKey('form-card-flying-speed'),
+            controller: flying,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Flying speed (ft., optional)',
+            ),
+            validator: (value) =>
+                value!.trim().isEmpty ? null : validate(value, 0),
+          ),
+          TextFormField(
+            key: const ValueKey('form-card-swimming-speed'),
+            controller: swimming,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Swimming speed (ft., optional)',
+            ),
+            validator: (value) =>
+                value!.trim().isEmpty ? null : validate(value, 0),
+          ),
         ],
       ),
     ),
@@ -75,6 +106,9 @@ class _FormCardStatsDialogState extends State<FormCardStatsDialog> {
               formName: widget.initial.formName,
               armourClass: int.parse(ac.text.trim()),
               walkingSpeed: int.parse(speed.text.trim()),
+              hasAdditionalMovement: true,
+              flyingSpeed: int.tryParse(flying.text.trim()),
+              swimmingSpeed: int.tryParse(swimming.text.trim()),
             ),
           );
         },
