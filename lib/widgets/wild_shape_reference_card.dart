@@ -3,6 +3,7 @@ import '../content/wild_shape_forms.dart';
 import '../models/skill.dart';
 import '../models/form_hit_points.dart';
 import '../models/form_condition_state.dart';
+import '../models/form_profile.dart';
 
 Future<void> showWildShapeReferenceDialog(
   BuildContext context,
@@ -36,6 +37,8 @@ class WildShapeReferenceCard extends StatelessWidget {
   final FormConditionState? conditions;
   final VoidCallback? onConditions;
   final VoidCallback? onEditMaximum;
+  final FormProfile? profile;
+  final VoidCallback? onEditProfile;
   const WildShapeReferenceCard({
     super.key,
     required this.form,
@@ -46,6 +49,8 @@ class WildShapeReferenceCard extends StatelessWidget {
     this.conditions,
     this.onConditions,
     this.onEditMaximum,
+    this.profile,
+    this.onEditProfile,
   });
 
   @override
@@ -59,11 +64,23 @@ class WildShapeReferenceCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Wild Shape · ${form.name}',
+              'Wild Shape · ${profile?.displayName ?? form.name}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (profile case final description?) ...[
+              Text('Base form: ${form.name}'),
+              Text(
+                '${description.size} ${description.creatureType} · Descriptive',
+              ),
+              if (description.senses.isNotEmpty)
+                Text('Senses: ${description.senses}'),
+              if (description.languages.isNotEmpty)
+                Text('Languages: ${description.languages}'),
+              if (description.notes.isNotEmpty)
+                Text('Notes: ${description.notes}'),
+            ],
             if (reference != null) ...[
-              Text(reference.description),
+              if (profile == null) Text(reference.description),
               Text(
                 'Stat-block HP ${reference.hitPoints} · AC ${form.armourClass}',
               ),
@@ -116,6 +133,11 @@ class WildShapeReferenceCard extends StatelessWidget {
                 child: const Text('Form conditions'),
               ),
             ],
+            if (onEditProfile != null)
+              TextButton(
+                onPressed: onEditProfile,
+                child: const Text('Edit form description'),
+              ),
             TextButton(onPressed: onDetails, child: const Text('Form details')),
           ],
         ),
