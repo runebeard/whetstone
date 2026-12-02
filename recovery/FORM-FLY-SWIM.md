@@ -39,3 +39,11 @@ cleanup, stale dialogs, both rests and narrow-phone large text.
 The final Android milestone and installed workflow are recorded after checks.
 Old-schema controlled-creature import, general companions and full Beta 5 parity
 remain open.
+
+Milestone source `a119944b91a0d19f2116d0a7b10bd1f32fb20b8b` passed all 1,780
+tests, clean analysis and Android identity/signature checks. APK SHA-256:
+`0dcfb53caa28def834b11bb1e69665dd091c98a3a4c81a0bac7a8ce250ad3043`.
+The exact installed APK passed retained upgrade state, unchanged legacy Save,
+10/15 saving, large-font 0/blank saving and restart persistence without restoring
+cleared swim. Normal font was restored. See FORM-MOVEMENT-ANDROID-SMOKE.md for
+scope and exclusions. Source and milestone tag are backed up on GitHub.
