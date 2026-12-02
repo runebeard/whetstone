@@ -65,3 +65,18 @@ Generic companions, form conditions/temporary HP/maximum editing, original form
 IDs and old-schema import conversion, original character-summary AC differences
 and full Druid/Beta 5 parity remain open.
 
+
+## Verified milestone and installed scope
+
+Source `023dcb054b13997d4432d6c1bcd2f527804538de` passed all 1,698 tests,
+clean analysis and Android package/label/signature checks. The immutable APK is
+`Whetstone-recovery-druid-form-hit-points-2026-12-02-debug.apk`, SHA-256
+`c10350c34569005ee5ea72192fd9994c654f9895a051cdf559ad3fe70b4c59f4`.
+The branch and milestone tag are backed up on GitHub.
+
+The installed recovery Toad passed explicit older-save setup/cancellation,
+zero/one/maximum controls, separate owner HP/temp HP, force-stop persistence,
+next-turn preservation and a paid same-form reset to full HP with exact costs.
+Large-text Android controls were used and visually inspected; font scale was
+restored and the emulator shut down. See
+[FORM-HP-ANDROID-SMOKE.md](FORM-HP-ANDROID-SMOKE.md) for the exact bounded scope.
