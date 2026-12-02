@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../content/wild_shape_forms.dart';
 import '../models/skill.dart';
 import '../models/form_hit_points.dart';
+import '../models/form_condition_state.dart';
 
 Future<void> showWildShapeReferenceDialog(
   BuildContext context,
@@ -32,6 +33,8 @@ class WildShapeReferenceCard extends StatelessWidget {
   final FormHitPoints? hitPoints;
   final ValueChanged<int>? onAdjustHp;
   final VoidCallback? onTrackHp;
+  final FormConditionState? conditions;
+  final VoidCallback? onConditions;
   const WildShapeReferenceCard({
     super.key,
     required this.form,
@@ -39,6 +42,8 @@ class WildShapeReferenceCard extends StatelessWidget {
     this.hitPoints,
     this.onAdjustHp,
     this.onTrackHp,
+    this.conditions,
+    this.onConditions,
   });
 
   @override
@@ -91,6 +96,19 @@ class WildShapeReferenceCard extends StatelessWidget {
                 onPressed: onTrackHp,
                 child: const Text('Track form HP'),
               ),
+            if (onConditions != null) ...[
+              Text(
+                'Form conditions: ${conditions == null
+                    ? 'None recorded'
+                    : conditions!.conditions.isEmpty
+                    ? 'None'
+                    : (conditions!.conditions.toList()..sort()).join(', ')}',
+              ),
+              TextButton(
+                onPressed: onConditions,
+                child: const Text('Form conditions'),
+              ),
+            ],
             TextButton(onPressed: onDetails, child: const Text('Form details')),
           ],
         ),

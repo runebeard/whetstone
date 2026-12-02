@@ -69,6 +69,8 @@ import '../widgets/grapple_escape_dialog.dart';
 import '../widgets/wild_shape_known_forms_dialog.dart';
 import '../widgets/wild_shape_reference_card.dart';
 import '../models/form_hit_points.dart';
+import '../models/form_condition_state.dart';
+import '../widgets/conditions_dialog.dart';
 import '../widgets/roll_notice_stack.dart';
 import '../widgets/spell_editor_dialog.dart';
 import 'character_advancement.dart';
@@ -153,6 +155,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Set<String> usedBeastDailyAbilities = {};
   BeastSwallowState? beastSwallowState;
   FormHitPoints? formHitPoints;
+  FormConditionState? formConditionsState;
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
   CheckRoll? darkLuckRoll;
@@ -383,6 +386,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .validUsedBeastDailyAbilitiesFor(character);
     beastSwallowState = widget.initialSession.validBeastSwallowFor(character);
     formHitPoints = widget.initialSession.validFormHitPointsFor(character);
+    formConditionsState = widget.initialSession.validFormConditionsFor(
+      character,
+    );
     final circleSpells = withClassSpells(character, characterState.druidLand);
     if (circleSpells.length != character.spells.length ||
         circleSpells.any(
@@ -423,7 +429,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       });
     }
-    if (formHitPoints != widget.initialSession.formHitPoints ||
+    if (formConditionsState != widget.initialSession.formConditions ||
+        formHitPoints != widget.initialSession.formHitPoints ||
         beastSwallowState != widget.initialSession.beastSwallow ||
         usedBeastDailyAbilities.length !=
             widget.initialSession.usedBeastDailyAbilities.length ||
@@ -466,6 +473,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void publishSession() {
+    if (formConditionsState != null &&
+        (!characterState.canConcentrate ||
+            activeWildShape?.name != formConditionsState!.formName)) {
+      formConditionsState = null;
+    }
     if (formHitPoints != null &&
         (!characterState.canConcentrate ||
             activeWildShape?.name != formHitPoints!.formName)) {
@@ -539,6 +551,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         usedBeastDailyAbilities: {...usedBeastDailyAbilities},
         beastSwallow: beastSwallowState,
         formHitPoints: formHitPoints,
+        formConditions: formConditionsState,
         timeline: [...timeline],
       ),
     );
@@ -551,6 +564,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void clearBeastFormInstance() {
+    formConditionsState = null;
     formHitPoints = null;
     beastSwallowState = null;
     beastMultiattackRemaining = {};
@@ -11134,6 +11148,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ),
       );
     }
+    if (selectedForm != null) {
+      setState(
+        () => formConditionsState = FormConditionState(
+          formName: selectedForm.name,
+        ),
+      );
+    }
     if (selectedForm?.swallow != null) {
       setState(
         () =>
@@ -15082,6 +15103,43 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  void showFormConditions() {
+    final form = activeWildShape;
+    if (form == null || !characterState.canConcentrate) return;
+    var lastSaved = formConditionsState;
+    showDialog<void>(
+      context: context,
+      builder: (context) => ConditionsDialog(
+        title: '${form.name} form conditions',
+        guidance:
+            'Changes save immediately on this form only. Resolve their effects at the table; character conditions are separate.',
+        activeConditions: lastSaved?.conditions ?? {},
+        onChanged: (selected) {
+          if (!mounted ||
+              activeWildShape?.name != form.name ||
+              !characterState.canConcentrate ||
+              formConditionsState != lastSaved ||
+              setEquals(lastSaved?.conditions ?? {}, selected)) {
+            return;
+          }
+          final next = FormConditionState(
+            formName: form.name,
+            conditions: selected,
+          );
+          setState(() => formConditionsState = next);
+          lastSaved = next;
+          recordSessionEvent(
+            SessionEventType.condition,
+            '${form.name} Form conditions changed',
+            detail: selected.isEmpty
+                ? 'No recorded form conditions. Character conditions unchanged.'
+                : '${(selected.toList()..sort()).join(', ')}. Character conditions unchanged; resolve form effects at the table.',
+          );
+        },
+      ),
+    );
+  }
+
   Widget? buildWildShapeReferenceCard() {
     final form = activeWildShape;
     return form == null
@@ -15092,6 +15150,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             hitPoints: formHitPoints,
             onAdjustHp: adjustFormHitPoints,
             onTrackHp: form.reference == null ? null : trackFormHitPoints,
+            conditions: formConditionsState,
+            onConditions: showFormConditions,
           );
   }
 

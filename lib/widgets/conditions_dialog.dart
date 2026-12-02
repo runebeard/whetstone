@@ -21,6 +21,8 @@ const standardConditions = [
 
 class ConditionsDialog extends StatefulWidget {
   final Set<String> activeConditions;
+  final String title;
+  final String? guidance;
   final ValueChanged<Set<String>> onChanged;
   final Map<String, int> conditionTurns;
   final ValueChanged<Map<String, int>>? onTimersChanged;
@@ -30,6 +32,8 @@ class ConditionsDialog extends StatefulWidget {
   const ConditionsDialog({
     super.key,
     required this.activeConditions,
+    this.title = 'Conditions',
+    this.guidance,
     required this.onChanged,
     this.conditionTurns = const {},
     this.onTimersChanged,
@@ -91,7 +95,7 @@ class _ConditionsDialogState extends State<ConditionsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Conditions', textAlign: TextAlign.center),
+      title: Text(widget.title, textAlign: TextAlign.center),
       content: SizedBox(
         width: 280,
         child: ConstrainedBox(
@@ -99,6 +103,7 @@ class _ConditionsDialogState extends State<ConditionsDialog> {
           child: ListView(
             shrinkWrap: true,
             children: [
+              if (widget.guidance case final guidance?) Text(guidance),
               if (widget.onExhaustionChanged != null) ...[
                 Text('Exhaustion · $exhaustion / 6'),
                 Row(

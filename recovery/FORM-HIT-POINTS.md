@@ -1,5 +1,9 @@
 # Manual Wild Shape card HP
 
+Separate manual condition selection was added subsequently; see
+[FORM-CONDITIONS.md](FORM-CONDITIONS.md). Condition automation and general
+companions remain separate from these card controls.
+
 ## Original evidence
 
 On 2 December 2026 the installed original Beta 5 package

@@ -483,6 +483,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       ),
       beastSwallow: session.validBeastSwallowFor(character),
       formHitPoints: session.validFormHitPointsFor(character),
+      formConditions: session.validFormConditionsFor(character),
       timeline: session.timeline,
     );
     setState(() {
