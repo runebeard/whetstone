@@ -4,6 +4,7 @@ import '../models/skill.dart';
 import '../models/form_hit_points.dart';
 import '../models/form_condition_state.dart';
 import '../models/form_profile.dart';
+import '../models/form_card_stats.dart';
 
 Future<void> showWildShapeReferenceDialog(
   BuildContext context,
@@ -39,6 +40,8 @@ class WildShapeReferenceCard extends StatelessWidget {
   final VoidCallback? onEditMaximum;
   final FormProfile? profile;
   final VoidCallback? onEditProfile;
+  final FormCardStats? cardStats;
+  final VoidCallback? onEditCardStats;
   const WildShapeReferenceCard({
     super.key,
     required this.form,
@@ -51,6 +54,8 @@ class WildShapeReferenceCard extends StatelessWidget {
     this.onEditMaximum,
     this.profile,
     this.onEditProfile,
+    this.cardStats,
+    this.onEditCardStats,
   });
 
   @override
@@ -86,6 +91,10 @@ class WildShapeReferenceCard extends StatelessWidget {
               ),
             ],
             Text('Speed ${form.speed}'),
+            if (cardStats case final stats?)
+              Text(
+                'Manual form card: AC ${stats.armourClass} · Walking speed ${stats.walkingSpeed} ft.',
+              ),
             const Text(
               'Character HP and temporary HP are separate from this form card.',
             ),
@@ -137,6 +146,11 @@ class WildShapeReferenceCard extends StatelessWidget {
               TextButton(
                 onPressed: onEditProfile,
                 child: const Text('Edit form description'),
+              ),
+            if (onEditCardStats != null)
+              TextButton(
+                onPressed: onEditCardStats,
+                child: const Text('Edit form card AC and speed'),
               ),
             TextButton(onPressed: onDetails, child: const Text('Form details')),
           ],

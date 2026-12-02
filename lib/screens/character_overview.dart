@@ -20,6 +20,8 @@ import '../content/origin_spell_metadata.dart';
 import '../models/origin_dice_roller.dart';
 import '../content/wild_shape_forms.dart';
 import '../models/form_profile.dart';
+import '../models/form_card_stats.dart';
+import '../widgets/form_card_stats_dialog.dart';
 import '../widgets/form_profile_dialog.dart';
 import '../modes/combat_mode.dart';
 import '../modes/exploration_mode.dart';
@@ -160,6 +162,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   FormHitPoints? formHitPoints;
   FormConditionState? formConditionsState;
   FormProfile? formProfile;
+  FormCardStats? formCardStats;
   int formInstanceGeneration = 0;
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
@@ -392,6 +395,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     beastSwallowState = widget.initialSession.validBeastSwallowFor(character);
     formHitPoints = widget.initialSession.validFormHitPointsFor(character);
     formProfile = widget.initialSession.validFormProfileFor(character);
+    formCardStats = widget.initialSession.validFormCardStatsFor(character);
     formConditionsState = widget.initialSession.validFormConditionsFor(
       character,
     );
@@ -435,7 +439,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       });
     }
-    if (formProfile != widget.initialSession.formProfile ||
+    if (formCardStats != widget.initialSession.formCardStats ||
+        formProfile != widget.initialSession.formProfile ||
         formConditionsState != widget.initialSession.formConditions ||
         formHitPoints != widget.initialSession.formHitPoints ||
         beastSwallowState != widget.initialSession.beastSwallow ||
@@ -480,6 +485,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void publishSession() {
+    if (formCardStats != null &&
+        (!characterState.canConcentrate ||
+            activeWildShape?.name != formCardStats!.formName)) {
+      formCardStats = null;
+    }
     if (formProfile != null &&
         (!characterState.canConcentrate ||
             activeWildShape?.name != formProfile!.formName)) {
@@ -565,6 +575,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         formHitPoints: formHitPoints,
         formConditions: formConditionsState,
         formProfile: formProfile,
+        formCardStats: formCardStats,
         timeline: [...timeline],
       ),
     );
@@ -578,6 +589,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void clearBeastFormInstance() {
     formInstanceGeneration++;
+    formCardStats = null;
     formProfile = null;
     formConditionsState = null;
     formHitPoints = null;
@@ -15220,6 +15232,43 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> editFormCardStats() async {
+    final form = activeWildShape;
+    if (form == null || !characterState.canConcentrate) return;
+    final walking = int.tryParse(
+      RegExp(r'^(\d+) ft').firstMatch(form.speed)?.group(1) ?? '',
+    );
+    if (walking == null) return;
+    final saved = formCardStats;
+    final generation = formInstanceGeneration;
+    final defaults = FormCardStats(
+      formName: form.name,
+      armourClass: form.armourClass,
+      walkingSpeed: walking,
+    );
+    final initial = saved ?? defaults;
+    final next = await showDialog<FormCardStats>(
+      context: context,
+      builder: (context) => FormCardStatsDialog(initial: initial),
+    );
+    if (!mounted ||
+        next == null ||
+        saved != formCardStats ||
+        generation != formInstanceGeneration ||
+        activeWildShape?.name != form.name ||
+        !characterState.canConcentrate ||
+        next.sameValues(initial)) {
+      return;
+    }
+    setState(() => formCardStats = next.sameValues(defaults) ? null : next);
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${form.name} card values changed',
+      detail:
+          'Form card AC ${next.armourClass}, walking speed ${next.walkingSpeed} ft.',
+    );
+  }
+
   Widget? buildWildShapeReferenceCard() {
     final form = activeWildShape;
     return form == null
@@ -15229,6 +15278,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onDetails: showWildShapeForm,
             profile: formProfile,
             onEditProfile: editFormProfile,
+            cardStats: formCardStats,
+            onEditCardStats: RegExp(r'^\d+ ft').hasMatch(form.speed)
+                ? editFormCardStats
+                : null,
             hitPoints: formHitPoints,
             onAdjustHp: adjustFormHitPoints,
             onTrackHp: form.reference == null ? null : trackFormHitPoints,

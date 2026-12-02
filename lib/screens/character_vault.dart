@@ -485,6 +485,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       formHitPoints: session.validFormHitPointsFor(character),
       formConditions: session.validFormConditionsFor(character),
       formProfile: session.validFormProfileFor(character),
+      formCardStats: session.validFormCardStatsFor(character),
       timeline: session.timeline,
     );
     setState(() {

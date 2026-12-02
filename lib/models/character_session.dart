@@ -6,6 +6,7 @@ import 'beast_swallow_state.dart';
 import 'form_hit_points.dart';
 import 'form_condition_state.dart';
 import 'form_profile.dart';
+import 'form_card_stats.dart';
 import '../content/wild_shape_forms.dart';
 
 enum CombatActionCost {
@@ -67,6 +68,7 @@ class CharacterSession {
   final FormHitPoints? formHitPoints;
   final FormConditionState? formConditions;
   final FormProfile? formProfile;
+  final FormCardStats? formCardStats;
   final List<SessionEvent> timeline;
   final Set<String> elementalAffinityUsedSpellIds;
 
@@ -117,6 +119,7 @@ class CharacterSession {
     this.formHitPoints,
     this.formConditions,
     this.formProfile,
+    this.formCardStats,
     this.timeline = const [],
     this.elementalAffinityUsedSpellIds = const {},
   });
@@ -196,6 +199,20 @@ class CharacterSession {
     return beastSwallow;
   }
 
+  FormCardStats? validFormCardStatsFor(Character character) {
+    final form = wildShapeFormNamed(characterState.wildShapeForm ?? '');
+    final turns = characterState.wildShapeTurnsRemaining;
+    if (formCardStats == null ||
+        form == null ||
+        formCardStats!.formName != form.name ||
+        !characterState.canConcentrate ||
+        (turns != null && turns <= 0) ||
+        !wildShapeFormAvailableAt(form, character.levelInClass('Druid'))) {
+      return null;
+    }
+    return formCardStats;
+  }
+
   FormProfile? validFormProfileFor(Character character) {
     final form = wildShapeFormNamed(characterState.wildShapeForm ?? '');
     final turns = characterState.wildShapeTurnsRemaining;
@@ -246,6 +263,8 @@ class CharacterSession {
           .map((item) => item.toJson())
           .toList(),
       'isInCombat': isInCombat,
+      if (characterState.wildShapeForm != null && formCardStats != null)
+        'formCardStats': formCardStats!.toJson(),
       if (characterState.wildShapeForm != null && formProfile != null)
         'formProfile': formProfile!.toJson(),
       if (characterState.wildShapeForm != null && formConditions != null)
@@ -412,6 +431,9 @@ class CharacterSession {
       beastMultiattackSaveUsed: json['beastMultiattackSaveUsed'] == true,
       expendedBeastAttacks: beastUses('expendedBeastAttacks'),
       usedBeastDailyAbilities: beastUses('usedBeastDailyAbilities'),
+      formCardStats: json['formCardStats'] == null
+          ? null
+          : FormCardStats.fromJson(json['formCardStats']),
       formProfile: json['formProfile'] == null
           ? null
           : FormProfile.fromJson(json['formProfile']),
