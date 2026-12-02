@@ -3,6 +3,7 @@ import 'character_state.dart';
 import 'inventory_item.dart';
 import 'session_event.dart';
 import 'beast_swallow_state.dart';
+import 'form_hit_points.dart';
 import '../content/wild_shape_forms.dart';
 
 enum CombatActionCost {
@@ -61,6 +62,7 @@ class CharacterSession {
   final Set<String> expendedBeastAttacks;
   final Set<String> usedBeastDailyAbilities;
   final BeastSwallowState? beastSwallow;
+  final FormHitPoints? formHitPoints;
   final List<SessionEvent> timeline;
   final Set<String> elementalAffinityUsedSpellIds;
 
@@ -108,6 +110,7 @@ class CharacterSession {
     this.expendedBeastAttacks = const {},
     this.usedBeastDailyAbilities = const {},
     this.beastSwallow,
+    this.formHitPoints,
     this.timeline = const [],
     this.elementalAffinityUsedSpellIds = const {},
   });
@@ -187,6 +190,20 @@ class CharacterSession {
     return beastSwallow;
   }
 
+  FormHitPoints? validFormHitPointsFor(Character character) {
+    final form = wildShapeFormNamed(characterState.wildShapeForm ?? '');
+    final turns = characterState.wildShapeTurnsRemaining;
+    if (formHitPoints == null ||
+        form == null ||
+        formHitPoints!.formName != form.name ||
+        !characterState.canConcentrate ||
+        (turns != null && turns <= 0) ||
+        !wildShapeFormAvailableAt(form, character.levelInClass('Druid'))) {
+      return null;
+    }
+    return formHitPoints;
+  }
+
   Map<String, Object> toJson() {
     return {
       'characterState': characterState.toJson(),
@@ -195,6 +212,8 @@ class CharacterSession {
           .map((item) => item.toJson())
           .toList(),
       'isInCombat': isInCombat,
+      if (characterState.wildShapeForm != null && formHitPoints != null)
+        'formHitPoints': formHitPoints!.toJson(),
       if (characterState.wildShapeForm != null && beastSwallow != null)
         'beastSwallow': beastSwallow!.toJson(),
       if (characterState.wildShapeForm != null &&
@@ -355,6 +374,9 @@ class CharacterSession {
       beastMultiattackSaveUsed: json['beastMultiattackSaveUsed'] == true,
       expendedBeastAttacks: beastUses('expendedBeastAttacks'),
       usedBeastDailyAbilities: beastUses('usedBeastDailyAbilities'),
+      formHitPoints: json['formHitPoints'] == null
+          ? null
+          : FormHitPoints.fromJson(json['formHitPoints']),
       beastSwallow: json['beastSwallow'] == null
           ? null
           : BeastSwallowState.fromJson(json['beastSwallow']),

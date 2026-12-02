@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../content/wild_shape_forms.dart';
 import '../models/skill.dart';
+import '../models/form_hit_points.dart';
 
 Future<void> showWildShapeReferenceDialog(
   BuildContext context,
@@ -24,14 +25,20 @@ Future<void> showWildShapeReferenceDialog(
   );
 }
 
-/// Read-only reference, separate from the character's HP controls.
+/// Creature reference and manual form HP, separate from character HP controls.
 class WildShapeReferenceCard extends StatelessWidget {
   final WildShapeForm form;
   final VoidCallback onDetails;
+  final FormHitPoints? hitPoints;
+  final ValueChanged<int>? onAdjustHp;
+  final VoidCallback? onTrackHp;
   const WildShapeReferenceCard({
     super.key,
     required this.form,
     required this.onDetails,
+    this.hitPoints,
+    this.onAdjustHp,
+    this.onTrackHp,
   });
 
   @override
@@ -55,7 +62,35 @@ class WildShapeReferenceCard extends StatelessWidget {
               ),
             ],
             Text('Speed ${form.speed}'),
-            const Text('Use your character’s HP and temporary HP above.'),
+            const Text(
+              'Character HP and temporary HP are separate from this form card.',
+            ),
+            if (hitPoints case final hp?)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: 'Lose 1 form HP',
+                    onPressed: hp.current > 0 && onAdjustHp != null
+                        ? () => onAdjustHp!(-1)
+                        : null,
+                    icon: const Icon(Icons.remove),
+                  ),
+                  Text('Form HP ${hp.current}/${hp.maximum}'),
+                  IconButton(
+                    tooltip: 'Restore 1 form HP',
+                    onPressed: hp.current < hp.maximum && onAdjustHp != null
+                        ? () => onAdjustHp!(1)
+                        : null,
+                    icon: const Icon(Icons.add),
+                  ),
+                ],
+              )
+            else if (onTrackHp != null)
+              TextButton(
+                onPressed: onTrackHp,
+                child: const Text('Track form HP'),
+              ),
             TextButton(onPressed: onDetails, child: const Text('Form details')),
           ],
         ),

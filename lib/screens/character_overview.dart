@@ -68,6 +68,7 @@ import '../widgets/musician_performance_dialog.dart';
 import '../widgets/grapple_escape_dialog.dart';
 import '../widgets/wild_shape_known_forms_dialog.dart';
 import '../widgets/wild_shape_reference_card.dart';
+import '../models/form_hit_points.dart';
 import '../widgets/roll_notice_stack.dart';
 import '../widgets/spell_editor_dialog.dart';
 import 'character_advancement.dart';
@@ -151,6 +152,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Set<String> expendedBeastAttacks = {};
   Set<String> usedBeastDailyAbilities = {};
   BeastSwallowState? beastSwallowState;
+  FormHitPoints? formHitPoints;
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
   CheckRoll? darkLuckRoll;
@@ -380,6 +382,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     usedBeastDailyAbilities = widget.initialSession
         .validUsedBeastDailyAbilitiesFor(character);
     beastSwallowState = widget.initialSession.validBeastSwallowFor(character);
+    formHitPoints = widget.initialSession.validFormHitPointsFor(character);
     final circleSpells = withClassSpells(character, characterState.druidLand);
     if (circleSpells.length != character.spells.length ||
         circleSpells.any(
@@ -420,7 +423,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       });
     }
-    if (beastSwallowState != widget.initialSession.beastSwallow ||
+    if (formHitPoints != widget.initialSession.formHitPoints ||
+        beastSwallowState != widget.initialSession.beastSwallow ||
         usedBeastDailyAbilities.length !=
             widget.initialSession.usedBeastDailyAbilities.length ||
         expendedBeastAttacks.length !=
@@ -462,6 +466,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void publishSession() {
+    if (formHitPoints != null &&
+        (!characterState.canConcentrate ||
+            activeWildShape?.name != formHitPoints!.formName)) {
+      formHitPoints = null;
+    }
     if (activeWildShape?.swallow == null || !characterState.canConcentrate) {
       beastSwallowState = null;
     } else if (beastSwallowState != null &&
@@ -529,6 +538,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         expendedBeastAttacks: {...expendedBeastAttacks},
         usedBeastDailyAbilities: {...usedBeastDailyAbilities},
         beastSwallow: beastSwallowState,
+        formHitPoints: formHitPoints,
         timeline: [...timeline],
       ),
     );
@@ -541,6 +551,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void clearBeastFormInstance() {
+    formHitPoints = null;
     beastSwallowState = null;
     beastMultiattackRemaining = {};
     beastMultiattackSaveUsed = false;
@@ -11114,6 +11125,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         },
       ),
     );
+    if (selectedForm?.reference case final reference?) {
+      setState(
+        () => formHitPoints = FormHitPoints(
+          formName: selectedForm!.name,
+          maximum: reference.hitPoints,
+          current: reference.hitPoints,
+        ),
+      );
+    }
     if (selectedForm?.swallow != null) {
       setState(
         () =>
@@ -14971,11 +14991,108 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  void adjustFormHitPoints(int amount) {
+    final hp = formHitPoints;
+    if (hp == null ||
+        activeWildShape?.name != hp.formName ||
+        !characterState.canConcentrate ||
+        (amount != -1 && amount != 1)) {
+      return;
+    }
+    final next = hp.adjust(amount);
+    if (next.current == hp.current) return;
+    setState(() => formHitPoints = next);
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${hp.formName} Form HP changed',
+      detail:
+          '${hp.current} → ${next.current}/${hp.maximum}. Character HP and temporary HP unchanged.',
+    );
+  }
+
+  Future<void> trackFormHitPoints() async {
+    final form = activeWildShape;
+    final maximum = form?.reference?.hitPoints;
+    if (form == null || maximum == null || formHitPoints != null) return;
+    var entered = '$maximum';
+    final current = await showDialog<int>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) {
+          final value = int.tryParse(entered);
+          final valid = value != null && value >= 0 && value <= maximum;
+          return AlertDialog(
+            title: Text('Track ${form.name} HP'),
+            scrollable: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'No form HP was saved. Enter its current HP, from 0 to the stat-block maximum of $maximum. Character HP and temporary HP are separate.',
+                ),
+                TextFormField(
+                  key: const ValueKey('form-hp-current'),
+                  initialValue: '$maximum',
+                  decoration: InputDecoration(
+                    labelText: 'Current form HP',
+                    hintText: '$maximum',
+                    errorText: valid
+                        ? null
+                        : 'Enter a whole number from 0 to $maximum',
+                  ),
+                  keyboardType: TextInputType.number,
+                  onChanged: (text) => refresh(() => entered = text),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: valid ? () => Navigator.pop(context, value) : null,
+                child: const Text('Track HP'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (!mounted ||
+        current == null ||
+        formHitPoints != null ||
+        activeWildShape?.name != form.name ||
+        !characterState.canConcentrate) {
+      return;
+    }
+    setState(
+      () => formHitPoints = FormHitPoints(
+        formName: form.name,
+        maximum: maximum,
+        current: current,
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${form.name} Form HP tracking started',
+      detail:
+          '$current/$maximum. Character HP and temporary HP unchanged; no action or Wild Shape use spent.',
+    );
+  }
+
   Widget? buildWildShapeReferenceCard() {
     final form = activeWildShape;
     return form == null
         ? null
-        : WildShapeReferenceCard(form: form, onDetails: showWildShapeForm);
+        : WildShapeReferenceCard(
+            form: form,
+            onDetails: showWildShapeForm,
+            hitPoints: formHitPoints,
+            onAdjustHp: adjustFormHitPoints,
+            onTrackHp: form.reference == null ? null : trackFormHitPoints,
+          );
   }
 
   Widget buildCombatMode() {

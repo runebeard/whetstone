@@ -1,5 +1,9 @@
 # Wild Shape reference cards
 
+The subsequent [manual form HP restoration](FORM-HIT-POINTS.md) adds separate
+saved HP controls to the active card. Reference statistics remain read-only;
+the original card-only milestone scopes below predate that extension.
+
 Combat and Exploration now show a read-only card for an eligible active built-in
 form: size, creature type, stat-block HP, AC and Speed, with a scrollable details
 dialog for physical scores, senses, attacks and traits. Both the transformation
