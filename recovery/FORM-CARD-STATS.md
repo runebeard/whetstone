@@ -41,3 +41,20 @@ both modes, independent owner/reference/HP/condition/profile/cost state,
 portable and actual Vault persistence, pending critical damage, free cancel and
 unchanged saves, zero speed, turn/encounter/rest/fresh-instance lifecycle,
 expiry/incapacitation, stale dialogs, foreign/level gates and narrow large text.
+
+Milestone source `cd78556f829691c62e8efe2722a7192b648478ca` passed all 1,765
+tests, clean analysis and Android identity/signature checks. APK SHA-256:
+`32fe0108f9de95abeb37606a75163a1daf64378f4714e123814364ea42ab6a98`.
+The exact installed APK passed retained upgrade state, cancel, AC/speed saving,
+large-font zero-speed saving, force-stop persistence, owner/reference/profile/
+HP/condition/cost separation and unchanged actual Bite/resource controls. Normal
+font was restored and the owned emulator shut down. See
+FORM-CARD-STATS-ANDROID-SMOKE.md. Source/tag are backed up on GitHub.
+
+A read-only review of the existing protected synthetic Tiger export confirmed
+that original schema-version-1 sessions use controlledCreatures, activeWildShapeId
+and knownWildShapeFormIds. Each creature includes its own ID, HP/temp HP,
+AC/movement, abilities, traits/actions, conditions, notes and dismissal flags.
+The runtime active-card ID is distinct from known-form content IDs. Import needs
+an explicit conversion preserving those records and relationships; name-only
+matching is unsafe after renaming. No import support is claimed by these editors.
