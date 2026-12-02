@@ -20,6 +20,7 @@ class CombatModeView extends StatelessWidget {
   final CharacterState characterState;
   final int? formArmourClass;
   final Widget? formReferenceCard;
+  final Widget? companionCards;
   final int? formFixedDamage;
   final String? formDamageFormula;
   final String? attackActionStatus;
@@ -148,6 +149,7 @@ class CombatModeView extends StatelessWidget {
     required this.characterState,
     this.formArmourClass,
     this.formReferenceCard,
+    this.companionCards,
     this.formFixedDamage,
     this.formDamageFormula,
     this.attackActionStatus,
@@ -452,6 +454,7 @@ class CombatModeView extends StatelessWidget {
                 : D20Mode.normal,
           ),
           ?formReferenceCard,
+          ?companionCards,
           if (character.savingThrowBonus > 0)
             Text(
               'Aura of Protection +${character.savingThrowBonus} to saves · ${character.levelInClass('Paladin') >= 18 ? 30 : 10}-foot Emanation. Track allies at the table.',

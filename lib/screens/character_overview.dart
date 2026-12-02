@@ -21,6 +21,8 @@ import '../models/origin_dice_roller.dart';
 import '../content/wild_shape_forms.dart';
 import '../models/form_profile.dart';
 import '../models/form_card_stats.dart';
+import '../models/srd_familiar.dart';
+import '../widgets/srd_familiars_section.dart';
 import '../widgets/form_card_stats_dialog.dart';
 import '../widgets/form_profile_dialog.dart';
 import '../modes/combat_mode.dart';
@@ -163,6 +165,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   FormConditionState? formConditionsState;
   FormProfile? formProfile;
   FormCardStats? formCardStats;
+  late List<SrdFamiliar> srdFamiliars;
   int formInstanceGeneration = 0;
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
@@ -396,6 +399,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     formHitPoints = widget.initialSession.validFormHitPointsFor(character);
     formProfile = widget.initialSession.validFormProfileFor(character);
     formCardStats = widget.initialSession.validFormCardStatsFor(character);
+    srdFamiliars = [...widget.initialSession.srdFamiliars];
     formConditionsState = widget.initialSession.validFormConditionsFor(
       character,
     );
@@ -576,6 +580,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         formConditions: formConditionsState,
         formProfile: formProfile,
         formCardStats: formCardStats,
+        srdFamiliars: srdFamiliars,
         timeline: [...timeline],
       ),
     );
@@ -14951,6 +14956,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       formReferenceCard: buildWildShapeReferenceCard(),
+      companionCards: buildFamiliarCards(),
       onCharacterStateChanged: updateCharacterState,
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,
@@ -15232,6 +15238,147 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> addSrdFamiliar() async {
+    if (srdFamiliars.length >= SrdFamiliar.maximumCards) return;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('SRD Beast familiars'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Record an existing familiar. Resolve summoning and its costs at the table.',
+            ),
+          ),
+          for (final name in srdFamiliarForms)
+            SimpleDialogOption(
+              key: ValueKey('add-familiar-$name'),
+              onPressed: () => Navigator.pop(context, name),
+              child: Text(
+                '$name\nHP ${wildShapeFormNamed(name)!.reference!.hitPoints} · AC ${wildShapeFormNamed(name)!.armourClass} · ${wildShapeFormNamed(name)!.speed}',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        name == null ||
+        !srdFamiliarForms.contains(name) ||
+        srdFamiliars.length >= SrdFamiliar.maximumCards) {
+      return;
+    }
+    var sequence = 0;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    var id = 'familiar-$stamp-$sequence';
+    while (srdFamiliars.any((f) => f.id == id)) {
+      sequence++;
+      id = 'familiar-$stamp-$sequence';
+    }
+    final familiar = SrdFamiliar.create(id, name);
+    setState(() => srdFamiliars = [...srdFamiliars, familiar]);
+    recordSessionEvent(
+      SessionEventType.combat,
+      '$name familiar recorded',
+      detail:
+          'Manual familiar card; summoning and costs are resolved at the table.',
+    );
+  }
+
+  void adjustFamiliarHp(SrdFamiliar familiar, int amount) {
+    if (!srdFamiliars.contains(familiar)) return;
+    final hp = familiar.hitPoints.adjust(amount);
+    if (hp.current == familiar.hitPoints.current) return;
+    final next = familiar.withHp(hp);
+    setState(
+      () => srdFamiliars = [
+        for (final old in srdFamiliars)
+          if (old == familiar) next else old,
+      ],
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      '${familiar.formName} familiar HP ${hp.current}/${hp.maximum}',
+    );
+  }
+
+  void showFamiliarConditions(SrdFamiliar familiar) {
+    var lastSaved = familiar;
+    showDialog<void>(
+      context: context,
+      builder: (context) => ConditionsDialog(
+        title: '${familiar.formName} familiar conditions',
+        guidance:
+            'Changes save immediately on this familiar only. Resolve effects at the table; character and Wild Shape conditions are separate.',
+        activeConditions: familiar.conditions,
+        onChanged: (selected) {
+          if (!mounted ||
+              !srdFamiliars.contains(lastSaved) ||
+              setEquals(lastSaved.conditions, selected)) {
+            return;
+          }
+          final next = lastSaved.withConditions(selected);
+          setState(
+            () => srdFamiliars = [
+              for (final old in srdFamiliars)
+                if (old == lastSaved) next else old,
+            ],
+          );
+          lastSaved = next;
+          recordSessionEvent(
+            SessionEventType.condition,
+            '${familiar.formName} familiar conditions changed',
+            detail: selected.isEmpty
+                ? 'None recorded.'
+                : (selected.toList()..sort()).join(', '),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> removeSrdFamiliar(SrdFamiliar familiar) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove ${familiar.formName}?'),
+        content: const Text(
+          'This removes its live Hit Points and conditions from this character.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || remove != true || !srdFamiliars.contains(familiar)) return;
+    setState(
+      () => srdFamiliars = srdFamiliars.where((f) => f != familiar).toList(),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${familiar.formName} familiar removed',
+    );
+  }
+
+  Widget buildFamiliarCards() => SrdFamiliarsSection(
+    familiars: srdFamiliars,
+    onAdd: addSrdFamiliar,
+    onAdjustHp: adjustFamiliarHp,
+    onConditions: showFamiliarConditions,
+    onRemove: removeSrdFamiliar,
+  );
+
   Future<void> editFormCardStats() async {
     final form = activeWildShape;
     if (form == null || !characterState.canConcentrate) return;
@@ -15302,6 +15449,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       formReferenceCard: buildWildShapeReferenceCard(),
+      companionCards: buildFamiliarCards(),
       formFixedDamage: activeFormFixedDamage,
       formDamageFormula: activeWildShape?.damageParts.isNotEmpty == true
           ? activeWildShape!.damageParts.indexed
