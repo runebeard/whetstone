@@ -1,5 +1,6 @@
 /// Manual HP on one Wild Shape card; never the character's damage pool.
 class FormHitPoints {
+  static const limit = 1000000;
   final String formName;
   final int maximum;
   final int current;
@@ -7,7 +8,7 @@ class FormHitPoints {
     required this.formName,
     required this.maximum,
     required this.current,
-  }) : assert(maximum > 0 && maximum <= 1000000),
+  }) : assert(maximum > 0 && maximum <= limit),
        assert(current >= 0 && current <= maximum);
 
   FormHitPoints adjust(int amount) => FormHitPoints(
@@ -15,6 +16,18 @@ class FormHitPoints {
     maximum: maximum,
     current: (current + amount).clamp(0, maximum),
   );
+
+  FormHitPoints resize(int newMaximum) {
+    if (newMaximum < 1 || newMaximum > limit) {
+      throw ArgumentError.value(newMaximum, 'newMaximum');
+    }
+    if (newMaximum == maximum) return this;
+    return FormHitPoints(
+      formName: formName,
+      maximum: newMaximum,
+      current: (current + newMaximum - maximum).clamp(0, newMaximum),
+    );
+  }
 
   Map<String, Object> toJson() => {
     'formName': formName,
@@ -33,7 +46,7 @@ class FormHitPoints {
     }
     final maximum = raw['maximum'] as int;
     final current = raw['current'] as int;
-    if (maximum <= 0 || maximum > 1000000 || current < 0 || current > maximum) {
+    if (maximum <= 0 || maximum > limit || current < 0 || current > maximum) {
       throw const FormatException('Invalid saved form HP range.');
     }
     return FormHitPoints(

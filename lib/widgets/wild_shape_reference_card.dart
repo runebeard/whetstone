@@ -35,6 +35,7 @@ class WildShapeReferenceCard extends StatelessWidget {
   final VoidCallback? onTrackHp;
   final FormConditionState? conditions;
   final VoidCallback? onConditions;
+  final VoidCallback? onEditMaximum;
   const WildShapeReferenceCard({
     super.key,
     required this.form,
@@ -44,6 +45,7 @@ class WildShapeReferenceCard extends StatelessWidget {
     this.onTrackHp,
     this.conditions,
     this.onConditions,
+    this.onEditMaximum,
   });
 
   @override
@@ -95,6 +97,11 @@ class WildShapeReferenceCard extends StatelessWidget {
               TextButton(
                 onPressed: onTrackHp,
                 child: const Text('Track form HP'),
+              ),
+            if (hitPoints != null && onEditMaximum != null)
+              TextButton(
+                onPressed: onEditMaximum,
+                child: const Text('Edit form HP maximum'),
               ),
             if (onConditions != null) ...[
               Text(

@@ -1,5 +1,8 @@
 # Manual Wild Shape card HP
 
+Active-instance maximum editing was restored subsequently with the original
+missing-HP behavior; see [FORM-HP-MAXIMUM.md](FORM-HP-MAXIMUM.md).
+
 Separate manual condition selection was added subsequently; see
 [FORM-CONDITIONS.md](FORM-CONDITIONS.md). Condition automation and general
 companions remain separate from these card controls.

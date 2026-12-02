@@ -68,6 +68,7 @@ import '../widgets/musician_performance_dialog.dart';
 import '../widgets/grapple_escape_dialog.dart';
 import '../widgets/wild_shape_known_forms_dialog.dart';
 import '../widgets/wild_shape_reference_card.dart';
+import '../widgets/form_hp_maximum_dialog.dart';
 import '../models/form_hit_points.dart';
 import '../models/form_condition_state.dart';
 import '../widgets/conditions_dialog.dart';
@@ -15103,6 +15104,37 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> editFormHpMaximum() async {
+    final hp = formHitPoints;
+    if (hp == null ||
+        activeWildShape?.name != hp.formName ||
+        !characterState.canConcentrate) {
+      return;
+    }
+    final maximum = await showDialog<int>(
+      context: context,
+      builder: (context) => FormHpMaximumDialog(initial: hp),
+    );
+    if (!mounted ||
+        maximum == null ||
+        maximum < 1 ||
+        maximum > FormHitPoints.limit ||
+        formHitPoints != hp ||
+        activeWildShape?.name != hp.formName ||
+        !characterState.canConcentrate ||
+        maximum == hp.maximum) {
+      return;
+    }
+    final next = hp.resize(maximum);
+    setState(() => formHitPoints = next);
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${hp.formName} Form HP maximum changed',
+      detail:
+          '${hp.current}/${hp.maximum} → ${next.current}/${next.maximum}. Missing form HP preserved down to zero; character HP and temporary HP unchanged.',
+    );
+  }
+
   void showFormConditions() {
     final form = activeWildShape;
     if (form == null || !characterState.canConcentrate) return;
@@ -15152,6 +15184,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onTrackHp: form.reference == null ? null : trackFormHitPoints,
             conditions: formConditionsState,
             onConditions: showFormConditions,
+            onEditMaximum: formHitPoints == null ? null : editFormHpMaximum,
           );
   }
 
