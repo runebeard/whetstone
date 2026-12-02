@@ -436,6 +436,36 @@ void main() {
   );
 
   testWidgets(
+    'last combat familiar control stays above Android navigation bar',
+    (t) async {
+      t.view.physicalSize = const Size(360, 640);
+      t.view.devicePixelRatio = 1;
+      t.view.viewPadding = const FakeViewPadding(bottom: 48);
+      t.view.padding = const FakeViewPadding(bottom: 48);
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      addTearDown(t.view.resetViewPadding);
+      addTearDown(t.view.resetPadding);
+      final c = tiger.druid();
+      var s = movement.tracked(c);
+      await lucky.show(t, c, s, RecordedDice([]), (v) => s = v);
+      final scroll = find
+          .descendant(
+            of: find.byType(CombatModeView),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first;
+      await t.drag(scroll, const Offset(0, -10000));
+      await t.pumpAndSettle();
+      expect(t.getRect(add).bottom, lessThanOrEqualTo(640 - 48));
+      await t.tap(add);
+      await t.pumpAndSettle();
+      expect(find.text('SRD Beast familiars'), findsOneWidget);
+      expect(find.text('Exit Character?'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'picker and familiar zero HP controls fit narrow large-text phone',
     (t) async {
       t.view.physicalSize = const Size(320, 568);

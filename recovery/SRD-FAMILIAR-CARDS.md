@@ -59,3 +59,18 @@ by inserting an empty familiar section above Explore's Combat button. Familiar
 cards were moved below Skills in Explore and below Saving Throws in Combat;
 102 familiar and existing widget/navigation checks then passed. The final
 source layout is included in the repeated full milestone verification.
+
+The initial ordinary-card source `7fdffd555c3b639b403f334825636b7a63dc2e8a`
+passed all 1,799 tests, clean analysis and Android identity/signature checks,
+with preserved APK SHA-256
+`35c2b043dc3e86963c0b519eb3bceb749923e216bc249032eb66f95c45d67175`.
+Source/tag are backed up on GitHub. Installed upgrade retained prior state, but
+its final Add familiar button overlapped Android's navigation bar. The tap hit
+Back and opened Exit Character; Stay retained the character. This APK is not
+claimed to have passed the complete installed familiar flow.
+
+Combat and Explore scrolling now include bottom system-bar space where needed.
+A new 360×640/48-pixel-navigation-bar test scrolls to the final Combat control,
+asserts its lower edge stays above the bar and opens the actual familiar picker.
+All 103 familiar/navigation checks passed with clean analysis. Final full
+verification and installed comparison use a separate navigation-fix milestone.
