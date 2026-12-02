@@ -454,7 +454,6 @@ class CombatModeView extends StatelessWidget {
                 : D20Mode.normal,
           ),
           ?formReferenceCard,
-          ?companionCards,
           if (character.savingThrowBonus > 0)
             Text(
               'Aura of Protection +${character.savingThrowBonus} to saves · ${character.levelInClass('Paladin') >= 18 ? 30 : 10}-foot Emanation. Track allies at the table.',
@@ -864,6 +863,7 @@ class CombatModeView extends StatelessWidget {
             character: character,
             onSavingThrowTap: onSavingThrowTap,
           ),
+          ?companionCards,
         ],
       ),
     );

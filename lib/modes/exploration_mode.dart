@@ -165,7 +165,6 @@ class ExplorationModeView extends StatelessWidget {
             resolveDamage: resolveDamage,
           ),
           ?formReferenceCard,
-          ?companionCards,
           const SizedBox(height: 16),
           if (onMonkDefense != null)
             OutlinedButton(
@@ -322,6 +321,7 @@ class ExplorationModeView extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           SkillGrid(character: character, onSkillTap: onSkillTap),
+          ?companionCards,
           const SizedBox(height: 24),
           const Text(
             'Inventory',

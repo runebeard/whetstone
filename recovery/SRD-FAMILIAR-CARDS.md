@@ -50,3 +50,12 @@ large-text access. The final Android build/installed scope follows separately.
 Special familiar profiles, familiar editing/reference actions/temp HP, Steed,
 automatic spell lifecycle, custom creation and original controlled-creature
 import conversion remain open. Full Beta 5 parity is not claimed.
+
+A second source-only Bat check selected Blinded and Done: the condition appeared
+on that familiar's card while Brown Bear retained 22/22. The temporary familiar
+was removed through confirmation and the original app closed. Captures remain
+local. The first full verification caught 15 existing navigation failures caused
+by inserting an empty familiar section above Explore's Combat button. Familiar
+cards were moved below Skills in Explore and below Saving Throws in Combat;
+102 familiar and existing widget/navigation checks then passed. The final
+source layout is included in the repeated full milestone verification.
