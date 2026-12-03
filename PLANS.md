@@ -856,4 +856,6 @@ This continuation added 30 checks across three verified milestones (1,159 to 1,1
 
 - [x] Restore manual familiar/Steed card AC and walking/flying/swimming controls with canonical defaults, optional blank versus zero, strict identity/bounds, no-op/cancel/default reset and stale-record protection. Persist through portable/actual Vault editing and HP/condition/profile updates without changing owner/form/reference/eligibility/cost state. Nineteen new and 64 related checks passed with clean analysis; see `recovery/COMPANION-CARD-STATS.md`.
 
-- [ ] Verify installed companion card stats: independent AC/movement saving, retained descriptions/HP/conditions/reference, optional zero/blank after restart, large-text access and selective cleanup. Restore normal font/test records and preserve evidence locally.
+- [x] Verify installed companion card stats: independent AC/movement saving, retained descriptions/HP/conditions/reference, optional zero/blank after restart, large-text access and selective cleanup. Restore normal font/test records and preserve evidence locally.
+
+Installed AC/movement milestone passed restart, large text, HP/condition preservation and selective cleanup. All 1,912 tests and clean analysis passed; source/tag backed up. See `recovery/COMPANION-CARD-STATS-ANDROID-SMOKE.md`. Full parity remains open.
