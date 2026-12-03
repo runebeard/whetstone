@@ -51,3 +51,12 @@ An additional end-of-list swipe left the original picker unchanged, with
 Venomous Snake still the final row. The final read-only picker was canceled
 and the original app closed. Analysis is clean; all 33 focused familiar checks
 passed before the full milestone build.
+
+Milestone source `5d8832104b99e3b3c8445040d5e4e0d3b8cc7e46` passed all 1,813
+tests, clean analysis and Android checks, with source/tag backed up on GitHub.
+APK SHA-256: `d89be8414b7b02f0658867f6bbcf9001b16d4a0b798fb32d6068023e1d7f2e27`.
+Installed checks confirmed special type/language display, independent Imp and
+Pseudodragon damage/conditions through restart, large-text long-language access,
+selective removal, final picker entry/cancel and owner/form/cost preservation.
+Normal font was restored and both test cards removed. See
+SPECIAL-FAMILIARS-ANDROID-SMOKE.md for scope; full parity remains open.
