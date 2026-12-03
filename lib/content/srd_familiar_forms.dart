@@ -1,5 +1,3 @@
-import 'wild_shape_forms.dart';
-
 /// Card reference data; recording a familiar does not grant eligibility or cast a spell.
 class FamiliarReference {
   final String name;
@@ -25,15 +23,6 @@ class FamiliarReference {
     this.referenceActions = const [],
   });
   String get description => '$size $creatureType';
-  factory FamiliarReference.fromBeast(WildShapeForm form) => FamiliarReference(
-    name: form.name,
-    hitPoints: form.reference!.hitPoints,
-    armourClass: form.armourClass,
-    size: form.reference!.size,
-    creatureType: form.reference!.creatureType,
-    speed: form.speed,
-    senses: form.senses,
-  );
 }
 
 const ordinarySrdFamiliarForms = [
@@ -59,6 +48,181 @@ const srdFamiliarForms = [
   'Sprite',
   'Venomous Snake',
 ];
+
+/// Ordinary familiar cards observed in the original; independent from Wild Shape.
+const ordinarySrdFamiliarReferences = <String, FamiliarReference>{
+  "Bat": FamiliarReference(
+    name: "Bat",
+    hitPoints: 1,
+    armourClass: 12,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "5 ft., fly 30 ft.",
+    senses: "Blindsight 60 ft; Passive Perception 11",
+    languages: "None",
+    referenceNotes: [],
+    referenceActions: ["Bite\nMelee attack • reach 5 ft"],
+  ),
+  "Cat": FamiliarReference(
+    name: "Cat",
+    hitPoints: 2,
+    armourClass: 12,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "40 ft.",
+    senses: "Darkvision 60 ft; Passive Perception 13",
+    languages: "None",
+    referenceNotes: [
+      "Climb 40 ft.",
+      "Jumper. Jump distance uses Dexterity rather than Strength.",
+      "Skills: Perception +3, Stealth +4.",
+    ],
+    referenceActions: ["Scratch\nMelee attack • reach 5 ft"],
+  ),
+  "Frog": FamiliarReference(
+    name: "Frog",
+    hitPoints: 1,
+    armourClass: 11,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "20 ft., swim 20 ft.",
+    senses: "Darkvision 30 ft; Passive Perception 11",
+    languages: "None",
+    referenceNotes: [
+      "Amphibious. The frog can breathe air and water.",
+      "Standing Leap. Long Jump 10 ft and High Jump 5 ft, with or without a running start.",
+      "Skills: Perception +1, Stealth +3.",
+    ],
+    referenceActions: ["Bite\nMelee attack • reach 5 ft"],
+  ),
+  "Hawk": FamiliarReference(
+    name: "Hawk",
+    hitPoints: 7,
+    armourClass: 12,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "10 ft., fly 60 ft.",
+    senses: "Passive Perception 16",
+    languages: "None",
+    referenceNotes: [
+      "Pack Tactics. Advantage when an able ally is within 5 feet of the target.",
+      "Skills: Perception +6.",
+    ],
+    referenceActions: [
+      "Beak\nMelee attack • 1d8 + 2 damage instead if the target is Bloodied",
+    ],
+  ),
+  "Lizard": FamiliarReference(
+    name: "Lizard",
+    hitPoints: 2,
+    armourClass: 10,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "20 ft.",
+    senses: "Darkvision 30 ft; Passive Perception 9",
+    languages: "None",
+    referenceNotes: [
+      "Climb 20 ft.",
+      "Spider Climb. The lizard can climb difficult surfaces and ceilings without a check.",
+    ],
+    referenceActions: ["Bite\nMelee attack • reach 5 ft"],
+  ),
+  "Octopus": FamiliarReference(
+    name: "Octopus",
+    hitPoints: 3,
+    armourClass: 12,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "5 ft., swim 30 ft.",
+    senses: "Darkvision 30 ft; Passive Perception 12",
+    languages: "None",
+    referenceNotes: [
+      "Compression. The octopus can move through a space as narrow as 1 inch.",
+      "Water Breathing. The octopus can breathe only underwater.",
+      "Ink Cloud (1/Day). Reaction when a creature ends its turn nearby underwater.",
+      "Skills: Perception +2, Stealth +6.",
+    ],
+    referenceActions: ["Tentacles\nMelee attack • reach 5 ft"],
+  ),
+  "Owl": FamiliarReference(
+    name: "Owl",
+    hitPoints: 1,
+    armourClass: 11,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "5 ft., fly 60 ft.",
+    senses: "Darkvision 120 ft; Passive Perception 15",
+    languages: "None",
+    referenceNotes: [
+      "Flyby. The owl does not provoke an Opportunity Attack when it flies out of reach.",
+      "Skills: Perception +5, Stealth +5.",
+    ],
+    referenceActions: ["Talons\nMelee attack • reach 5 ft"],
+  ),
+  "Rat": FamiliarReference(
+    name: "Rat",
+    hitPoints: 1,
+    armourClass: 10,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "20 ft.",
+    senses: "Darkvision 30 ft; Passive Perception 12",
+    languages: "None",
+    referenceNotes: [
+      "Climb 20 ft.",
+      "Agile. The rat does not provoke an Opportunity Attack when it moves out of reach.",
+      "Skills: Perception +2.",
+    ],
+    referenceActions: ["Bite\nMelee attack • reach 5 ft"],
+  ),
+  "Raven": FamiliarReference(
+    name: "Raven",
+    hitPoints: 2,
+    armourClass: 12,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "10 ft., fly 50 ft.",
+    senses: "Passive Perception 13",
+    languages: "None",
+    referenceNotes: [
+      "Mimicry. The raven can mimic simple sounds it has heard.",
+      "Skills: Perception +3.",
+    ],
+    referenceActions: ["Beak\nMelee attack • reach 5 ft"],
+  ),
+  "Spider": FamiliarReference(
+    name: "Spider",
+    hitPoints: 1,
+    armourClass: 12,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "20 ft.",
+    senses: "Darkvision 30 ft; Passive Perception 10",
+    languages: "None",
+    referenceNotes: [
+      "Climb 20 ft.",
+      "Spider Climb. The spider can climb difficult surfaces and ceilings without a check.",
+      "Web Walker. The spider ignores movement restrictions from webs and senses creatures on the same web.",
+      "Skills: Stealth +4.",
+    ],
+    referenceActions: ["Bite\nMelee attack • includes 1 Piercing damage"],
+  ),
+  "Weasel": FamiliarReference(
+    name: "Weasel",
+    hitPoints: 1,
+    armourClass: 13,
+    size: "Tiny",
+    creatureType: "Beast",
+    speed: "30 ft.",
+    senses: "Darkvision 60 ft; Passive Perception 13",
+    languages: "None",
+    referenceNotes: [
+      "Climb 30 ft.",
+      "Skills: Acrobatics +5, Perception +3, Stealth +5.",
+    ],
+    referenceActions: ["Bite\nMelee attack • reach 5 ft"],
+  ),
+};
 
 /// Source card metadata observed in the installed original; no trait automation.
 const additionalSrdFamiliarReferences = <String, FamiliarReference>{
@@ -196,8 +360,7 @@ const additionalSrdFamiliarReferences = <String, FamiliarReference>{
 };
 
 final Map<String, FamiliarReference> srdFamiliarReferences = Map.unmodifiable({
-  for (final name in ordinarySrdFamiliarForms)
-    name: FamiliarReference.fromBeast(wildShapeFormNamed(name)!),
+  ...ordinarySrdFamiliarReferences,
   ...additionalSrdFamiliarReferences,
 });
 
