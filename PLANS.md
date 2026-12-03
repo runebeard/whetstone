@@ -859,3 +859,7 @@ This continuation added 30 checks across three verified milestones (1,159 to 1,1
 - [x] Verify installed companion card stats: independent AC/movement saving, retained descriptions/HP/conditions/reference, optional zero/blank after restart, large-text access and selective cleanup. Restore normal font/test records and preserve evidence locally.
 
 Installed AC/movement milestone passed restart, large text, HP/condition preservation and selective cleanup. All 1,912 tests and clean analysis passed; source/tag backed up. See `recovery/COMPANION-CARD-STATS-ANDROID-SMOKE.md`. Full parity remains open.
+
+- [x] Inspect all twelve original Core Actions and the separate Dash control on synthetic Recovery-Ranger-Five. Record Grapple/Shove attack replacement, Escape skill/DC flow, Help/Dodge/Disengage/Hide/Utilize outcomes, Search roll, Study/Influence groups and free cancellation, plus Ready restart/expiry. See `recovery/UNIVERSAL-ACTIONS-ORIGINAL-COMPARISON.md`; this comparison does not close broad universal-action parity.
+
+- [ ] Restore the original numeric current-turn movement allowance: Speed 30 plus Action Dash 30 displays 60, a repeated blocked Dash adds nothing, and next turn returns to 30. Define explicit current-Speed/movement-mode controls and preserve alternate movement, form/owner separation, zero Speed, applicable class/condition modifiers, reload and expiry before claiming complete movement automation. The current Dashing reminder remains available.

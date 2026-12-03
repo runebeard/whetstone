@@ -177,3 +177,7 @@ Companion card statistics source `5848064815c49f7324d36fc6c6cf958847ac9b0c` pass
 ## Original generic Ready comparison — 3 December 2026
 
 Original APK checks on synthetic Recovery-Ranger-Five confirmed Action expenditure, manual Trigger spending Reaction without an attack roll, cold-restart persistence and next-turn expiry. The rebuilt manual path already covers this behavior. Two new manual/legacy-plan regressions and 94 related checks passed with clean analysis; no runtime change was needed. Original synthetic combat ended with HP/AC/conditions retained. See `recovery/READIED-ACTION-ORIGINAL-COMPARISON.md`; other universal actions and full parity remain open.
+
+## Original universal action sampling — 3 December 2026
+
+Catalogued all twelve original Core Actions and sampled their actual synthetic Ranger workflows. Existing reconstructed skill groups, attack replacement, action costs and manual reminders cover the observations. Confirmed a remaining numeric movement gap: original Dash displays 30 → 60, rejects another increment with Action spent and resets on next turn; the rebuild currently records the Dashing reminder. Kept broad parity open and added a concrete movement task. Source character returned to Exploring with HP/AC/conditions unchanged, normal font restored and owned emulator closed. See `recovery/UNIVERSAL-ACTIONS-ORIGINAL-COMPARISON.md`.
