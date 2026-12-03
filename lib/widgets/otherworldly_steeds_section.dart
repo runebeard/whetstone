@@ -7,6 +7,7 @@ class OtherworldlySteedsSection extends StatelessWidget {
   final void Function(OtherworldlySteed, int) onAdjustHp;
   final ValueChanged<OtherworldlySteed> onConditions;
   final ValueChanged<OtherworldlySteed> onRemove;
+  final ValueChanged<OtherworldlySteed> onEditMaximum;
   const OtherworldlySteedsSection({
     super.key,
     required this.steeds,
@@ -14,6 +15,7 @@ class OtherworldlySteedsSection extends StatelessWidget {
     required this.onAdjustHp,
     required this.onConditions,
     required this.onRemove,
+    required this.onEditMaximum,
   });
   @override
   Widget build(BuildContext context) => Column(
@@ -78,6 +80,11 @@ class OtherworldlySteedsSection extends StatelessWidget {
               ),
               Wrap(
                 children: [
+                  TextButton(
+                    key: ValueKey('steed-maximum-${steed.id}'),
+                    onPressed: () => onEditMaximum(steed),
+                    child: const Text('Edit steed HP maximum'),
+                  ),
                   TextButton(
                     key: ValueKey('steed-conditions-${steed.id}'),
                     onPressed: () => onConditions(steed),

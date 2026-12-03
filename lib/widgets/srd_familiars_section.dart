@@ -7,6 +7,7 @@ class SrdFamiliarsSection extends StatelessWidget {
   final void Function(SrdFamiliar, int) onAdjustHp;
   final ValueChanged<SrdFamiliar> onConditions;
   final ValueChanged<SrdFamiliar> onRemove;
+  final ValueChanged<SrdFamiliar> onEditMaximum;
   const SrdFamiliarsSection({
     super.key,
     required this.familiars,
@@ -14,6 +15,7 @@ class SrdFamiliarsSection extends StatelessWidget {
     required this.onAdjustHp,
     required this.onConditions,
     required this.onRemove,
+    required this.onEditMaximum,
   });
   @override
   Widget build(BuildContext context) => Column(
@@ -78,6 +80,11 @@ class SrdFamiliarsSection extends StatelessWidget {
               ),
               Wrap(
                 children: [
+                  TextButton(
+                    key: ValueKey('familiar-maximum-${familiar.id}'),
+                    onPressed: () => onEditMaximum(familiar),
+                    child: const Text('Edit familiar HP maximum'),
+                  ),
                   TextButton(
                     key: ValueKey('familiar-conditions-${familiar.id}'),
                     onPressed: () => onConditions(familiar),

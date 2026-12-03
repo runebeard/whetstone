@@ -15492,6 +15492,70 @@ class _CharacterOverviewState extends State<CharacterOverview>
     recordSessionEvent(SessionEventType.combat, '${steed.name} steed removed');
   }
 
+  Future<void> editFamiliarHpMaximum(SrdFamiliar familiar) async {
+    if (!srdFamiliars.contains(familiar)) return;
+    final maximum = await showDialog<int>(
+      context: context,
+      builder: (_) => FormHpMaximumDialog(
+        initial: familiar.hitPoints,
+        recordLabel: 'familiar',
+      ),
+    );
+    if (!mounted ||
+        maximum == null ||
+        maximum < 1 ||
+        maximum > FormHitPoints.limit ||
+        !srdFamiliars.contains(familiar) ||
+        maximum == familiar.hitPoints.maximum) {
+      return;
+    }
+    final hp = familiar.hitPoints.resize(maximum);
+    final next = familiar.withHp(hp);
+    setState(
+      () => srdFamiliars = [
+        for (final old in srdFamiliars)
+          if (old == familiar) next else old,
+      ],
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      '${familiar.formName} familiar HP maximum changed',
+      detail:
+          '${familiar.hitPoints.current}/${familiar.hitPoints.maximum} → ${hp.current}/${hp.maximum}. Missing HP preserved; other creatures and reference statistics unchanged.',
+    );
+  }
+
+  Future<void> editSteedHpMaximum(OtherworldlySteed steed) async {
+    if (!otherworldlySteeds.contains(steed)) return;
+    final maximum = await showDialog<int>(
+      context: context,
+      builder: (_) =>
+          FormHpMaximumDialog(initial: steed.hitPoints, recordLabel: 'steed'),
+    );
+    if (!mounted ||
+        maximum == null ||
+        maximum < 1 ||
+        maximum > FormHitPoints.limit ||
+        !otherworldlySteeds.contains(steed) ||
+        maximum == steed.hitPoints.maximum) {
+      return;
+    }
+    final hp = steed.hitPoints.resize(maximum);
+    final next = steed.withHp(hp);
+    setState(
+      () => otherworldlySteeds = [
+        for (final old in otherworldlySteeds)
+          if (old == steed) next else old,
+      ],
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      '${steed.name} steed HP maximum changed',
+      detail:
+          '${steed.hitPoints.current}/${steed.hitPoints.maximum} → ${hp.current}/${hp.maximum}. Missing HP preserved; other creatures and reference statistics unchanged.',
+    );
+  }
+
   Widget buildCompanionCards() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -15501,6 +15565,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onAdjustHp: adjustFamiliarHp,
         onConditions: showFamiliarConditions,
         onRemove: removeSrdFamiliar,
+        onEditMaximum: editFamiliarHpMaximum,
       ),
       OtherworldlySteedsSection(
         steeds: otherworldlySteeds,
@@ -15508,6 +15573,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onAdjustHp: adjustSteedHp,
         onConditions: showSteedConditions,
         onRemove: removeOtherworldlySteed,
+        onEditMaximum: editSteedHpMaximum,
       ),
     ],
   );
