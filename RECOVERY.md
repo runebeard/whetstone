@@ -165,3 +165,5 @@ Companion description milestone `6ed4488ecd13e9f3528002490fd47e63500d4c28` passe
 ## Roll result resize correction — 3 December 2026
 
 Reproduced a 20-pixel critical-notice overflow while changing text scale, caused by immediate text scaling inside an animating old card height. Card geometry now updates immediately while position and fade still animate. Three new and 17 related checks pass with clean analysis, including the real critical-roll workflow with unchanged session/dice state. See `recovery/ROLL-NOTICE-RESIZE.md`; this corrects a UI defect without changing roll rules.
+
+Roll resize source `d5f49069731c4dd0dd1d35ea09801ffbd2c341e8` passed all 1,893 tests and Android checks and is backed up with its tag. Installed sampling confirmed live saving throws and a readable large-text roll card, with normal font restored and owner/form/action state unchanged. Exact transition and critical behavior have deterministic regression coverage. See `recovery/ROLL-NOTICE-RESIZE.md`. This continuation added companion maximum and six-field description editing plus the resize correction, with 36 additional tests; full parity remains open.
