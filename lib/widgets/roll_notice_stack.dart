@@ -36,16 +36,20 @@ class RollNoticeStack extends StatelessWidget {
                 curve: Curves.easeOutCubic,
                 top: index * step,
                 right: 0,
-                width: width,
-                height: scaledHeight,
-                child: AnimatedOpacity(
-                  duration: const Duration(milliseconds: 800),
-                  curve: Curves.easeOut,
-                  opacity: notices[index].visible ? 1 : 0,
-                  child: _RollNoticeCard(
-                    key: ValueKey('roll-notice-${notices[index].id}'),
-                    notice: notices[index],
-                    isLatest: index == 0,
+                // Text scale changes immediately; card geometry must follow it
+                // without animating through a height too small for the text.
+                child: SizedBox(
+                  width: width,
+                  height: scaledHeight,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 800),
+                    curve: Curves.easeOut,
+                    opacity: notices[index].visible ? 1 : 0,
+                    child: _RollNoticeCard(
+                      key: ValueKey('roll-notice-${notices[index].id}'),
+                      notice: notices[index],
+                      isLatest: index == 0,
+                    ),
                   ),
                 ),
               ),
