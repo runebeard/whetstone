@@ -22,8 +22,8 @@ updates retain descriptions; stale editors cannot overwrite changed or removed
 records. Companion descriptions persist through portable documents and actual
 Vault character editing. Existing form description behavior retains its defaults.
 
-Seventeen new checks pass with clean analysis, alongside 77 existing related
-checks (93 together before the additional mixed Vault check). Coverage includes
+All 1,890 tests pass with clean analysis, including seventeen new and 77 existing
+related checks. Coverage includes
 all six fields in Explore/Combat, strict parsing, old no-profile records,
 portable/Vault persistence, no-op/cancel/default reset, independent pools,
 stale changes/removal, pending Beast criticals and narrow large text.
