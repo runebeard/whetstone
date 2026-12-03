@@ -121,7 +121,7 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Track Disengage for the current turn, show its opportunity attack rule, and retain it on reload until the turn advances.
 - [x] Add the two Help options and log the selected benefit for allies to apply at the table. The focused combat widget tests passed.
 - [x] Verify Ready and Trigger, Reaction expenditure, turn expiry, and persistence. Flutter widget coverage passed.
-- [ ] Compare Readied Action effect resolution against the original APK and restore missing behavior.
+- [x] Compare the original generic Readied Action workflow with the rebuild: observed Action/Reaction costs, pending state after cold restart, manual Trigger without an attack roll and turn expiry. The existing manual-resolution path covers those observations; two new regressions and 94 related checks passed with clean analysis. Selected effect automation remains reconstructed, and unobserved spell-specific Ready behavior is not certified. See `recovery/READIED-ACTION-ORIGINAL-COMPARISON.md`.
 - [x] Let Ready store a selected weapon attack or movement alongside the trigger, preserving free-text plans from earlier saves.
 - [x] Resolve a readied weapon attack when the Reaction is spent, using the normal attack roll and ammunition rules.
 - [x] Log readied movement when triggered and verify selected effects survive reload and clear on trigger or turn expiry. Movement distance is resolved at the table.
