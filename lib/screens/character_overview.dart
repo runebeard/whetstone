@@ -15618,6 +15618,70 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> editFamiliarCardStats(SrdFamiliar familiar) async {
+    if (!srdFamiliars.contains(familiar)) return;
+    final initial = familiar.effectiveCardStats;
+    final next = await showDialog<FormCardStats>(
+      context: context,
+      builder: (_) =>
+          FormCardStatsDialog(initial: initial, recordLabel: 'familiar'),
+    );
+    if (!mounted ||
+        next == null ||
+        !srdFamiliars.contains(familiar) ||
+        next.formName != familiar.formName ||
+        next.sameValues(initial)) {
+      return;
+    }
+    final updated = familiar.withCardStats(
+      next.sameValues(familiar.defaultCardStats) ? null : next,
+    );
+    setState(
+      () => srdFamiliars = [
+        for (final old in srdFamiliars)
+          if (old == familiar) updated else old,
+      ],
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${familiar.formName} card values changed',
+      detail:
+          'Manual card AC/movement updated; owner and creature reference rules unchanged.',
+    );
+  }
+
+  Future<void> editSteedCardStats(OtherworldlySteed steed) async {
+    if (!otherworldlySteeds.contains(steed)) return;
+    final initial = steed.effectiveCardStats;
+    final next = await showDialog<FormCardStats>(
+      context: context,
+      builder: (_) =>
+          FormCardStatsDialog(initial: initial, recordLabel: 'steed'),
+    );
+    if (!mounted ||
+        next == null ||
+        !otherworldlySteeds.contains(steed) ||
+        next.formName != steed.name ||
+        next.sameValues(initial)) {
+      return;
+    }
+    final updated = steed.withCardStats(
+      next.sameValues(steed.defaultCardStats) ? null : next,
+    );
+    setState(
+      () => otherworldlySteeds = [
+        for (final old in otherworldlySteeds)
+          if (old == steed) updated else old,
+      ],
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${steed.name} card values changed',
+      detail:
+          'Manual card AC/movement updated; owner and creature reference rules unchanged.',
+    );
+  }
+
   Widget buildCompanionCards() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -15629,6 +15693,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onRemove: removeSrdFamiliar,
         onEditMaximum: editFamiliarHpMaximum,
         onEditProfile: editFamiliarProfile,
+        onEditCardStats: editFamiliarCardStats,
       ),
       OtherworldlySteedsSection(
         steeds: otherworldlySteeds,
@@ -15638,6 +15703,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onRemove: removeOtherworldlySteed,
         onEditMaximum: editSteedHpMaximum,
         onEditProfile: editSteedProfile,
+        onEditCardStats: editSteedCardStats,
       ),
     ],
   );

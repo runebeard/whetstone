@@ -1,3 +1,4 @@
+import 'form_card_stats.dart';
 import 'form_hit_points.dart';
 import 'form_condition_state.dart';
 import 'form_profile.dart';
@@ -20,12 +21,14 @@ class OtherworldlySteed {
   final FormHitPoints hitPoints;
   final Set<String> conditions;
   final FormProfile? profile;
+  final FormCardStats? cardStats;
   OtherworldlySteed({
     required this.id,
     required this.slotLevel,
     required this.creatureType,
     required this.hitPoints,
     this.profile,
+    this.cardStats,
     Iterable<String> conditions = const [],
   }) : conditions = Set.unmodifiable(conditions);
 
@@ -69,6 +72,7 @@ class OtherworldlySteed {
     hitPoints: hp,
     conditions: conditions,
     profile: profile,
+    cardStats: cardStats,
   );
   OtherworldlySteed withConditions(Set<String> value) => OtherworldlySteed(
     id: id,
@@ -77,6 +81,7 @@ class OtherworldlySteed {
     hitPoints: hitPoints,
     conditions: value,
     profile: profile,
+    cardStats: cardStats,
   );
   FormProfile get defaultProfile => FormProfile(
     formName: name,
@@ -95,6 +100,23 @@ class OtherworldlySteed {
     hitPoints: hitPoints,
     conditions: conditions,
     profile: value,
+    cardStats: cardStats,
+  );
+  FormCardStats get defaultCardStats => FormCardStats.fromMovement(
+    formName: name,
+    armourClass: armourClass,
+    speed: speed,
+  );
+  FormCardStats get effectiveCardStats =>
+      cardStats?.withReferenceMovement(defaultCardStats) ?? defaultCardStats;
+  OtherworldlySteed withCardStats(FormCardStats? value) => OtherworldlySteed(
+    id: id,
+    slotLevel: slotLevel,
+    creatureType: creatureType,
+    hitPoints: hitPoints,
+    conditions: conditions,
+    profile: profile,
+    cardStats: value,
   );
   Map<String, Object> toJson() => {
     'id': id,
@@ -103,6 +125,7 @@ class OtherworldlySteed {
     'hitPoints': hitPoints.toJson(),
     'conditions': conditions.toList()..sort(),
     if (profile != null) 'profile': profile!.toJson(),
+    if (cardStats != null) 'cardStats': cardStats!.toJson(),
   };
 
   factory OtherworldlySteed.fromJson(Object? raw) {
@@ -137,6 +160,14 @@ class OtherworldlySteed {
         'Companion description belongs to a different creature.',
       );
     }
+    final cardStats = raw['cardStats'] == null
+        ? null
+        : FormCardStats.fromJson(raw['cardStats']);
+    if (cardStats != null && cardStats.formName != name) {
+      throw const FormatException(
+        'Companion card values belong to a different creature.',
+      );
+    }
     return OtherworldlySteed(
       id: raw['id'] as String,
       slotLevel: raw['slotLevel'] as int,
@@ -144,6 +175,7 @@ class OtherworldlySteed {
       hitPoints: hp,
       conditions: conditions.conditions,
       profile: profile,
+      cardStats: cardStats,
     );
   }
   static List<OtherworldlySteed> decodeList(Object? raw) {

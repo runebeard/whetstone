@@ -1,3 +1,4 @@
+import 'form_card_stats.dart';
 import '../content/srd_familiar_forms.dart';
 export '../content/srd_familiar_forms.dart';
 import 'form_hit_points.dart';
@@ -12,11 +13,13 @@ class SrdFamiliar {
   final FormHitPoints hitPoints;
   final Set<String> conditions;
   final FormProfile? profile;
+  final FormCardStats? cardStats;
   SrdFamiliar({
     required this.id,
     required this.formName,
     required this.hitPoints,
     this.profile,
+    this.cardStats,
     Iterable<String> conditions = const [],
   }) : conditions = Set.unmodifiable(conditions);
 
@@ -36,6 +39,7 @@ class SrdFamiliar {
     hitPoints: value,
     conditions: conditions,
     profile: profile,
+    cardStats: cardStats,
   );
   SrdFamiliar withConditions(Set<String> value) => SrdFamiliar(
     id: id,
@@ -43,6 +47,7 @@ class SrdFamiliar {
     hitPoints: hitPoints,
     conditions: value,
     profile: profile,
+    cardStats: cardStats,
   );
   FormProfile get defaultProfile => FormProfile(
     formName: formName,
@@ -60,6 +65,22 @@ class SrdFamiliar {
     hitPoints: hitPoints,
     conditions: conditions,
     profile: value,
+    cardStats: cardStats,
+  );
+  FormCardStats get defaultCardStats => FormCardStats.fromMovement(
+    formName: formName,
+    armourClass: reference.armourClass,
+    speed: reference.speed,
+  );
+  FormCardStats get effectiveCardStats =>
+      cardStats?.withReferenceMovement(defaultCardStats) ?? defaultCardStats;
+  SrdFamiliar withCardStats(FormCardStats? value) => SrdFamiliar(
+    id: id,
+    formName: formName,
+    hitPoints: hitPoints,
+    conditions: conditions,
+    profile: profile,
+    cardStats: value,
   );
   Map<String, Object> toJson() => {
     'id': id,
@@ -67,6 +88,7 @@ class SrdFamiliar {
     'hitPoints': hitPoints.toJson(),
     'conditions': conditions.toList()..sort(),
     if (profile != null) 'profile': profile!.toJson(),
+    if (cardStats != null) 'cardStats': cardStats!.toJson(),
   };
   factory SrdFamiliar.fromJson(Object? raw) {
     if (raw is! Map<String, Object?> ||
@@ -92,12 +114,21 @@ class SrdFamiliar {
         'Companion description belongs to a different creature.',
       );
     }
+    final cardStats = raw['cardStats'] == null
+        ? null
+        : FormCardStats.fromJson(raw['cardStats']);
+    if (cardStats != null && cardStats.formName != name) {
+      throw const FormatException(
+        'Companion card values belong to a different creature.',
+      );
+    }
     return SrdFamiliar(
       id: raw['id'] as String,
       formName: name,
       hitPoints: hp,
       conditions: conditions.conditions,
       profile: profile,
+      cardStats: cardStats,
     );
   }
   static List<SrdFamiliar> decodeList(Object? raw) {

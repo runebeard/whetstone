@@ -3,7 +3,12 @@ import '../models/form_card_stats.dart';
 
 class FormCardStatsDialog extends StatefulWidget {
   final FormCardStats initial;
-  const FormCardStatsDialog({super.key, required this.initial});
+  final String recordLabel;
+  const FormCardStatsDialog({
+    super.key,
+    required this.initial,
+    this.recordLabel = 'form',
+  });
   @override
   State<FormCardStatsDialog> createState() => _FormCardStatsDialogState();
 }
@@ -49,18 +54,24 @@ class _FormCardStatsDialogState extends State<FormCardStatsDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Manual form-card values for use at the table. These do not change your character summary, attacks, checks or the Beast reference.',
+          Text(
+            widget.recordLabel == 'form'
+                ? 'Manual form-card values for use at the table. These do not change your character summary, attacks, checks or the Beast reference.'
+                : 'Manual companion card values for use at the table. Character and Wild Shape statistics, creature reference rules and casting eligibility stay separate.',
           ),
           TextFormField(
-            key: const ValueKey('form-card-ac'),
+            key: ValueKey('${widget.recordLabel}-card-ac'),
             controller: ac,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Form card AC'),
+            decoration: InputDecoration(
+              labelText: widget.recordLabel == 'form'
+                  ? 'Form card AC'
+                  : 'Companion card AC',
+            ),
             validator: (value) => validate(value, 1),
           ),
           TextFormField(
-            key: const ValueKey('form-card-speed'),
+            key: ValueKey('${widget.recordLabel}-card-speed'),
             controller: speed,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: 'Walking speed (ft.)'),
@@ -70,7 +81,7 @@ class _FormCardStatsDialogState extends State<FormCardStatsDialog> {
             'Leave flying or swimming speed blank to record none. These manual values do not grant movement or change form eligibility.',
           ),
           TextFormField(
-            key: const ValueKey('form-card-flying-speed'),
+            key: ValueKey('${widget.recordLabel}-card-flying-speed'),
             controller: flying,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(
@@ -80,7 +91,7 @@ class _FormCardStatsDialogState extends State<FormCardStatsDialog> {
                 value!.trim().isEmpty ? null : validate(value, 0),
           ),
           TextFormField(
-            key: const ValueKey('form-card-swimming-speed'),
+            key: ValueKey('${widget.recordLabel}-card-swimming-speed'),
             controller: swimming,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(

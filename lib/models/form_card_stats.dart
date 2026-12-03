@@ -34,18 +34,26 @@ class FormCardStats {
       flyingSpeed == other.flyingSpeed &&
       swimmingSpeed == other.swimmingSpeed;
 
-  factory FormCardStats.fromReference(WildShapeForm form) => FormCardStats(
-    formName: form.name,
-    armourClass: form.armourClass,
-    walkingSpeed: int.parse(
-      RegExp(r'^(\d+) ft').firstMatch(form.speed)!.group(1)!,
-    ),
+  factory FormCardStats.fromReference(WildShapeForm form) =>
+      FormCardStats.fromMovement(
+        formName: form.name,
+        armourClass: form.armourClass,
+        speed: form.speed,
+      );
+  factory FormCardStats.fromMovement({
+    required String formName,
+    required int armourClass,
+    required String speed,
+  }) => FormCardStats(
+    formName: formName,
+    armourClass: armourClass,
+    walkingSpeed: int.parse(RegExp(r'^(\d+) ft').firstMatch(speed)!.group(1)!),
     hasAdditionalMovement: true,
     flyingSpeed: int.tryParse(
-      RegExp(r'fly (\d+) ft').firstMatch(form.speed)?.group(1) ?? '',
+      RegExp(r'fly (\d+) ft').firstMatch(speed)?.group(1) ?? '',
     ),
     swimmingSpeed: int.tryParse(
-      RegExp(r'swim (\d+) ft').firstMatch(form.speed)?.group(1) ?? '',
+      RegExp(r'swim (\d+) ft').firstMatch(speed)?.group(1) ?? '',
     ),
   );
 

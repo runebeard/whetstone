@@ -9,6 +9,7 @@ class SrdFamiliarsSection extends StatelessWidget {
   final ValueChanged<SrdFamiliar> onRemove;
   final ValueChanged<SrdFamiliar> onEditMaximum;
   final ValueChanged<SrdFamiliar> onEditProfile;
+  final ValueChanged<SrdFamiliar> onEditCardStats;
   const SrdFamiliarsSection({
     super.key,
     required this.familiars,
@@ -18,6 +19,7 @@ class SrdFamiliarsSection extends StatelessWidget {
     required this.onRemove,
     required this.onEditMaximum,
     required this.onEditProfile,
+    required this.onEditCardStats,
   });
   @override
   Widget build(BuildContext context) => Column(
@@ -36,7 +38,7 @@ class SrdFamiliarsSection extends StatelessWidget {
             key: ValueKey('familiar-card-${familiar.id}'),
             title: Text('${familiar.displayName} · Familiar'),
             subtitle: Text(
-              'HP ${familiar.hitPoints.current}/${familiar.hitPoints.maximum} · AC ${familiar.reference.armourClass}',
+              'HP ${familiar.hitPoints.current}/${familiar.hitPoints.maximum} · AC ${familiar.effectiveCardStats.armourClass}',
             ),
             childrenPadding: const EdgeInsets.all(12),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
@@ -83,11 +85,22 @@ class SrdFamiliarsSection extends StatelessWidget {
               ),
               if (familiar.effectiveProfile.notes.isNotEmpty)
                 Text('Notes: ${familiar.effectiveProfile.notes}'),
+              if (familiar.cardStats != null) ...[
+                Text('Reference AC ${familiar.reference.armourClass}'),
+                Text(
+                  'Manual card: AC ${familiar.effectiveCardStats.armourClass} · Walking ${familiar.effectiveCardStats.walkingSpeed} ft. · Flying ${familiar.effectiveCardStats.flyingSpeed == null ? 'None' : '${familiar.effectiveCardStats.flyingSpeed} ft.'} · Swimming ${familiar.effectiveCardStats.swimmingSpeed == null ? 'None' : '${familiar.effectiveCardStats.swimmingSpeed} ft.'}',
+                ),
+              ],
               Text(
                 'Familiar conditions: ${familiar.conditions.isEmpty ? 'None' : (familiar.conditions.toList()..sort()).join(', ')}',
               ),
               Wrap(
                 children: [
+                  TextButton(
+                    key: ValueKey('familiar-stats-${familiar.id}'),
+                    onPressed: () => onEditCardStats(familiar),
+                    child: const Text('Edit familiar card AC and speed'),
+                  ),
                   TextButton(
                     key: ValueKey('familiar-profile-${familiar.id}'),
                     onPressed: () => onEditProfile(familiar),
