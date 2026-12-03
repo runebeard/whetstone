@@ -3,7 +3,12 @@ import '../models/form_profile.dart';
 
 class FormProfileDialog extends StatefulWidget {
   final FormProfile initial;
-  const FormProfileDialog({super.key, required this.initial});
+  final String recordLabel;
+  const FormProfileDialog({
+    super.key,
+    required this.initial,
+    this.recordLabel = 'form',
+  });
   @override
   State<FormProfileDialog> createState() => _FormProfileDialogState();
 }
@@ -42,16 +47,24 @@ class _FormProfileDialogState extends State<FormProfileDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Descriptive details only. Resolve size, type and senses at the table; attacks and check modifiers retain the selected Beast’s rules.',
+            Text(
+              widget.recordLabel == 'form'
+                  ? 'Descriptive details only. Resolve size, type and senses at the table; attacks and check modifiers retain the selected Beast’s rules.'
+                  : 'Descriptive details only. Resolve size, type, senses and languages at the table. Saved HP, canonical creature rules and reference traits remain separate.',
             ),
             for (final entry in fields.entries)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: TextFormField(
-                  key: ValueKey('form-profile-${entry.key}'),
+                  key: ValueKey('${widget.recordLabel}-profile-${entry.key}'),
                   controller: entry.value,
-                  decoration: InputDecoration(labelText: labels[entry.key]),
+                  decoration: InputDecoration(
+                    labelText:
+                        entry.key == 'displayName' &&
+                            widget.recordLabel != 'form'
+                        ? 'Companion name'
+                        : labels[entry.key],
+                  ),
                   maxLines: entry.key == 'notes' ? 4 : 1,
                   validator: (value) => FormProfile.fieldError(
                     entry.key,

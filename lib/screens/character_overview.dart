@@ -15351,7 +15351,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final remove = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Remove ${familiar.formName}?'),
+        title: Text('Remove ${familiar.displayName}?'),
+        scrollable: true,
         content: const Text(
           'This removes its live Hit Points and conditions from this character.',
         ),
@@ -15464,7 +15465,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final remove = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Remove ${steed.name}?'),
+        title: Text('Remove ${steed.displayName}?'),
         scrollable: true,
         content: const Text(
           'This removes its live Hit Points and conditions from this character.',
@@ -15556,6 +15557,67 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> editFamiliarProfile(SrdFamiliar familiar) async {
+    if (!srdFamiliars.contains(familiar)) return;
+    final initial = familiar.effectiveProfile;
+    final next = await showDialog<FormProfile>(
+      context: context,
+      builder: (_) =>
+          FormProfileDialog(initial: initial, recordLabel: 'familiar'),
+    );
+    if (!mounted ||
+        next == null ||
+        !srdFamiliars.contains(familiar) ||
+        next.formName != familiar.formName ||
+        next.sameValues(initial)) {
+      return;
+    }
+    final updated = familiar.withProfile(
+      next.sameValues(familiar.defaultProfile) ? null : next,
+    );
+    setState(
+      () => srdFamiliars = [
+        for (final old in srdFamiliars)
+          if (old == familiar) updated else old,
+      ],
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${familiar.formName} description changed',
+      detail: 'Saved descriptive details for ${next.displayName}.',
+    );
+  }
+
+  Future<void> editSteedProfile(OtherworldlySteed steed) async {
+    if (!otherworldlySteeds.contains(steed)) return;
+    final initial = steed.effectiveProfile;
+    final next = await showDialog<FormProfile>(
+      context: context,
+      builder: (_) => FormProfileDialog(initial: initial, recordLabel: 'steed'),
+    );
+    if (!mounted ||
+        next == null ||
+        !otherworldlySteeds.contains(steed) ||
+        next.formName != steed.name ||
+        next.sameValues(initial)) {
+      return;
+    }
+    final updated = steed.withProfile(
+      next.sameValues(steed.defaultProfile) ? null : next,
+    );
+    setState(
+      () => otherworldlySteeds = [
+        for (final old in otherworldlySteeds)
+          if (old == steed) updated else old,
+      ],
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${steed.name} description changed',
+      detail: 'Saved descriptive details for ${next.displayName}.',
+    );
+  }
+
   Widget buildCompanionCards() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -15566,6 +15628,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onConditions: showFamiliarConditions,
         onRemove: removeSrdFamiliar,
         onEditMaximum: editFamiliarHpMaximum,
+        onEditProfile: editFamiliarProfile,
       ),
       OtherworldlySteedsSection(
         steeds: otherworldlySteeds,
@@ -15574,6 +15637,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onConditions: showSteedConditions,
         onRemove: removeOtherworldlySteed,
         onEditMaximum: editSteedHpMaximum,
+        onEditProfile: editSteedProfile,
       ),
     ],
   );

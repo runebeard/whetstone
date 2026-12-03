@@ -8,6 +8,7 @@ class SrdFamiliarsSection extends StatelessWidget {
   final ValueChanged<SrdFamiliar> onConditions;
   final ValueChanged<SrdFamiliar> onRemove;
   final ValueChanged<SrdFamiliar> onEditMaximum;
+  final ValueChanged<SrdFamiliar> onEditProfile;
   const SrdFamiliarsSection({
     super.key,
     required this.familiars,
@@ -16,6 +17,7 @@ class SrdFamiliarsSection extends StatelessWidget {
     required this.onConditions,
     required this.onRemove,
     required this.onEditMaximum,
+    required this.onEditProfile,
   });
   @override
   Widget build(BuildContext context) => Column(
@@ -32,18 +34,22 @@ class SrdFamiliarsSection extends StatelessWidget {
         Card(
           child: ExpansionTile(
             key: ValueKey('familiar-card-${familiar.id}'),
-            title: Text('${familiar.formName} · Familiar'),
+            title: Text('${familiar.displayName} · Familiar'),
             subtitle: Text(
               'HP ${familiar.hitPoints.current}/${familiar.hitPoints.maximum} · AC ${familiar.reference.armourClass}',
             ),
             childrenPadding: const EdgeInsets.all(12),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(familiar.reference.description),
+              if (familiar.profile != null)
+                Text('Base familiar: ${familiar.formName} · Descriptive'),
+              Text(
+                '${familiar.effectiveProfile.size} ${familiar.effectiveProfile.creatureType}',
+              ),
               Text('Speed ${familiar.reference.speed}'),
-              if (familiar.reference.senses.isNotEmpty)
-                Text('Senses: ${familiar.reference.senses}'),
-              Text('Languages: ${familiar.reference.languages}'),
+              if (familiar.effectiveProfile.senses.isNotEmpty)
+                Text('Senses: ${familiar.effectiveProfile.senses}'),
+              Text('Languages: ${familiar.effectiveProfile.languages}'),
               for (final note in familiar.reference.referenceNotes) Text(note),
               for (final action in familiar.reference.referenceActions)
                 Text(action),
@@ -75,11 +81,18 @@ class SrdFamiliarsSection extends StatelessWidget {
                   ),
                 ],
               ),
+              if (familiar.effectiveProfile.notes.isNotEmpty)
+                Text('Notes: ${familiar.effectiveProfile.notes}'),
               Text(
                 'Familiar conditions: ${familiar.conditions.isEmpty ? 'None' : (familiar.conditions.toList()..sort()).join(', ')}',
               ),
               Wrap(
                 children: [
+                  TextButton(
+                    key: ValueKey('familiar-profile-${familiar.id}'),
+                    onPressed: () => onEditProfile(familiar),
+                    child: const Text('Edit familiar description'),
+                  ),
                   TextButton(
                     key: ValueKey('familiar-maximum-${familiar.id}'),
                     onPressed: () => onEditMaximum(familiar),

@@ -19,11 +19,13 @@ class OtherworldlySteed {
   final SteedCreatureType creatureType;
   final FormHitPoints hitPoints;
   final Set<String> conditions;
+  final FormProfile? profile;
   OtherworldlySteed({
     required this.id,
     required this.slotLevel,
     required this.creatureType,
     required this.hitPoints,
+    this.profile,
     Iterable<String> conditions = const [],
   }) : conditions = Set.unmodifiable(conditions);
 
@@ -66,6 +68,7 @@ class OtherworldlySteed {
     creatureType: creatureType,
     hitPoints: hp,
     conditions: conditions,
+    profile: profile,
   );
   OtherworldlySteed withConditions(Set<String> value) => OtherworldlySteed(
     id: id,
@@ -73,6 +76,25 @@ class OtherworldlySteed {
     creatureType: creatureType,
     hitPoints: hitPoints,
     conditions: value,
+    profile: profile,
+  );
+  FormProfile get defaultProfile => FormProfile(
+    formName: name,
+    displayName: name,
+    size: 'Large',
+    creatureType: creatureType.label,
+    senses: senses,
+    languages: languages,
+  );
+  FormProfile get effectiveProfile => profile ?? defaultProfile;
+  String get displayName => profile?.displayName ?? name;
+  OtherworldlySteed withProfile(FormProfile? value) => OtherworldlySteed(
+    id: id,
+    slotLevel: slotLevel,
+    creatureType: creatureType,
+    hitPoints: hitPoints,
+    conditions: conditions,
+    profile: value,
   );
   Map<String, Object> toJson() => {
     'id': id,
@@ -80,6 +102,7 @@ class OtherworldlySteed {
     'creatureType': creatureType.name,
     'hitPoints': hitPoints.toJson(),
     'conditions': conditions.toList()..sort(),
+    if (profile != null) 'profile': profile!.toJson(),
   };
 
   factory OtherworldlySteed.fromJson(Object? raw) {
@@ -106,12 +129,21 @@ class OtherworldlySteed {
       'formName': name,
       'conditions': raw['conditions'],
     });
+    final profile = raw['profile'] == null
+        ? null
+        : FormProfile.fromJson(raw['profile']);
+    if (profile != null && profile.formName != name) {
+      throw const FormatException(
+        'Companion description belongs to a different creature.',
+      );
+    }
     return OtherworldlySteed(
       id: raw['id'] as String,
       slotLevel: raw['slotLevel'] as int,
       creatureType: type,
       hitPoints: hp,
       conditions: conditions.conditions,
+      profile: profile,
     );
   }
   static List<OtherworldlySteed> decodeList(Object? raw) {

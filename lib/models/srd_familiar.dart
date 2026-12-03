@@ -11,10 +11,12 @@ class SrdFamiliar {
   final String formName;
   final FormHitPoints hitPoints;
   final Set<String> conditions;
+  final FormProfile? profile;
   SrdFamiliar({
     required this.id,
     required this.formName,
     required this.hitPoints,
+    this.profile,
     Iterable<String> conditions = const [],
   }) : conditions = Set.unmodifiable(conditions);
 
@@ -33,18 +35,38 @@ class SrdFamiliar {
     formName: formName,
     hitPoints: value,
     conditions: conditions,
+    profile: profile,
   );
   SrdFamiliar withConditions(Set<String> value) => SrdFamiliar(
     id: id,
     formName: formName,
     hitPoints: hitPoints,
     conditions: value,
+    profile: profile,
+  );
+  FormProfile get defaultProfile => FormProfile(
+    formName: formName,
+    displayName: formName,
+    size: reference.size,
+    creatureType: reference.creatureType,
+    senses: reference.senses,
+    languages: reference.languages,
+  );
+  FormProfile get effectiveProfile => profile ?? defaultProfile;
+  String get displayName => profile?.displayName ?? formName;
+  SrdFamiliar withProfile(FormProfile? value) => SrdFamiliar(
+    id: id,
+    formName: formName,
+    hitPoints: hitPoints,
+    conditions: conditions,
+    profile: value,
   );
   Map<String, Object> toJson() => {
     'id': id,
     'formName': formName,
     'hitPoints': hitPoints.toJson(),
     'conditions': conditions.toList()..sort(),
+    if (profile != null) 'profile': profile!.toJson(),
   };
   factory SrdFamiliar.fromJson(Object? raw) {
     if (raw is! Map<String, Object?> ||
@@ -62,11 +84,20 @@ class SrdFamiliar {
     if (hp.formName != name) {
       throw const FormatException('Familiar HP belongs to a different form.');
     }
+    final profile = raw['profile'] == null
+        ? null
+        : FormProfile.fromJson(raw['profile']);
+    if (profile != null && profile.formName != name) {
+      throw const FormatException(
+        'Companion description belongs to a different creature.',
+      );
+    }
     return SrdFamiliar(
       id: raw['id'] as String,
       formName: name,
       hitPoints: hp,
       conditions: conditions.conditions,
+      profile: profile,
     );
   }
   static List<SrdFamiliar> decodeList(Object? raw) {

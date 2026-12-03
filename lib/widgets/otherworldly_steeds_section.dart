@@ -8,6 +8,7 @@ class OtherworldlySteedsSection extends StatelessWidget {
   final ValueChanged<OtherworldlySteed> onConditions;
   final ValueChanged<OtherworldlySteed> onRemove;
   final ValueChanged<OtherworldlySteed> onEditMaximum;
+  final ValueChanged<OtherworldlySteed> onEditProfile;
   const OtherworldlySteedsSection({
     super.key,
     required this.steeds,
@@ -16,6 +17,7 @@ class OtherworldlySteedsSection extends StatelessWidget {
     required this.onConditions,
     required this.onRemove,
     required this.onEditMaximum,
+    required this.onEditProfile,
   });
   @override
   Widget build(BuildContext context) => Column(
@@ -33,18 +35,22 @@ class OtherworldlySteedsSection extends StatelessWidget {
         Card(
           child: ExpansionTile(
             key: ValueKey('steed-card-${steed.id}'),
-            title: Text('${steed.name} · Companion'),
+            title: Text('${steed.displayName} · Companion'),
             subtitle: Text(
               'HP ${steed.hitPoints.current}/${steed.hitPoints.maximum} · AC ${steed.armourClass}',
             ),
             childrenPadding: const EdgeInsets.all(12),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Large ${steed.creatureType.label}'),
+              if (steed.profile != null)
+                Text('Base companion: ${steed.name} · Descriptive'),
+              Text(
+                '${steed.effectiveProfile.size} ${steed.effectiveProfile.creatureType}',
+              ),
               Text('Find Steed level ${steed.slotLevel} statblock'),
               Text('Speed ${steed.speed}'),
-              const Text('Senses: ${OtherworldlySteed.senses}'),
-              const Text('Languages: ${OtherworldlySteed.languages}'),
+              Text('Senses: ${steed.effectiveProfile.senses}'),
+              Text('Languages: ${steed.effectiveProfile.languages}'),
               const Text(OtherworldlySteed.lifeBond),
               Text(steed.typeFeature),
               const Text('Otherworldly Slam — Melee attack • reach 5 ft'),
@@ -75,11 +81,18 @@ class OtherworldlySteedsSection extends StatelessWidget {
                   ),
                 ],
               ),
+              if (steed.effectiveProfile.notes.isNotEmpty)
+                Text('Notes: ${steed.effectiveProfile.notes}'),
               Text(
                 'Steed conditions: ${steed.conditions.isEmpty ? 'None' : (steed.conditions.toList()..sort()).join(', ')}',
               ),
               Wrap(
                 children: [
+                  TextButton(
+                    key: ValueKey('steed-profile-${steed.id}'),
+                    onPressed: () => onEditProfile(steed),
+                    child: const Text('Edit steed description'),
+                  ),
                   TextButton(
                     key: ValueKey('steed-maximum-${steed.id}'),
                     onPressed: () => onEditMaximum(steed),
