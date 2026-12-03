@@ -8,6 +8,7 @@ import 'form_condition_state.dart';
 import 'form_profile.dart';
 import 'form_card_stats.dart';
 import 'srd_familiar.dart';
+import 'otherworldly_steed.dart';
 import '../content/wild_shape_forms.dart';
 
 enum CombatActionCost {
@@ -71,6 +72,7 @@ class CharacterSession {
   final FormProfile? formProfile;
   final FormCardStats? formCardStats;
   final List<SrdFamiliar> srdFamiliars;
+  final List<OtherworldlySteed> otherworldlySteeds;
   final List<SessionEvent> timeline;
   final Set<String> elementalAffinityUsedSpellIds;
 
@@ -123,6 +125,7 @@ class CharacterSession {
     this.formProfile,
     this.formCardStats,
     this.srdFamiliars = const [],
+    this.otherworldlySteeds = const [],
     this.timeline = const [],
     this.elementalAffinityUsedSpellIds = const {},
   });
@@ -266,6 +269,10 @@ class CharacterSession {
           .map((item) => item.toJson())
           .toList(),
       'isInCombat': isInCombat,
+      if (otherworldlySteeds.isNotEmpty)
+        'otherworldlySteeds': otherworldlySteeds
+            .map((s) => s.toJson())
+            .toList(),
       if (srdFamiliars.isNotEmpty)
         'srdFamiliars': srdFamiliars.map((f) => f.toJson()).toList(),
       if (characterState.wildShapeForm != null && formCardStats != null)
@@ -437,6 +444,9 @@ class CharacterSession {
       expendedBeastAttacks: beastUses('expendedBeastAttacks'),
       usedBeastDailyAbilities: beastUses('usedBeastDailyAbilities'),
       srdFamiliars: SrdFamiliar.decodeList(json['srdFamiliars']),
+      otherworldlySteeds: OtherworldlySteed.decodeList(
+        json['otherworldlySteeds'],
+      ),
       formCardStats: json['formCardStats'] == null
           ? null
           : FormCardStats.fromJson(json['formCardStats']),

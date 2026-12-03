@@ -22,6 +22,9 @@ import '../content/wild_shape_forms.dart';
 import '../models/form_profile.dart';
 import '../models/form_card_stats.dart';
 import '../models/srd_familiar.dart';
+import '../models/otherworldly_steed.dart';
+import '../widgets/otherworldly_steed_dialog.dart';
+import '../widgets/otherworldly_steeds_section.dart';
 import '../widgets/srd_familiars_section.dart';
 import '../widgets/form_card_stats_dialog.dart';
 import '../widgets/form_profile_dialog.dart';
@@ -166,6 +169,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   FormProfile? formProfile;
   FormCardStats? formCardStats;
   late List<SrdFamiliar> srdFamiliars;
+  late List<OtherworldlySteed> otherworldlySteeds;
   int formInstanceGeneration = 0;
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
@@ -400,6 +404,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     formProfile = widget.initialSession.validFormProfileFor(character);
     formCardStats = widget.initialSession.validFormCardStatsFor(character);
     srdFamiliars = [...widget.initialSession.srdFamiliars];
+    otherworldlySteeds = [...widget.initialSession.otherworldlySteeds];
     formConditionsState = widget.initialSession.validFormConditionsFor(
       character,
     );
@@ -581,6 +586,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         formProfile: formProfile,
         formCardStats: formCardStats,
         srdFamiliars: srdFamiliars,
+        otherworldlySteeds: otherworldlySteeds,
         timeline: [...timeline],
       ),
     );
@@ -14956,7 +14962,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       formReferenceCard: buildWildShapeReferenceCard(),
-      companionCards: buildFamiliarCards(),
+      companionCards: buildCompanionCards(),
       onCharacterStateChanged: updateCharacterState,
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,
@@ -15371,12 +15377,139 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Widget buildFamiliarCards() => SrdFamiliarsSection(
-    familiars: srdFamiliars,
-    onAdd: addSrdFamiliar,
-    onAdjustHp: adjustFamiliarHp,
-    onConditions: showFamiliarConditions,
-    onRemove: removeSrdFamiliar,
+  Future<void> addOtherworldlySteed() async {
+    if (otherworldlySteeds.length >= OtherworldlySteed.maximumCards) return;
+    final choice = await showDialog<SteedChoice>(
+      context: context,
+      builder: (_) => const OtherworldlySteedDialog(),
+    );
+    if (!mounted ||
+        choice == null ||
+        otherworldlySteeds.length >= OtherworldlySteed.maximumCards) {
+      return;
+    }
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    var sequence = 0;
+    var id = 'steed-$stamp-$sequence';
+    while (otherworldlySteeds.any((s) => s.id == id)) {
+      id = 'steed-$stamp-${++sequence}';
+    }
+    final steed = OtherworldlySteed.create(
+      id,
+      choice.slotLevel,
+      choice.creatureType,
+    );
+    setState(() => otherworldlySteeds = [...otherworldlySteeds, steed]);
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${steed.name} recorded',
+      detail:
+          'Manual companion card; summoning and costs are resolved at the table.',
+    );
+  }
+
+  void adjustSteedHp(OtherworldlySteed steed, int amount) {
+    if (!otherworldlySteeds.contains(steed)) return;
+    final hp = steed.hitPoints.adjust(amount);
+    if (hp.current == steed.hitPoints.current) return;
+    final next = steed.withHp(hp);
+    setState(
+      () => otherworldlySteeds = [
+        for (final old in otherworldlySteeds)
+          if (old == steed) next else old,
+      ],
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      '${steed.name} steed HP ${hp.current}/${hp.maximum}',
+    );
+  }
+
+  void showSteedConditions(OtherworldlySteed steed) {
+    var lastSaved = steed;
+    showDialog<void>(
+      context: context,
+      builder: (context) => ConditionsDialog(
+        title: '${steed.creatureType.label} steed conditions',
+        guidance:
+            'Changes save immediately on this steed only. Resolve effects at the table; character and Wild Shape conditions are separate.',
+        activeConditions: steed.conditions,
+        onChanged: (selected) {
+          if (!mounted ||
+              !otherworldlySteeds.contains(lastSaved) ||
+              setEquals(lastSaved.conditions, selected)) {
+            return;
+          }
+          final next = lastSaved.withConditions(selected);
+          setState(
+            () => otherworldlySteeds = [
+              for (final old in otherworldlySteeds)
+                if (old == lastSaved) next else old,
+            ],
+          );
+          lastSaved = next;
+          recordSessionEvent(
+            SessionEventType.condition,
+            '${steed.name} steed conditions changed',
+            detail: selected.isEmpty
+                ? 'None recorded.'
+                : (selected.toList()..sort()).join(', '),
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> removeOtherworldlySteed(OtherworldlySteed steed) async {
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove ${steed.name}?'),
+        scrollable: true,
+        content: const Text(
+          'This removes its live Hit Points and conditions from this character.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || remove != true || !otherworldlySteeds.contains(steed)) {
+      return;
+    }
+    setState(
+      () => otherworldlySteeds = otherworldlySteeds
+          .where((f) => f != steed)
+          .toList(),
+    );
+    recordSessionEvent(SessionEventType.combat, '${steed.name} steed removed');
+  }
+
+  Widget buildCompanionCards() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SrdFamiliarsSection(
+        familiars: srdFamiliars,
+        onAdd: addSrdFamiliar,
+        onAdjustHp: adjustFamiliarHp,
+        onConditions: showFamiliarConditions,
+        onRemove: removeSrdFamiliar,
+      ),
+      OtherworldlySteedsSection(
+        steeds: otherworldlySteeds,
+        onAdd: addOtherworldlySteed,
+        onAdjustHp: adjustSteedHp,
+        onConditions: showSteedConditions,
+        onRemove: removeOtherworldlySteed,
+      ),
+    ],
   );
 
   Future<void> editFormCardStats() async {
@@ -15449,7 +15582,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       formReferenceCard: buildWildShapeReferenceCard(),
-      companionCards: buildFamiliarCards(),
+      companionCards: buildCompanionCards(),
       formFixedDamage: activeFormFixedDamage,
       formDamageFormula: activeWildShape?.damageParts.isNotEmpty == true
           ? activeWildShape!.damageParts.indexed

@@ -1,0 +1,128 @@
+import 'form_hit_points.dart';
+import 'form_condition_state.dart';
+import 'form_profile.dart';
+
+enum SteedCreatureType {
+  celestial('Celestial'),
+  fey('Fey'),
+  fiend('Fiend');
+
+  const SteedCreatureType(this.label);
+  final String label;
+}
+
+/// Manually recorded Find Steed companion, independent from actual spell casting.
+class OtherworldlySteed {
+  static const maximumCards = 64;
+  final String id;
+  final int slotLevel;
+  final SteedCreatureType creatureType;
+  final FormHitPoints hitPoints;
+  final Set<String> conditions;
+  OtherworldlySteed({
+    required this.id,
+    required this.slotLevel,
+    required this.creatureType,
+    required this.hitPoints,
+    Iterable<String> conditions = const [],
+  }) : conditions = Set.unmodifiable(conditions);
+
+  String get name => 'Otherworldly Steed (${creatureType.label})';
+  int get referenceHitPoints => 5 + 10 * slotLevel;
+  int get armourClass => 10 + slotLevel;
+  bool get canFly => slotLevel >= 4;
+  String get speed => canFly ? '60 ft., fly 60 ft.' : '60 ft.';
+  static const lifeBond =
+      'Life Bond. When you regain Hit Points from a level 1+ spell, the steed regains the same amount while within 5 feet.';
+  static const languages = 'Telepathy 1 mile (works only with you)';
+  static const senses = 'Passive Perception 11';
+  String get typeFeature => switch (creatureType) {
+    SteedCreatureType.celestial =>
+      'Healing Touch (1/Long Rest). One creature within 5 feet regains 2d8 + $slotLevel Hit Points.',
+    SteedCreatureType.fey =>
+      'Fey Step (1/Long Rest). The steed and rider teleport up to 60 feet to an unoccupied space.',
+    SteedCreatureType.fiend =>
+      'Fell Glare (1/Long Rest). DC 16 Wisdom save within 60 feet or Frightened until the end of your next turn.',
+  };
+
+  factory OtherworldlySteed.create(
+    String id,
+    int slotLevel,
+    SteedCreatureType type,
+  ) {
+    if (slotLevel < 2 || slotLevel > 9) throw ArgumentError.value(slotLevel);
+    final name = 'Otherworldly Steed (${type.label})';
+    final hp = 5 + 10 * slotLevel;
+    return OtherworldlySteed(
+      id: id,
+      slotLevel: slotLevel,
+      creatureType: type,
+      hitPoints: FormHitPoints(formName: name, maximum: hp, current: hp),
+    );
+  }
+  OtherworldlySteed withHp(FormHitPoints hp) => OtherworldlySteed(
+    id: id,
+    slotLevel: slotLevel,
+    creatureType: creatureType,
+    hitPoints: hp,
+    conditions: conditions,
+  );
+  OtherworldlySteed withConditions(Set<String> value) => OtherworldlySteed(
+    id: id,
+    slotLevel: slotLevel,
+    creatureType: creatureType,
+    hitPoints: hitPoints,
+    conditions: value,
+  );
+  Map<String, Object> toJson() => {
+    'id': id,
+    'slotLevel': slotLevel,
+    'creatureType': creatureType.name,
+    'hitPoints': hitPoints.toJson(),
+    'conditions': conditions.toList()..sort(),
+  };
+
+  factory OtherworldlySteed.fromJson(Object? raw) {
+    if (raw is! Map<String, Object?> ||
+        raw['id'] is! String ||
+        FormProfile.fieldError('formName', raw['id'] as String) != null ||
+        raw['slotLevel'] is! int ||
+        (raw['slotLevel'] as int) < 2 ||
+        (raw['slotLevel'] as int) > 9) {
+      throw const FormatException('Invalid saved Otherworldly Steed.');
+    }
+    final type = SteedCreatureType.values
+        .where((t) => t.name == raw['creatureType'])
+        .firstOrNull;
+    if (type == null) {
+      throw const FormatException('Invalid Steed creature type.');
+    }
+    final name = 'Otherworldly Steed (${type.label})';
+    final hp = FormHitPoints.fromJson(raw['hitPoints']);
+    if (hp.formName != name) {
+      throw const FormatException('Steed HP belongs to a different creature.');
+    }
+    final conditions = FormConditionState.fromJson({
+      'formName': name,
+      'conditions': raw['conditions'],
+    });
+    return OtherworldlySteed(
+      id: raw['id'] as String,
+      slotLevel: raw['slotLevel'] as int,
+      creatureType: type,
+      hitPoints: hp,
+      conditions: conditions.conditions,
+    );
+  }
+  static List<OtherworldlySteed> decodeList(Object? raw) {
+    if (raw == null) return const [];
+    if (raw is! List || raw.length > maximumCards) {
+      throw const FormatException('Invalid Steed list.');
+    }
+    final result = raw.map(OtherworldlySteed.fromJson).toList();
+    if (result.map((s) => s.id).toSet().length != result.length) {
+      throw const FormatException('Duplicate Steed identifiers.');
+    }
+    return List.unmodifiable(result);
+  }
+}
