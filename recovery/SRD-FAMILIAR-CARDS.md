@@ -74,3 +74,12 @@ A new 360×640/48-pixel-navigation-bar test scrolls to the final Combat control,
 asserts its lower edge stays above the bar and opens the actual familiar picker.
 All 103 familiar/navigation checks passed with clean analysis. Final full
 verification and installed comparison use a separate navigation-fix milestone.
+
+Final installed checks completed on 3 December 2026 using corrected source
+`e6243073623627b8271b7e08e0d10a14890c1901`: all 1,800 tests, clean analysis,
+Android checks and GitHub backup passed. APK SHA-256:
+`25a1e0d25b38590644a2a7fd3189c0a595a6332a844584f96d00abae4cfa4f19`.
+The final button cleared the system bar and opened the picker; Bat add/0/1 HP,
+isolated Blinded save/restart, 1.6-font controls, Keep/confirmed removal passed.
+Normal font and prior owner/form/cost state were retained, and the test familiar
+was removed. See SRD-FAMILIARS-ANDROID-SMOKE.md for exact scope and remaining gaps.
