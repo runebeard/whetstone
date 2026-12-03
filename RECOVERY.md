@@ -137,3 +137,7 @@ Catalog milestone `5d8832104b99e3b3c8445040d5e4e0d3b8cc7e46` passed all 1,813 te
 ## Otherworldly Steed manual companions — 3 December 2026
 
 Verified all eight original Celestial slot previews, level-9 Fey and level-2 Fiend, plus Celestial Healing Touch at levels 2/9. Removed all temporary source cards; Brown Bear remained 22/22. Added a cancelable three-type builder with scaling HP/AC/flight and independent saved companion cards, HP, conditions and confirmed removal. Twenty-three new and 33 existing companion checks passed with clean analysis, including portable/Vault editing, rest/turn/form/actor persistence, stale dialogs, critical damage and narrow large text. See `recovery/OTHERWORLDLY-STEED.md`. Manual recording does not cast Find Steed or automate traits; generic editing, spell linkage, original import and full parity remain open.
+
+## Special familiar reference details — 3 December 2026
+
+Restored the original seven special familiars' 26 defense/trait/skill/gear lines and ten read-only attack descriptions. Original rows are non-clickable; the recovery displays reference text without granting monster attacks, trait automation, daily uses or class eligibility. Eight new and 56 existing companion checks passed with clean analysis, preserving separate familiar, Steed, owner and active-form state and large-text access. See `recovery/FAMILIAR-REFERENCE-DETAILS.md`. Ordinary details, generic editing, spell linkage/import and full parity remain open.

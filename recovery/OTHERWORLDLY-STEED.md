@@ -18,6 +18,7 @@ Observed original previews (all eight Celestial levels):
 | 9 | Celestial | 95 | 19 | Speed/Fly 60 ft |
 | 9 | Fey | 95 | 19 | Speed/Fly 60 ft |
 | 2 | Fiend | 25 | 12 | Speed 60 ft |
+| 9 | Fiend | 95 | 19 | Speed/Fly 60 ft |
 
 Adding the level-9 Fey preview created Otherworldly Steed (Fey), kind Companion,
 at 95/95 HP and AC 19 beside Brown Bear. It displayed Large Fey, speed/fly 60,
@@ -30,7 +31,8 @@ Edit and Remove controls. Confirmed removal deleted the temporary Steed.
 Celestial cards were also created at levels 2 and 9: Healing Touch (1/Long Rest),
 one creature within 5 feet regains 2d8 + 2 and 2d8 + 9 HP respectively. A level-2
 Fiend showed Fell Glare (1/Long Rest), DC 16 Wisdom save within 60 feet or
-Frightened until the end of your next turn. Its size/type, senses, telepathy,
+Frightened until the end of your next turn. The level-9 Fiend also retained DC
+16 in the original. Its size/type, senses, telepathy,
 Life Bond and read-only Slam matched the shared reference. These temporary
 source cards were each removed through confirmation; Brown Bear stayed 22/22.
 No source store/export was copied; custom/homebrew creation was not used.

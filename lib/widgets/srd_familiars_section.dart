@@ -42,8 +42,11 @@ class SrdFamiliarsSection extends StatelessWidget {
               if (familiar.reference.senses.isNotEmpty)
                 Text('Senses: ${familiar.reference.senses}'),
               Text('Languages: ${familiar.reference.languages}'),
+              for (final note in familiar.reference.referenceNotes) Text(note),
+              for (final action in familiar.reference.referenceActions)
+                Text(action),
               const Text(
-                'Manual familiar record. Resolve summoning, costs and familiar rules at the table. Character and Wild Shape HP are separate.',
+                'Manual familiar record. Resolve eligibility, summoning, costs, traits and attacks at the table. Character and Wild Shape HP are separate.',
               ),
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,

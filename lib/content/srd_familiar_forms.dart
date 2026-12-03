@@ -10,6 +10,8 @@ class FamiliarReference {
   final String speed;
   final String senses;
   final String languages;
+  final List<String> referenceNotes;
+  final List<String> referenceActions;
   const FamiliarReference({
     required this.name,
     required this.hitPoints,
@@ -19,6 +21,8 @@ class FamiliarReference {
     required this.speed,
     required this.senses,
     this.languages = 'None',
+    this.referenceNotes = const [],
+    this.referenceActions = const [],
   });
   String get description => '$size $creatureType';
   factory FamiliarReference.fromBeast(WildShapeForm form) => FamiliarReference(
@@ -60,6 +64,17 @@ const srdFamiliarForms = [
 const additionalSrdFamiliarReferences = <String, FamiliarReference>{
   'Imp': FamiliarReference(
     name: 'Imp',
+    referenceNotes: [
+      "Resistances: Cold.",
+      "Immunities: Fire, Poison; Poisoned.",
+      "Magic Resistance. Advantage on saves against spells and other magical effects.",
+      "Invisibility. Casts Invisibility on itself without components.",
+      "Shape-Shift. Can resemble a rat, raven, or spider without changing statistics except Speed.",
+      "Skills: Deception +4, Insight +3, Stealth +5.",
+    ],
+    referenceActions: [
+      "Sting\nMelee attack • 1d6 + 3 Piercing plus 2d6 Poison",
+    ],
     hitPoints: 21,
     armourClass: 13,
     size: 'Tiny',
@@ -71,6 +86,15 @@ const additionalSrdFamiliarReferences = <String, FamiliarReference>{
   ),
   'Pseudodragon': FamiliarReference(
     name: 'Pseudodragon',
+    referenceNotes: [
+      "Magic Resistance. Advantage on saves against spells and other magical effects.",
+      "Multiattack. Makes two Bite attacks.",
+      "Skills: Perception +5, Stealth +4.",
+    ],
+    referenceActions: [
+      "Bite\nMelee attack • reach 5 ft",
+      "Sting\nDC 12 Constitution save • 2d4 Poison and Poisoned for 1 hour; failure by 5+ also Unconscious",
+    ],
     hitPoints: 10,
     armourClass: 14,
     size: 'Tiny',
@@ -81,6 +105,18 @@ const additionalSrdFamiliarReferences = <String, FamiliarReference>{
   ),
   'Quasit': FamiliarReference(
     name: 'Quasit',
+    referenceNotes: [
+      "Resistances: Cold, Fire, Lightning.",
+      "Immunities: Poison; Poisoned.",
+      "Magic Resistance. Advantage on saves against spells and other magical effects.",
+      "Invisibility. Casts Invisibility on itself without components.",
+      "Scare (1/Day). DC 10 Wisdom save or Frightened.",
+      "Shape-Shift. Can resemble a bat, centipede, or toad without changing statistics except Speed.",
+      "Skills: Stealth +5.",
+    ],
+    referenceActions: [
+      "Rend\nMelee attack • target is Poisoned until the start of the quasit’s next turn",
+    ],
     hitPoints: 25,
     armourClass: 13,
     size: 'Tiny',
@@ -91,6 +127,15 @@ const additionalSrdFamiliarReferences = <String, FamiliarReference>{
   ),
   'Skeleton': FamiliarReference(
     name: 'Skeleton',
+    referenceNotes: [
+      "Vulnerability: Bludgeoning.",
+      "Immunities: Poison; Exhaustion, Poisoned.",
+      "Gear: Shortbow, Shortsword.",
+    ],
+    referenceActions: [
+      "Shortsword\nMelee attack • reach 5 ft",
+      "Shortbow\nRanged attack • range 80/320 ft",
+    ],
     hitPoints: 13,
     armourClass: 14,
     size: 'Medium',
@@ -101,6 +146,15 @@ const additionalSrdFamiliarReferences = <String, FamiliarReference>{
   ),
   'Sphinx of Wonder': FamiliarReference(
     name: 'Sphinx of Wonder',
+    referenceNotes: [
+      "Resistances: Necrotic, Psychic, Radiant.",
+      "Magic Resistance. Advantage on saves against spells and other magical effects.",
+      "Burst of Ingenuity (2/Day). Reaction to add 2 to a nearby ability check or saving throw.",
+      "Skills: Arcana +4, Religion +4, Stealth +5.",
+    ],
+    referenceActions: [
+      "Rend\nMelee attack • 1d4 + 3 Slashing plus 2d6 Radiant",
+    ],
     hitPoints: 24,
     armourClass: 13,
     size: 'Tiny',
@@ -111,6 +165,15 @@ const additionalSrdFamiliarReferences = <String, FamiliarReference>{
   ),
   'Sprite': FamiliarReference(
     name: 'Sprite',
+    referenceNotes: [
+      "Heart Sight. DC 10 Charisma save to learn a nearby creature’s emotions and alignment.",
+      "Invisibility. Casts Invisibility on itself without components.",
+      "Skills: Perception +3, Stealth +8.",
+    ],
+    referenceActions: [
+      "Needle Sword\nMelee attack • reach 5 ft",
+      "Enchanting Bow\nRanged attack • target is Charmed until the start of the sprite’s next turn",
+    ],
     hitPoints: 10,
     armourClass: 15,
     size: 'Tiny',
@@ -121,6 +184,8 @@ const additionalSrdFamiliarReferences = <String, FamiliarReference>{
   ),
   'Venomous Snake': FamiliarReference(
     name: 'Venomous Snake',
+    referenceNotes: [],
+    referenceActions: ["Bite\nMelee attack • 1d4 + 2 Piercing plus 1d6 Poison"],
     hitPoints: 5,
     armourClass: 12,
     size: 'Tiny',
