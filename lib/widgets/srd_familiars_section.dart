@@ -37,11 +37,11 @@ class SrdFamiliarsSection extends StatelessWidget {
             childrenPadding: const EdgeInsets.all(12),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(familiar.reference.reference!.description),
+              Text(familiar.reference.description),
               Text('Speed ${familiar.reference.speed}'),
               if (familiar.reference.senses.isNotEmpty)
                 Text('Senses: ${familiar.reference.senses}'),
-              const Text('Languages: None'),
+              Text('Languages: ${familiar.reference.languages}'),
               const Text(
                 'Manual familiar record. Resolve summoning, costs and familiar rules at the table. Character and Wild Shape HP are separate.',
               ),

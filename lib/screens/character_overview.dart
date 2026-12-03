@@ -15243,12 +15243,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final name = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('SRD Beast familiars'),
+        title: const Text('SRD familiars'),
         children: [
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'Record an existing familiar. Resolve summoning and its costs at the table.',
+              'Record an existing familiar. Confirm eligibility for special forms, and resolve summoning and its costs at the table.',
             ),
           ),
           for (final name in srdFamiliarForms)
@@ -15256,7 +15256,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               key: ValueKey('add-familiar-$name'),
               onPressed: () => Navigator.pop(context, name),
               child: Text(
-                '$name\nHP ${wildShapeFormNamed(name)!.reference!.hitPoints} · AC ${wildShapeFormNamed(name)!.armourClass} · ${wildShapeFormNamed(name)!.speed}',
+                '$name\nHP ${srdFamiliarReference(name)!.hitPoints} · AC ${srdFamiliarReference(name)!.armourClass} · ${srdFamiliarReference(name)!.speed}',
               ),
             ),
           SimpleDialogOption(

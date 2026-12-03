@@ -58,14 +58,14 @@ void main() {
         'Spider': (1, 12),
         'Weasel': (1, 13),
       };
-      expect(srdFamiliarForms.toSet(), expected.keys.toSet());
-      for (final name in srdFamiliarForms) {
+      expect(ordinarySrdFamiliarForms.toSet(), expected.keys.toSet());
+      for (final name in ordinarySrdFamiliarForms) {
         final f = SrdFamiliar.create('test-$name', name);
         expect((f.hitPoints.maximum, f.reference.armourClass), expected[name]);
         expect(f.hitPoints.current, f.hitPoints.maximum);
         expect(f.conditions, isEmpty);
       }
-      expect(() => SrdFamiliar.create('x', 'Imp'), throwsArgumentError);
+      expect(() => SrdFamiliar.create('x', 'Table Beast'), throwsArgumentError);
     },
   );
 
@@ -83,7 +83,7 @@ void main() {
         {},
         {...f.toJson(), 'id': ''},
         {...f.toJson(), 'id': ' bad'},
-        {...f.toJson(), 'formName': 'Imp'},
+        {...f.toJson(), 'formName': 'Table Beast'},
         {
           ...f.toJson(),
           'conditions': ['bad\ncondition'],
@@ -460,7 +460,7 @@ void main() {
       expect(t.getRect(add).bottom, lessThanOrEqualTo(640 - 48));
       await t.tap(add);
       await t.pumpAndSettle();
-      expect(find.text('SRD Beast familiars'), findsOneWidget);
+      expect(find.text('SRD familiars'), findsOneWidget);
       expect(find.text('Exit Character?'), findsNothing);
     },
   );

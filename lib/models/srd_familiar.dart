@@ -1,22 +1,8 @@
-import '../content/wild_shape_forms.dart';
+import '../content/srd_familiar_forms.dart';
+export '../content/srd_familiar_forms.dart';
 import 'form_hit_points.dart';
 import 'form_condition_state.dart';
 import 'form_profile.dart';
-
-/// Names and reference profiles corroborated by the original SRD familiar picker.
-const srdFamiliarForms = [
-  'Bat',
-  'Cat',
-  'Frog',
-  'Hawk',
-  'Lizard',
-  'Octopus',
-  'Owl',
-  'Rat',
-  'Raven',
-  'Spider',
-  'Weasel',
-];
 
 /// A manual familiar card, independent from character and Wild Shape state.
 class SrdFamiliar {
@@ -34,14 +20,14 @@ class SrdFamiliar {
 
   factory SrdFamiliar.create(String id, String name) {
     if (!srdFamiliarForms.contains(name)) throw ArgumentError.value(name);
-    final hp = wildShapeFormNamed(name)!.reference!.hitPoints;
+    final hp = srdFamiliarReference(name)!.hitPoints;
     return SrdFamiliar(
       id: id,
       formName: name,
       hitPoints: FormHitPoints(formName: name, maximum: hp, current: hp),
     );
   }
-  WildShapeForm get reference => wildShapeFormNamed(formName)!;
+  FamiliarReference get reference => srdFamiliarReference(formName)!;
   SrdFamiliar withHp(FormHitPoints value) => SrdFamiliar(
     id: id,
     formName: formName,
