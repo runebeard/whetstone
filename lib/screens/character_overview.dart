@@ -11883,6 +11883,44 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  bool get hasOpenWeaponMastery {
+    final primary = BuiltInClass.named(character.characterClass);
+    if (primary == null || !primary.hasWeaponMastery) return false;
+    final level = character.levelInClass(primary.label);
+    return level > 0 &&
+        masteryWeapons(selected: true).length <
+            primary.weaponMasteryLimit(level) &&
+        masteryWeapons(selected: false).isNotEmpty;
+  }
+
+  Future<void> chooseStartingMastery() async {
+    final choices = masteryWeapons(selected: false);
+    final next = await chooseMasteryWeapon('Choose a Weapon Mastery', choices);
+    if (!mounted ||
+        next == null ||
+        !hasOpenWeaponMastery ||
+        !masteryWeapons(selected: false).containsKey(next)) {
+      return;
+    }
+    final updated = character.copyWith(
+      weapons: [
+        for (final weapon in character.weapons)
+          if (WeaponMastery.weaponType(weapon.name) == next)
+            weapon.withMastery(WeaponMastery.forWeapon(next))
+          else
+            weapon,
+      ],
+    );
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Weapon Mastery learned',
+      detail:
+          '${choices[next]!.name} · ${WeaponMastery.forWeapon(next)!.label}',
+    );
+  }
+
   Future<void> changeMasteryAfterRest() async {
     final known = masteryWeapons(selected: true);
     final choices = masteryWeapons(selected: false);
@@ -16899,6 +16937,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               character.druidicWarriorCantrips.isEmpty
           ? chooseArcheryStyle
           : null,
+      onWeaponMastery: hasOpenWeaponMastery ? chooseStartingMastery : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null
           : chooseRangerTraining,
