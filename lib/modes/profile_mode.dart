@@ -22,6 +22,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onPrimalKnowledge;
   final VoidCallback? onLoreProficiencies;
   final VoidCallback? onBardExpertise;
+  final VoidCallback? onRogueExpertise;
   final VoidCallback? onRangerTraining;
   final VoidCallback? onHunterPrey;
   final VoidCallback? onHunterDefense;
@@ -43,6 +44,7 @@ class ProfileModeView extends StatelessWidget {
     this.onPrimalKnowledge,
     this.onLoreProficiencies,
     this.onBardExpertise,
+    this.onRogueExpertise,
     this.onRangerTraining,
     this.onHunterPrey,
     this.onHunterDefense,
@@ -274,6 +276,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onBardExpertise,
               child: const Text('Bard Expertise · Choose skills'),
+            ),
+          if (onRogueExpertise != null)
+            OutlinedButton(
+              onPressed: onRogueExpertise,
+              child: const Text('Rogue Expertise · Choose skills'),
             ),
           OutlinedButton.icon(
             onPressed: onExitCharacter,

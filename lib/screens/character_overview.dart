@@ -16454,6 +16454,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return null;
   }
 
+  int? get pendingRogueExpertise {
+    for (final milestone in [1, 6]) {
+      if (character.levelInClass('Rogue') >= milestone &&
+          !character.features.any(
+            (feature) =>
+                feature.id == 'whetstone:class:rogue-expertise:$milestone',
+          )) {
+        return milestone;
+      }
+    }
+    return null;
+  }
+
   bool get pendingLoreProficiencies =>
       character.levelInClass('Bard') >= 3 &&
       character.subclasses['Bard'] == 'College of Lore' &&
@@ -16461,11 +16474,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (feature) => feature.id == 'whetstone:class:lore-proficiencies',
       );
 
-  Future<void> chooseBardExpertise({bool loreBonus = false}) async {
+  Future<void> chooseClassExpertise({
+    bool loreBonus = false,
+    bool rogue = false,
+  }) async {
     final milestone = loreBonus
         ? (pendingLoreProficiencies ? 3 : null)
+        : rogue
+        ? pendingRogueExpertise
         : pendingBardExpertise;
     if (milestone == null) return;
+    final className = rogue ? 'Rogue' : 'Bard';
     final count = loreBonus ? 3 : 2;
     final eligible = loreBonus
         ? SkillProficiency.none
@@ -16475,7 +16494,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : SkillProficiency.expertise;
     final title = loreBonus
         ? 'Lore Bard · Bonus Proficiencies'
-        : 'Bard Expertise · Level $milestone';
+        : '$className Expertise · Level $milestone';
     final confirm = loreBonus
         ? 'Confirm three proficiencies'
         : 'Confirm two Expertise skills';
@@ -16488,38 +16507,37 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
           title: Text(title),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                loreBonus
+                    ? 'Choose three skills in which you have no proficiency. Existing proficiency and Expertise are preserved. If an older save already includes this grant, review its proficiencies before making another choice.'
+                    : 'Choose two skills in which you already have proficiency. Existing Expertise does not stack. If an older save already includes this grant, review its proficiencies before making another choice.',
+              ),
+              if (skills.length < count)
                 Text(
                   loreBonus
-                      ? 'Choose three skills in which you have no proficiency. Existing proficiency and Expertise are preserved. If an older save already includes this grant, review its proficiencies before making another choice.'
-                      : 'Choose two skills in which you already have proficiency. Existing Expertise does not stack. If an older save already includes this grant, review its proficiencies before making another choice.',
+                      ? 'Three eligible untrained skills are required. Review your skill proficiencies first.'
+                      : 'Two eligible proficient skills are required. Review your skill proficiencies first.',
                 ),
-                if (skills.length < count)
-                  Text(
-                    loreBonus
-                        ? 'Three eligible untrained skills are required. Review your skill proficiencies first.'
-                        : 'Two eligible proficient skills are required. Review your skill proficiencies first.',
-                  ),
-                for (final skill in skills)
-                  CheckboxListTile(
-                    title: Text(skill.name),
-                    value: selected.contains(skill.id),
-                    onChanged:
-                        !selected.contains(skill.id) && selected.length == count
-                        ? null
-                        : (value) => update(() {
-                            if (value == true) {
-                              selected.add(skill.id);
-                            } else {
-                              selected.remove(skill.id);
-                            }
-                          }),
-                  ),
-              ],
-            ),
+              for (final skill in skills)
+                CheckboxListTile(
+                  title: Text(skill.name),
+                  value: selected.contains(skill.id),
+                  onChanged:
+                      !selected.contains(skill.id) && selected.length == count
+                      ? null
+                      : (value) => update(() {
+                          if (value == true) {
+                            selected.add(skill.id);
+                          } else {
+                            selected.remove(skill.id);
+                          }
+                        }),
+                ),
+            ],
           ),
           actions: [
             TextButton(
@@ -16541,7 +16559,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         choices.length != count ||
         (loreBonus
             ? !pendingLoreProficiencies
-            : pendingBardExpertise != milestone) ||
+            : (rogue ? pendingRogueExpertise : pendingBardExpertise) !=
+                  milestone) ||
         !choices.every(
           (id) =>
               character.proficiencyFor(
@@ -16565,7 +16584,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         Feature(
           id: loreBonus
               ? 'whetstone:class:lore-proficiencies'
-              : 'whetstone:class:bard-expertise:$milestone',
+              : 'whetstone:class:${className.toLowerCase()}-expertise:$milestone',
           name: title,
           summary:
               '${loreBonus ? 'Proficiency' : 'Expertise'} applied to $names. The skill proficiencies have already been updated.',
@@ -16576,7 +16595,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     widget.onCharacterChanged(updated);
     recordSessionEvent(
       SessionEventType.condition,
-      loreBonus ? 'Lore Bard proficiencies chosen' : 'Bard Expertise chosen',
+      loreBonus
+          ? 'Lore Bard proficiencies chosen'
+          : '$className Expertise chosen',
       detail: 'Level $milestone · $names',
     );
   }
@@ -16838,11 +16859,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? choosePrimalKnowledgeSkill
           : null,
       onLoreProficiencies: pendingLoreProficiencies
-          ? () => chooseBardExpertise(loreBonus: true)
+          ? () => chooseClassExpertise(loreBonus: true)
           : null,
       onBardExpertise: pendingBardExpertise == null
           ? null
-          : chooseBardExpertise,
+          : chooseClassExpertise,
+      onRogueExpertise: pendingRogueExpertise == null
+          ? null
+          : () => chooseClassExpertise(rogue: true),
       onScholar:
           character.levelInClass('Wizard') >= 2 &&
               !character.features.any(
