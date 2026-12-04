@@ -880,4 +880,6 @@ Exhaustion walking milestone: source `87258343affebc086dc3cadcd3828c36fd465a1d` 
 
 - [x] Connect managed active Goliath Large Form's existing 10-foot owner Speed bonus to the walking reference, applying Exhaustion afterward. Preserve origin base, selected post-modifier corrections, action/use costs and independent Beast references; clear the bonus on ending/expiry and reject unqualified ownership. Ten new and seventeen related checks pass, including real activation, Profile agreement, portable reload and narrow text. See `recovery/LARGE-FORM-WALKING-SPEED.md`.
 
-- [ ] Verify the Large Form walking milestone with clean analysis/full tests/Android identity checks, then exact installed activation, combined Exhaustion/Dash, restart, ending and cleanup on an isolated Goliath record.
+- [x] Verify the Large Form walking milestone with clean analysis/full tests/Android identity checks, then exact installed activation, combined Exhaustion/Dash, restart, ending and cleanup on an isolated Goliath record.
+
+Large Form walking milestone: source `f685e7d8aa9bc8ac28bb9fd58f70c77601e76f75` passed all 1,958 tests, clean analysis and Android checks. Exact installed activation/cancel, combined Exhaustion/Dash, manual correction, restart, ending, cooldown preservation and turn reset passed. Temporary Goliath removed; font 1.0 retained and owned emulator closed. Source/tag and native documentation backed up; see `recovery/LARGE-FORM-WALKING-ANDROID-SMOKE.md`.

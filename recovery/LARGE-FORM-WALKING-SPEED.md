@@ -29,3 +29,5 @@ This connects already recovered trait metadata to the walking display; it is
 not a new original-APK Large Form comparison. Other Speed modifiers, alternate
 movement and full Beta 5 parity remain open.
 
+
+Milestone follow-up: all 1,958 tests, clean analysis and Android checks passed. Exact installed managed-owner activation/cancel, combined Exhaustion/Dash, correction/restart/reset, ending and cooldown checks passed. Synthetic character removed; source/tag and installed results backed up. See `LARGE-FORM-WALKING-ANDROID-SMOKE.md`.
