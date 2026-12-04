@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../content/quick_create.dart';
 import '../models/ability.dart';
@@ -46,7 +47,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   }
 
   void resetTraining() {
-    skills = quickClassSkills(selected, origin);
+    skills = quickClassSkills(selected, origin, startingLevel: startingLevel);
     resetSpells();
   }
 
@@ -243,12 +244,22 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                       quickSpellCount(selected, startingLevel: startingLevel),
                       startingLevel: startingLevel,
                     );
-                    final keepChoices = spells.indexed.any(
-                      (e) => e.$2 != previousDefaults[e.$1],
-                    );
+                    final keepChoices = !listEquals(spells, previousDefaults);
                     final previousSpells = keepChoices
                         ? [...spells]
                         : <String>[];
+                    final previousSkills = quickClassSkills(
+                      selected,
+                      origin,
+                      startingLevel: startingLevel,
+                    );
+                    if (listEquals(skills, previousSkills)) {
+                      skills = quickClassSkills(
+                        selected,
+                        origin,
+                        startingLevel: level,
+                      );
+                    }
                     startingLevel = level;
                     if (level < 4) increases = [null, null];
                     if (level < 3) subclass = null;

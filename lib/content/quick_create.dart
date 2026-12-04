@@ -174,14 +174,24 @@ CharacterOrigin quickOrigin(
   );
 }
 
-List<String> quickClassSkills(BuiltInClass selected, CharacterOrigin origin) =>
-    standardSkills
-        .where(
-          (s) => selected.allowsSkill(s.id) && !origin.skillIds.contains(s.id),
-        )
-        .take(selected.skillCount)
-        .map((s) => s.id)
-        .toList();
+List<String> quickClassSkills(
+  BuiltInClass selected,
+  CharacterOrigin origin, {
+  int startingLevel = 1,
+}) {
+  final skills = {
+    if (selected == BuiltInClass.ranger && startingLevel == 5) ...[
+      'perception',
+      'survival',
+      'nature',
+    ],
+    for (final skill in standardSkills) skill.id,
+  };
+  return skills
+      .where((id) => selected.allowsSkill(id) && !origin.skillIds.contains(id))
+      .take(selected.skillCount)
+      .toList();
+}
 
 List<String> quickSpellOptions(
   BuiltInClass selected,

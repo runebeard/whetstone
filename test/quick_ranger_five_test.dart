@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/quick_create.dart';
+import 'package:whetstone/content/ranger_training.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
@@ -35,7 +36,7 @@ Character build(
     finalize: finalize,
     subclass: 'Hunter',
     abilityIncreases: increases,
-    skills: quickClassSkills(selected, o),
+    skills: quickClassSkills(selected, o, startingLevel: level),
     cantrips: [],
     spells:
         spells ??
@@ -69,6 +70,20 @@ void main() {
           ])
             reference[key],
         ],
+      );
+      expect(
+        c.skillProficiencies.keys,
+        unorderedEquals((reference['skillProficiencies'] as Map).keys),
+      );
+      final trained = applyRangerTraining(
+        c,
+        2,
+        {'perception'},
+        {'Common Sign Language', 'Draconic'},
+      );
+      expect(
+        trained.toJson()['skillProficiencies'],
+        reference['skillProficiencies'],
       );
       expect(c.scoreFor(Ability.dexterity), 19);
       expect(
@@ -149,6 +164,34 @@ void main() {
       );
     },
   );
+  testWidgets('choosing a different skill survives the move to Ranger five', (
+    tester,
+  ) async {
+    Character? saved;
+    await two.open(tester, const QuickCharacterCreator(), (v) => saved = v);
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-name')),
+      'Custom Hunter',
+    );
+    await ranger.selectRanger(tester);
+    final skillField = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('quick-skill-0-'),
+    );
+    await quick.scrollTap(tester, skillField);
+    await helpers.tap(tester, find.text('Investigation').last);
+    await three.level(tester, 5, selected: 'ranger');
+    await three.chooseSubclass(tester, selected);
+    for (var i = 0; i < 2; i++) {
+      await quick.scrollTap(tester, find.byKey(ValueKey('quick-increase-$i')));
+      await helpers.tap(tester, find.text('Dexterity').last);
+    }
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-create')));
+    expect(saved!.skillProficiencies.containsKey('investigation'), isTrue);
+    expect(saved!.skillProficiencies.containsKey('nature'), isFalse);
+  });
   testWidgets(
     'changing a level-five draft to manual drops the Ranger increases',
     (tester) async {
@@ -214,6 +257,7 @@ void main() {
     await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
     final expected = build(5, origin: quickOrigin(selected));
     expect(saved!.abilityScores, expected.abilityScores);
+    expect(saved!.skillProficiencies, expected.skillProficiencies);
     expect(saved!.toJson()['features'], expected.toJson()['features']);
     expect(saved!.maxHp, expected.maxHp);
     expect(saved!.initiativeModifier, expected.initiativeModifier);
