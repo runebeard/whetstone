@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../content/class_spells.dart';
 import '../content/origin_grants.dart';
+import '../content/quick_create.dart';
 import '../content/origin_equipment.dart';
 import '../models/character_origin.dart';
 import '../widgets/origin_summary.dart';
@@ -84,6 +85,17 @@ class _CharacterEditorState extends State<CharacterEditor> {
   ].where((entry) => entry.supportsFirstLevels).toList();
 
   bool get isEditing => widget.character != null;
+
+  int get builtInStartingLevel {
+    final selected = builtInClass;
+    final level = int.tryParse(levelController.text) ?? 1;
+    return widget.initialDraft != null &&
+            selected != null &&
+            widget.initialDraft!.characterClass == selected.label &&
+            quickStartingLevels(selected).contains(level)
+        ? level
+        : 1;
+  }
 
   bool get hasSavedAuthoredClass {
     final character = widget.character;
@@ -226,7 +238,11 @@ class _CharacterEditorState extends State<CharacterEditor> {
       final constitution = int.parse(
         abilityControllers[Ability.constitution]!.text,
       );
-      final hp = max(1, hitDie + ((constitution - 10) / 2).floor());
+      final hp = builtInClass == null
+          ? max(1, hitDie + ((constitution - 10) / 2).floor())
+          : quickBaseHitPoints(builtInClass!, builtInStartingLevel, {
+              Ability.constitution: constitution,
+            }, origin);
       maxHpController.text = '$hp';
     }
     goToStep(currentStep + 1);
@@ -305,6 +321,13 @@ class _CharacterEditorState extends State<CharacterEditor> {
     final hitDie = authored?.hitDie ?? builtInClass?.hitDie;
     final maximumHp = hitDie == null
         ? int.parse(maxHpController.text)
+        : builtInClass != null
+        ? quickBaseHitPoints(
+            builtInClass!,
+            builtInStartingLevel,
+            abilityScores,
+            origin,
+          )
         : max(1, hitDie + constitution);
     final dexterity = ((abilityScores[Ability.dexterity]! - 10) / 2).floor();
     final previous = widget.character ?? widget.initialDraft;
@@ -408,7 +431,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
           ? widget.character!.level
           : authored == null && builtInClass == null
           ? int.parse(levelController.text)
-          : 1,
+          : builtInStartingLevel,
       currentHp: isEditing
           ? min(widget.character!.currentHp, maximumHp)
           : maximumHp,
@@ -1380,9 +1403,21 @@ class _CharacterEditorState extends State<CharacterEditor> {
         (int.tryParse(abilityControllers[Ability.charisma]!.text) ?? 10) +
         (!isEditing ? (origin?.abilityBonuses[Ability.charisma] ?? 0) : 0);
     final existingIds = resources.map((resource) => resource.id).toSet();
-    return selectedClass
-        .startingResources(charismaModifier: ((charisma - 10) / 2).floor())
-        .where((resource) => !existingIds.contains(resource.id));
+    return [
+      ...spellSlotsForClass(selectedClass.label, builtInStartingLevel),
+      ...selectedClass.classResources(
+        builtInStartingLevel,
+        charismaModifier: ((charisma - 10) / 2).floor(),
+        wisdomModifier:
+            (((int.tryParse(abilityControllers[Ability.wisdom]!.text) ?? 10) +
+                        (!isEditing
+                            ? (origin?.abilityBonuses[Ability.wisdom] ?? 0)
+                            : 0) -
+                        10) /
+                    2)
+                .floor(),
+      ),
+    ].where((resource) => !existingIds.contains(resource.id));
   }
 
   void setClassSpellSlots() {

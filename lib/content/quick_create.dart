@@ -8,6 +8,35 @@ import 'class_spells.dart';
 import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
 
+/// Levels whose additional class choices are supported by this quick flow.
+List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
+  BuiltInClass.barbarian ||
+  BuiltInClass.fighter ||
+  BuiltInClass.monk ||
+  BuiltInClass.rogue => const [1, 2],
+  _ => const [1],
+};
+
+/// HP before applying the origin. Calculate minimum gains with final CON so
+/// applying the origin's per-level CON adjustment cannot count it twice.
+int quickBaseHitPoints(
+  BuiltInClass selected,
+  int level,
+  Map<Ability, int> scores,
+  CharacterOrigin? origin,
+) {
+  final baseCon = ((scores[Ability.constitution]! - 10) / 2).floor();
+  final con =
+      ((scores[Ability.constitution]! +
+                  (origin?.abilityBonuses[Ability.constitution] ?? 0) -
+                  10) /
+              2)
+          .floor();
+  final first = (selected.hitDie + con).clamp(1, 999);
+  final gain = (selected.hitDie ~/ 2 + 1 + con).clamp(1, 999);
+  return first + (level - 1) * gain - level * (con - baseCon);
+}
+
 const quickAbilityPriorities = {
   BuiltInClass.barbarian:
       'strength constitution dexterity wisdom charisma intelligence',
@@ -235,10 +264,14 @@ Character buildQuickCharacter({
   required List<String> spells,
   required String name,
   required String id,
+  int startingLevel = 1,
   DivineOrder divineOrder = DivineOrder.protector,
   PrimalOrder primalOrder = PrimalOrder.warden,
   bool finalize = true,
 }) {
+  if (!quickStartingLevels(selected).contains(startingLevel)) {
+    throw ArgumentError('Choose a supported starting level for this class.');
+  }
   final error = origin.validate();
   if (error != null) throw ArgumentError(error);
   if (origin.equipmentClass != selected.label ||
@@ -290,15 +323,13 @@ Character buildQuickCharacter({
   final chosen = [...cantrips, ...spells];
   String spellId(String name) =>
       'whetstone:quick:${selected.name}:spell:${name.toLowerCase().replaceAll(' ', '-')}';
-  final hp =
-      (selected.hitDie + ((scores[Ability.constitution]! - 10) / 2).floor())
-          .clamp(1, 999);
+  final hp = quickBaseHitPoints(selected, startingLevel, scores, origin);
   final character = Character(
     id: id,
     name: name.trim(),
     characterClass: selected.label,
     knownWildShapeForms: selected == BuiltInClass.druid ? const [] : null,
-    level: 1,
+    level: startingLevel,
     origin: origin,
     abilityScores: {...scores},
     maxHp: hp,
@@ -339,9 +370,9 @@ Character buildQuickCharacter({
         ? chosen.map(spellId).toSet()
         : {},
     resources: [
-      ...spellSlotsForClass(selected.label, 1),
+      ...spellSlotsForClass(selected.label, startingLevel),
       ...selected.classResources(
-        1,
+        startingLevel,
         charismaModifier:
             ((scores[Ability.charisma]! +
                         (origin.abilityBonuses[Ability.charisma] ?? 0) -

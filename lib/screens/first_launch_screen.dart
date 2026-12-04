@@ -59,7 +59,7 @@ class FirstLaunchScreen extends StatelessWidget {
                       key: const ValueKey('first-launch-quick-create'),
                       onPressed: onQuickCreateCharacter,
                       icon: const Icon(Icons.bolt),
-                      label: const Text('Quick Create · Level 1'),
+                      label: const Text('Quick Create'),
                     ),
                     const SizedBox(height: 12),
                   ],

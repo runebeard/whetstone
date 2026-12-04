@@ -23,6 +23,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   final scores = {for (final a in Ability.values) a: TextEditingController()};
   final id = 'character-${DateTime.now().microsecondsSinceEpoch}';
   BuiltInClass selected = BuiltInClass.fighter;
+  int startingLevel = 1;
   late CharacterOrigin origin;
   List<String> skills = [], cantrips = [], spells = [];
   DivineOrder divineOrder = DivineOrder.protector;
@@ -73,6 +74,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
 
   Character buildDraft(bool finalize) => buildQuickCharacter(
     selected: selected,
+    startingLevel: startingLevel,
     origin: origin,
     scores: {
       for (final e in scores.entries) e.key: int.tryParse(e.value.text) ?? 0,
@@ -168,7 +170,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   );
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Quick Create · Level 1')),
+    appBar: AppBar(title: Text('Quick Create · Level $startingLevel')),
     body: SafeArea(
       child: Form(
         key: form,
@@ -198,11 +200,28 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 if (c != null) {
                   setState(() {
                     selected = c;
+                    if (!quickStartingLevels(c).contains(startingLevel)) {
+                      startingLevel = 1;
+                    }
                     origin = quickOrigin(c, species: origin.speciesId);
                     resetScores();
                     resetTraining();
                   });
                 }
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<int>(
+              key: ValueKey('quick-level-${selected.name}'),
+              initialValue: startingLevel,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Starting level'),
+              items: [
+                for (final level in quickStartingLevels(selected))
+                  DropdownMenuItem(value: level, child: Text('Level $level')),
+              ],
+              onChanged: (level) {
+                if (level != null) setState(() => startingLevel = level);
               },
             ),
             heading('Origin and equipment'),
@@ -362,7 +381,7 @@ class _QuickReview extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            '${preview.name} · Level 1 ${preview.characterClass}',
+            '${preview.name} · Level ${preview.level} ${preview.characterClass}',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           Text(
