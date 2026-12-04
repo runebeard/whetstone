@@ -242,11 +242,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Ability Score Improvement'),
+          scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               for (final isFirst in [true, false])
                 DropdownButtonFormField<Ability>(
+                  key: ValueKey(isFirst ? 'asi-first' : 'asi-second'),
+                  isExpanded: true,
                   decoration: InputDecoration(
                     labelText: isFirst ? 'First +1' : 'Second +1',
                   ),
@@ -257,6 +260,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                           value: ability,
                           child: Text(
                             '${ability.label} (${improvedScore(ability)})',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                   ],
@@ -730,6 +735,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                       label: 'Maximum HP',
                       minimum: 1,
                       maximum: 999,
+                    ),
+                    const Text(
+                      'Enter HP before new origin and Constitution bonuses. These are added when you save.',
                     ),
                     if (draconicHpAdjustment != 0)
                       CheckboxListTile(

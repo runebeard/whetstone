@@ -39,6 +39,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 ## 3. Built-in advancement
 
+- [x] Fix the existing Ability Score Improvement dialog's reproduced narrow large-text overflow: scroll title/content, constrain long selector labels and retain both increases. Clarify that advancement HP input precedes newly added origin/Constitution bonuses. Four full-route regressions pass at widths 320/360 and text scales 1.6/2.0, covering saved CON/HP changes, cancellation, a fresh choice, the 20-point cap and split increases. Original Ranger-5 feat metadata confirms Dexterity +2 at level 4, but higher-level Quick Create and structured feat import remain open. See `recovery/ADVANCEMENT-ASI-LAYOUT.md`.
+
 - [x] Restore the Rogue level-1 additional language through Profile, alongside existing automatic Thieves’ Cant knowledge. Choose one unknown Standard/Rare catalog language, gate by Rogue class level, track a distinct saved grant, and preserve origin/additional languages, Expertise and live state. Six new checks cover portable state, cancellation, invalid/repeated choices, multiclass progression, exhausted catalog and narrow large-text layout. Extend the actual Vault/edit integration check to preserve both Rogue grants; all 27 Rogue/Ranger training checks passed. Official 2024 rules reconstruction; original UI/device comparison and retraining remain open. See `recovery/ROGUE-LANGUAGE.md`.
 
 - [ ] Restore built-in class and subclass advancement, including prerequisites, feature grants, proficiency and HP progression, and eligible multiclass entry where supported by the APK.

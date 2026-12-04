@@ -3976,7 +3976,17 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('advance-character')));
     await tester.pumpAndSettle();
     expect(find.text('Advance Character'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Spells'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Spells'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('advancement-level')),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
 
     await tester.enterText(
       find.byKey(const ValueKey('advancement-level')),

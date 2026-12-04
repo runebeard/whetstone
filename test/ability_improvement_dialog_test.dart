@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/models/ability.dart';
+import 'package:whetstone/models/built_in_class.dart';
+import 'package:whetstone/models/character.dart';
+import 'package:whetstone/screens/character_advancement.dart';
+import 'draconic_spell_grants_test.dart' as helpers;
+import 'quick_create_test.dart' as flow;
+import 'quick_create_level_two_test.dart' as routes;
+import 'quick_create_level_three_test.dart' as quick;
+
+Future<void> levelFour(WidgetTester tester) async {
+  await tester.enterText(find.byKey(const ValueKey('advancement-level')), '4');
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await flow.scrollTap(tester, find.text('Apply level-up HP and proficiency'));
+  await flow.scrollTap(tester, find.text('Choose Ability Score Improvement'));
+}
+
+Future<void> select(WidgetTester tester, String key, String label) async {
+  await helpers.tap(tester, find.byKey(ValueKey(key)));
+  await helpers.tap(tester, find.text(label).last);
+}
+
+void main() {
+  for (final (width, scale) in [(320.0, 1.6), (360.0, 2.0)]) {
+    testWidgets(
+      'ability dialog scrolls and saves two CON points at width $width scale $scale',
+      (tester) async {
+        tester.view.physicalSize = Size(width, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final initial = quick.third(BuiltInClass.ranger);
+        Character? saved;
+        await tester.pumpWidget(
+          MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: TextButton(
+                  onPressed: () async =>
+                      saved = await Navigator.push<Character>(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CharacterAdvancement(character: initial),
+                        ),
+                      ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await helpers.tap(tester, find.text('Open'));
+        await levelFour(tester);
+        expect(find.text('Ability Score Improvement'), findsOneWidget);
+        await select(tester, 'asi-first', 'Constitution (14)');
+        await select(tester, 'asi-second', 'Constitution (14)');
+        await helpers.tap(tester, find.text('Apply Ability Increase'));
+        await flow.scrollTap(tester, find.text('Save Advancement'));
+        expect(saved!.level, 4);
+        expect(saved!.scoreFor(Ability.constitution), 16);
+        expect(saved!.maxHp, 44);
+        expect(saved!.currentHp, initial.currentHp);
+        expect(saved!.origin!.toJson(), initial.origin!.toJson());
+        expect(saved!.subclasses, initial.subclasses);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+  testWidgets(
+    'ASI cancellation leaves scores unchanged and a fresh choice unassigned',
+    (tester) async {
+      final initial = quick.third(BuiltInClass.ranger);
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: initial),
+        (v) => saved = v,
+      );
+      await levelFour(tester);
+      await select(tester, 'asi-first', 'Dexterity (17)');
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(saved, isNull);
+      expect(initial.scoreFor(Ability.dexterity), 17);
+      await flow.scrollTap(
+        tester,
+        find.text('Choose Ability Score Improvement'),
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Apply Ability Increase'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await helpers.tap(tester, find.text('Cancel'));
+      await flow.scrollTap(tester, find.text('Save Advancement'));
+      expect(saved!.abilityScores, initial.abilityScores);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'ASI rejects a doubled 19 and permits a split increase capped at twenty',
+    (tester) async {
+      final initial = quick
+          .third(BuiltInClass.ranger)
+          .copyWith(
+            abilityScores: {
+              ...quick.third(BuiltInClass.ranger).abilityScores,
+              Ability.dexterity: 19,
+            },
+          );
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: initial),
+        (v) => saved = v,
+      );
+      await levelFour(tester);
+      await select(tester, 'asi-first', 'Dexterity (19)');
+      await select(tester, 'asi-second', 'Dexterity (19)');
+      expect(find.text('An ability score cannot exceed 20.'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Apply Ability Increase'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await select(tester, 'asi-second', 'Wisdom (14)');
+      await helpers.tap(tester, find.text('Apply Ability Increase'));
+      await flow.scrollTap(tester, find.text('Save Advancement'));
+      expect(saved!.scoreFor(Ability.dexterity), 20);
+      expect(saved!.scoreFor(Ability.wisdom), 15);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
