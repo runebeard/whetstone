@@ -42,3 +42,5 @@ turn reset, stale editors and narrow large text. Full milestone and installed
 verification are tracked separately. Other Speed modifiers, alternate movement
 modes and complete Beta 5 parity remain open.
 
+
+Milestone follow-up: all 1,948 tests, clean analysis and Android checks passed. Exact installed adjusted Speed/Dash, corrected Speed without double penalties, cold restart, Next Turn, live Exhaustion reduction and large text passed. Temporary character removed; source/tag and native results backed up. See `EXHAUSTION-WALKING-ANDROID-SMOKE.md`.
