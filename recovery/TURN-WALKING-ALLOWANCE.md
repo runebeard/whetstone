@@ -46,3 +46,5 @@ completion/reload, and exact pending Tiger critical 17 with unchanged dice.
 Full milestone analysis/tests/build and installed verification are tracked
 separately in PLANS.md. Complete numeric movement and Beta 5 parity remain open.
 
+
+Milestone follow-up: all 1,933 tests, clean analysis and Android checks passed. Exact installed sampling, two restarts, zero/large text, turn reset and cleanup passed; see `TURN-WALKING-ANDROID-SMOKE.md`. Source/tag are backed up.
