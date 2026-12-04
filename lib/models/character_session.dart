@@ -7,6 +7,7 @@ import 'form_hit_points.dart';
 import 'form_condition_state.dart';
 import 'form_profile.dart';
 import 'form_card_stats.dart';
+import 'turn_movement.dart';
 import 'srd_familiar.dart';
 import 'otherworldly_steed.dart';
 import '../content/wild_shape_forms.dart';
@@ -32,6 +33,7 @@ class CharacterSession {
   final int? combatInitiative;
   final String? readiedAction;
   final String? readiedEffect;
+  final TurnMovement? turnMovement;
   final Set<CombatActionCost> usedCombatActions;
   final ActionSurgeState? actionSurge;
   final bool wildResurgenceUsedThisTurn;
@@ -86,6 +88,7 @@ class CharacterSession {
     this.combatInitiative,
     this.readiedAction,
     this.readiedEffect,
+    this.turnMovement,
     this.usedCombatActions = const {},
     this.actionSurge,
     this.wildResurgenceUsedThisTurn = false,
@@ -345,6 +348,8 @@ class CharacterSession {
         'beastMultiattackSaveUsed': true,
       if (isInCombat) 'combatInitiative': ?combatInitiative,
       if (isInCombat) 'readiedAction': ?readiedAction,
+      if (isInCombat && turnMovement != null && !turnMovement!.isEmpty)
+        'turnMovement': turnMovement!.toJson(),
       if (isInCombat && readiedAction != null) 'readiedEffect': ?readiedEffect,
       if (isInCombat && usedCombatActions.isNotEmpty)
         'usedCombatActions': usedCombatActions
@@ -467,6 +472,9 @@ class CharacterSession {
           .firstOrNull,
       readiedAction: json['readiedAction'] as String?,
       readiedEffect: json['readiedEffect'] as String?,
+      turnMovement: json['isInCombat'] == true && json['turnMovement'] != null
+          ? TurnMovement.fromJson(json['turnMovement'])
+          : null,
       usedCombatActions: {
         for (final cost in CombatActionCost.values)
           if ((json['usedCombatActions'] as List? ?? const []).contains(

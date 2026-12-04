@@ -75,6 +75,7 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onExtendRage;
   final VoidCallback? onRageEnemySave;
   final String? readiedAction;
+  final Widget? movementCard;
   final VoidCallback? onChooseCombatAction;
   final VoidCallback? onCunningAction;
   final String cunningActionLabel;
@@ -204,6 +205,7 @@ class CombatModeView extends StatelessWidget {
     this.onExtendRage,
     this.onRageEnemySave,
     this.readiedAction,
+    this.movementCard,
     this.onChooseCombatAction,
     this.onCunningAction,
     this.cunningActionLabel = 'Cunning Action',
@@ -500,6 +502,7 @@ class CombatModeView extends StatelessWidget {
             ),
             const SizedBox(height: 16),
           ],
+          ?movementCard,
           if (onExtendRage != null)
             OutlinedButton(
               onPressed:

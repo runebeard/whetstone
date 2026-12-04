@@ -183,3 +183,7 @@ Original APK checks on synthetic Recovery-Ranger-Five confirmed Action expenditu
 ## Original universal action sampling — 3 December 2026
 
 Catalogued all twelve original Core Actions and sampled their actual synthetic Ranger workflows. Existing reconstructed skill groups, attack replacement, action costs and manual reminders cover the observations. Confirmed a remaining numeric movement gap: original Dash displays 30 → 60, rejects another increment with Action spent and resets on next turn; the rebuild currently records the Dashing reminder. Kept broad parity open and added a concrete movement task. Source character returned to Exploring with HP/AC/conditions unchanged, normal font restored and owned emulator closed. See `recovery/UNIVERSAL-ACTIONS-ORIGINAL-COMPARISON.md`.
+
+## Turn walking allowance implementation — 4 December 2026
+
+Added the observed 30 → 60 walking allowance, direct Dash, multiple qualifying tracked Dashes and per-actor manual current-turn Speed corrections without editing owner/form/companion statistics. New saves preserve the count through portable/Vault edits; turn/encounter/rest completion resets it. A regression caught old Dashing surviving rest, so rest cleanup now also ends Dash/Dodge/Disengage effects. Nineteen new plus seventeen rest checks pass. Milestone full verification and exact installed checks are pending; broader movement automation remains open. See `recovery/TURN-WALKING-ALLOWANCE.md`.

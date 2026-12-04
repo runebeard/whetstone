@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../models/turn_movement.dart';
+import '../widgets/turn_movement_card.dart';
 
 import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/material.dart';
@@ -121,6 +123,60 @@ class _CharacterOverviewState extends State<CharacterOverview>
   int? combatInitiative;
   String? readiedAction;
   String? readiedEffect;
+  TurnMovement turnMovement = const TurnMovement();
+  int movementEpoch = 0;
+
+  String get movementActorKey =>
+      activeWildShape == null ? 'owner' : 'form:${activeWildShape!.name}';
+  String get movementActorLabel => activeWildShape == null
+      ? 'Character'
+      : 'Wild Shape: ${activeWildShape!.name}';
+  int get movementReferenceSpeed => activeWildShape == null
+      ? character.origin?.speed ?? 30
+      : (formCardStats ?? FormCardStats.fromReference(activeWildShape!))
+            .walkingSpeed;
+  int get recordedWalkingSpeed =>
+      turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
+
+  void resetTurnMovement() {
+    turnMovement = const TurnMovement();
+    movementEpoch++;
+  }
+
+  Future<void> editTurnWalkingSpeed() async {
+    if (currentMode != CharacterMode.combat) return;
+    final actor = movementActorKey;
+    final epoch = movementEpoch;
+    final before = turnMovement;
+    final reference = movementReferenceSpeed;
+    final result = await showDialog<(bool, int)>(
+      context: context,
+      builder: (_) => TurnWalkingSpeedDialog(
+        initial: recordedWalkingSpeed,
+        reference: reference,
+        actor: movementActorLabel,
+      ),
+    );
+    if (!mounted ||
+        result == null ||
+        currentMode != CharacterMode.combat ||
+        movementEpoch != epoch ||
+        movementActorKey != actor ||
+        turnMovement != before ||
+        movementReferenceSpeed != reference) {
+      return;
+    }
+    final value = result.$1 || result.$2 == reference ? null : result.$2;
+    if (before.walkingSpeeds[actor] == value) return;
+    setState(() => turnMovement = before.withSpeed(actor, value));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Turn walking Speed updated',
+      detail:
+          '$movementActorLabel · ${value ?? reference} ft. · Current turn only.',
+    );
+  }
+
   late Set<CombatActionCost> usedCombatActions;
   ActionSurgeState? actionSurge;
   final elementalAffinityUsedSpellIds = <String>{};
@@ -338,6 +394,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       combatInitiative = widget.initialSession.combatInitiative;
       readiedAction = widget.initialSession.readiedAction;
       readiedEffect = widget.initialSession.readiedEffect;
+      turnMovement =
+          widget.initialSession.turnMovement ??
+          TurnMovement(
+            dashes: characterState.activeConditions.contains(dashingCondition)
+                ? 1
+                : 0,
+          );
       actionSurge = widget.initialSession.actionSurge;
       wildResurgenceUsedThisTurn =
           widget.initialSession.wildResurgenceUsedThisTurn;
@@ -547,6 +610,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         combatInitiative: combatInitiative,
         readiedAction: readiedAction,
         readiedEffect: readiedEffect,
+        turnMovement: turnMovement,
         usedCombatActions: {...usedCombatActions},
         actionSurge: actionSurge,
         wildResurgenceUsedThisTurn: wildResurgenceUsedThisTurn,
@@ -5935,7 +5999,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (choice == null || !canUse()) return;
     if (choice.isOdd && (focus == null || remainingUses(focus) < 1)) return;
     if (asFleetStep) fleetStepUsedThisTurn = true;
-    if (choice >= 2) stepOfWindUsedThisTurn = true;
+    if (choice >= 2) {
+      stepOfWindUsedThisTurn = true;
+      turnMovement = turnMovement.addDash();
+    }
     final heightened = character.levelInClass('Monk') >= 10;
     final temporaryHp = choice == 1 && heightened
         ? DiceExpression(
@@ -9167,6 +9234,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final combat = currentMode == CharacterMode.combat;
     final before = characterState.temporaryHp;
     if (combat) usedCombatActions.add(CombatActionCost.bonusAction);
+    if (combat) turnMovement = turnMovement.addDash();
     updateCharacterState(
       characterState.copyWith(
         temporaryHp: before > character.proficiencyBonus
@@ -12006,6 +12074,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           roller: diceRoller,
         );
     if (useSorcerousRestoration) plan = plan.recoverSorceryPoints(character);
+    resetTurnMovement();
     if (restType == RestType.longRest) usedBeastDailyAbilities = {};
     expendedBeastAttacks = {};
     beastMultiattackRemaining = {};
@@ -13137,6 +13206,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       peerlessSkillRoll = null;
       darkLuckRoll = null;
       usedCombatActions.clear();
+      resetTurnMovement();
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
@@ -14102,6 +14172,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   );
 
   Future<void> chooseCombatAction({
+    String? preset,
     bool asBonusAction = false,
     bool fastHands = false,
   }) async {
@@ -14143,63 +14214,67 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Escape Grapple':
           'Spend an Action on Athletics or Acrobatics against the escape DC.',
     };
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(
-          fastHands
-              ? 'Fast Hands'
-              : asBonusAction
-              ? bonusActionName
-              : 'Use an Action',
-        ),
-        children: [
-          for (final action in actions.entries)
-            if (fastHands
-                ? const {
-                    'Pick a pocket',
-                    'Pick a lock / disarm trap',
-                    'Utilize',
-                    'Magic Item',
-                  }.contains(action.key)
-                : asBonusAction
-                ? (character.levelInClass('Rogue') >= 2
-                          ? const {'Dash', 'Disengage', 'Hide'}
-                          : const {'Disengage', 'Hide'})
-                      .contains(action.key)
-                : !const {
-                    'Pick a pocket',
-                    'Pick a lock / disarm trap',
-                    'Magic Item',
-                  }.contains(action.key))
+    final choice =
+        preset ??
+        await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text(
+              fastHands
+                  ? 'Fast Hands'
+                  : asBonusAction
+                  ? bonusActionName
+                  : 'Use an Action',
+            ),
+            children: [
+              for (final action in actions.entries)
+                if (fastHands
+                    ? const {
+                        'Pick a pocket',
+                        'Pick a lock / disarm trap',
+                        'Utilize',
+                        'Magic Item',
+                      }.contains(action.key)
+                    : asBonusAction
+                    ? (character.levelInClass('Rogue') >= 2
+                              ? const {'Dash', 'Disengage', 'Hide'}
+                              : const {'Disengage', 'Hide'})
+                          .contains(action.key)
+                    : !const {
+                        'Pick a pocket',
+                        'Pick a lock / disarm trap',
+                        'Magic Item',
+                      }.contains(action.key))
+                  SimpleDialogOption(
+                    onPressed:
+                        (action.key == 'Pick a lock / disarm trap' &&
+                                !hasThievesTools) ||
+                            (action.key == 'Escape Grapple' &&
+                                !characterState.activeConditions.contains(
+                                  'Grappled',
+                                ))
+                        ? null
+                        : () => Navigator.pop(context, action.key),
+                    child: ListTile(
+                      enabled:
+                          (action.key != 'Pick a lock / disarm trap' ||
+                              hasThievesTools) &&
+                          (action.key != 'Escape Grapple' ||
+                              characterState.activeConditions.contains(
+                                'Grappled',
+                              )),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(action.key),
+                      subtitle: Text(action.value),
+                    ),
+                  ),
               SimpleDialogOption(
-                onPressed:
-                    (action.key == 'Pick a lock / disarm trap' &&
-                            !hasThievesTools) ||
-                        (action.key == 'Escape Grapple' &&
-                            !characterState.activeConditions.contains(
-                              'Grappled',
-                            ))
-                    ? null
-                    : () => Navigator.pop(context, action.key),
-                child: ListTile(
-                  enabled:
-                      (action.key != 'Pick a lock / disarm trap' ||
-                          hasThievesTools) &&
-                      (action.key != 'Escape Grapple' ||
-                          characterState.activeConditions.contains('Grappled')),
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(action.key),
-                  subtitle: Text(action.value),
-                ),
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
               ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            ],
           ),
-        ],
-      ),
-    );
+        );
     if (!mounted || choice == null || currentMode != CharacterMode.combat) {
       return;
     }
@@ -14448,6 +14523,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         readiedAction = plan;
         readiedEffect = readyEffect;
       }
+      if (choice == 'Dash') turnMovement = turnMovement.addDash();
     });
     final turnEffect = switch (choice) {
       'Dash' => dashingCondition,
@@ -14623,6 +14699,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       nextRollMode = D20Mode.normal;
       combatRound++;
       usedCombatActions.clear();
+      resetTurnMovement();
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
@@ -14727,6 +14804,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       peerlessSkillRoll = null;
       darkLuckRoll = null;
       usedCombatActions.clear();
+      resetTurnMovement();
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
@@ -15911,6 +15989,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onDeathSaveRoll: rollDeathSave,
       combatRound: combatRound,
       usedCombatActions: usedCombatActions,
+      movementCard: TurnMovementCard(
+        speed: recordedWalkingSpeed,
+        dashes: turnMovement.dashes,
+        actor: movementActorLabel,
+        onEdit: editTurnWalkingSpeed,
+        onDash: canUseNonMagicAction
+            ? () => chooseCombatAction(preset: 'Dash')
+            : null,
+      ),
       actionSurge: actionSurge,
       onActionSurgeSpent: () {
         setState(() => actionSurge = ActionSurgeState.spent);

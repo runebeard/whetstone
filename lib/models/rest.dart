@@ -198,6 +198,9 @@ class RestPlan {
     final resourceValues = {...currentState.resourceValues};
     final restConditions = {...currentState.activeConditions}
       ..removeAll({
+        dashingCondition,
+        dodgingCondition,
+        disengagingCondition,
         divineSenseCondition,
         ragingCondition,
         recklessAttackCondition,

@@ -1,0 +1,593 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/main.dart';
+import 'package:whetstone/content/origin_grants.dart';
+import 'package:whetstone/content/sample_characters.dart';
+import 'package:whetstone/models/built_in_class.dart';
+import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/character_state.dart';
+import 'package:whetstone/models/rest.dart';
+import 'package:whetstone/models/turn_movement.dart';
+import 'package:whetstone/persistence/portable_character_document.dart';
+import 'package:whetstone/persistence/character_session_repository.dart';
+import 'package:whetstone/persistence/character_definition_repository.dart';
+import 'package:whetstone/screens/character_overview.dart';
+import 'character_origins_test.dart' as origins;
+import 'companion_hp_maximum_test.dart' as companions;
+import 'tiger_wild_shape_test.dart' as tiger;
+import 'lucky_feat_test.dart' as lucky;
+import 'draconic_spell_grants_test.dart' as helpers;
+import 'trait_beast_forms_test.dart' show RecordedDice;
+import 'additional_beast_forms_test.dart' as beasts;
+
+Finder get speedField => find.byKey(const ValueKey('turn-walking-speed'));
+Future<void> edit(WidgetTester t, String value) async {
+  await helpers.tap(t, find.text('Edit turn walking Speed'));
+  await t.enterText(speedField, value);
+}
+
+void allowance(int feet) =>
+    expect(find.text('Walking allowance this turn: $feet ft.'), findsOneWidget);
+Future<void> dash(WidgetTester t, int speed) =>
+    helpers.tap(t, find.text('Dash +$speed ft.'));
+
+void main() {
+  test(
+    'both completed rest types end turn movement and defensive effects without dropping unrelated conditions',
+    () {
+      final c = tiger.druid();
+      final before = CharacterState.fromCharacter(c).copyWith(
+        activeConditions: {
+          dashingCondition,
+          dodgingCondition,
+          disengagingCondition,
+          'Poisoned',
+        },
+        conditionTurns: {
+          dashingCondition: 1,
+          dodgingCondition: 1,
+          disengagingCondition: 1,
+        },
+      );
+      for (final type in RestType.values) {
+        final after = RestPlan.forCharacter(
+          type: type,
+          character: c,
+          currentState: before,
+        ).updatedState;
+        expect(after.activeConditions, {'Poisoned'});
+        for (final effect in [
+          dashingCondition,
+          dodgingCondition,
+          disengagingCondition,
+        ]) {
+          expect(after.conditionTurns, isNot(contains(effect)));
+        }
+        expect(before.activeConditions.length, 4);
+      }
+    },
+  );
+  testWidgets(
+    'origin walking reference uses 35 feet and an unchanged Save writes nothing',
+    (t) async {
+      final c = withOriginGrants(
+        origins.baseline(origins.makeOrigin(species: 'goliath')),
+      );
+      var s = lucky.sessionFor(c, combat: true);
+      await lucky.show(t, c, s, RecordedDice([]), (v) => s = v);
+      allowance(35);
+      final before = s.toJson();
+      await edit(t, '35');
+      await helpers.tap(t, find.text('Save for turn'));
+      expect(s.toJson(), before);
+      await dash(t, 35);
+      allowance(70);
+    },
+  );
+
+  testWidgets(
+    'editing turn Speed preserves the exact pending Tiger critical and dice',
+    (t) async {
+      final c = tiger.druid();
+      var s = companions.damaged();
+      final dice = RecordedDice([20, 2, 3, 4, 5]);
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      await beasts.attack(t, 'tiger');
+      await edit(t, '0');
+      await helpers.tap(t, find.text('Save for turn'));
+      await beasts.damage(t, 'tiger');
+      expect(
+        s.timeline.any((e) => e.title == 'Tiger Rend Critical Damage: 17'),
+        isTrue,
+      );
+      expect(dice.requestedSides, [20, 6, 6, 6, 6]);
+      expect(s.turnMovement!.walkingSpeeds['form:Tiger'], 0);
+    },
+  );
+  test(
+    'turn movement strictly rejects malformed counts, actor identities and Speeds',
+    () {
+      for (final raw in [
+        null,
+        'bad',
+        {},
+        {'dashes': true},
+        {'dashes': -1},
+        {'dashes': 10001},
+        {'dashes': 0, 'walkingSpeeds': null},
+        {'dashes': 0, 'walkingSpeeds': []},
+        for (final (actor, speed) in [
+          ('other', 30),
+          ('form:', 30),
+          ('form: Tiger', 30),
+          ('form:Tiger\n', 30),
+          ('owner', -1),
+          ('owner', 10001),
+          ('owner', 1.5),
+          ('owner', '30'),
+        ])
+          {
+            'dashes': 0,
+            'walkingSpeeds': {actor: speed},
+          },
+      ]) {
+        expect(
+          () => TurnMovement.fromJson(raw),
+          throwsFormatException,
+          reason: '$raw',
+        );
+      }
+    },
+  );
+
+  test(
+    'movement updates preserve actor isolation, zero and bounded immutable Dash counts',
+    () {
+      final source = {'owner': 0, 'form:Tiger': 45};
+      final a = TurnMovement.fromJson({'dashes': 1, 'walkingSpeeds': source});
+      source['owner'] = 99;
+      expect(a.walkingSpeeds['owner'], 0);
+      final b = a.withSpeed('owner', 35).addDash();
+      expect(a.walkingSpeeds['owner'], 0);
+      expect(b.walkingSpeeds, {'owner': 35, 'form:Tiger': 45});
+      expect(b.dashes, 2);
+      expect(b.withSpeed('form:Tiger', null).walkingSpeeds, {'owner': 35});
+      expect(TurnMovement.fromJson(b.toJson()).toJson(), b.toJson());
+      expect(
+        const TurnMovement(dashes: TurnMovement.limit).addDash().dashes,
+        TurnMovement.limit,
+      );
+      expect(() => a.walkingSpeeds['owner'] = 2, throwsUnsupportedError);
+    },
+  );
+
+  test(
+    'old sessions stay unchanged and out-of-combat saves omit turn movement',
+    () {
+      final c = tiger.druid();
+      final old = lucky.sessionFor(c, combat: true).toJson();
+      expect(old, isNot(contains('turnMovement')));
+      expect(CharacterSession.fromJson(old).toJson(), old);
+      expect(
+        () => CharacterSession.fromJson({
+          ...old,
+          'turnMovement': {'dashes': -1},
+        }),
+        throwsFormatException,
+      );
+      final outside = CharacterSession.fromJson({
+        ...old,
+        'isInCombat': false,
+        'turnMovement': {
+          'dashes': 1,
+          'walkingSpeeds': {'owner': 0},
+        },
+      });
+      expect(outside.turnMovement, isNull);
+      expect(outside.toJson(), isNot(contains('turnMovement')));
+    },
+  );
+
+  testWidgets(
+    'ordinary Dash matches original 30 to 60 and cannot spend the same Action twice',
+    (t) async {
+      final c = tiger.druid();
+      var s = lucky.sessionFor(c, combat: true);
+      final dice = RecordedDice([]);
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      allowance(30);
+      final before = s.toJson();
+      await edit(t, '99');
+      await helpers.tap(t, find.text('Cancel'));
+      expect(s.toJson(), before);
+      await dash(t, 30);
+      allowance(60);
+      expect(s.usedCombatActions, {CombatActionCost.action});
+      expect(s.turnMovement!.dashes, 1);
+      expect(
+        t
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Dash +30 ft.'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(dice.requestedSides, isEmpty);
+      await helpers.tap(t, find.text('Next Turn'));
+      allowance(30);
+      expect(s.toJson(), isNot(contains('turnMovement')));
+    },
+  );
+
+  testWidgets(
+    'manual Speed validates, allows zero, reloads and resets only its override',
+    (t) async {
+      final c = tiger.druid();
+      var s = lucky.sessionFor(c, combat: true);
+      final dice = RecordedDice([]);
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      await edit(t, '-1');
+      for (final bad in ['-1', '1.5', '10001', '']) {
+        await t.enterText(speedField, bad);
+        await helpers.tap(t, find.text('Save for turn'));
+        expect(find.textContaining('Enter a whole number'), findsOneWidget);
+        expect(s.usedCombatActions, isEmpty);
+      }
+      await t.enterText(speedField, '45');
+      await helpers.tap(t, find.text('Save for turn'));
+      expect(s.usedCombatActions, isEmpty);
+      await dash(t, 45);
+      allowance(90);
+      final loaded = PortableCharacterDocument.decode(
+        PortableCharacterDocument(character: c, session: s).encode(),
+      );
+      s = loaded.session;
+      await lucky.show(t, loaded.character, s, dice, (v) => s = v);
+      allowance(90);
+      await edit(t, '0');
+      await helpers.tap(t, find.text('Save for turn'));
+      allowance(0);
+      expect(s.turnMovement!.dashes, 1);
+      expect(s.turnMovement!.walkingSpeeds['owner'], 0);
+      await helpers.tap(t, find.text('Edit turn walking Speed'));
+      await helpers.tap(t, find.text('Use reference Speed'));
+      allowance(60);
+      expect(s.turnMovement!.walkingSpeeds, isEmpty);
+      expect(s.usedCombatActions, {CombatActionCost.action});
+      expect(dice.requestedSides, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'form allowance uses form card Speed and never overwrites owner or companion statistics',
+    (t) async {
+      final c = tiger.druid();
+      var s = CharacterSession.fromJson(
+        companions.damaged().toJson()
+          ..['turnMovement'] = {
+            'dashes': 1,
+            'walkingSpeeds': {'owner': 35},
+          },
+      );
+      final dice = RecordedDice([]);
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      allowance(90);
+      final before = s.toJson();
+      await edit(t, '10');
+      await helpers.tap(t, find.text('Save for turn'));
+      allowance(20);
+      expect(s.turnMovement!.walkingSpeeds, {'owner': 35, 'form:Tiger': 10});
+      for (final key in [
+        'characterState',
+        'formHitPoints',
+        'formConditions',
+        'formProfile',
+        'formCardStats',
+        'srdFamiliars',
+        'otherworldlySteeds',
+        'usedCombatActions',
+      ]) {
+        expect(s.toJson()[key], before[key], reason: key);
+      }
+      final owner = s.characterState.copyWith(clearWildShape: true);
+      s = CharacterSession.fromJson(
+        s.toJson()..['characterState'] = owner.toJson(),
+      );
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      allowance(70);
+      expect(dice.requestedSides, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Cunning Action Dash adds to ordinary Dash and portable reload retains both costs',
+    (t) async {
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Rogue',
+        level: 2,
+        features: [],
+        resources: [],
+      );
+      var s = lucky.sessionFor(c, combat: true);
+      final dice = RecordedDice([]);
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      await dash(t, 30);
+      await helpers.tap(t, find.text('Cunning Action'));
+      await helpers.tap(t, find.text('Dash'));
+      allowance(90);
+      expect(s.usedCombatActions, {
+        CombatActionCost.action,
+        CombatActionCost.bonusAction,
+      });
+      s = CharacterSession.fromJson(s.toJson());
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      allowance(90);
+      expect(s.turnMovement!.dashes, 2);
+      expect(dice.requestedSides, isEmpty);
+    },
+  );
+
+  for (final fleet in [false, true]) {
+    testWidgets(
+      'Monk Step of the Wind fleet=$fleet adds exactly one Dash and cancellation is free',
+      (t) async {
+        final c = seedCharacters.first.copyWith(
+          characterClass: 'Monk',
+          level: fleet ? 11 : 2,
+          subclasses: fleet ? {'Monk': 'Warrior of the Open Hand'} : {},
+          features: [],
+          resources: BuiltInClass.monk.classResources(
+            fleet ? 11 : 2,
+            charismaModifier: 0,
+          ),
+        );
+        var s = CharacterSession(
+          characterState: CharacterState.fromCharacter(c),
+          inventory: [],
+          archivedInventory: [],
+          isInCombat: true,
+          usedCombatActions: fleet ? {CombatActionCost.bonusAction} : {},
+        );
+        final dice = RecordedDice([]);
+        await lucky.show(t, c, s, dice, (v) => s = v);
+        await dash(t, 30);
+        final button = find.text(
+          fleet
+              ? 'Fleet Step · Follow Bonus Action'
+              : 'Monk’s Focus · Movement and defense',
+        );
+        await helpers.tap(t, button);
+        await helpers.tap(t, find.text('Cancel'));
+        expect(s.turnMovement!.dashes, 1);
+        await helpers.tap(t, button);
+        await helpers.tap(t, find.text('Step of the Wind · Dash (free)'));
+        allowance(90);
+        expect(s.turnMovement!.dashes, 2);
+        expect(s.usedCombatActions, {
+          CombatActionCost.action,
+          CombatActionCost.bonusAction,
+        });
+        expect(dice.requestedSides, isEmpty);
+      },
+    );
+  }
+
+  testWidgets(
+    'Adrenaline Rush adds a Dash while preserving its resource and temporary HP rules',
+    (t) async {
+      final c = withOriginGrants(
+        origins
+            .baseline(origins.makeOrigin(species: 'orc'))
+            .copyWith(proficiencyBonus: 3),
+      );
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(c).copyWith(
+          temporaryHp: 9,
+          resourceValues: {'${originGrantPrefix}adrenaline': 2},
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = RecordedDice([]);
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      await dash(t, 30);
+      await helpers.tap(t, find.byKey(const ValueKey('adrenaline-rush')));
+      await helpers.tap(t, find.text('Use Adrenaline Rush'));
+      allowance(90);
+      expect(s.turnMovement!.dashes, 2);
+      expect(s.characterState.temporaryHp, 9);
+      expect(
+        s.characterState.resourceValues['${originGrantPrefix}adrenaline'],
+        1,
+      );
+      expect(s.usedCombatActions, {
+        CombatActionCost.action,
+        CombatActionCost.bonusAction,
+      });
+      expect(dice.requestedSides, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'an available Action Surge supports a second Dash without resetting the first',
+    (t) async {
+      final c = tiger.druid();
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(c),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+        actionSurge: ActionSurgeState.available,
+      );
+      final dice = RecordedDice([]);
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      await dash(t, 30);
+      await dash(t, 30);
+      allowance(90);
+      expect(s.turnMovement!.dashes, 2);
+      expect(s.actionSurge, ActionSurgeState.spent);
+      expect(s.usedCombatActions, {CombatActionCost.action});
+      expect(dice.requestedSides, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'legacy Dashing migrates once and unrelated actions never add a Dash',
+    (t) async {
+      final c = tiger.druid();
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(c).copyWith(
+          activeConditions: {dashingCondition},
+          conditionTurns: {dashingCondition: 1},
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = RecordedDice([]);
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      allowance(60);
+      await helpers.tap(t, find.text('Use an Action'));
+      await helpers.tap(t, find.text('Disengage'));
+      expect(s.turnMovement!.dashes, 1);
+      s = CharacterSession.fromJson(s.toJson());
+      await lucky.show(t, c, s, dice, (v) => s = v);
+      allowance(60);
+      await helpers.tap(t, find.text('Next Turn'));
+      allowance(30);
+      expect(dice.requestedSides, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'a Speed editor from the previous turn cannot overwrite the new turn; combat exit clears movement',
+    (t) async {
+      final c = tiger.druid();
+      var s = lucky.sessionFor(c, combat: true);
+      await lucky.show(t, c, s, RecordedDice([]), (v) => s = v);
+      await edit(t, '99');
+      final dynamic state = t.state(find.byType(CharacterOverview));
+      state.advanceCombatTurn();
+      await t.pumpAndSettle();
+      await helpers.tap(t, find.text('Save for turn'));
+      allowance(30);
+      expect(s.toJson(), isNot(contains('turnMovement')));
+      await dash(t, 30);
+      state.endCombat();
+      await t.pumpAndSettle();
+      expect(s.isInCombat, isFalse);
+      expect(s.toJson(), isNot(contains('turnMovement')));
+    },
+  );
+
+  testWidgets(
+    'walking allowance and editor fit narrow large text and retain zero on reload',
+    (t) async {
+      t.view.physicalSize = const Size(320, 568);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      t.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      final c = tiger.druid();
+      var s = lucky.sessionFor(c, combat: true);
+      await lucky.show(t, c, s, RecordedDice([]), (v) => s = v);
+      await edit(t, '0');
+      await helpers.tap(t, find.text('Save for turn'));
+      await dash(t, 0);
+      allowance(0);
+      expect(s.turnMovement!.dashes, 1);
+      s = CharacterSession.fromJson(s.toJson());
+      await lucky.show(t, c, s, RecordedDice([]), (v) => s = v);
+      allowance(0);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Vault detailed editing preserves per-actor Speeds and both Dash costs',
+    (t) async {
+      final c = tiger.druid().copyWith(
+        id: 'movement-vault',
+        name: 'Saved Movement',
+      );
+      final s = CharacterSession.fromJson(
+        companions.damaged().toJson()
+          ..['turnMovement'] = {
+            'dashes': 2,
+            'walkingSpeeds': {'owner': 35, 'form:Tiger': 0},
+          },
+      );
+      final repo = InMemoryCharacterSessionRepository();
+      final defs = InMemoryCharacterDefinitionRepository();
+      await repo.saveSessions({c.id: s});
+      await defs.saveCatalog(CharacterDefinitionCatalog(characters: {c.id: c}));
+      await t.pumpWidget(
+        WhetstoneApp(
+          repository: repo,
+          definitionRepository: defs,
+          diceRoller: RecordedDice([]),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.longPress(find.text('Saved Movement'));
+      await t.pumpAndSettle();
+      await helpers.tap(t, find.text('Edit Character'));
+      for (var step = 0; step < 8; step++) {
+        await helpers.tap(t, find.byKey(ValueKey('creator-continue-$step')));
+      }
+      await t.enterText(
+        find.byKey(const ValueKey('character-name')),
+        'Retained Movement',
+      );
+      await helpers.tap(t, find.byKey(const ValueKey('creator-save')));
+      final saved = (await repo.loadSessions())[c.id]!;
+      expect(saved.turnMovement!.toJson(), s.turnMovement!.toJson());
+      expect(saved.usedCombatActions, s.usedCombatActions);
+      expect(
+        saved.srdFamiliars.single.toJson(),
+        s.srdFamiliars.single.toJson(),
+      );
+      expect(saved.formCardStats!.toJson(), s.formCardStats!.toJson());
+    },
+  );
+
+  testWidgets(
+    'cancelled rest preserves movement and completed rest clears the turn override',
+    (t) async {
+      final c = tiger.druid();
+      var s = CharacterSession.fromJson(
+        lucky.sessionFor(c, combat: true).toJson()
+          ..['characterState'] = CharacterState.fromCharacter(c)
+              .copyWith(
+                resourceValues: {wildShapeResourceId: 0},
+                activeConditions: {dashingCondition},
+                conditionTurns: {dashingCondition: 1},
+              )
+              .toJson()
+          ..['turnMovement'] = {
+            'dashes': 1,
+            'walkingSpeeds': {'owner': 45},
+          },
+      );
+      await lucky.show(t, c, s, RecordedDice([]), (v) => s = v);
+      final dynamic state = t.state(find.byType(CharacterOverview));
+      final first = state.takeRest(RestType.shortRest);
+      await t.pumpAndSettle();
+      await helpers.tap(t, find.text('Cancel'));
+      await first;
+      allowance(90);
+      final second = state.takeRest(RestType.shortRest);
+      await t.pumpAndSettle();
+      await helpers.tap(t, find.text('Take Short Rest'));
+      await second;
+      await t.pumpAndSettle();
+      allowance(30);
+      expect(s.toJson(), isNot(contains('turnMovement')));
+      s = CharacterSession.fromJson(s.toJson());
+      await lucky.show(t, c, s, RecordedDice([]), (v) => s = v);
+      allowance(30);
+    },
+  );
+}

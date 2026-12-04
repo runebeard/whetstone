@@ -445,6 +445,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       combatInitiative: session.combatInitiative,
       readiedAction: session.readiedAction,
       readiedEffect: session.readiedEffect,
+      turnMovement: session.turnMovement,
       usedCombatActions: session.usedCombatActions,
       actionSurge: session.actionSurge,
       wildResurgenceUsedThisTurn: session.wildResurgenceUsedThisTurn,
