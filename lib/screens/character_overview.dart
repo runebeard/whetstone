@@ -131,10 +131,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
   String get movementActorLabel => activeWildShape == null
       ? 'Character'
       : 'Wild Shape: ${activeWildShape!.name}';
-  int get movementReferenceSpeed => activeWildShape == null
-      ? character.origin?.speed ?? 30
-      : (formCardStats ?? FormCardStats.fromReference(activeWildShape!))
-            .walkingSpeed;
+  int get movementReferenceSpeed {
+    if (characterState.exhaustionLevel >= 6) return 0;
+    final base = activeWildShape == null
+        ? character.origin?.speed ?? 30
+        : (formCardStats ?? FormCardStats.fromReference(activeWildShape!))
+              .walkingSpeed;
+    return (base - characterState.exhaustionSpeedReduction).clamp(
+      0,
+      FormCardStats.limit,
+    );
+  }
+
   int get recordedWalkingSpeed =>
       turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
 
@@ -15039,6 +15047,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       character: characterForPhysicalChecks,
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
+      walkingSpeed: recordedWalkingSpeed,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
       onCharacterStateChanged: updateCharacterState,
@@ -15855,6 +15864,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               : 'spent'} · ${character.attacksPerAction} per action',
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
+      walkingSpeed: recordedWalkingSpeed,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
       formFixedDamage: activeFormFixedDamage,
@@ -15994,7 +16004,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         dashes: turnMovement.dashes,
         actor: movementActorLabel,
         onEdit: editTurnWalkingSpeed,
-        onDash: canUseNonMagicAction
+        onDash: characterState.canConcentrate && canUseNonMagicAction
             ? () => chooseCombatAction(preset: 'Dash')
             : null,
       ),

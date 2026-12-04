@@ -871,3 +871,7 @@ Follow-up verification: all 1,914 tests passed, clean analysis and all seven pro
 - [x] Verify the turn-walking milestone with clean analysis/full tests/Android identity checks, then install the exact APK and test isolated owner Speed/Dash/restart/turn reset/large text plus unchanged existing form state. Preserve local evidence and remove only the temporary test character.
 
 Turn-walking milestone: source `d9aca2c80dc76a77daf81d1ebac27bea9a195b1d` passed all 1,933 tests, clean analysis and Android identity checks. Exact installed 45→90, blocked repeat, restart, zero/large text and turn resets passed. Synthetic character removed; existing Toad/form/action state retained; normal font restored and owned emulator closed. Source/tag and native documentation are backed up. See `recovery/TURN-WALKING-ANDROID-SMOKE.md`.
+
+- [x] Compare original base/effective Speed at zero and one Exhaustion, restoring source-confirmed 30→25 calculation in Explore/Combat summaries and walking allowance. Clamp at zero, retain post-modifier manual corrections without double penalties and disable direct Dash when unable to act. Fifteen new and nineteen walking checks pass; original synthetic Ranger restored to baseline. See `recovery/EXHAUSTION-WALKING-SPEED.md`.
+
+- [ ] Verify the Exhaustion walking-Speed milestone with clean analysis/full tests/Android identity checks and exact installed adjusted Speed/Dash/restart/manual correction/turn reset/live Exhaustion reduction. Remove the temporary test character, restore font and preserve local evidence.

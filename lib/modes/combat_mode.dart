@@ -19,6 +19,7 @@ class CombatModeView extends StatelessWidget {
   final Character character;
   final CharacterState characterState;
   final int? formArmourClass;
+  final int? walkingSpeed;
   final Widget? formReferenceCard;
   final Widget? companionCards;
   final int? formFixedDamage;
@@ -149,6 +150,7 @@ class CombatModeView extends StatelessWidget {
     required this.character,
     required this.characterState,
     this.formArmourClass,
+    this.walkingSpeed,
     this.formReferenceCard,
     this.companionCards,
     this.formFixedDamage,
@@ -442,6 +444,7 @@ class CombatModeView extends StatelessWidget {
           CombatSummary(
             characterState: characterState,
             formArmourClass: formArmourClass,
+            walkingSpeed: walkingSpeed,
             additionalResistances: characterState.classResistancesFor(
               character,
             ),

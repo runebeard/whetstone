@@ -19,6 +19,7 @@ class ExplorationModeView extends StatelessWidget {
   final Character character;
   final CharacterState characterState;
   final int? formArmourClass;
+  final int? walkingSpeed;
   final Widget? formReferenceCard;
   final Widget? companionCards;
   final ValueChanged<CharacterState> onCharacterStateChanged;
@@ -76,6 +77,7 @@ class ExplorationModeView extends StatelessWidget {
     required this.character,
     required this.characterState,
     this.formArmourClass,
+    this.walkingSpeed,
     this.formReferenceCard,
     this.companionCards,
     required this.onCharacterStateChanged,
@@ -161,6 +163,7 @@ class ExplorationModeView extends StatelessWidget {
           CombatSummary(
             characterState: characterState,
             formArmourClass: formArmourClass,
+            walkingSpeed: walkingSpeed,
             additionalResistances: characterState.classResistancesFor(
               character,
             ),

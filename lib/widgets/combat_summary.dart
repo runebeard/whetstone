@@ -19,6 +19,7 @@ class CombatSummary extends StatefulWidget {
   final IncomingDamageType? additionalResistance;
   final Set<IncomingDamageType> additionalResistances;
   final int? formArmourClass;
+  final int? walkingSpeed;
   final ValueChanged<CharacterState> onChanged;
   final ValueChanged<int>? onDamageTaken;
   final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
@@ -40,6 +41,7 @@ class CombatSummary extends StatefulWidget {
     this.additionalResistance,
     this.additionalResistances = const {},
     this.formArmourClass,
+    this.walkingSpeed,
     required this.onChanged,
     this.onDamageTaken,
     this.resolveDamage,
@@ -310,6 +312,14 @@ class _CombatSummaryState extends State<CombatSummary> {
               ],
             ),
             const SizedBox(height: 12),
+            if (widget.walkingSpeed case final speed?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'Walking Speed: $speed ft.',
+                  key: const ValueKey('walking-speed'),
+                ),
+              ),
             SizedBox(
               height:
                   (MediaQuery.sizeOf(context).width < 500 ? 220 : 150) *
