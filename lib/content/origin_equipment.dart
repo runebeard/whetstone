@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import '../models/ability.dart';
 import '../models/character_origin.dart';
 import '../models/character.dart';
@@ -355,6 +356,54 @@ List<Weapon> startingWeapons(Character character) {
         _startingWeapon(character, name, data),
   ];
 }
+
+/// Update untouched starting weapon numbers after an ability or proficiency change.
+/// Manual weapon entries and player edits have no reliable calculation baseline.
+Character refreshStartingWeaponModifiers(
+  Character previous,
+  Character updated,
+) {
+  final origin = previous.origin;
+  if (origin == null ||
+      !origin.managedGrants ||
+      origin.recordedOnly ||
+      previous.characterClass != updated.characterClass ||
+      (previous.proficiencyBonus == updated.proficiencyBonus &&
+          previous.abilityModifierFor(Ability.strength) ==
+              updated.abilityModifierFor(Ability.strength) &&
+          previous.abilityModifierFor(Ability.dexterity) ==
+              updated.abilityModifierFor(Ability.dexterity))) {
+    return updated;
+  }
+  final baseline = {for (final w in startingWeapons(previous)) w.id: w};
+  final recalculated = {for (final w in startingWeapons(updated)) w.id: w};
+  return updated.copyWith(
+    weapons: [
+      for (final w in updated.weapons)
+        if (_matchesGeneratedWeapon(w, baseline[w.id]) &&
+            recalculated.containsKey(w.id))
+          recalculated[w.id]!.withMastery(w.mastery)
+        else
+          w,
+    ],
+  );
+}
+
+bool _matchesGeneratedWeapon(Weapon weapon, Weapon? original) =>
+    original != null &&
+    weapon.name == original.name &&
+    weapon.attackModifier == original.attackModifier &&
+    weapon.damage == original.damage &&
+    weapon.damageFormula == original.damageFormula &&
+    weapon.versatileDamageFormula == original.versatileDamageFormula &&
+    weapon.damageType == original.damageType &&
+    weapon.usesStrength == original.usesStrength &&
+    weapon.category == original.category &&
+    weapon.range == original.range &&
+    weapon.normalRange == original.normalRange &&
+    weapon.longRange == original.longRange &&
+    weapon.ammunitionName == original.ammunitionName &&
+    listEquals(weapon.properties, original.properties);
 
 Weapon _startingWeapon(
   Character character,

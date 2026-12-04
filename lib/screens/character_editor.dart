@@ -483,7 +483,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
     Navigator.pop(
       context,
       withBuiltInSpellGrants(
-        !isEditing ? applyNewCharacterOrigin(character) : character,
+        !isEditing
+            ? applyNewCharacterOrigin(character)
+            : refreshStartingWeaponModifiers(widget.character!, character),
       ),
     );
   }
