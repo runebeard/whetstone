@@ -36,7 +36,12 @@ Character build(
     scores: {...quickScores(selected), Ability.constitution: ?constitution},
     skills: quickClassSkills(selected, o),
     cantrips: quickDefaultSpells(selected, o, 0, quickCantripCount(selected)),
-    spells: quickDefaultSpells(selected, o, 1, quickSpellCount(selected)),
+    spells: quickDefaultSpells(
+      selected,
+      o,
+      1,
+      quickSpellCount(selected, startingLevel: level),
+    ),
     name: 'Second level',
     id: 'quick-two',
     finalize: finalize,
@@ -150,10 +155,12 @@ void main() {
     'unsupported levels and caster levels are rejected without fallback',
     () {
       for (final c in BuiltInClass.values) {
-      for (final level in [-1, 0, 4, 5, 20, 21]) {
+        for (final level in [-1, 0, 4, 5, 20, 21]) {
           expect(() => build(c, level: level), throwsArgumentError);
         }
-        if (!classes.contains(c)) expect(() => build(c), throwsArgumentError);
+      if (!quickStartingLevels(c).contains(2)) {
+          expect(() => build(c), throwsArgumentError);
+      }
         expect(
           build(
             c,

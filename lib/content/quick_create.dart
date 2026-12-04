@@ -13,6 +13,7 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.barbarian ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
+  BuiltInClass.ranger ||
   BuiltInClass.rogue => const [1, 2, 3],
   _ => const [1],
 };
@@ -92,15 +93,18 @@ int quickCantripCount(
   BuiltInClass.wizard => 3,
   _ => 0,
 };
-int quickSpellCount(BuiltInClass selected) => switch (selected) {
-  BuiltInClass.bard || BuiltInClass.cleric || BuiltInClass.druid => 4,
-  BuiltInClass.paladin ||
-  BuiltInClass.ranger ||
-  BuiltInClass.sorcerer ||
-  BuiltInClass.warlock => 2,
-  BuiltInClass.wizard => 6,
-  _ => 0,
-};
+int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
+    switch (selected) {
+      BuiltInClass.ranger when startingLevel >= 3 => 4,
+      BuiltInClass.ranger when startingLevel == 2 => 3,
+      BuiltInClass.bard || BuiltInClass.cleric || BuiltInClass.druid => 4,
+      BuiltInClass.paladin ||
+      BuiltInClass.ranger ||
+      BuiltInClass.sorcerer ||
+      BuiltInClass.warlock => 2,
+      BuiltInClass.wizard => 6,
+      _ => 0,
+    };
 
 CharacterOrigin quickOrigin(
   BuiltInClass selected, {
@@ -313,7 +317,8 @@ Character buildQuickCharacter({
             divineOrder: divineOrder,
             primalOrder: primalOrder,
           ) ||
-      spells.length != quickSpellCount(selected)) {
+      spells.length !=
+          quickSpellCount(selected, startingLevel: startingLevel)) {
     throw ArgumentError('Choose the required class spells.');
   }
   for (final (level, names) in [(0, cantrips), (1, spells)]) {

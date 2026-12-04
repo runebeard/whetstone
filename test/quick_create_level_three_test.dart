@@ -33,7 +33,12 @@ Character third(
     scores: quickScores(c),
     skills: quickClassSkills(c, o),
     cantrips: quickDefaultSpells(c, o, 0, quickCantripCount(c)),
-    spells: quickDefaultSpells(c, o, 1, quickSpellCount(c)),
+    spells: quickDefaultSpells(
+      c,
+      o,
+      1,
+      quickSpellCount(c, startingLevel: level),
+    ),
     name: 'Third level',
     id: 'quick-three',
     finalize: finalize,
@@ -149,10 +154,13 @@ void main() {
     'third-level subclasses are class-gated and unavailable below level three',
     () {
       for (final c in BuiltInClass.values) {
-        if (!two.classes.contains(c)) {
+        if (!quickStartingLevels(c).contains(3)) {
           expect(() => third(c), throwsArgumentError);
         } else {
-          expect(() => third(c, subclass: 'Hunter'), throwsArgumentError);
+          expect(
+            () => third(c, subclass: 'Wrong subclass'),
+            throwsArgumentError,
+          );
           for (final level in [1, 2]) {
             expect(() => third(c, level: level), throwsArgumentError);
           }

@@ -60,7 +60,12 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
         primalOrder: primalOrder,
       ),
     );
-    spells = quickDefaultSpells(selected, origin, 1, quickSpellCount(selected));
+    spells = quickDefaultSpells(
+      selected,
+      origin,
+      1,
+      quickSpellCount(selected, startingLevel: startingLevel),
+    );
     revision++;
   }
 
@@ -226,8 +231,17 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
               onChanged: (level) {
                 if (level != null) {
                   setState(() {
+                    final previousSpells = [...spells];
                     startingLevel = level;
                     if (level < 3) subclass = null;
+                    resetSpells();
+                    final eligible = quickSpellOptions(selected, origin, 1);
+                    spells =
+                        {...previousSpells.where(eligible.contains), ...spells}
+                            .take(
+                              quickSpellCount(selected, startingLevel: level),
+                            )
+                            .toList();
                   });
                 }
               },
