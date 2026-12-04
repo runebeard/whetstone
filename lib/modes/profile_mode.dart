@@ -23,6 +23,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onLoreProficiencies;
   final VoidCallback? onBardExpertise;
   final VoidCallback? onRogueExpertise;
+  final VoidCallback? onRogueLanguage;
   final VoidCallback? onRangerTraining;
   final VoidCallback? onHunterPrey;
   final VoidCallback? onHunterDefense;
@@ -45,6 +46,7 @@ class ProfileModeView extends StatelessWidget {
     this.onLoreProficiencies,
     this.onBardExpertise,
     this.onRogueExpertise,
+    this.onRogueLanguage,
     this.onRangerTraining,
     this.onHunterPrey,
     this.onHunterDefense,
@@ -281,6 +283,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onRogueExpertise,
               child: const Text('Rogue Expertise · Choose skills'),
+            ),
+          if (onRogueLanguage != null)
+            OutlinedButton(
+              onPressed: onRogueLanguage,
+              child: const Text('Thieves’ Cant · Choose language'),
             ),
           OutlinedButton.icon(
             onPressed: onExitCharacter,

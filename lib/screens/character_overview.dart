@@ -12,6 +12,7 @@ import '../content/origin_timed_traits.dart';
 import '../content/origin_combat_traits.dart';
 import '../content/ranger_spells.dart';
 import '../content/ranger_training.dart';
+import '../content/rogue_language.dart';
 import '../content/druidic_warrior.dart';
 import '../content/ranger_fighting_style.dart';
 import '../widgets/ranger_archery_dialog.dart';
@@ -16454,6 +16455,58 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return null;
   }
 
+  Future<void> chooseRogueLanguage() async {
+    if (!pendingRogueLanguage(character)) return;
+    final options = rogueLanguageOptions
+        .where((language) => !character.knownLanguages.contains(language))
+        .toList();
+    final language = await showDialog<String>(
+      context: context,
+      builder: (_) => SimpleDialog(
+        title: const Text('Thieves’ Cant · Choose a language'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Choose one additional language. Thieves’ Cant is already known from your Rogue class. On an older save, review any previously applied manual language grant before choosing again.',
+            ),
+          ),
+          if (options.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'No new language is available in this catalog. Your grant remains unused.',
+              ),
+            ),
+          for (final option in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Text(option),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        language == null ||
+        !pendingRogueLanguage(character) ||
+        !rogueLanguageOptions.contains(language) ||
+        character.knownLanguages.contains(language)) {
+      return;
+    }
+    final updated = applyRogueLanguage(character, language);
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Rogue language chosen',
+      detail: language,
+    );
+  }
+
   int? get pendingRogueExpertise {
     for (final milestone in [1, 6]) {
       if (character.levelInClass('Rogue') >= milestone &&
@@ -16867,6 +16920,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onRogueExpertise: pendingRogueExpertise == null
           ? null
           : () => chooseClassExpertise(rogue: true),
+      onRogueLanguage: pendingRogueLanguage(character)
+          ? chooseRogueLanguage
+          : null,
       onScholar:
           character.levelInClass('Wizard') >= 2 &&
               !character.features.any(

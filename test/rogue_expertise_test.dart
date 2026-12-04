@@ -346,10 +346,21 @@ void main() {
       await helpers.tap(tester, find.text('Profile'));
       await h.open(tester);
       await pair(tester, 'Arcana', 'History');
+      await helpers.tap(tester, find.text('Thieves’ Cant · Choose language'));
+      await helpers.tap(
+        tester,
+        find.widgetWithText(SimpleDialogOption, 'Sylvan'),
+      );
       final saved =
           (await definitions.loadCatalog()).characters[h.character.id]!;
       expect(saved.skillProficiencies['arcana'], SkillProficiency.expertise);
-      expect(saved.features.single.id, 'whetstone:class:rogue-expertise:1');
+      expect(
+        saved.features
+            .where((f) => f.id == 'whetstone:class:rogue-expertise:1')
+            .length,
+        1,
+      );
+      expect(saved.additionalLanguages, contains('Sylvan'));
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
       await tester.longPress(find.text(h.character.name));
@@ -365,6 +376,7 @@ void main() {
       final edited =
           (await definitions.loadCatalog()).characters[h.character.id]!;
       expect(edited.skillProficiencies, saved.skillProficiencies);
+      expect(edited.additionalLanguages, saved.additionalLanguages);
       expect(
         edited.features.map((f) => f.id),
         contains('whetstone:class:rogue-expertise:1'),

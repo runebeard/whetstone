@@ -38,6 +38,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 ## 3. Built-in advancement
 
+- [x] Restore the Rogue level-1 additional language through Profile, alongside existing automatic Thieves’ Cant knowledge. Choose one unknown Standard/Rare catalog language, gate by Rogue class level, track a distinct saved grant, and preserve origin/additional languages, Expertise and live state. Six new checks cover portable state, cancellation, invalid/repeated choices, multiclass progression, exhausted catalog and narrow large-text layout. Extend the actual Vault/edit integration check to preserve both Rogue grants; all 27 Rogue/Ranger training checks passed. Official 2024 rules reconstruction; original UI/device comparison and retraining remain open. See `recovery/ROGUE-LANGUAGE.md`.
+
 - [ ] Restore built-in class and subclass advancement, including prerequisites, feature grants, proficiency and HP progression, and eligible multiclass entry where supported by the APK.
 - [x] Add per-class subclass selection from level 3, with one Basic Rules subclass per built-in class. Persist selections and display them on Profile. The full subclass catalog and remaining feature grants are open.
 - [x] Apply the Champion's 19–20 weapon critical range, increasing it to 18–20 at Fighter level 15, and apply Remarkable Athlete initiative and Athletics advantage. Log the optional movement on a critical hit for the table to resolve.
