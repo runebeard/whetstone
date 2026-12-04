@@ -9,6 +9,7 @@ class OriginTimedTrait {
   final String guidance;
   final int minimumLevel;
   final bool endsWhenIncapacitated;
+  final int walkingSpeedBonus;
   const OriginTimedTrait({
     required this.species,
     required this.resource,
@@ -16,6 +17,7 @@ class OriginTimedTrait {
     required this.guidance,
     this.minimumLevel = 1,
     this.endsWhenIncapacitated = false,
+    this.walkingSpeedBonus = 0,
   });
 
   String get resourceId => '$originGrantPrefix$resource';
@@ -32,6 +34,7 @@ const originTimedTraits = [
     resource: 'large-form',
     condition: largeFormCondition,
     minimumLevel: 5,
+    walkingSpeedBonus: 10,
     guidance:
         'Confirm you are in a space large enough for this transformation. Become Large for 10 minutes, gain Advantage on Strength checks, and increase Speed by 10 feet. It does not grant Advantage on Strength saves or attack rolls. You may end it without an action. Resolve actual space, movement and reach at the table. One use per Long Rest.',
   ),
@@ -52,6 +55,17 @@ const originTimedTraits = [
         'Sprout spectral wings for 10 minutes, with Fly Speed equal to your current Speed. You may retract them without an action. They end if you are Incapacitated. Resolve movement, Speed changes and falling at the table. One use per Long Rest; this is independent of Sorcerer Dragon Wings.',
   ),
 ];
+
+int originWalkingSpeedBonusFor(Character character, CharacterState state) =>
+    originTimedTraits.fold<int>(
+      0,
+      (total, trait) =>
+          total +
+          (trait.availableTo(character) &&
+                  state.activeConditions.contains(trait.condition)
+              ? trait.walkingSpeedBonus
+              : 0),
+    );
 
 CharacterState normalizeOriginTimedTraits(
   Character character,

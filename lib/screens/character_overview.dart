@@ -137,7 +137,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? character.origin?.speed ?? 30
         : (formCardStats ?? FormCardStats.fromReference(activeWildShape!))
               .walkingSpeed;
-    return (base - characterState.exhaustionSpeedReduction).clamp(
+    final originBonus = characterState.wildShapeForm == null
+        ? originWalkingSpeedBonusFor(character, characterState)
+        : 0;
+    return (base + originBonus - characterState.exhaustionSpeedReduction).clamp(
       0,
       FormCardStats.limit,
     );
