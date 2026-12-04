@@ -8,12 +8,12 @@ import 'class_spells.dart';
 import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
 
-/// Levels whose additional class choices are supported by this quick flow.
+/// Starting levels supported by this quick flow.
 List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.barbarian ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
-  BuiltInClass.rogue => const [1, 2],
+  BuiltInClass.rogue => const [1, 2, 3],
   _ => const [1],
 };
 
@@ -265,12 +265,18 @@ Character buildQuickCharacter({
   required String name,
   required String id,
   int startingLevel = 1,
+  String? subclass,
   DivineOrder divineOrder = DivineOrder.protector,
   PrimalOrder primalOrder = PrimalOrder.warden,
   bool finalize = true,
 }) {
   if (!quickStartingLevels(selected).contains(startingLevel)) {
     throw ArgumentError('Choose a supported starting level for this class.');
+  }
+  if (startingLevel >= 3
+      ? subclass != selected.basicRulesSubclass
+      : subclass != null) {
+    throw ArgumentError('Choose an eligible subclass for the starting level.');
   }
   final error = origin.validate();
   if (error != null) throw ArgumentError(error);
@@ -330,6 +336,7 @@ Character buildQuickCharacter({
     characterClass: selected.label,
     knownWildShapeForms: selected == BuiltInClass.druid ? const [] : null,
     level: startingLevel,
+    subclasses: {selected.label: ?subclass},
     origin: origin,
     abilityScores: {...scores},
     maxHp: hp,
@@ -373,6 +380,7 @@ Character buildQuickCharacter({
       ...spellSlotsForClass(selected.label, startingLevel),
       ...selected.classResources(
         startingLevel,
+        subclass: subclass,
         charismaModifier:
             ((scores[Ability.charisma]! +
                         (origin.abilityBonuses[Ability.charisma] ?? 0) -

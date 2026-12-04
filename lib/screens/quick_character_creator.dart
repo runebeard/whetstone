@@ -24,6 +24,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   final id = 'character-${DateTime.now().microsecondsSinceEpoch}';
   BuiltInClass selected = BuiltInClass.fighter;
   int startingLevel = 1;
+  String? subclass;
   late CharacterOrigin origin;
   List<String> skills = [], cantrips = [], spells = [];
   DivineOrder divineOrder = DivineOrder.protector;
@@ -75,6 +76,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   Character buildDraft(bool finalize) => buildQuickCharacter(
     selected: selected,
     startingLevel: startingLevel,
+    subclass: subclass,
     origin: origin,
     scores: {
       for (final e in scores.entries) e.key: int.tryParse(e.value.text) ?? 0,
@@ -200,6 +202,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 if (c != null) {
                   setState(() {
                     selected = c;
+                    subclass = null;
                     if (!quickStartingLevels(c).contains(startingLevel)) {
                       startingLevel = 1;
                     }
@@ -221,9 +224,36 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   DropdownMenuItem(value: level, child: Text('Level $level')),
               ],
               onChanged: (level) {
-                if (level != null) setState(() => startingLevel = level);
+                if (level != null) {
+                  setState(() {
+                    startingLevel = level;
+                    if (level < 3) subclass = null;
+                  });
+                }
               },
             ),
+            if (startingLevel >= 3) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                key: ValueKey('quick-subclass-${selected.name}'),
+                initialValue: subclass,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Subclass'),
+                items: [
+                  DropdownMenuItem(
+                    value: selected.basicRulesSubclass,
+                    child: Text(
+                      selected.basicRulesSubclass,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+                validator: (value) =>
+                    value == null ? 'Choose a subclass.' : null,
+                onChanged: (value) => setState(() => subclass = value),
+              ),
+            ],
             heading('Origin and equipment'),
             stringChoice(
               'quick-species',
@@ -387,6 +417,8 @@ class _QuickReview extends StatelessWidget {
           Text(
             'HP ${preview.maxHp} · AC ${preview.armourClass} · Initiative ${preview.initiativeModifier} · Proficiency +${preview.proficiencyBonus}',
           ),
+          for (final choice in preview.subclasses.values)
+            Text('Subclass: $choice'),
           OriginSummary(origin: preview.origin!),
           for (final a in Ability.values)
             Text('${a.label}: ${preview.scoreFor(a)}'),

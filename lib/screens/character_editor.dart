@@ -344,7 +344,8 @@ class _CharacterEditorState extends State<CharacterEditor> {
     final keepSubclasses =
         previousClass != null &&
         previousClass == BuiltInClass.named(className) &&
-        (previous?.subclasses.isNotEmpty ?? false);
+        (previous?.subclasses.isNotEmpty ?? false) &&
+        (widget.initialDraft == null || builtInStartingLevel >= 3);
     final savedClass = previous == null
         ? null
         : AuthoredClass.fromCharacter(previous);
@@ -427,8 +428,11 @@ class _CharacterEditorState extends State<CharacterEditor> {
           : (previousClass == BuiltInClass.named(className)
                 ? previous?.divineOrder
                 : null),
-      level: hasSavedAuthoredClass || keepClassAllocation || keepSubclasses
-          ? widget.character!.level
+      level:
+          hasSavedAuthoredClass ||
+              keepClassAllocation ||
+              (keepSubclasses && isEditing)
+          ? previous!.level
           : authored == null && builtInClass == null
           ? int.parse(levelController.text)
           : builtInStartingLevel,
@@ -1407,6 +1411,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       ...spellSlotsForClass(selectedClass.label, builtInStartingLevel),
       ...selectedClass.classResources(
         builtInStartingLevel,
+        subclass: widget.initialDraft?.subclasses[selectedClass.label],
         charismaModifier: ((charisma - 10) / 2).floor(),
         wisdomModifier:
             (((int.tryParse(abilityControllers[Ability.wisdom]!.text) ?? 10) +
