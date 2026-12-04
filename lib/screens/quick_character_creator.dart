@@ -25,6 +25,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   BuiltInClass selected = BuiltInClass.fighter;
   int startingLevel = 1;
   String? subclass;
+  List<Ability?> increases = [null, null];
   late CharacterOrigin origin;
   List<String> skills = [], cantrips = [], spells = [];
   DivineOrder divineOrder = DivineOrder.protector;
@@ -65,6 +66,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
       origin,
       1,
       quickSpellCount(selected, startingLevel: startingLevel),
+      startingLevel: startingLevel,
     );
     revision++;
   }
@@ -82,6 +84,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     selected: selected,
     startingLevel: startingLevel,
     subclass: subclass,
+    abilityIncreases: increases.nonNulls.toList(),
     origin: origin,
     scores: {
       for (final e in scores.entries) e.key: int.tryParse(e.value.text) ?? 0,
@@ -106,6 +109,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
         MaterialPageRoute(
           builder: (_) => _QuickReview(
             draft: draft,
+            abilityIncreases: increases.nonNulls.toList(),
             preview: preview,
             contentPacks: widget.contentPacks,
           ),
@@ -208,6 +212,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   setState(() {
                     selected = c;
                     subclass = null;
+                    increases = [null, null];
                     if (!quickStartingLevels(c).contains(startingLevel)) {
                       startingLevel = 1;
                     }
@@ -231,11 +236,29 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
               onChanged: (level) {
                 if (level != null) {
                   setState(() {
-                    final previousSpells = [...spells];
+                    final previousDefaults = quickDefaultSpells(
+                      selected,
+                      origin,
+                      1,
+                      quickSpellCount(selected, startingLevel: startingLevel),
+                      startingLevel: startingLevel,
+                    );
+                    final keepChoices = spells.indexed.any(
+                      (e) => e.$2 != previousDefaults[e.$1],
+                    );
+                    final previousSpells = keepChoices
+                        ? [...spells]
+                        : <String>[];
                     startingLevel = level;
+                    if (level < 4) increases = [null, null];
                     if (level < 3) subclass = null;
                     resetSpells();
-                    final eligible = quickSpellOptions(selected, origin, 1);
+                    final eligible = quickSpellOptions(
+                      selected,
+                      origin,
+                      1,
+                      startingLevel: level,
+                    );
                     spells =
                         {...previousSpells.where(eligible.contains), ...spells}
                             .take(
@@ -322,6 +345,28 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                       : null;
                 },
               ),
+            if (startingLevel >= 4) ...[
+              heading('Level 4 · Ability Score Improvement'),
+              for (var i = 0; i < increases.length; i++)
+                DropdownButtonFormField<Ability>(
+                  key: ValueKey('quick-increase-$i'),
+                  initialValue: increases[i],
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: 'Ability increase ${i + 1} (+1)',
+                  ),
+                  items: [
+                    for (final ability in Ability.values)
+                      DropdownMenuItem(
+                        value: ability,
+                        child: Text(ability.label),
+                      ),
+                  ],
+                  validator: (value) =>
+                      value == null ? 'Choose an ability.' : null,
+                  onChanged: (value) => setState(() => increases[i] = value),
+                ),
+            ],
             heading('Class skills'),
             for (var i = 0; i < skills.length; i++)
               stringChoice(
@@ -393,7 +438,12 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                     ? 'Spellbook ${i + 1}${i < 4 ? ' · Prepared' : ''}'
                     : 'Prepared spell ${i + 1}',
                 spells[i],
-                quickSpellOptions(selected, origin, 1),
+                quickSpellOptions(
+                  selected,
+                  origin,
+                  1,
+                  startingLevel: startingLevel,
+                ),
                 (v) => spells[i] = v,
               ),
             const SizedBox(height: 24),
@@ -411,9 +461,11 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
 
 class _QuickReview extends StatelessWidget {
   final Character draft, preview;
+  final List<Ability> abilityIncreases;
   final List<ContentPack> contentPacks;
   const _QuickReview({
     required this.draft,
+    required this.abilityIncreases,
     required this.preview,
     required this.contentPacks,
   });
@@ -464,6 +516,7 @@ class _QuickReview extends StatelessWidget {
                 MaterialPageRoute(
                   builder: (_) => CharacterEditor(
                     initialDraft: draft,
+                    draftAbilityIncreases: abilityIncreases,
                     contentPacks: contentPacks,
                   ),
                 ),

@@ -34,12 +34,14 @@ import '../widgets/library_content_picker.dart';
 class CharacterEditor extends StatefulWidget {
   final Character? character;
   final Character? initialDraft;
+  final List<Ability> draftAbilityIncreases;
   final List<ContentPack> contentPacks;
 
   const CharacterEditor({
     super.key,
     this.character,
     this.initialDraft,
+    this.draftAbilityIncreases = const [],
     this.contentPacks = const [],
   }) : assert(character == null || initialDraft == null);
 
@@ -97,6 +99,14 @@ class _CharacterEditorState extends State<CharacterEditor> {
         : 1;
   }
 
+  int draftIncrease(Ability ability) => builtInStartingLevel >= 4
+      ? widget.draftAbilityIncreases.where((a) => a == ability).length
+      : 0;
+
+  int draftScore(Ability ability) =>
+      (int.tryParse(abilityControllers[ability]!.text) ?? 10) +
+      draftIncrease(ability);
+
   bool get hasSavedAuthoredClass {
     final character = widget.character;
     return character != null && AuthoredClass.fromCharacter(character) != null;
@@ -127,7 +137,8 @@ class _CharacterEditorState extends State<CharacterEditor> {
     abilityControllers = {
       for (final ability in Ability.values)
         ability: TextEditingController(
-          text: '${character?.scoreFor(ability) ?? 10}',
+          text:
+              '${(character?.scoreFor(ability) ?? 10) - draftIncrease(ability)}',
         ),
     };
     savingThrowProficiencies = {...?character?.savingThrowProficiencies};
@@ -235,9 +246,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
     }
     final hitDie = authoredClass?.hitDie ?? builtInClass?.hitDie;
     if (currentStep == 1 && hitDie != null) {
-      final constitution = int.parse(
-        abilityControllers[Ability.constitution]!.text,
-      );
+      final constitution = draftScore(Ability.constitution);
       final hp = builtInClass == null
           ? max(1, hitDie + ((constitution - 10) / 2).floor())
           : quickBaseHitPoints(builtInClass!, builtInStartingLevel, {
@@ -270,7 +279,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
     }
     final abilityScores = {
       for (final entry in abilityControllers.entries)
-        entry.key: int.parse(entry.value.text),
+        entry.key: draftScore(entry.key),
     };
     if (origin != null) {
       final error = origin!.validate();
@@ -462,7 +471,13 @@ class _CharacterEditorState extends State<CharacterEditor> {
         ...inventory,
         ...?authored?.startingEquipment(equipmentOptionId),
       ],
-      features: [...features, ...?authored?.grants(1)],
+      features: [
+        ...features,
+        if (builtInStartingLevel >= 4 &&
+            widget.draftAbilityIncreases.isNotEmpty)
+          quickAbilityImprovement(widget.draftAbilityIncreases),
+        ...?authored?.grants(1),
+      ],
       journalEntries: [...?widget.character?.journalEntries],
     );
     Navigator.pop(
@@ -662,7 +677,10 @@ class _CharacterEditorState extends State<CharacterEditor> {
                   ),
               ],
               onChanged: (entry) => setState(() {
-                if (widget.initialDraft != null && builtInClass != entry) {
+                if (entry == builtInClass) return;
+                if (widget.initialDraft != null) {
+                  levelController.text = '1';
+                  proficiencyBonusController.text = '2';
                   pinnedActionKeys.removeWhere(
                     (key) => key.startsWith('spell:whetstone:quick:'),
                   );
@@ -953,10 +971,12 @@ class _CharacterEditorState extends State<CharacterEditor> {
                           key: 'ability-${ability.name}',
                           controller: abilityControllers[ability]!,
                           label:
-                              '${ability.label}${!isEditing && (origin?.abilityBonuses[ability] ?? 0) > 0 ? ' (+${origin!.abilityBonuses[ability]} origin)' : ''}',
+                              '${ability.label}${draftIncrease(ability) > 0 ? ' (+${draftIncrease(ability)} level 4)' : ''}${!isEditing && (origin?.abilityBonuses[ability] ?? 0) > 0 ? ' (+${origin!.abilityBonuses[ability]} origin)' : ''}',
                           minimum: 1,
                           maximum: !isEditing && origin != null
-                              ? 20 - (origin!.abilityBonuses[ability] ?? 0)
+                              ? 20 -
+                                    (origin!.abilityBonuses[ability] ?? 0) -
+                                    draftIncrease(ability)
                               : 30,
                           readOnly: standardArrayActive,
                         ),
@@ -1190,8 +1210,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
           Text(
             Ability.values
                 .map(
-                  (ability) =>
-                      '${ability.shortLabel} ${abilityControllers[ability]!.text}',
+                  (ability) => '${ability.shortLabel} ${draftScore(ability)}',
                 )
                 .join('  •  '),
           ),
@@ -1404,7 +1423,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
     final selectedClass = builtInClass;
     if (selectedClass == null) return const [];
     final charisma =
-        (int.tryParse(abilityControllers[Ability.charisma]!.text) ?? 10) +
+        draftScore(Ability.charisma) +
         (!isEditing ? (origin?.abilityBonuses[Ability.charisma] ?? 0) : 0);
     final existingIds = resources.map((resource) => resource.id).toSet();
     return [
@@ -1414,7 +1433,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
         subclass: widget.initialDraft?.subclasses[selectedClass.label],
         charismaModifier: ((charisma - 10) / 2).floor(),
         wisdomModifier:
-            (((int.tryParse(abilityControllers[Ability.wisdom]!.text) ?? 10) +
+            ((draftScore(Ability.wisdom) +
                         (!isEditing
                             ? (origin?.abilityBonuses[Ability.wisdom] ?? 0)
                             : 0) -
@@ -1909,8 +1928,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
   }
 
   int get dexterityModifier {
-    final score =
-        int.tryParse(abilityControllers[Ability.dexterity]!.text) ?? 10;
+    final score = draftScore(Ability.dexterity);
     return ((score - 10) / 2).floor();
   }
 

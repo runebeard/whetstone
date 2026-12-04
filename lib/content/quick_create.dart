@@ -2,6 +2,7 @@ import '../models/ability.dart';
 import '../models/built_in_class.dart';
 import '../models/character.dart';
 import '../models/character_origin.dart';
+import '../models/feature.dart';
 import '../models/skill.dart';
 import '../models/spell_slots.dart';
 import 'class_spells.dart';
@@ -13,8 +14,8 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.barbarian ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
-  BuiltInClass.ranger ||
   BuiltInClass.rogue => const [1, 2, 3],
+  BuiltInClass.ranger => const [1, 2, 3, 4, 5],
   _ => const [1],
 };
 
@@ -95,7 +96,7 @@ int quickCantripCount(
 };
 int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
-      BuiltInClass.ranger when startingLevel >= 3 => 4,
+      BuiltInClass.ranger when startingLevel >= 3 => startingLevel + 1,
       BuiltInClass.ranger when startingLevel == 2 => 3,
       BuiltInClass.bard || BuiltInClass.cleric || BuiltInClass.druid => 4,
       BuiltInClass.paladin ||
@@ -185,14 +186,15 @@ List<String> quickClassSkills(BuiltInClass selected, CharacterOrigin origin) =>
 List<String> quickSpellOptions(
   BuiltInClass selected,
   CharacterOrigin origin,
-  int level,
-) {
+  int level, {
+  int startingLevel = 1,
+}) {
   final originNames = originSpellGrants(
     Character(
       name: '',
       characterClass: selected.label,
       origin: origin,
-      level: 1,
+      level: startingLevel,
       currentHp: 1,
       maxHp: 1,
       armourClass: 10,
@@ -203,7 +205,11 @@ List<String> quickSpellOptions(
   return originSpellMetadata.entries
       .where(
         (e) =>
-            e.value['level'] == level &&
+            (e.value['level'] == level ||
+                (level == 1 &&
+                    selected == BuiltInClass.ranger &&
+                    startingLevel >= 5 &&
+                    e.value['level'] == 2)) &&
             (e.value['classes'] as List).contains(selected.label) &&
             !originNames.contains(e.key) &&
             !(selected == BuiltInClass.ranger && e.key == 'Hunter’s Mark'),
@@ -217,9 +223,15 @@ List<String> quickDefaultSpells(
   BuiltInClass selected,
   CharacterOrigin origin,
   int level,
-  int count,
-) {
-  final options = quickSpellOptions(selected, origin, level);
+  int count, {
+  int startingLevel = 1,
+}) {
+  final options = quickSpellOptions(
+    selected,
+    origin,
+    level,
+    startingLevel: startingLevel,
+  );
   final preferred = level == 0
       ? [
           'Fire Bolt',
@@ -233,6 +245,15 @@ List<String> quickDefaultSpells(
           'Prestidigitation',
           'Minor Illusion',
           'Thorn Whip',
+        ]
+      : selected == BuiltInClass.ranger && startingLevel >= 5
+      ? [
+          'Cure Wounds',
+          'Goodberry',
+          'Longstrider',
+          'Lesser Restoration',
+          'Pass without Trace',
+          'Spike Growth',
         ]
       : [
           'Cure Wounds',
@@ -259,6 +280,13 @@ List<String> quickDefaultSpells(
   ].take(count).toList();
 }
 
+Feature quickAbilityImprovement(List<Ability> increases) => Feature(
+  id: 'whetstone:quick:ranger:ability-improvement:4',
+  name: 'Ability Score Improvement',
+  summary:
+      'Ranger level 4 · ${[for (final a in increases.toSet()) '${a.label} +${increases.where((other) => other == a).length}'].join(', ')}',
+);
+
 Character buildQuickCharacter({
   required BuiltInClass selected,
   required CharacterOrigin origin,
@@ -270,6 +298,7 @@ Character buildQuickCharacter({
   required String id,
   int startingLevel = 1,
   String? subclass,
+  List<Ability> abilityIncreases = const [],
   DivineOrder divineOrder = DivineOrder.protector,
   PrimalOrder primalOrder = PrimalOrder.warden,
   bool finalize = true,
@@ -291,13 +320,20 @@ Character buildQuickCharacter({
       'Quick Create requires a new managed origin for the selected class.',
     );
   }
+  if (abilityIncreases.length != (startingLevel >= 4 ? 2 : 0)) {
+    throw ArgumentError('Choose both level-4 ability increases.');
+  }
+  final improved = {
+    for (final e in scores.entries)
+      e.key: e.value + abilityIncreases.where((a) => a == e.key).length,
+  };
   if (name.trim().isEmpty ||
       scores.length != 6 ||
       Ability.values.any(
         (a) =>
             !scores.containsKey(a) ||
             scores[a]! < 1 ||
-            scores[a]! + (origin.abilityBonuses[a] ?? 0) > 20,
+            improved[a]! + (origin.abilityBonuses[a] ?? 0) > 20,
       )) {
     throw ArgumentError('Enter a name and valid ability scores.');
   }
@@ -322,7 +358,12 @@ Character buildQuickCharacter({
     throw ArgumentError('Choose the required class spells.');
   }
   for (final (level, names) in [(0, cantrips), (1, spells)]) {
-    final options = quickSpellOptions(selected, origin, level);
+    final options = quickSpellOptions(
+      selected,
+      origin,
+      level,
+      startingLevel: startingLevel,
+    );
     if (names.toSet().length != names.length ||
         names.any((n) => !options.contains(n))) {
       throw ArgumentError(
@@ -334,7 +375,7 @@ Character buildQuickCharacter({
   final chosen = [...cantrips, ...spells];
   String spellId(String name) =>
       'whetstone:quick:${selected.name}:spell:${name.toLowerCase().replaceAll(' ', '-')}';
-  final hp = quickBaseHitPoints(selected, startingLevel, scores, origin);
+  final hp = quickBaseHitPoints(selected, startingLevel, improved, origin);
   final character = Character(
     id: id,
     name: name.trim(),
@@ -343,13 +384,17 @@ Character buildQuickCharacter({
     level: startingLevel,
     subclasses: {selected.label: ?subclass},
     origin: origin,
-    abilityScores: {...scores},
+    abilityScores: improved,
+    features: [
+      if (finalize && abilityIncreases.isNotEmpty)
+        quickAbilityImprovement(abilityIncreases),
+    ],
     maxHp: hp,
     currentHp: hp,
     armourClass: 10,
-    initiativeModifier: ((scores[Ability.dexterity]! - 10) / 2).floor(),
+    initiativeModifier: ((improved[Ability.dexterity]! - 10) / 2).floor(),
     status: 'Exploring',
-    proficiencyBonus: 2,
+    proficiencyBonus: 2 + (startingLevel - 1) ~/ 4,
     savingThrowProficiencies: selected.saves,
     skillProficiencies: {
       for (final skill in skills) skill: SkillProficiency.proficient,
@@ -387,13 +432,13 @@ Character buildQuickCharacter({
         startingLevel,
         subclass: subclass,
         charismaModifier:
-            ((scores[Ability.charisma]! +
+            ((improved[Ability.charisma]! +
                         (origin.abilityBonuses[Ability.charisma] ?? 0) -
                         10) /
                     2)
                 .floor(),
         wisdomModifier:
-            ((scores[Ability.wisdom]! +
+            ((improved[Ability.wisdom]! +
                         (origin.abilityBonuses[Ability.wisdom] ?? 0) -
                         10) /
                     2)
