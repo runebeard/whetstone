@@ -15,14 +15,14 @@ import 'ranger_spells.dart';
 /// Starting levels supported by this quick flow.
 List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.barbarian ||
+  BuiltInClass.bard ||
+  BuiltInClass.cleric ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
   BuiltInClass.ranger ||
-  BuiltInClass.rogue => const [1, 2, 3, 4, 5],
+  BuiltInClass.rogue ||
+  BuiltInClass.sorcerer => const [1, 2, 3, 4, 5],
   BuiltInClass.druid => const [1, 2, 3, 4, 5, 6, 7, 8],
-  BuiltInClass.bard ||
-  BuiltInClass.cleric ||
-  BuiltInClass.sorcerer => const [1, 2, 3],
   _ => const [1],
 };
 
@@ -107,21 +107,26 @@ int quickCantripCount(
   DivineOrder? divineOrder,
   PrimalOrder? primalOrder,
 }) => switch (selected) {
-  BuiltInClass.bard || BuiltInClass.warlock => 2,
-  BuiltInClass.cleric => 3 + (divineOrder == DivineOrder.thaumaturge ? 1 : 0),
+  BuiltInClass.bard => startingLevel >= 4 ? 3 : 2,
+  BuiltInClass.warlock => 2,
+  BuiltInClass.cleric =>
+    (startingLevel >= 4 ? 4 : 3) +
+        (divineOrder == DivineOrder.thaumaturge ? 1 : 0),
   BuiltInClass.druid =>
     (startingLevel >= 4 ? 3 : 2) +
         (primalOrder == PrimalOrder.magician ? 1 : 0),
-  BuiltInClass.sorcerer => 4,
+  BuiltInClass.sorcerer => startingLevel >= 4 ? 5 : 4,
   BuiltInClass.wizard => 3,
   _ => 0,
 };
 int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
       BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
+      BuiltInClass.sorcerer when startingLevel < 4 => startingLevel * 2,
+      BuiltInClass.bard ||
+      BuiltInClass.cleric ||
+      BuiltInClass.sorcerer ||
       BuiltInClass.druid => startingLevel + (startingLevel >= 5 ? 4 : 3),
-      BuiltInClass.bard || BuiltInClass.cleric => startingLevel + 3,
-      BuiltInClass.sorcerer => startingLevel * 2,
       BuiltInClass.paladin || BuiltInClass.warlock => 2,
       BuiltInClass.wizard => 6,
       _ => 0,

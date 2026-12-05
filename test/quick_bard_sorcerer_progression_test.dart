@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/quick_create.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/character_resource.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/quick_character_creator.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
@@ -11,6 +13,84 @@ import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  test(
+    'fifth-level Bard, Cleric and Sorcerer have nine preparations and third-level slots',
+    () {
+      for (final (selected, cantrips, managed) in [
+        (BuiltInClass.bard, 3, 0),
+        (BuiltInClass.cleric, 4, 6),
+        (BuiltInClass.sorcerer, 5, 6),
+      ]) {
+        final origin = quickOrigin(selected);
+        final options = quickSpellOptions(
+          selected,
+          origin,
+          1,
+          startingLevel: 5,
+        );
+        final substitutions = {
+          BuiltInClass.bard: 'Hypnotic Pattern',
+          BuiltInClass.cleric: 'Spirit Guardians',
+          BuiltInClass.sorcerer: 'Fireball',
+        };
+        final chosenThird = substitutions[selected]!;
+        expect(options, contains(chosenThird));
+        final choices = quickDefaultSpells(
+          selected,
+          origin,
+          1,
+          9,
+          startingLevel: 5,
+        );
+        if (!choices.contains(chosenThird)) choices[0] = chosenThird;
+        final c = buildQuickCharacter(
+          selected: selected,
+          origin: origin,
+          scores: quickScores(selected),
+          skills: quickClassSkills(selected, origin),
+          cantrips: quickDefaultSpells(selected, origin, 0, cantrips),
+          spells: choices,
+          name: 'Fifth',
+          id: 'fifth',
+          startingLevel: 5,
+          subclass: selected.basicRulesSubclass,
+          abilityIncreases: const [Ability.constitution, Ability.wisdom],
+        );
+        expect(
+          c.spells
+              .where(
+                (s) =>
+                    s.prepared &&
+                    s.level > 0 &&
+                    s.id.startsWith('whetstone:quick:'),
+              )
+              .length,
+          9,
+        );
+        expect(
+          c.spells
+              .where((s) => s.isLifeDomainGrant || s.isDraconicGrant)
+              .length,
+          managed,
+        );
+        expect(c.spells.singleWhere((s) => s.name == chosenThird).level, 3);
+        expect(
+          c.resources.singleWhere((r) => spellSlotLevel(r) == 3).maximum,
+          2,
+        );
+        expect(c.proficiencyBonus, 3);
+        if (selected == BuiltInClass.bard) {
+          expect(c.bardicInspirationDieSides, 8);
+          expect(
+            c.resources
+                .singleWhere((r) => r.id == bardicInspirationResourceId)
+                .rechargePeriod,
+            RechargePeriod.shortRest,
+          );
+        }
+      }
+    },
+  );
   for (final selected in [BuiltInClass.bard, BuiltInClass.sorcerer]) {
     test(
       '${selected.label} prepared counts and class resources track the chosen level',
