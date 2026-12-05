@@ -22,7 +22,7 @@ recovery builds. Historical checkpoints below use the name at the time.
 
 ## Class progression — 5 December 2026
 
-Quick Create now reaches level 19 for all twelve classes. Choose one of the
+Quick Create now reaches level 20 for all twelve classes. Choose one of the
 seven Basic Rules Epic Boons in Profile. Spell Recall can preserve the casting
 slot, and Improve Fate rolls a signed 2d4 modifier with a limit that resets at
 Initiative or on a rest. The other boon effects have reference guidance.
@@ -38,6 +38,10 @@ Evoker keeps ordinary spellbook entries separate from the additions granted
 at each new spell tier through Evocation Savant.
 Wizard Spell Mastery adds at-will casting for one first-tier and one second-tier
 Action spell from the spellbook, with one same-tier swap after each Long Rest.
+At level 20, choose two Signature Spells with separate Short Rest charges.
+Words of Creation adds the two Power Words and supports confirming two nearby
+targets for one cast. New Monk and Barbarian builds apply their capstone
+stat increases and recompute starting statistics.
 The original Orc Criminal Hunter and Dwarf
 Acolyte Land Druid exports anchor direct comparison tests for ability scores,
 starting statistics and spell choices. Druid 8 supports both recorded ability

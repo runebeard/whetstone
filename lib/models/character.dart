@@ -101,6 +101,7 @@ class Character {
   final Set<String> druidCantripIds;
   final Set<String> sorcererSpellIds;
   final Set<String> wizardMasteredSpellIds;
+  final Set<String> wizardSignatureSpellIds;
   final EpicBoon? epicBoon;
   final Ability? epicBoonAbility;
   final Set<Metamagic> metamagicOptions;
@@ -171,6 +172,7 @@ class Character {
     this.druidCantripIds = const {},
     this.sorcererSpellIds = const {},
     this.wizardMasteredSpellIds = const {},
+    this.wizardSignatureSpellIds = const {},
     this.epicBoon,
     this.epicBoonAbility,
     this.metamagicOptions = const {},
@@ -229,6 +231,7 @@ class Character {
     Set<String>? druidCantripIds,
     Set<String>? sorcererSpellIds,
     Set<String>? wizardMasteredSpellIds,
+    Set<String>? wizardSignatureSpellIds,
     EpicBoon? epicBoon,
     Ability? epicBoonAbility,
     Set<Metamagic>? metamagicOptions,
@@ -285,6 +288,8 @@ class Character {
       sorcererSpellIds: sorcererSpellIds ?? this.sorcererSpellIds,
       wizardMasteredSpellIds:
           wizardMasteredSpellIds ?? this.wizardMasteredSpellIds,
+      wizardSignatureSpellIds:
+          wizardSignatureSpellIds ?? this.wizardSignatureSpellIds,
       epicBoon: epicBoon ?? this.epicBoon,
       epicBoonAbility: epicBoonAbility ?? this.epicBoonAbility,
       metamagicOptions: metamagicOptions ?? this.metamagicOptions,
@@ -362,6 +367,8 @@ class Character {
         'sorcererSpellIds': sorcererSpellIds.toList(),
       if (wizardMasteredSpellIds.isNotEmpty)
         'wizardMasteredSpellIds': wizardMasteredSpellIds.toList(),
+      if (wizardSignatureSpellIds.isNotEmpty)
+        'wizardSignatureSpellIds': wizardSignatureSpellIds.toList(),
       'epicBoon': ?epicBoon?.name,
       'epicBoonAbility': ?epicBoonAbility?.name,
       if (metamagicOptions.isNotEmpty)
@@ -540,6 +547,10 @@ class Character {
       epicBoonAbility: Ability.values
           .where((ability) => ability.name == json['epicBoonAbility'])
           .firstOrNull,
+      wizardSignatureSpellIds:
+          (json['wizardSignatureSpellIds'] as List<Object?>? ?? const [])
+              .whereType<String>()
+              .toSet(),
       sorcererSpellIds: (json['sorcererSpellIds'] as List<Object?>? ?? const [])
           .cast<String>()
           .toSet(),
@@ -919,11 +930,13 @@ class Character {
 
   bool isAlwaysPreparedSpell(Spell spell) =>
       isWizardMasteredSpell(spell) ||
+      isWizardSignatureSpell(spell) ||
       (spell.isRangerGrant && levelInClass('Ranger') >= 1) ||
       spell.isPaladinGrant ||
       (spell.isBardDiscovery &&
           levelInClass('Bard') >= 6 &&
           subclasses['Bard'] == 'College of Lore') ||
+      (spell.isBardCreationWord && levelInClass('Bard') >= 20) ||
       (spell.isFiendGrant &&
           subclasses['Warlock'] == 'Fiend Patron' &&
           levelInClass('Warlock') >=
@@ -954,6 +967,23 @@ class Character {
               .firstOrNull
               ?.id ==
           spell.id;
+
+  Iterable<Spell> get wizardSignatureSpells sync* {
+    if (levelInClass('Wizard') < 20) return;
+    final names = <String>{};
+    for (final spell in spells) {
+      if (spell.isWizardSignatureCandidate &&
+          wizardSignatureSpellIds.contains(spell.id) &&
+          names.add(Spell.normalizedName(spell.name))) {
+        yield spell;
+        if (names.length == 2) return;
+      }
+    }
+  }
+
+  bool isWizardSignatureSpell(Spell spell) =>
+      spell.isWizardSignatureCandidate &&
+      wizardSignatureSpells.any((known) => known.id == spell.id);
 
   int scoreFor(Ability ability) {
     return abilityScores[ability] ?? 10;

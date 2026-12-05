@@ -6,6 +6,7 @@ import '../content/origin_equipment.dart';
 import '../content/origin_spell_metadata.dart';
 import '../content/paladin_spells.dart';
 import '../content/ranger_spells.dart';
+import '../content/starting_capstones.dart';
 
 import '../models/built_in_class.dart';
 import '../models/ability.dart';
@@ -237,11 +238,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   int improvedScore(Ability ability) =>
       widget.character.scoreFor(ability) + (abilityIncreases[ability] ?? 0);
 
-  bool get grantsBodyAndMind =>
-      reachesCapstone('Monk', 'whetstone:class:body-and-mind');
+  bool get grantsBodyAndMind => reachesCapstone('Monk', bodyAndMindFeature.id);
 
   bool get grantsPrimalChampion =>
-      reachesCapstone('Barbarian', 'whetstone:class:primal-champion');
+      reachesCapstone('Barbarian', primalChampionFeature.id);
 
   bool reachesCapstone(String className, String marker) {
     if (widget.character.features.any((feature) => feature.id == marker)) {
@@ -261,14 +261,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   int finalScore(Ability ability) {
     final score = improvedScore(ability);
     final granted =
-        (grantsBodyAndMind &&
-            {Ability.dexterity, Ability.wisdom}.contains(ability)) ||
-        (grantsPrimalChampion &&
-            {Ability.strength, Ability.constitution}.contains(ability));
-    if (!granted || score >= 25) {
-      return score;
-    }
-    return (score + 4).clamp(0, 25);
+        (grantsBodyAndMind && bodyAndMindAbilities.contains(ability)) ||
+        (grantsPrimalChampion && primalChampionAbilities.contains(ability));
+    return granted ? capstoneAbilityScore(score) : score;
   }
 
   int modifierChange(Ability ability) =>
@@ -652,20 +647,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             initialInventory: [...inventory],
             features: [
               ...features,
-              if (grantsBodyAndMind)
-                const Feature(
-                  id: 'whetstone:class:body-and-mind',
-                  name: 'Body and Mind',
-                  summary:
-                      'Monk level 20: Dexterity and Wisdom increased by 4, capped at 25. The score increases have already been applied.',
-                ),
-              if (grantsPrimalChampion)
-                const Feature(
-                  id: 'whetstone:class:primal-champion',
-                  name: 'Primal Champion',
-                  summary:
-                      'Barbarian level 20: Strength and Constitution increased by 4, capped at 25. The scores and Constitution-based maximum HP increases have already been applied.',
-                ),
+              if (grantsBodyAndMind) bodyAndMindFeature,
+              if (grantsPrimalChampion) primalChampionFeature,
             ],
             initiallyPinnedActionKeys: {...pinnedActionKeys},
           ),

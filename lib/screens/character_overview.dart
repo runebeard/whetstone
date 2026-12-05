@@ -15,6 +15,7 @@ import '../content/ranger_spells.dart';
 import '../content/paladin_spells.dart';
 import '../content/warlock_spells.dart';
 import '../content/warlock_invocations.dart';
+import '../content/wizard_signature_spells.dart';
 import '../content/ranger_training.dart';
 import '../content/rogue_language.dart';
 import '../content/druidic_warrior.dart';
@@ -302,7 +303,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void initState() {
     super.initState();
     final originCharacter = withOriginGrants(widget.character);
-    character = withPaladinSpellGrants(originCharacter);
+    character = withWizardSignatureResources(
+      withPaladinSpellGrants(originCharacter),
+    );
     if (widget.character.origin != null ||
         character.resources.length != originCharacter.resources.length ||
         character.spells.length != originCharacter.spells.length) {
@@ -2146,6 +2149,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                         ? 'Contact Patron · Free Cast'
                         : spell.isMysticArcanum
                         ? 'Use Mystic Arcanum'
+                        : character.isWizardSignatureSpell(spell)
+                        ? 'Signature Spell · Free Cast'
                         : freeCast?.id == dragonCompanionResourceId
                         ? 'Dragon Companion · Free cast'
                         : 'Use Free Cast',
@@ -2578,31 +2583,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (!spells.any((remaining) => remaining.id == spell.id))
           freeCastId(spell),
     };
-    final updatedCharacter = character.copyWith(
-      resources: [
-        for (final resource in character.resources)
-          if (!removedFreeCastIds.contains(resource.id)) resource,
-      ],
-      spells: spells,
-      sorcererSpellIds: {
-        for (final spell in spells)
-          if (character.sorcererSpellIds.contains(spell.id)) spell.id,
-      },
-      druidCantripIds: {
-        for (final spell in spells)
-          if (spell.isCantrip && character.druidCantripIds.contains(spell.id))
-            spell.id,
-      },
-      wizardMasteredSpellIds: {
-        for (final spell in spells)
-          if (character.isWizardMasteredSpell(spell)) spell.id,
-      },
-      clericCantripIds: {
-        for (final spell in spells)
-          if (spell.isCantrip && character.clericCantripIds.contains(spell.id))
-            spell.id,
-      },
-      initiallyPinnedActionKeys: pinnedActionKeys,
+    final updatedCharacter = withWizardSignatureResources(
+      character.copyWith(
+        resources: [
+          for (final resource in character.resources)
+            if (!removedFreeCastIds.contains(resource.id)) resource,
+        ],
+        spells: spells,
+        sorcererSpellIds: {
+          for (final spell in spells)
+            if (character.sorcererSpellIds.contains(spell.id)) spell.id,
+        },
+        druidCantripIds: {
+          for (final spell in spells)
+            if (spell.isCantrip && character.druidCantripIds.contains(spell.id))
+              spell.id,
+        },
+        wizardMasteredSpellIds: {
+          for (final spell in spells)
+            if (character.isWizardMasteredSpell(spell)) spell.id,
+        },
+        wizardSignatureSpellIds: {
+          for (final spell in spells)
+            if (character.isWizardSignatureSpell(spell)) spell.id,
+        },
+        clericCantripIds: {
+          for (final spell in spells)
+            if (spell.isCantrip &&
+                character.clericCantripIds.contains(spell.id))
+              spell.id,
+        },
+        initiallyPinnedActionKeys: pinnedActionKeys,
+      ),
     );
     final updatedState = characterState.copyWith(
       spellDamageTypes: {
@@ -3194,6 +3206,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ? 'Contact Patron · Free Cast'
             : action is Spell && action.isMysticArcanum
             ? 'Use Mystic Arcanum'
+            : action is Spell && character.isWizardSignatureSpell(action)
+            ? 'Signature Spell · Free Cast'
             : 'Use Free Cast',
         onCastFree:
             action is Spell &&
@@ -3887,6 +3901,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
   CharacterResource? freeCastResource(Spell spell) {
     if (interveningSpellId == spell.id) {
       return resourceWithId(divineInterventionResourceId);
+    }
+    if (character.isWizardSignatureSpell(spell)) {
+      return resourceWithId(signatureSpellResourceId(spell));
     }
     if (spell.isPatronContact && character.levelInClass('Warlock') >= 9) {
       return resourceWithId(contactPatronResourceId);
@@ -4606,6 +4623,37 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!canSpendSpellAction(spell, fromScroll: scrollName != null)) return;
+    bool? twoCreationTargets;
+    if (spell.isBardCreationWord && scrollName == null) {
+      twoCreationTargets = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('${spell.name} · Words of Creation'),
+          content: const Text(
+            'Confirm either one eligible target or two eligible targets within 10 feet of each other. Resolve the spell at the table.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('One target'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Two eligible targets'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          twoCreationTargets == null ||
+          !canSpendSpellAction(spell)) {
+        return;
+      }
+    }
     if (spell.isInvocationSpell && useFreeCast) {
       final invocation = knownWarlockInvocations(
         character,
@@ -5033,7 +5081,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         recordSessionEvent(
           SessionEventType.combat,
           '${spell.name} cast',
-          detail: spell.isPatronContact && useFreeCast
+          detail: twoCreationTargets != null
+              ? 'Words of Creation · ${twoCreationTargets ? 'Two eligible targets confirmed within 10 feet of each other' : 'One eligible target confirmed'}. Resolve the spell’s effects at the table.'
+              : spell.isPatronContact && useFreeCast
               ? 'Contact Patron use spent. Intelligence save succeeded automatically. Ask up to five questions at the table.'
               : '${spell.summary}${interveningSpellId == spell.id ? ' Divine Intervention waives all Material components for this casting.' : ''}',
         );
@@ -12556,6 +12606,61 @@ class _CharacterOverviewState extends State<CharacterOverview>
   List<Spell> get wizardMasteredSpells =>
       character.spells.where(character.isWizardMasteredSpell).toList();
 
+  List<Spell> get wizardSignatureChoices {
+    final names = character.wizardSignatureSpells
+        .map((spell) => Spell.normalizedName(spell.name))
+        .toSet();
+    return [
+      for (final spell in character.spells)
+        if (spell.isWizardSignatureCandidate &&
+            names.add(Spell.normalizedName(spell.name)))
+          spell,
+    ];
+  }
+
+  bool get canChooseWizardSignature =>
+      character.levelInClass('Wizard') >= 20 &&
+      character.wizardSignatureSpells.length < 2 &&
+      wizardSignatureChoices.isNotEmpty;
+
+  Future<void> chooseWizardSignature() async {
+    if (!canChooseWizardSignature) return;
+    final ids = character.wizardSignatureSpells
+        .map((spell) => spell.id)
+        .toSet();
+    final choices = wizardSignatureChoices;
+    while (ids.length < 2 && choices.isNotEmpty) {
+      final choice = await showDialog<Spell>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Choose a Signature Spell'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Choose a third-level Wizard spell from your spellbook. It stays prepared and has one free cast per Short or Long Rest.',
+              ),
+            ),
+            for (final spell in choices)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, spell),
+                child: Text(spell.name),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null) return;
+      ids.add(choice.id);
+      choices.remove(choice);
+    }
+    character = character.copyWith(wizardSignatureSpellIds: ids);
+    saveSpellChanges(character.spells, characterState.pinnedActionKeys);
+  }
+
   int? get pendingMysticArcanumTier =>
       warlockArcanumTiers(character.levelInClass('Warlock'))
           .where(
@@ -17787,6 +17892,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onElementalFury: pendingElementalFury ? chooseElementalFury : null,
       onBlessedStrikes: pendingBlessedStrikes ? chooseBlessedStrikes : null,
       onWizardMastery: canChooseWizardMastery ? chooseWizardMastery : null,
+      onWizardSignature: canChooseWizardSignature
+          ? chooseWizardSignature
+          : null,
       onMysticArcanum: pendingMysticArcanumTier == null
           ? null
           : chooseMysticArcanum,

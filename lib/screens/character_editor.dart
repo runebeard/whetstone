@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../content/class_spells.dart';
 import '../content/origin_grants.dart';
 import '../content/quick_create.dart';
+import '../content/starting_capstones.dart';
 import '../content/origin_equipment.dart';
 import '../models/character_origin.dart';
 import '../widgets/origin_summary.dart';
@@ -436,6 +437,12 @@ class _CharacterEditorState extends State<CharacterEditor> {
                 if (previous?.isWizardMasteredSpell(spell) == true) spell.id,
             }
           : const {},
+      wizardSignatureSpellIds: previousClass == BuiltInClass.named(className)
+          ? {
+              for (final spell in spells)
+                if (previous?.isWizardSignatureSpell(spell) == true) spell.id,
+            }
+          : const {},
       epicBoon: previous?.epicBoon,
       epicBoonAbility: previous?.epicBoonAbility,
       druidCantripIds: previousClass == BuiltInClass.named(className)
@@ -507,7 +514,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       context,
       withBuiltInSpellGrants(
         !isEditing
-            ? applyNewCharacterOrigin(character)
+            ? applyStartingCapstone(applyNewCharacterOrigin(character))
             : refreshStartingWeaponModifiers(widget.character!, character),
       ),
     );

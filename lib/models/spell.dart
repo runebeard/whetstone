@@ -16,6 +16,8 @@ class Spell extends CharacterAction {
   bool get isPaladinGrant => id.startsWith(paladinGrantPrefix);
   static const bardDiscoveryPrefix = 'whetstone:bard-discovery:';
   bool get isBardDiscovery => id.startsWith(bardDiscoveryPrefix);
+  static const bardWordsPrefix = 'whetstone:bard-words:';
+  bool get isBardCreationWord => id.startsWith(bardWordsPrefix);
   static const fiendGrantPrefix = 'whetstone:fiend-spell:';
   bool get isFiendGrant => id.startsWith(fiendGrantPrefix);
   static const contactPatronSpellId =
@@ -33,6 +35,7 @@ class Spell extends CharacterAction {
       isRangerGrant ||
       isPaladinGrant ||
       isBardDiscovery ||
+      isBardCreationWord ||
       isFiendGrant ||
       isPatronContact ||
       isMysticArcanum ||
@@ -42,6 +45,8 @@ class Spell extends CharacterAction {
       (level == 1 || level == 2) &&
       castingAbility == Ability.intelligence &&
       {'action', '1 action'}.contains(castingTime?.trim().toLowerCase());
+  bool get isWizardSignatureCandidate =>
+      !isClassGrant && level == 3 && castingAbility == Ability.intelligence;
   static const fiendGrantLevels = {
     'Burning Hands': 3,
     'Command': 3,

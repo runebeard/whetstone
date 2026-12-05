@@ -9,6 +9,7 @@ import 'origin_grants.dart';
 import 'paladin_spells.dart';
 import 'ranger_spells.dart';
 import 'warlock_invocations.dart';
+import 'wizard_signature_spells.dart';
 
 List<Spell> withClassSpells(Character character, DruidLand? land) =>
     withBuiltInSpellGrants(
@@ -24,9 +25,11 @@ Character withBuiltInSpellGrants(Character character) {
       if (!spell.isFiendGrant &&
           !spell.isPatronContact &&
           !spell.isInvocationSpell &&
+          !spell.isBardCreationWord &&
           (!(spell.isBardDiscovery || spell.isMysticArcanum) ||
               draconic.isAlwaysPreparedSpell(spell)))
-        draconic.isWizardMasteredSpell(spell)
+        (draconic.isWizardMasteredSpell(spell) ||
+                draconic.isWizardSignatureSpell(spell))
             ? spell.withPrepared(true)
             : spell,
     if (draconic.subclasses['Warlock'] == 'Fiend Patron')
@@ -44,6 +47,15 @@ Character withBuiltInSpellGrants(Character character) {
         castingAbility: Ability.charisma,
       ).withPrepared(true),
     ...warlockInvocationSpells(draconic),
+    if (draconic.levelInClass('Bard') >= 20)
+      for (final name in ['Power Word Heal', 'Power Word Kill'])
+        beta5ReferenceSpell(
+          name,
+          id: '${Spell.bardWordsPrefix}${name.toLowerCase().replaceAll(' ', '-')}',
+          castingAbility: Ability.charisma,
+          castingGuidance:
+              'Choose one eligible target or add a second eligible target within 10 feet of the first. Resolve the spell’s effects at the table.',
+        ).withPrepared(true),
   ];
   final removed = {
     for (final spell in draconic.spells)
@@ -52,15 +64,17 @@ Character withBuiltInSpellGrants(Character character) {
               spell.isFiendGrant ||
               spell.isPatronContact ||
               spell.isMysticArcanum ||
-              spell.isInvocationSpell) &&
+              spell.isInvocationSpell ||
+              spell.isBardCreationWord) &&
           !spells.any((s) => s.id == spell.id))
         spell.actionKey,
   };
   return withOriginGrants(
-    draconic.copyWith(
-      spells: spells,
-      initiallyPinnedActionKeys: draconic.initiallyPinnedActionKeys.difference(
-        removed,
+    withWizardSignatureResources(
+      draconic.copyWith(
+        spells: spells,
+        initiallyPinnedActionKeys: draconic.initiallyPinnedActionKeys
+            .difference(removed),
       ),
     ),
   );

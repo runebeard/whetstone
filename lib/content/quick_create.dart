@@ -13,10 +13,11 @@ import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
 import 'paladin_spells.dart';
 import 'ranger_spells.dart';
+import 'starting_capstones.dart';
 
 /// Starting levels supported by this quick flow.
 List<int> quickStartingLevels(BuiltInClass _) =>
-    List.generate(19, (index) => index + 1);
+    List.generate(20, (index) => index + 1);
 
 /// HP before applying the origin. Calculate minimum gains with final CON so
 /// applying the origin's per-level CON adjustment cannot count it twice.
@@ -163,7 +164,8 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
         19,
         20,
         21,
-      ][startingLevel.clamp(0, 19)],
+        22,
+      ][startingLevel.clamp(0, 20)],
       BuiltInClass.paladin => paladinPreparedSpellCount(startingLevel),
       BuiltInClass.warlock => const [
         0,
@@ -186,7 +188,8 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
         14,
         14,
         15,
-      ][startingLevel.clamp(0, 19)],
+        15,
+      ][startingLevel.clamp(0, 20)],
       BuiltInClass.wizard => 4 + 2 * startingLevel,
       _ => 0,
     };
@@ -212,7 +215,8 @@ int quickWizardPreparedSpellCount(int startingLevel) => const [
   22,
   23,
   24,
-][startingLevel.clamp(0, 19)];
+  25,
+][startingLevel.clamp(0, 20)];
 
 int quickWizardSavantCount(BuiltInClass selected, int startingLevel) =>
     selected != BuiltInClass.wizard || startingLevel < 3
@@ -229,7 +233,7 @@ List<String> quickWizardSavantOptions(
           origin,
           1,
           startingLevel: (selectionIndex < 2 ? 3 : 1 + 2 * selectionIndex)
-              .clamp(1, startingLevel.clamp(1, 19)),
+              .clamp(1, startingLevel.clamp(1, 20)),
         )
         .where(
           (name) => beta5SpellReferenceData[name]?['school'] == 'Evocation',
@@ -377,6 +381,10 @@ List<String> quickSpellOptions(
       for (final entry in Spell.fiendGrantLevels.entries)
         if (entry.value <= startingLevel) Spell.normalizedName(entry.key),
       if (startingLevel >= 9) 'contact other plane',
+    ],
+    if (selected == BuiltInClass.bard && startingLevel >= 20) ...[
+      'power word heal',
+      'power word kill',
     ],
   };
   final catalog = {
@@ -878,6 +886,8 @@ Character buildQuickCharacter({
     ],
   );
   return finalize
-      ? withBuiltInSpellGrants(applyNewCharacterOrigin(character))
+      ? withBuiltInSpellGrants(
+          applyStartingCapstone(applyNewCharacterOrigin(character)),
+        )
       : character;
 }

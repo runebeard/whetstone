@@ -20,6 +20,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback onAdvanceCharacter;
   final VoidCallback? onScholar;
   final VoidCallback? onWizardMastery;
+  final VoidCallback? onWizardSignature;
   final VoidCallback? onMysticArcanum;
   final VoidCallback? onWarlockInvocation;
   final VoidCallback? onEpicBoon;
@@ -52,6 +53,7 @@ class ProfileModeView extends StatelessWidget {
     required this.onAdvanceCharacter,
     this.onScholar,
     this.onWizardMastery,
+    this.onWizardSignature,
     this.onMysticArcanum,
     this.onWarlockInvocation,
     this.onEpicBoon,
@@ -250,6 +252,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onWizardMastery,
               child: const Text('Spell Mastery · Choose spells'),
+            ),
+          if (onWizardSignature != null)
+            OutlinedButton(
+              onPressed: onWizardSignature,
+              child: const Text('Signature Spells · Choose spells'),
             ),
           if (onMysticArcanum != null)
             OutlinedButton(
