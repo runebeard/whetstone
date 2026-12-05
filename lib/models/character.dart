@@ -912,6 +912,7 @@ class Character {
           levelInClass('Warlock') >=
               (Spell.fiendGrantLevels[spell.name] ?? 99)) ||
       (spell.isPatronContact && levelInClass('Warlock') >= 9) ||
+      (spell.isInvocationSpell && levelInClass('Warlock') >= 1) ||
       (spell.isMysticArcanum &&
           warlockArcanumTiers(levelInClass('Warlock')).contains(spell.level)) ||
       (spell.isOriginGrant && origin?.managedGrants == true) ||

@@ -13,6 +13,7 @@ import '../content/origin_combat_traits.dart';
 import '../content/ranger_spells.dart';
 import '../content/paladin_spells.dart';
 import '../content/warlock_spells.dart';
+import '../content/warlock_invocations.dart';
 import '../content/ranger_training.dart';
 import '../content/rogue_language.dart';
 import '../content/druidic_warrior.dart';
@@ -2045,13 +2046,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final save = characterForPhysicalChecks.savingThrowFor(
       Ability.constitution,
     );
-    final mode = prospectiveD20Mode(
-      hasAdvantage: characterState.extendedConcentration,
-    );
+    final hasAdvantage =
+        characterState.extendedConcentration ||
+        knownWarlockInvocations(
+          character,
+        ).contains(WarlockInvocation.eldritchMind);
+    final mode = prospectiveD20Mode(hasAdvantage: hasAdvantage);
     var roll = rollCheck(
       'Concentration Save',
       save.modifier,
-      hasAdvantage: characterState.extendedConcentration,
+      hasAdvantage: hasAdvantage,
       describe: (roll) => roll.total >= dc
           ? 'DC $dc · Concentration maintained'
           : character.levelInClass('Monk') >= 14 || hasDarkOnesOwnLuck
@@ -2079,7 +2083,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final canPin = spell.isAvailableInCombat || isPinned;
     final isConcentrating = characterState.concentrationSpellId == spell.id;
     final freeCast = freeCastResource(spell);
-    final mastered = character.isWizardMasteredSpell(spell);
+    final atWill = canCastAtWill(spell);
     final scrolls = inventory.where((item) {
       final name = item.name.trim().toLowerCase();
       final spellName = spell.name.trim().toLowerCase();
@@ -2122,18 +2126,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     ? () => Navigator.pop(context, 'concentration')
                     : null,
               ),
-              if (!spell.isCantrip && freeCast == null && !mastered)
+              if (!spell.isCantrip && freeCast == null && !atWill)
                 ListTile(
                   leading: const Icon(Icons.add_circle_outline),
                   title: const Text('Track One Free Cast per Long Rest'),
                   onTap: () => Navigator.pop(context, 'add-free-cast'),
                 ),
-              if (mastered || freeCast != null)
+              if (atWill || freeCast != null)
                 ListTile(
                   leading: const Icon(Icons.auto_awesome),
                   title: Text(
-                    mastered
-                        ? 'Spell Mastery · Cast at Will'
+                    atWill
+                        ? (spell.isInvocationSpell
+                              ? 'Invocation · Cast at Will'
+                              : 'Spell Mastery · Cast at Will')
                         : spell.isPatronContact
                         ? 'Contact Patron · Free Cast'
                         : spell.isMysticArcanum
@@ -2143,12 +2149,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                         : 'Use Free Cast',
                   ),
                   subtitle: Text(
-                    mastered
+                    atWill
                         ? 'Level ${spell.level} · No spell slot'
                         : '${remainingUses(freeCast!)} remaining',
                   ),
                   onTap:
-                      (mastered || remainingUses(freeCast!) > 0) &&
+                      (atWill || remainingUses(freeCast!) > 0) &&
                           characterState.canConcentrate
                       ? () => Navigator.pop(context, 'free-cast')
                       : null,
@@ -3180,8 +3186,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 castSimpleMetamagic(action, Metamagic.distant);
               }
             : null,
-        freeCastLabel:
-            action is Spell && character.isWizardMasteredSpell(action)
+        freeCastLabel: action is Spell && canCastAtWill(action)
             ? 'Cast at Will'
             : action is Spell && action.isPatronContact
             ? 'Contact Patron · Free Cast'
@@ -3249,6 +3254,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onCast:
             action is Spell &&
                 !action.isMysticArcanum &&
+                !action.isInvocationSpell &&
                 action.isAvailableInCombat &&
                 characterState.currentHp > 0
             ? () {
@@ -3935,8 +3941,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool spendFreeCast(Spell spell) {
-    if (interveningSpellId != spell.id &&
-        character.isWizardMasteredSpell(spell)) {
+    if (interveningSpellId != spell.id && canCastAtWill(spell)) {
       return true;
     }
     final resource = freeCastResource(spell);
@@ -3950,8 +3955,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return spendCastResource(resource.id);
   }
 
+  bool canCastAtWill(Spell spell) =>
+      character.isWizardMasteredSpell(spell) ||
+      (spell.isInvocationSpell &&
+          knownWarlockInvocations(
+            character,
+          ).any((invocation) => invocation.spellId == spell.id));
+
   bool hasAvailableFreeCast(Spell spell) {
-    if (character.isWizardMasteredSpell(spell)) return true;
+    if (canCastAtWill(spell)) return true;
     final free = freeCastResource(spell);
     return free != null && remainingUses(free) > 0;
   }
@@ -4546,7 +4558,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool useFreeCast = false,
     String? scrollName,
   }) async {
-    if (spell.isMysticArcanum && scrollName == null) {
+    if ((spell.isMysticArcanum || spell.isInvocationSpell) &&
+        scrollName == null) {
       if (asRitual) return;
       useFreeCast = true;
     }
@@ -4564,6 +4577,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!canSpendSpellAction(spell, fromScroll: scrollName != null)) return;
+    if (spell.isInvocationSpell && useFreeCast) {
+      final invocation = knownWarlockInvocations(
+        character,
+      ).where((option) => option.spellId == spell.id).firstOrNull;
+      if (invocation == null) return;
+      if (invocation.selfOnly) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(invocation.label),
+            content: Text(invocation.guidance),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Cast on yourself'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true || !canSpendSpellAction(spell)) {
+          return;
+        }
+      }
+    }
     if (spell.isPatronContact && useFreeCast && scrollName == null) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -5156,6 +5197,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Suggestion' => 4800,
             _ => null,
           }
+        : spell.isInvocationSpell && spell.name == 'Silent Image'
+        ? 100
         : spell.isCircleGrant
         ? switch (spell.name) {
             'Blur' ||
@@ -12489,6 +12532,37 @@ class _CharacterOverviewState extends State<CharacterOverview>
           )
           .firstOrNull;
 
+  Future<void> chooseWarlockInvocation() async {
+    final eligible = availableWarlockInvocations(character);
+    if (eligible.isEmpty) return;
+    final invocation = await showDialog<WarlockInvocation>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose an Eldritch Invocation'),
+        children: [
+          for (final choice in eligible)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, choice),
+              child: Text(choice.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        invocation == null ||
+        !availableWarlockInvocations(character).contains(invocation)) {
+      return;
+    }
+    character = character.copyWith(
+      features: [...character.features, invocation.feature],
+    );
+    saveSpellChanges(character.spells, characterState.pinnedActionKeys);
+  }
+
   Future<void> chooseMysticArcanum() async {
     final tier = pendingMysticArcanumTier;
     if (tier == null) return;
@@ -17543,6 +17617,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onMysticArcanum: pendingMysticArcanumTier == null
           ? null
           : chooseMysticArcanum,
+      onWarlockInvocation: availableWarlockInvocations(character).isEmpty
+          ? null
+          : chooseWarlockInvocation,
       onRovingArmour: character.hasRoving ? reviewRovingArmour : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null

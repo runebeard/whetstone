@@ -47,7 +47,14 @@ void main() {
           final changed = withBuiltInSpellGrants(
             pinned.copyWith(subclasses: {}),
           );
-          expect(changed.spells.map((s) => s.id), base.spells.map((s) => s.id));
+          expect(
+            changed.spells.where((s) => !s.isPatronContact).map((s) => s.id),
+            base.spells.map((s) => s.id),
+          );
+          expect(
+            changed.spells.where((s) => s.isPatronContact).length,
+            warlockLevel >= 9 ? 1 : 0,
+          );
           expect(changed.initiallyPinnedActionKeys, isEmpty);
         }
       }

@@ -130,6 +130,13 @@ Character withPaladinSpellGrants(Character character) {
         name,
         id: '${Spell.paladinGrantPrefix}${name.toLowerCase().replaceAll(' ', '-')}',
         castingAbility: Ability.charisma,
+        castingGuidance: switch (name) {
+          'Divine Smite' =>
+            'Confirm the melee hit, creature type and critical status. Soulsmith rolls Radiant damage and tracks the casting cost.',
+          'Find Steed' =>
+            'Choose a creature type and confirm an open space. Soulsmith records the steed and tracks the casting cost.',
+          _ => null,
+        },
       ).withPrepared(true),
   ];
   final removedKeys = {

@@ -23,6 +23,8 @@ class Spell extends CharacterAction {
   bool get isPatronContact => id == contactPatronSpellId;
   static const mysticArcanumPrefix = 'whetstone:mystic-arcanum:';
   bool get isMysticArcanum => id.startsWith(mysticArcanumPrefix);
+  static const invocationSpellPrefix = 'whetstone:invocation-spell:';
+  bool get isInvocationSpell => id.startsWith(invocationSpellPrefix);
   bool get isClassGrant =>
       isCircleGrant ||
       isDraconicGrant ||
@@ -33,7 +35,8 @@ class Spell extends CharacterAction {
       isBardDiscovery ||
       isFiendGrant ||
       isPatronContact ||
-      isMysticArcanum;
+      isMysticArcanum ||
+      isInvocationSpell;
   bool get isWizardMasteryCandidate =>
       !isClassGrant &&
       (level == 1 || level == 2) &&

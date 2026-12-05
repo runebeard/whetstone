@@ -8,6 +8,7 @@ import 'life_domain_spells.dart';
 import 'origin_grants.dart';
 import 'paladin_spells.dart';
 import 'ranger_spells.dart';
+import 'warlock_invocations.dart';
 
 List<Spell> withClassSpells(Character character, DruidLand? land) =>
     withBuiltInSpellGrants(
@@ -22,6 +23,7 @@ Character withBuiltInSpellGrants(Character character) {
     for (final spell in withLifeDomainSpells(draconic))
       if (!spell.isFiendGrant &&
           !spell.isPatronContact &&
+          !spell.isInvocationSpell &&
           (!(spell.isBardDiscovery || spell.isMysticArcanum) ||
               draconic.isAlwaysPreparedSpell(spell)))
         draconic.isWizardMasteredSpell(spell)
@@ -41,6 +43,7 @@ Character withBuiltInSpellGrants(Character character) {
         id: Spell.contactPatronSpellId,
         castingAbility: Ability.charisma,
       ).withPrepared(true),
+    ...warlockInvocationSpells(draconic),
   ];
   final removed = {
     for (final spell in draconic.spells)
@@ -48,7 +51,8 @@ Character withBuiltInSpellGrants(Character character) {
               spell.isBardDiscovery ||
               spell.isFiendGrant ||
               spell.isPatronContact ||
-              spell.isMysticArcanum) &&
+              spell.isMysticArcanum ||
+              spell.isInvocationSpell) &&
           !spells.any((s) => s.id == spell.id))
         spell.actionKey,
   };

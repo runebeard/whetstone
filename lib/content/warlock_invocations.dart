@@ -1,0 +1,119 @@
+import '../models/ability.dart';
+import '../models/character.dart';
+import '../models/feature.dart';
+import '../models/spell.dart';
+import 'beta5_spell_reference.dart';
+
+enum WarlockInvocation {
+  eldritchMind(
+    'Eldritch Mind',
+    1,
+    'You have Advantage on Constitution saves to maintain Concentration.',
+  ),
+  armorOfShadows(
+    'Armor of Shadows',
+    1,
+    'Cast Mage Armor on yourself at will. Confirm your armor and calculate the resulting AC at the table.',
+    spellName: 'Mage Armor',
+    selfOnly: true,
+  ),
+  devilsSight(
+    'Devil’s Sight',
+    2,
+    'You see normally in Dim Light and magical or nonmagical Darkness within 120 feet.',
+  ),
+  maskOfManyFaces(
+    'Mask of Many Faces',
+    2,
+    'Cast Disguise Self at will. Describe the disguise at the table.',
+    spellName: 'Disguise Self',
+  ),
+  mistyVisions(
+    'Misty Visions',
+    2,
+    'Cast Silent Image at will. Resolve the illusion and inspections at the table.',
+    spellName: 'Silent Image',
+  ),
+  otherworldlyLeap(
+    'Otherworldly Leap',
+    2,
+    'Cast Jump on yourself at will. Resolve jumps and distance at the table.',
+    spellName: 'Jump',
+    selfOnly: true,
+  );
+
+  const WarlockInvocation(
+    this.label,
+    this.minimumLevel,
+    this.guidance, {
+    this.spellName,
+    this.selfOnly = false,
+  });
+  final String label;
+  final int minimumLevel;
+  final String guidance;
+  final String? spellName;
+  final bool selfOnly;
+
+  String get featureId => 'whetstone:warlock-invocation:$name';
+  String get spellId => '${Spell.invocationSpellPrefix}$name';
+  Feature get feature => Feature(id: featureId, name: label, summary: guidance);
+}
+
+int warlockInvocationLimit(int level) => const [
+  0,
+  1,
+  3,
+  3,
+  3,
+  5,
+  5,
+  6,
+  6,
+  7,
+  7,
+  7,
+  8,
+  8,
+  8,
+  9,
+  9,
+  9,
+  10,
+  10,
+  10,
+][level.clamp(0, 20)];
+
+Set<WarlockInvocation> knownWarlockInvocations(Character character) {
+  final level = character.levelInClass('Warlock');
+  final eligible = {
+    for (final choice in WarlockInvocation.values)
+      if (level >= choice.minimumLevel) choice.featureId: choice,
+  };
+  return character.features
+      .map((feature) => eligible[feature.id])
+      .nonNulls
+      .toSet()
+      .take(warlockInvocationLimit(level))
+      .toSet();
+}
+
+List<WarlockInvocation> availableWarlockInvocations(Character character) {
+  final level = character.levelInClass('Warlock');
+  final known = knownWarlockInvocations(character);
+  if (known.length >= warlockInvocationLimit(level)) return [];
+  return [
+    for (final choice in WarlockInvocation.values)
+      if (level >= choice.minimumLevel && !known.contains(choice)) choice,
+  ];
+}
+
+List<Spell> warlockInvocationSpells(Character character) => [
+  for (final choice in knownWarlockInvocations(character))
+    if (choice.spellName case final String name)
+      beta5ReferenceSpell(
+        name,
+        id: choice.spellId,
+        castingAbility: Ability.charisma,
+      ).withPrepared(true),
+];

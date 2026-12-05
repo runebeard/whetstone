@@ -21,6 +21,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onScholar;
   final VoidCallback? onWizardMastery;
   final VoidCallback? onMysticArcanum;
+  final VoidCallback? onWarlockInvocation;
   final VoidCallback? onPrimalKnowledge;
   final VoidCallback? onElementalFury;
   final VoidCallback? onBlessedStrikes;
@@ -50,6 +51,7 @@ class ProfileModeView extends StatelessWidget {
     this.onScholar,
     this.onWizardMastery,
     this.onMysticArcanum,
+    this.onWarlockInvocation,
     this.onPrimalKnowledge,
     this.onElementalFury,
     this.onBlessedStrikes,
@@ -249,6 +251,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onMysticArcanum,
               child: const Text('Mystic Arcanum · Choose spell'),
+            ),
+          if (onWarlockInvocation != null)
+            OutlinedButton(
+              onPressed: onWarlockInvocation,
+              child: const Text('Eldritch Invocations · Choose'),
             ),
           if (onPrimalKnowledge != null)
             OutlinedButton(

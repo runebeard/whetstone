@@ -25,8 +25,10 @@ recovery builds. Historical checkpoints below use the name at the time.
 Quick Create now reaches level 18 for all twelve classes.
 Fiend Warlocks receive ten patron spells between levels 3 and 9. Contact
 Patron and each selected Mystic Arcanum have separate Long Rest uses, alongside
-Pact Magic. Choose newly unlocked Arcanum spells in Profile. Eldritch Invocation
-choices and Arcanum replacement during advancement remain open.
+Pact Magic. Choose newly unlocked Arcanum spells and six supported Eldritch
+Invocations in Profile. Eldritch Mind applies to Concentration saves. Four
+invocations grant at-will casting through the Spellbook. Pact choices,
+additional invocations and Arcanum replacement remain open.
 Lore Bard has separate Magical Discoveries choices and can select spells
 from the Bard, Cleric, Druid and Wizard lists through Magical Secrets.
 Evoker keeps ordinary spellbook entries separate from the additions granted
