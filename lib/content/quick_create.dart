@@ -16,8 +16,8 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
   BuiltInClass.ranger ||
-  BuiltInClass.rogue => const [1, 2, 3, 4, 5],
-  BuiltInClass.druid => const [1, 2, 3],
+  BuiltInClass.rogue ||
+  BuiltInClass.druid => const [1, 2, 3, 4, 5],
   _ => const [1],
 };
 
@@ -86,12 +86,15 @@ Ability quickCastingAbility(BuiltInClass selected) => switch (selected) {
 };
 int quickCantripCount(
   BuiltInClass selected, {
+  int startingLevel = 1,
   DivineOrder? divineOrder,
   PrimalOrder? primalOrder,
 }) => switch (selected) {
   BuiltInClass.bard || BuiltInClass.warlock => 2,
   BuiltInClass.cleric => 3 + (divineOrder == DivineOrder.thaumaturge ? 1 : 0),
-  BuiltInClass.druid => 2 + (primalOrder == PrimalOrder.magician ? 1 : 0),
+  BuiltInClass.druid =>
+    (startingLevel >= 4 ? 3 : 2) +
+        (primalOrder == PrimalOrder.magician ? 1 : 0),
   BuiltInClass.sorcerer => 4,
   BuiltInClass.wizard => 3,
   _ => 0,
@@ -99,7 +102,7 @@ int quickCantripCount(
 int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
       BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
-      BuiltInClass.druid => startingLevel + 3,
+      BuiltInClass.druid => startingLevel >= 5 ? 9 : startingLevel + 3,
       BuiltInClass.bard || BuiltInClass.cleric => 4,
       BuiltInClass.paladin ||
       BuiltInClass.sorcerer ||
@@ -278,6 +281,11 @@ List<String> quickDefaultSpells(
           'Thunderwave',
           'Moonbeam',
           'Spike Growth',
+          if (startingLevel >= 5) ...[
+            'Call Lightning',
+            'Plant Growth',
+            'Dispel Magic',
+          ],
         ]
       : [
           'Cure Wounds',
@@ -377,6 +385,7 @@ Character buildQuickCharacter({
   if (cantrips.length !=
           quickCantripCount(
             selected,
+            startingLevel: startingLevel,
             divineOrder: divineOrder,
             primalOrder: primalOrder,
           ) ||

@@ -11,6 +11,61 @@ import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  testWidgets(
+    'Druid five preserves a custom cantrip and learns third-level spells',
+    (tester) async {
+      Character? saved;
+      await routes.open(
+        tester,
+        const QuickCharacterCreator(),
+        (value) => saved = value,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('quick-name')),
+        'Druid Five',
+      );
+      await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
+      await helpers.tap(tester, find.text('Druid').last);
+      final cantripField = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('quick-cantrip-0-'),
+      );
+      await quick.scrollTap(tester, cantripField);
+      await helpers.tap(tester, find.text('Poison Spray').last);
+      await three.level(tester, 5, selected: 'druid');
+      await three.chooseSubclass(tester, BuiltInClass.druid);
+      for (var i = 0; i < 2; i++) {
+        await quick.scrollTap(
+          tester,
+          find.byKey(ValueKey('quick-increase-$i')),
+        );
+        await helpers.tap(tester, find.text('Wisdom').last);
+      }
+      await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+      await quick.scrollTap(tester, find.byKey(const ValueKey('quick-create')));
+      final character = saved!;
+      expect(character.level, 5);
+      expect(character.proficiencyBonus, 3);
+      final spells = character.spells.where(
+        (s) => s.id.startsWith('whetstone:quick:druid:'),
+      );
+      expect(spells.where((s) => s.level == 0).length, 3);
+      expect(spells.where((s) => s.level > 0 && s.prepared).length, 9);
+      expect(
+        spells.any((s) => s.name == 'Poison Spray' && s.level == 0),
+        isTrue,
+      );
+      expect(
+        spells.any((s) => s.name == 'Call Lightning' && s.level == 3),
+        isTrue,
+      );
+      expect(
+        character.resources.singleWhere((r) => spellSlotLevel(r) == 3).maximum,
+        2,
+      );
+    },
+  );
   test('Druid 2 and 3 use their own prepared counts and spell slots', () {
     const selected = BuiltInClass.druid;
     final origin = quickOrigin(selected);

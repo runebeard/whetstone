@@ -51,17 +51,22 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     resetSpells();
   }
 
-  void resetSpells() {
-    cantrips = quickDefaultSpells(
+  void resetCantrips({bool keepChoices = false}) {
+    final count = quickCantripCount(
       selected,
-      origin,
-      0,
-      quickCantripCount(
-        selected,
-        divineOrder: divineOrder,
-        primalOrder: primalOrder,
-      ),
+      startingLevel: startingLevel,
+      divineOrder: divineOrder,
+      primalOrder: primalOrder,
     );
+    cantrips = {
+      if (keepChoices) ...cantrips,
+      ...quickDefaultSpells(selected, origin, 0, count),
+    }.take(count).toList();
+    revision++;
+  }
+
+  void resetSpells({bool keepCantrips = false}) {
+    resetCantrips(keepChoices: keepCantrips);
     spells = quickDefaultSpells(
       selected,
       origin,
@@ -69,7 +74,6 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
       quickSpellCount(selected, startingLevel: startingLevel),
       startingLevel: startingLevel,
     );
-    revision++;
   }
 
   @override
@@ -263,7 +267,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                     startingLevel = level;
                     if (level < 4) increases = [null, null];
                     if (level < 3) subclass = null;
-                    resetSpells();
+                    resetSpells(keepCantrips: true);
                     final eligible = quickSpellOptions(
                       selected,
                       origin,
@@ -406,7 +410,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   if (v != null) {
                     setState(() {
                       divineOrder = v;
-                      resetSpells();
+                      resetCantrips(keepChoices: true);
                     });
                   }
                 },
@@ -423,7 +427,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   if (v != null) {
                     setState(() {
                       primalOrder = v;
-                      resetSpells();
+                      resetCantrips(keepChoices: true);
                     });
                   }
                 },
