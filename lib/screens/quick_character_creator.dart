@@ -32,6 +32,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
       .toList();
   late CharacterOrigin origin;
   List<String> skills = [], cantrips = [], spells = [];
+  List<String?> savantSpells = [null, null];
   DivineOrder divineOrder = DivineOrder.protector;
   PrimalOrder primalOrder = PrimalOrder.warden;
   int revision = 0;
@@ -73,6 +74,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
 
   void resetSpells({bool keepCantrips = false}) {
     resetCantrips(keepChoices: keepCantrips);
+    savantSpells = [null, null];
     spells = quickDefaultSpells(
       selected,
       origin,
@@ -103,6 +105,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     skills: skills,
     cantrips: cantrips,
     spells: spells,
+    savantSpells: savantSpells.nonNulls.toList(),
     name: name.text,
     id: id,
     divineOrder: divineOrder,
@@ -161,7 +164,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   Widget stringChoice(
     String key,
     String label,
-    String value,
+    String? value,
     List<String> options,
     ValueChanged<String> changed,
   ) => Padding(
@@ -169,6 +172,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     child: DropdownButtonFormField<String>(
       key: ValueKey('$key-$revision'),
       initialValue: value,
+      validator: (value) => value == null ? 'Choose an option.' : null,
       isExpanded: true,
       decoration: InputDecoration(labelText: label),
       items: [
@@ -245,7 +249,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   DropdownMenuItem(value: level, child: Text('Level $level')),
               ],
               onChanged: (level) {
-                if (level != null) {
+                if (level != null && level != startingLevel) {
                   setState(() {
                     final previousDefaults = quickDefaultSpells(
                       selected,
@@ -457,8 +461,8 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
             if (cantrips.isNotEmpty || spells.isNotEmpty)
               heading('Class spells'),
             if (selected == BuiltInClass.wizard)
-              const Text(
-                'Choose six spellbook spells. The first four are prepared; all chosen cantrips are available.',
+              Text(
+                'Choose ${spells.length} spellbook spells. The first ${quickWizardPreparedSpellCount(startingLevel)} are prepared.',
               ),
             for (var i = 0; i < cantrips.length; i++)
               stringChoice(
@@ -472,7 +476,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
               stringChoice(
                 'quick-spell-$i',
                 selected == BuiltInClass.wizard
-                    ? 'Spellbook ${i + 1}${i < 4 ? ' · Prepared' : ''}'
+                    ? 'Spellbook ${i + 1}${i < quickWizardPreparedSpellCount(startingLevel) ? ' · Prepared' : ''}'
                     : 'Prepared spell ${i + 1}',
                 spells[i],
                 quickSpellOptions(
@@ -481,8 +485,31 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   1,
                   startingLevel: startingLevel,
                 ),
-                (v) => spells[i] = v,
+                (v) {
+                  spells[i] = v;
+                  if (savantSpells.contains(v)) {
+                    savantSpells[savantSpells.indexOf(v)] = null;
+                    revision++;
+                  }
+                },
               ),
+            if (selected == BuiltInClass.wizard && startingLevel >= 3) ...[
+              heading('Evocation Savant'),
+              const Text(
+                'Add two different Evocation spells to your spellbook.',
+              ),
+              for (var i = 0; i < savantSpells.length; i++)
+                stringChoice(
+                  'quick-savant-$i',
+                  'Evocation spell ${i + 1}',
+                  savantSpells[i],
+                  quickWizardSavantOptions(
+                    origin,
+                    startingLevel,
+                  ).where((name) => !spells.contains(name)).toList(),
+                  (value) => savantSpells[i] = value,
+                ),
+            ],
             const SizedBox(height: 24),
             FilledButton(
               key: const ValueKey('quick-review'),

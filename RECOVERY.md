@@ -22,14 +22,20 @@ recovery builds. Historical checkpoints below use the name at the time.
 
 ## Class progression — 5 December 2026
 
-Quick Create now reaches level 5 for Barbarian, Fighter, Monk, Ranger and
-Rogue, level 8 for Druid and level 3 for Cleric. The original Orc Criminal Hunter and Dwarf
+Quick Create now reaches level 5 for Barbarian, Bard, Cleric, Fighter, Monk,
+Ranger, Rogue and Sorcerer, level 8 for Druid and level 3 for Wizard. The original Orc Criminal Hunter and Dwarf
 Acolyte Land Druid exports anchor direct comparison tests for ability scores,
 starting statistics and spell choices. Druid 8 supports both recorded ability
 improvements and all eighteen spells with the original origin selections.
 Ranger advancement can add eligible prepared spells as Ranger levels increase.
+Long Rest can replace one prepared Ranger spell selected through Quick Create
+or advancement.
 Starting weapon modifiers now recalculate after an ability or proficiency
 change when the saved weapon still matches its generated baseline.
+
+On Android, a temporary Land Druid created at level 8 reached 59 HP, AC 15 and
+Wisdom 20. Primal Strike was selected in Profile and persisted after a cold
+restart. The test character was removed through the normal Vault controls.
 
 ## Current checkpoint — 4 December 2026
 

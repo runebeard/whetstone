@@ -23,6 +23,7 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.rogue ||
   BuiltInClass.sorcerer => const [1, 2, 3, 4, 5],
   BuiltInClass.druid => const [1, 2, 3, 4, 5, 6, 7, 8],
+  BuiltInClass.wizard => const [1, 2, 3],
   _ => const [1],
 };
 
@@ -128,9 +129,26 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
       BuiltInClass.sorcerer ||
       BuiltInClass.druid => startingLevel + (startingLevel >= 5 ? 4 : 3),
       BuiltInClass.paladin || BuiltInClass.warlock => 2,
-      BuiltInClass.wizard => 6,
+      BuiltInClass.wizard => 4 + 2 * startingLevel,
       _ => 0,
     };
+
+int quickWizardPreparedSpellCount(int startingLevel) => 3 + startingLevel;
+
+List<String> quickWizardSavantOptions(
+  CharacterOrigin origin,
+  int startingLevel,
+) =>
+    quickSpellOptions(
+          BuiltInClass.wizard,
+          origin,
+          1,
+          startingLevel: startingLevel,
+        )
+        .where(
+          (name) => beta5SpellReferenceData[name]?['school'] == 'Evocation',
+        )
+        .toList();
 
 CharacterOrigin quickOrigin(
   BuiltInClass selected, {
@@ -328,6 +346,15 @@ List<String> quickDefaultSpells(
           ],
           if (startingLevel >= 7) ...['Blight', 'Charm Monster', 'Confusion'],
         ]
+      : selected == BuiltInClass.wizard && startingLevel == 3
+      ? [
+          'Mage Armor',
+          'Magic Missile',
+          'Detect Magic',
+          'Misty Step',
+          'Scorching Ray',
+          'Sleep',
+        ]
       : [
           'Cure Wounds',
           'Healing Word',
@@ -349,7 +376,13 @@ List<String> quickDefaultSpells(
         ];
   return [
     ...preferred.where(options.contains),
-    ...options.where((n) => !preferred.contains(n)),
+    ...options.where(
+      (n) =>
+          !preferred.contains(n) &&
+          (selected != BuiltInClass.wizard ||
+              level != 1 ||
+              originSpellMetadata[n]?['level'] == 1),
+    ),
   ].take(count).toList();
 }
 
@@ -393,6 +426,7 @@ Character buildQuickCharacter({
   int startingLevel = 1,
   String? subclass,
   List<Ability> abilityIncreases = const [],
+  List<String> savantSpells = const [],
   DivineOrder divineOrder = DivineOrder.protector,
   PrimalOrder primalOrder = PrimalOrder.warden,
   bool finalize = true,
@@ -469,8 +503,30 @@ Character buildQuickCharacter({
       );
     }
   }
+  final savantCount = selected == BuiltInClass.wizard && startingLevel >= 3
+      ? 2
+      : 0;
+  if (savantSpells.length != savantCount ||
+      savantSpells.toSet().length != savantSpells.length ||
+      (savantCount > 0 &&
+          savantSpells.any(
+            (name) =>
+                spells.contains(name) ||
+                !quickWizardSavantOptions(origin, startingLevel).contains(name),
+          ))) {
+    throw ArgumentError(
+      'Choose two new Evocation spells for Evocation Savant.',
+    );
+  }
+  if (selected == BuiltInClass.wizard &&
+      spells.where((name) => originSpellMetadata[name]?['level'] == 2).length >
+          2) {
+    throw ArgumentError(
+      'Choose up to two level-2 spells in the ordinary spellbook.',
+    );
+  }
   final ability = quickCastingAbility(selected);
-  final chosen = [...cantrips, ...spells];
+  final chosen = [...cantrips, ...spells, ...savantSpells];
   String spellId(String name) =>
       'whetstone:quick:${selected.name}:spell:${name.toLowerCase().replaceAll(' ', '-')}';
   Spell chosenSpell(String name) => originSpellMetadata.containsKey(name)
@@ -522,7 +578,10 @@ Character buildQuickCharacter({
     spells: [
       for (final (index, n) in chosen.indexed)
         chosenSpell(n).withPrepared(
-          selected != BuiltInClass.wizard || index < cantrips.length + 4,
+          selected != BuiltInClass.wizard ||
+              index <
+                  cantrips.length +
+                      quickWizardPreparedSpellCount(startingLevel),
         ),
     ],
     clericCantripIds: selected == BuiltInClass.cleric

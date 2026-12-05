@@ -46,7 +46,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Restore Cleric Quick Create levels 2–3. Preserve Divine Order and its cantrips, grant Channel Divinity at level 2, and provide six ordinary preparations plus separate Life Domain grants and level-2 slots at level 3.
 - [x] Restore Bard and Sorcerer Quick Create levels 2–3. Set the level-aware prepared counts and slot tiers, offer Lore and Draconic Sorcery, and keep the Sorcery Point pool and subclass spell grants separate from ordinary choices. Apply the Draconic starting HP and unarmored AC through direct creation and Customize.
 - [x] Restore Bard, Cleric and Sorcerer Quick Create at levels 4–5. Keep ordinary spell choices separate from Life Domain and Draconic grants, add the larger cantrip and prepared lists, and support third-level spells and slots. Verify the level-5 Bard’s larger Inspiration die and Short Rest recovery.
-- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–8 for Druid, levels 1–5 for Barbarian, Bard, Cleric, Fighter, Monk, Ranger, Rogue and Sorcerer and level 1 for all twelve classes are restored. Higher levels, remaining caster progression and class-feature choices remain open.
+- [x] Restore Wizard Quick Create levels 2–3. Use a level-aware spellbook and prepared count, enforce the two new level-2 book entries at level 3, and require two additional eligible Evocation Savant picks for Evoker. Preserve the new slots and spellbook through Customize.
+- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–8 for Druid, levels 1–5 for Barbarian, Bard, Cleric, Fighter, Monk, Ranger, Rogue and Sorcerer, levels 1–3 for Wizard and level 1 for all twelve classes are restored. Higher levels, remaining caster progression and class-feature choices remain open.
 
 ## 3. Built-in advancement
 
