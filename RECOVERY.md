@@ -23,7 +23,8 @@ recovery builds. Historical checkpoints below use the name at the time.
 ## Class progression — 5 December 2026
 
 Quick Create now reaches level 5 for Barbarian, Bard, Cleric, Fighter, Monk,
-Ranger, Rogue and Sorcerer, level 8 for Druid and level 3 for Wizard. The original Orc Criminal Hunter and Dwarf
+Rogue and Sorcerer, level 8 for Druid and Ranger, and level 3 for Wizard.
+The original Orc Criminal Hunter and Dwarf
 Acolyte Land Druid exports anchor direct comparison tests for ability scores,
 starting statistics and spell choices. Druid 8 supports both recorded ability
 improvements and all eighteen spells with the original origin selections.

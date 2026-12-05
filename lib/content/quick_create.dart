@@ -19,10 +19,9 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.cleric ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
-  BuiltInClass.ranger ||
   BuiltInClass.rogue ||
   BuiltInClass.sorcerer => const [1, 2, 3, 4, 5],
-  BuiltInClass.druid => const [1, 2, 3, 4, 5, 6, 7, 8],
+  BuiltInClass.druid || BuiltInClass.ranger => const [1, 2, 3, 4, 5, 6, 7, 8],
   BuiltInClass.wizard => const [1, 2, 3],
   _ => const [1],
 };
@@ -223,7 +222,7 @@ List<String> quickClassSkills(
   int startingLevel = 1,
 }) {
   final skills = {
-    if (selected == BuiltInClass.ranger && startingLevel == 5) ...[
+    if (selected == BuiltInClass.ranger && startingLevel >= 5) ...[
       'perception',
       'survival',
       'nature',

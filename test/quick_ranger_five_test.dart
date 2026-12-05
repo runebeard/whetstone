@@ -40,13 +40,61 @@ Character build(
     cantrips: [],
     spells:
         spells ??
-        quickDefaultSpells(selected, o, 1, level + 1, startingLevel: level),
+        quickDefaultSpells(
+          selected,
+          o,
+          1,
+          quickSpellCount(selected, startingLevel: level),
+          startingLevel: level,
+        ),
     id: 'ranger-five',
     name: 'Recovery Ranger',
   );
 }
 
 void main() {
+  test(
+    'Hunter levels six through eight preserve choices, slots and qualifying features',
+    () {
+      for (final level in [6, 7, 8]) {
+        final c = build(
+          level,
+          increases: [
+            Ability.dexterity,
+            Ability.dexterity,
+            if (level >= 8) ...[Ability.dexterity, Ability.wisdom],
+          ],
+        );
+        final choices = c.spells.where(
+          (s) => s.id.startsWith('whetstone:quick:ranger:'),
+        );
+        expect(choices.length, level == 6 ? 6 : 7);
+        expect(
+          c.resources.singleWhere((r) => spellSlotLevel(r) == 2).maximum,
+          level == 6 ? 2 : 3,
+        );
+        expect(
+          c.resources
+              .singleWhere((r) => r.id == favoredEnemyResourceId)
+              .maximum,
+          3,
+        );
+        expect(c.attacksPerAction, 2);
+        expect(c.hasDefensiveTactics, level >= 7);
+        if (level == 8) {
+          expect(c.scoreFor(Ability.dexterity), 20);
+          expect(c.maxHp, 68);
+          expect(c.armourClass, 17);
+          expect(
+            c.features
+                .where((f) => f.name == 'Ability Score Improvement')
+                .length,
+            2,
+          );
+        }
+      }
+    },
+  );
   test(
     'Orc Criminal Hunter reproduces original Ranger Five scores and prepared list',
     () {
