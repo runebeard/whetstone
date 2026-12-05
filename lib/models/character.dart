@@ -125,6 +125,7 @@ class Character {
   final bool rangerArchery;
   bool get hasRangerArchery => rangerArchery && levelInClass('Ranger') >= 2;
   final bool rovingWithoutHeavyArmour;
+  final bool monkUnarmoredConfirmed;
   bool get hasRoving => levelInClass('Ranger') >= 6;
   int get rovingSpeedBonus => hasRoving && rovingWithoutHeavyArmour ? 10 : 0;
   final Set<String> druidicWarriorCantrips;
@@ -187,6 +188,7 @@ class Character {
     this.hunterDefense,
     this.rangerArchery = false,
     this.rovingWithoutHeavyArmour = false,
+    this.monkUnarmoredConfirmed = false,
     this.druidicWarriorCantrips = const {},
     this.knownWildShapeForms,
     this.weapons = const [],
@@ -239,6 +241,7 @@ class Character {
     HunterDefense? hunterDefense,
     bool? rangerArchery,
     bool? rovingWithoutHeavyArmour,
+    bool? monkUnarmoredConfirmed,
     Set<String>? druidicWarriorCantrips,
     List<String>? knownWildShapeForms,
     Set<Ability>? savingThrowProficiencies,
@@ -294,6 +297,8 @@ class Character {
       rangerArchery: rangerArchery ?? this.rangerArchery,
       rovingWithoutHeavyArmour:
           rovingWithoutHeavyArmour ?? this.rovingWithoutHeavyArmour,
+      monkUnarmoredConfirmed:
+          monkUnarmoredConfirmed ?? this.monkUnarmoredConfirmed,
       druidicWarriorCantrips:
           druidicWarriorCantrips ?? this.druidicWarriorCantrips,
       knownWildShapeForms: knownWildShapeForms ?? this.knownWildShapeForms,
@@ -319,6 +324,7 @@ class Character {
       'hunterDefense': ?hunterDefense?.name,
       if (rangerArchery) 'rangerArchery': true,
       if (rovingWithoutHeavyArmour) 'rovingWithoutHeavyArmour': true,
+      if (monkUnarmoredConfirmed) 'monkUnarmoredConfirmed': true,
       if (druidicWarriorCantrips.isNotEmpty)
         'druidicWarriorCantrips': druidicWarriorCantrips.toList(),
       if (knownWildShapeForms != null)
@@ -472,6 +478,7 @@ class Character {
       rangerArchery: json['rangerArchery'] as bool? ?? false,
       rovingWithoutHeavyArmour:
           json['rovingWithoutHeavyArmour'] as bool? ?? false,
+      monkUnarmoredConfirmed: json['monkUnarmoredConfirmed'] as bool? ?? false,
       druidicWarriorCantrips:
           ((json['druidicWarriorCantrips'] as List?) ?? const [])
               .cast<String>()
@@ -691,6 +698,15 @@ class Character {
       hasDragonCompanion &&
       isDraconicClassSpell(spell) &&
       Spell.normalizedName(spell.name) == 'summon dragon';
+
+  int get monkUnarmoredMovement => switch (levelInClass('Monk')) {
+    >= 18 => 30,
+    >= 14 => 25,
+    >= 10 => 20,
+    >= 6 => 15,
+    >= 2 => 10,
+    _ => 0,
+  };
 
   int get martialArtsDieSides => switch (levelInClass('Monk')) {
     >= 17 => 12,

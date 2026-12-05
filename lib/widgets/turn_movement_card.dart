@@ -5,13 +5,15 @@ class TurnMovementCard extends StatelessWidget {
   final int speed;
   final int dashes;
   final String actor;
-  final VoidCallback onEdit;
+  final String? blockedBy;
+  final VoidCallback? onEdit;
   final VoidCallback? onDash;
   const TurnMovementCard({
     super.key,
     required this.speed,
     required this.dashes,
     required this.actor,
+    this.blockedBy,
     required this.onEdit,
     this.onDash,
   });
@@ -29,9 +31,12 @@ class TurnMovementCard extends StatelessWidget {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           Text('$actor · Recorded walking Speed $speed ft. · Dashes $dashes'),
-          const Text(
-            'Confirm current Speed after class, equipment, condition or spell changes. Resolve terrain, distance moved and other movement modes at the table.',
-          ),
+          if (blockedBy case final condition?)
+            Text('$condition sets Speed to 0.')
+          else
+            const Text(
+              'Confirm current Speed after class, equipment, condition or spell changes. Resolve terrain, distance moved and other movement modes at the table.',
+            ),
           Wrap(
             spacing: 8,
             children: [

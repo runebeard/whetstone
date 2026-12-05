@@ -6,6 +6,7 @@ import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
+import 'package:whetstone/models/form_condition_state.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/turn_movement.dart';
 import 'package:whetstone/persistence/portable_character_document.dart';
@@ -32,6 +33,84 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets(
+    'Speed-blocking conditions take priority over a saved movement correction',
+    (t) async {
+      final c = tiger.druid();
+      final original = lucky.sessionFor(c, combat: true);
+      final movement = const TurnMovement(
+        dashes: 1,
+        walkingSpeeds: {'owner': 45},
+      );
+      var session = CharacterSession(
+        characterState: original.characterState.copyWith(
+          activeConditions: {'Grappled'},
+        ),
+        inventory: original.inventory,
+        archivedInventory: original.archivedInventory,
+        isInCombat: true,
+        turnMovement: movement,
+      );
+      await lucky.show(
+        t,
+        c,
+        session,
+        RecordedDice([]),
+        (value) => session = value,
+      );
+      allowance(0);
+      expect(find.text('Grappled sets Speed to 0.'), findsOneWidget);
+      expect(
+        t
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Dash +0 ft.'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        t
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Edit turn walking Speed'),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(session.turnMovement?.toJson(), movement.toJson());
+    },
+  );
+  testWidgets(
+    'only tracked conditions on the current Beast halt its own movement',
+    (t) async {
+      final c = tiger.druid();
+      final original = lucky.sessionFor(c, combat: true);
+      final session = CharacterSession(
+        characterState: original.characterState.copyWith(
+          wildShapeForm: 'Tiger',
+          activeConditions: {'Restrained'},
+        ),
+        inventory: original.inventory,
+        archivedInventory: original.archivedInventory,
+        isInCombat: true,
+      );
+      await lucky.show(t, c, session, RecordedDice([]), (_) {});
+      allowance(40);
+      await t.pumpWidget(const SizedBox.shrink());
+      final stopped = CharacterSession(
+        characterState: session.characterState,
+        inventory: session.inventory,
+        archivedInventory: session.archivedInventory,
+        isInCombat: true,
+        formConditions: FormConditionState(
+          formName: 'Tiger',
+          conditions: ['Grappled'],
+        ),
+      );
+      await lucky.show(t, c, stopped, RecordedDice([]), (_) {});
+      allowance(0);
+      expect(find.text('Grappled sets Speed to 0.'), findsOneWidget);
+    },
+  );
   test(
     'both completed rest types end turn movement and defensive effects without dropping unrelated conditions',
     () {

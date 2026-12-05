@@ -133,8 +133,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ? 'Character'
       : 'Wild Shape: ${activeWildShape!.name}';
   bool get usesRovingSpeeds => activeWildShape == null && character.hasRoving;
+  String? get speedBlockingCondition {
+    final conditions = activeWildShape == null
+        ? characterState.activeConditions
+        : formConditionsState?.conditions ?? const <String>{};
+    return conditions
+        .where(
+          const {
+            'Grappled',
+            'Restrained',
+            'Paralyzed',
+            'Petrified',
+            'Unconscious',
+          }.contains,
+        )
+        .firstOrNull;
+  }
+
   int get movementReferenceSpeed {
-    if (characterState.exhaustionLevel >= 6) return 0;
+    if (characterState.exhaustionLevel >= 6 || speedBlockingCondition != null) {
+      return 0;
+    }
     final base = activeWildShape == null
         ? character.origin?.speed ?? 30
         : (formCardStats ?? FormCardStats.fromReference(activeWildShape!))
@@ -143,15 +162,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? originWalkingSpeedBonusFor(character, characterState)
         : 0;
     final rovingBonus = usesRovingSpeeds ? character.rovingSpeedBonus : 0;
+    final monkBonus =
+        activeWildShape == null && character.monkUnarmoredConfirmed
+        ? character.monkUnarmoredMovement
+        : 0;
     return (base +
             originBonus +
-            rovingBonus -
+            rovingBonus +
+            monkBonus -
             characterState.exhaustionSpeedReduction)
         .clamp(0, FormCardStats.limit);
   }
 
-  int get recordedWalkingSpeed =>
-      turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
+  int get recordedWalkingSpeed => speedBlockingCondition != null
+      ? 0
+      : turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
 
   void resetTurnMovement() {
     turnMovement = const TurnMovement();
@@ -159,7 +184,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> editTurnWalkingSpeed() async {
-    if (currentMode != CharacterMode.combat) return;
+    if (currentMode != CharacterMode.combat || speedBlockingCondition != null) {
+      return;
+    }
     final actor = movementActorKey;
     final epoch = movementEpoch;
     final before = turnMovement;
@@ -178,6 +205,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         movementEpoch != epoch ||
         movementActorKey != actor ||
         turnMovement != before ||
+        speedBlockingCondition != null ||
         movementReferenceSpeed != reference) {
       return;
     }
@@ -5912,17 +5940,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final dexterity = character.abilityModifierFor(Ability.dexterity);
     final wisdom = character.abilityModifierFor(Ability.wisdom);
     final ac = 10 + dexterity + wisdom;
-    final movement = level >= 18
-        ? 30
-        : level >= 14
-        ? 25
-        : level >= 10
-        ? 20
-        : level >= 6
-        ? 15
-        : level >= 2
-        ? 10
-        : 0;
+    final movement = character.monkUnarmoredMovement;
     final apply = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -5935,6 +5953,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
+          if (character.monkUnarmoredConfirmed)
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Armor or Shield equipped'),
+            ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             child: Text('Unarmored · Apply AC $ac'),
@@ -5942,7 +5965,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ],
       ),
     );
-    if (!mounted || apply != true || activeWildShape != null) return;
+    if (!mounted ||
+        apply == null ||
+        activeWildShape != null ||
+        character.levelInClass('Monk') < 1) {
+      return;
+    }
+    if (character.monkUnarmoredConfirmed != apply) {
+      final updated = character.copyWith(monkUnarmoredConfirmed: apply);
+      setState(() => character = updated);
+      widget.onCharacterChanged(updated);
+    }
+    if (!apply) {
+      recordSessionEvent(
+        SessionEventType.condition,
+        'Monk Unarmored Movement ended',
+        detail: 'Armor or Shield equipped.',
+      );
+      return;
+    }
     updateCharacterState(characterState.copyWith(armourClass: ac));
     recordSessionEvent(
       SessionEventType.condition,
@@ -16124,8 +16165,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         speed: recordedWalkingSpeed,
         dashes: turnMovement.dashes,
         actor: movementActorLabel,
-        onEdit: editTurnWalkingSpeed,
-        onDash: characterState.canConcentrate && canUseNonMagicAction
+        blockedBy: speedBlockingCondition,
+        onEdit: speedBlockingCondition == null ? editTurnWalkingSpeed : null,
+        onDash:
+            speedBlockingCondition == null &&
+                characterState.canConcentrate &&
+                canUseNonMagicAction
             ? () => chooseCombatAction(preset: 'Dash')
             : null,
       ),

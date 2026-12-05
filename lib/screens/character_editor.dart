@@ -400,6 +400,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       hunterDefense: previous?.hunterDefense,
       rangerArchery: previous?.rangerArchery ?? false,
       rovingWithoutHeavyArmour: previous?.rovingWithoutHeavyArmour ?? false,
+      monkUnarmoredConfirmed: previous?.monkUnarmoredConfirmed ?? false,
       druidicWarriorCantrips: previous?.druidicWarriorCantrips ?? const {},
       knownWildShapeForms:
           previous?.knownWildShapeForms ??

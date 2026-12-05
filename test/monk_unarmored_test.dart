@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/sample_characters.dart';
+import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/screens/character_overview.dart';
@@ -23,6 +24,7 @@ void main() {
           level: level,
           weapons: [],
         );
+        var saved = monk;
         var session = CharacterSession(
           characterState: CharacterState.fromCharacter(monk),
           inventory: [],
@@ -35,7 +37,7 @@ void main() {
               character: monk,
               initialSession: session,
               onSessionChanged: (v) => session = v,
-              onCharacterChanged: (_) {},
+              onCharacterChanged: (value) => saved = value,
             ),
           ),
         );
@@ -50,6 +52,7 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(session.characterState.armourClass, 15);
+        expect(saved.monkUnarmoredConfirmed, isFalse);
         await tester.tap(button);
         await tester.pumpAndSettle();
         await tester.tap(find.text('Unarmored · Apply AC 13'));
@@ -60,6 +63,19 @@ void main() {
           ).characterState.armourClass,
           13,
         );
+        expect(session.usedCombatActions, isEmpty);
+        expect(
+          Character.fromJson(saved.toJson()).monkUnarmoredConfirmed,
+          isTrue,
+        );
+        expect(find.text('Walking Speed: ${30 + speed} ft.'), findsOneWidget);
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Armor or Shield equipped'));
+        await tester.pumpAndSettle();
+        expect(saved.monkUnarmoredConfirmed, isFalse);
+        expect(find.text('Walking Speed: 30 ft.'), findsOneWidget);
         expect(session.usedCombatActions, isEmpty);
         expect(tester.takeException(), isNull);
       },
