@@ -12052,6 +12052,76 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  List<String> get rangerRestSpellOptions =>
+      rangerPreparedChoices(character).isEmpty
+      ? const []
+      : rangerAdvancementSpellOptions(
+          character,
+          character.levelInClass('Ranger'),
+          character.spells,
+        );
+
+  Future<void> changeRangerSpellAfterRest() async {
+    final choices = rangerPreparedChoices(character);
+    final options = rangerRestSpellOptions;
+    if (options.isEmpty) return;
+    final removed = await showDialog<Spell>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Replace a prepared Ranger spell'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep current Ranger spells'),
+          ),
+          for (final spell in choices)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, spell),
+              child: Text(spell.name),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || removed == null) return;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Replace ${removed.name}'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          for (final name in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, name),
+              child: Text(name),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        !rangerRestSpellOptions.contains(selected) ||
+        !rangerPreparedChoices(
+          character,
+        ).any((spell) => spell.id == removed.id)) {
+      return;
+    }
+    final replacement = rangerAdvancementSpell(selected);
+    final pins = {...characterState.pinnedActionKeys};
+    if (pins.remove(removed.actionKey)) pins.add(replacement.actionKey);
+    saveSpellChanges([
+      for (final spell in character.spells)
+        spell.id == removed.id ? replacement : spell,
+    ], pins);
+    recordSessionEvent(
+      SessionEventType.rest,
+      'Ranger spell replaced',
+      detail: '${removed.name} → ${replacement.name}',
+    );
+  }
+
   Future<void> takeRest(RestType restType) async {
     if (characterState.exhaustionLevel >= 6) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -12096,6 +12166,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Offer Musician performance for up to ${character.proficiencyBonus} listening allies',
           if (luckyAdvantageArmed)
             'Cancel pending Lucky without spending a Luck Point',
+          if (restType == RestType.longRest &&
+              rangerRestSpellOptions.isNotEmpty)
+            'Offer one prepared Ranger spell replacement',
         ],
         sorcerousRestorationAmount: preview.sorcerousRestorationAmount(
           character,
@@ -12158,6 +12231,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (canRecoverSlots && mounted) await useNaturalRecovery();
     if (restType == RestType.longRest && mounted) {
       await changeHighElfCantripAfterRest();
+      if (mounted) await changeRangerSpellAfterRest();
     }
   }
 

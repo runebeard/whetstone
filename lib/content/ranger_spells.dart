@@ -11,6 +11,7 @@ import 'origin_spell_metadata.dart';
 import 'druidic_warrior.dart';
 
 const huntersMarkSpellId = '${Spell.rangerGrantPrefix}hunters-mark';
+const rangerAdvancementSpellPrefix = 'whetstone:advancement:ranger:';
 bool isHuntersMark(Spell spell) =>
     Spell.normalizedName(spell.name) == "hunter's mark";
 
@@ -56,21 +57,36 @@ List<String> rangerAdvancementSpellOptions(
     for (final grant in originSpellGrants(projected))
       Spell.normalizedName(grant.$2),
   };
+  final existingIds = spells.map((spell) => spell.id).toSet();
   return [
     for (final entry in originSpellMetadata.entries)
       if ((entry.value['level'] as int) > 0 &&
           (entry.value['level'] as int) <= maxSpellLevel &&
           (entry.value['classes'] as List).contains('Ranger') &&
+          !existingIds.contains(_rangerAdvancementSpellId(entry.key)) &&
           !excluded.contains(Spell.normalizedName(entry.key)))
         entry.key,
   ]..sort();
 }
 
+String _rangerAdvancementSpellId(String name) =>
+    '$rangerAdvancementSpellPrefix${name.toLowerCase().replaceAll(' ', '-')}';
+
+List<Spell> rangerPreparedChoices(Character character) => [
+  for (final spell in character.spells)
+    if (spell.prepared &&
+        spell.level > 0 &&
+        !isHuntersMark(spell) &&
+        (spell.id.startsWith('whetstone:quick:ranger:spell:') ||
+            spell.id.startsWith(rangerAdvancementSpellPrefix)))
+      spell,
+];
+
 Spell rangerAdvancementSpell(String name) => originSpell(
   'advancement',
   name,
   Ability.wisdom,
-  id: 'whetstone:advancement:ranger:${name.toLowerCase().replaceAll(' ', '-')}',
+  id: _rangerAdvancementSpellId(name),
   summary: 'Ranger spell · Wisdom. Resolve targeting and effects at the table.',
 ).withPrepared(true);
 

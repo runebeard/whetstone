@@ -271,28 +271,35 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('changing to a caster resets the level selection and review', (
-    tester,
-  ) async {
-    await open(tester, const QuickCharacterCreator(), (_) {});
-    await tester.enterText(find.byKey(const ValueKey('quick-name')), 'Caster');
-    await helpers.tap(
-      tester,
-      find.byKey(const ValueKey('quick-level-fighter')),
-    );
-    await helpers.tap(tester, find.text('Level 2').last);
-    await tester.drag(find.byType(ListView).first, const Offset(0, 600));
-    await tester.pumpAndSettle();
-    await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
-    await helpers.tap(tester, find.text('Cleric').last);
-    expect(find.text('Quick Create · Level 1'), findsOneWidget);
-    await helpers.tap(tester, find.byKey(const ValueKey('quick-level-cleric')));
-    expect(find.text('Level 2'), findsNothing);
-    await helpers.tap(tester, find.text('Level 1').last);
-    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
-    expect(find.text('Caster · Level 1 Cleric'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'changing to a class without the selected level resets the review',
+    (tester) async {
+      await open(tester, const QuickCharacterCreator(), (_) {});
+      await tester.enterText(
+        find.byKey(const ValueKey('quick-name')),
+        'Caster',
+      );
+      await helpers.tap(
+        tester,
+        find.byKey(const ValueKey('quick-level-fighter')),
+      );
+      await helpers.tap(tester, find.text('Level 2').last);
+      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
+      await helpers.tap(tester, find.text('Warlock').last);
+      expect(find.text('Quick Create · Level 1'), findsOneWidget);
+      await helpers.tap(
+        tester,
+        find.byKey(const ValueKey('quick-level-warlock')),
+      );
+      expect(find.text('Level 2'), findsNothing);
+      await helpers.tap(tester, find.text('Level 1').last);
+      await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+      expect(find.text('Caster · Level 1 Warlock'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   testWidgets(
     'level two review remains usable on a narrow phone with large text and cancels freely',
     (tester) async {
