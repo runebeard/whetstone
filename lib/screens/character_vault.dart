@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../app_theme.dart';
 import '../content/sample_characters.dart';
 import '../models/character.dart';
 import '../models/app_settings.dart';
@@ -902,7 +903,7 @@ class _CharacterVaultState extends State<CharacterVault> {
   Widget build(BuildContext context) {
     if (isLoading || launchArtworkPending) {
       return Scaffold(
-        backgroundColor: const Color(0xff1a232d),
+        backgroundColor: soulsmithBackground,
         body: SizedBox.expand(
           child: Image.asset(
             'assets/brand/soulsmith-splash.jpg',

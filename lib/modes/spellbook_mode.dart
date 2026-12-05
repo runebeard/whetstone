@@ -28,7 +28,7 @@ class SpellbookModeView extends StatelessWidget {
     return [...spells]..sort((left, right) => left.name.compareTo(right.name));
   }
 
-  Widget buildSection(String title, List<Spell> spells) {
+  Widget buildSection(BuildContext context, String title, List<Spell> spells) {
     if (spells.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -36,10 +36,7 @@ class SpellbookModeView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
+        Text(title, style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
         for (final spell in spells)
           ActionCard(
@@ -117,10 +114,10 @@ class SpellbookModeView extends StatelessWidget {
                 ),
             const SizedBox(height: 16),
           ],
-          buildSection('Cantrips', cantrips),
-          buildSection('Always Prepared', alwaysPreparedSpells),
-          buildSection('Prepared Spells', preparedSpells),
-          buildSection('Other Spells', otherSpells),
+          buildSection(context, 'Cantrips', cantrips),
+          buildSection(context, 'Always Prepared', alwaysPreparedSpells),
+          buildSection(context, 'Prepared Spells', preparedSpells),
+          buildSection(context, 'Other Spells', otherSpells),
         ],
       ),
     );

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/character_resource.dart';
+import '../content/origin_grants.dart';
 
 class ResourceCard extends StatelessWidget {
   final CharacterResource resource;
@@ -20,6 +21,10 @@ class ResourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final accent = resource.id == '${originGrantPrefix}inspiration'
+        ? colors.tertiary
+        : colors.primary;
     return Semantics(
       button: true,
       label:
@@ -56,7 +61,7 @@ class ResourceCard extends StatelessWidget {
                     if (resource.maximum > 6)
                       Text(
                         '$currentValue/${resource.maximum}',
-                        style: const TextStyle(fontSize: 13),
+                        style: TextStyle(fontSize: 13, color: accent),
                       )
                     else
                       Row(
@@ -74,11 +79,9 @@ class ResourceCard extends StatelessWidget {
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: index < currentValue
-                                    ? Theme.of(context).colorScheme.primary
+                                    ? accent
                                     : Colors.transparent,
-                                border: Border.all(
-                                  color: Theme.of(context).colorScheme.outline,
-                                ),
+                                border: Border.all(color: colors.outline),
                               ),
                             ),
                           ],

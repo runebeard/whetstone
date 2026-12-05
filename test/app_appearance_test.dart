@@ -13,6 +13,30 @@ import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
   test(
+    'default appearance maps the supplied Soulsmith palette to its roles',
+    () {
+      final theme = whetstoneTheme(const AppSettings().appearance);
+      final scheme = theme.colorScheme;
+      expect(theme.scaffoldBackgroundColor, const Color(0xff1b242c));
+      expect(theme.cardTheme.color, const Color(0xff25313c));
+      expect(scheme.surfaceContainerHigh, const Color(0xff32414f));
+      expect(scheme.primary, const Color(0xff2ce6ff));
+      expect(theme.navigationBarTheme.indicatorColor, scheme.primary);
+      expect(theme.progressIndicatorTheme.color, const Color(0xff15a8c7));
+      expect(
+        theme.filledButtonTheme.style?.backgroundColor?.resolve({
+          WidgetState.pressed,
+        }),
+        const Color(0xff15a8c7),
+      );
+      expect(scheme.secondary, const Color(0xffc9a96e));
+      expect(theme.textTheme.titleLarge?.color, scheme.secondary);
+      expect(scheme.error, const Color(0xffe8833a));
+      expect(theme.textTheme.bodyMedium?.color, const Color(0xfff2efe9));
+      expect(scheme.onSurfaceVariant, const Color(0xff9aa7b2));
+    },
+  );
+  test(
     'original appearance identifiers decode, unknown values fall back and quiet preferences survive',
     () {
       for (final (file, appearance) in [

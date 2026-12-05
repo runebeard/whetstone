@@ -31,9 +31,12 @@ class DeathSaveBox extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               '☠ Death Saves',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: Theme.of(context).colorScheme.tertiary,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             if (isActive && (successes >= 3 || failures >= 3))
               Text(failures >= 3 ? 'Dead' : 'Stable'),

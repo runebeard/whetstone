@@ -18,16 +18,16 @@ class SkillTile extends StatelessWidget {
     return check.modifier > 0 ? '+${check.modifier}' : '${check.modifier}';
   }
 
-  Widget get proficiencyMarker {
+  Widget proficiencyMarker(Color accent) {
     return switch (check.proficiency) {
       SkillProficiency.none => const SizedBox(width: 10),
-      SkillProficiency.proficient => const Tooltip(
+      SkillProficiency.proficient => Tooltip(
         message: 'Proficient',
-        child: Icon(Icons.circle, size: 8),
+        child: Icon(Icons.circle, size: 8, color: accent),
       ),
-      SkillProficiency.expertise => const Tooltip(
+      SkillProficiency.expertise => Tooltip(
         message: 'Expertise',
-        child: Icon(Icons.diamond, size: 12),
+        child: Icon(Icons.diamond, size: 12, color: accent),
       ),
     };
   }
@@ -44,7 +44,7 @@ class SkillTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           child: Row(
             children: [
-              proficiencyMarker,
+              proficiencyMarker(Theme.of(context).colorScheme.secondary),
               const SizedBox(width: 4),
               Expanded(
                 child: Text(

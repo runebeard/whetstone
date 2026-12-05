@@ -1,5 +1,8 @@
 enum AppAppearance {
-  classic('Classic', 'The familiar amber-and-dark Soulsmith look.'),
+  classic(
+    'Soulsmith',
+    'Deep slate, bright cyan and warm gold from the Soulsmith artwork.',
+  ),
   gothic('Gothic', 'Charcoal, muted rose and warm parchment tones.');
 
   const AppAppearance(this.label, this.description);
