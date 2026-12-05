@@ -14,13 +14,31 @@ class Spell extends CharacterAction {
   bool get isRangerGrant => id.startsWith(rangerGrantPrefix);
   static const paladinGrantPrefix = 'whetstone:paladin-spell:';
   bool get isPaladinGrant => id.startsWith(paladinGrantPrefix);
+  static const bardDiscoveryPrefix = 'whetstone:bard-discovery:';
+  bool get isBardDiscovery => id.startsWith(bardDiscoveryPrefix);
+  static const fiendGrantPrefix = 'whetstone:fiend-spell:';
+  bool get isFiendGrant => id.startsWith(fiendGrantPrefix);
   bool get isClassGrant =>
       isCircleGrant ||
       isDraconicGrant ||
       isLifeDomainGrant ||
       isOriginGrant ||
       isRangerGrant ||
-      isPaladinGrant;
+      isPaladinGrant ||
+      isBardDiscovery ||
+      isFiendGrant;
+  static const fiendGrantLevels = {
+    'Burning Hands': 3,
+    'Command': 3,
+    'Scorching Ray': 3,
+    'Suggestion': 3,
+    'Fireball': 5,
+    'Stinking Cloud': 5,
+    'Fire Shield': 7,
+    'Wall of Fire': 7,
+    'Geas': 9,
+    'Insect Plague': 9,
+  };
   static const lifeDomainGrants = {
     'aid': (3, 2),
     'bless': (3, 1),

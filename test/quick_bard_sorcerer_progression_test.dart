@@ -6,6 +6,7 @@ import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_resource.dart';
 import 'package:whetstone/models/spell_slots.dart';
+import 'package:whetstone/screens/character_advancement.dart';
 import 'package:whetstone/screens/quick_character_creator.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_create_level_three_test.dart' as three;
@@ -13,6 +14,193 @@ import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  test(
+    'Magical Secrets adds other traditions within Bard levels and limits',
+    () {
+      const selected = BuiltInClass.bard;
+      final origin = quickOrigin(selected);
+      const firstSecrets = ['Fireball', 'Wall of Force', 'Counterspell'];
+      expect(
+        quickSpellOptions(selected, origin, 1, startingLevel: 9),
+        isNot(contains('Wall of Force')),
+      );
+      final options = quickSpellOptions(selected, origin, 1, startingLevel: 10);
+      expect(options, containsAll(firstSecrets));
+      expect(options, isNot(contains('Disintegrate')));
+      for (final (level, prepared, allowedSecrets) in [
+        (10, 15, 2),
+        (11, 16, 4),
+        (12, 16, 5),
+        (13, 17, 7),
+        (14, 17, 8),
+        (15, 18, 10),
+        (16, 18, 11),
+        (17, 19, 13),
+        (18, 20, 15),
+      ]) {
+        final defaults = quickDefaultSpells(
+          selected,
+          origin,
+          1,
+          prepared,
+          startingLevel: level,
+        );
+        Character build(List<String> secrets) => buildQuickCharacter(
+          selected: selected,
+          origin: origin,
+          scores: quickScores(selected),
+          skills: quickClassSkills(selected, origin),
+          cantrips: quickDefaultSpells(selected, origin, 0, 4),
+          spells: [...defaults.take(prepared - secrets.length), ...secrets],
+          discoveredSpells: ['Fire Bolt', 'Burning Hands'],
+          startingLevel: level,
+          subclass: selected.basicRulesSubclass,
+          abilityIncreases: [
+            Ability.charisma,
+            Ability.charisma,
+            Ability.constitution,
+            Ability.constitution,
+            if (level >= 12) ...[Ability.wisdom, Ability.wisdom],
+            if (level >= 16) ...[Ability.dexterity, Ability.dexterity],
+          ],
+          name: 'Bard $level',
+          id: 'bard-$level',
+        );
+        expect(quickBardMagicalSecretLimit(level), allowedSecrets);
+        if (level == 10) {
+          expect(() => build(firstSecrets), throwsArgumentError);
+        }
+        final c = build(firstSecrets.take(2).toList());
+        expect(
+          c.spells
+              .where((s) => s.level > 0 && s.id.startsWith('whetstone:quick:'))
+              .length,
+          prepared,
+        );
+        expect(
+          c.spells.singleWhere((s) => s.name == 'Wall of Force').castingAbility,
+          Ability.charisma,
+        );
+        expect(c.spells.where((s) => s.isBardDiscovery).length, 2);
+      }
+    },
+  );
+
+  testWidgets('Advancing to Lore Bard six can add both discoveries', (
+    tester,
+  ) async {
+    const selected = BuiltInClass.bard;
+    final origin = quickOrigin(selected);
+    final bard = buildQuickCharacter(
+      selected: selected,
+      origin: origin,
+      scores: quickScores(selected),
+      skills: quickClassSkills(selected, origin),
+      cantrips: quickDefaultSpells(selected, origin, 0, 3),
+      spells: quickDefaultSpells(selected, origin, 1, 9, startingLevel: 5),
+      subclass: selected.basicRulesSubclass,
+      startingLevel: 5,
+      abilityIncreases: [Ability.charisma, Ability.charisma],
+      name: 'Lore Bard',
+      id: 'advancing-lore',
+    );
+    Character? saved;
+    await routes.open(
+      tester,
+      CharacterAdvancement(character: bard),
+      (value) => saved = value,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('advancement-level')),
+      '6',
+    );
+    await quick.scrollTap(
+      tester,
+      find.text('Apply level-up HP and proficiency'),
+    );
+    for (final name in ['Acid Splash · Level 0', 'Burning Hands · Level 1']) {
+      await quick.scrollTap(
+        tester,
+        find.text('Choose Magical Discoveries spell'),
+      );
+      final choice = find.text(name);
+      await tester.scrollUntilVisible(
+        choice,
+        140,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await helpers.tap(tester, choice);
+    }
+    await quick.scrollTap(tester, find.text('Save Advancement'));
+    expect(saved?.spells.where((spell) => spell.isBardDiscovery).length, 2);
+    expect(saved?.currentHp, bard.currentHp);
+  });
+
+  test(
+    'Lore Bard six through nine keeps discoveries outside its ordinary preparations',
+    () {
+      const selected = BuiltInClass.bard;
+      final origin = quickOrigin(selected);
+      for (final (level, prepared) in [(6, 10), (7, 11), (8, 12), (9, 14)]) {
+        final spells = quickDefaultSpells(
+          selected,
+          origin,
+          1,
+          prepared,
+          startingLevel: level,
+        );
+        final cantrips = quickDefaultSpells(selected, origin, 0, 3);
+        final choices = quickDiscoveryOptions(origin, level, [
+          ...spells,
+          ...cantrips,
+        ]);
+        expect(choices, containsAll(['Fire Bolt', 'Counterspell']));
+        expect(choices.contains('Wall of Force'), level == 9);
+        expect(choices, isNot(contains('Bless')));
+        Character build(List<String> discoveries) => buildQuickCharacter(
+          selected: selected,
+          origin: origin,
+          scores: quickScores(selected),
+          skills: quickClassSkills(selected, origin),
+          cantrips: cantrips,
+          spells: spells,
+          discoveredSpells: discoveries,
+          startingLevel: level,
+          subclass: selected.basicRulesSubclass,
+          abilityIncreases: [
+            Ability.charisma,
+            Ability.charisma,
+            if (level >= 8) ...[Ability.constitution, Ability.constitution],
+          ],
+          name: 'Lore Bard $level',
+          id: 'lore-$level',
+        );
+        expect(() => build(['Fire Bolt']), throwsArgumentError);
+        expect(() => build(['Bless', 'Fire Bolt']), throwsArgumentError);
+        expect(() => build(['Fire Bolt', 'Fire Bolt']), throwsArgumentError);
+        final saved = Character.fromJson(
+          build(['Fire Bolt', 'Counterspell']).toJson(),
+        );
+        expect(
+          saved.spells
+              .where((s) => s.id.startsWith('whetstone:quick:') && !s.isCantrip)
+              .length,
+          prepared,
+        );
+        final grants = saved.spells.where((spell) => spell.isBardDiscovery);
+        expect(grants.map((spell) => spell.name), [
+          'Fire Bolt',
+          'Counterspell',
+        ]);
+        expect(grants.every(saved.isAlwaysPreparedSpell), isTrue);
+        expect(
+          grants.every((spell) => spell.castingAbility == Ability.charisma),
+          isTrue,
+        );
+      }
+    },
+  );
+
   test(
     'Draconic Sorcerer eight records eight HP and separates fourth-level class grants',
     () {

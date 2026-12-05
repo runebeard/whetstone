@@ -6,6 +6,7 @@ import '../models/feature.dart';
 import '../models/skill.dart';
 import '../models/spell_slots.dart';
 import '../models/spell.dart';
+import 'bard_spells.dart';
 import 'beta5_spell_reference.dart';
 import 'class_spells.dart';
 import 'origin_grants.dart';
@@ -15,14 +16,15 @@ import 'ranger_spells.dart';
 
 /// Starting levels supported by this quick flow.
 List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
-  BuiltInClass.bard || BuiltInClass.wizard => const [1, 2, 3, 4, 5],
+  BuiltInClass.wizard => List.generate(17, (index) => index + 1),
   BuiltInClass.barbarian ||
+  BuiltInClass.bard ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
-  BuiltInClass.paladin ||
   BuiltInClass.rogue ||
   BuiltInClass.cleric ||
-  BuiltInClass.sorcerer => const [1, 2, 3, 4, 5, 6, 7, 8],
+  BuiltInClass.sorcerer ||
+  BuiltInClass.paladin ||
   BuiltInClass.druid ||
   BuiltInClass.ranger => List.generate(18, (index) => index + 1),
   _ => const [1],
@@ -109,10 +111,18 @@ int quickCantripCount(
   DivineOrder? divineOrder,
   PrimalOrder? primalOrder,
 }) => switch (selected) {
-  BuiltInClass.bard => startingLevel >= 4 ? 3 : 2,
+  BuiltInClass.bard => switch (startingLevel) {
+    >= 10 => 4,
+    >= 4 => 3,
+    _ => 2,
+  },
   BuiltInClass.warlock => 2,
   BuiltInClass.cleric =>
-    (startingLevel >= 4 ? 4 : 3) +
+    (switch (startingLevel) {
+          >= 10 => 5,
+          >= 4 => 4,
+          _ => 3,
+        }) +
         (divineOrder == DivineOrder.thaumaturge ? 1 : 0),
   BuiltInClass.druid =>
     (switch (startingLevel) {
@@ -121,14 +131,26 @@ int quickCantripCount(
           _ => 2,
         }) +
         (primalOrder == PrimalOrder.magician ? 1 : 0),
-  BuiltInClass.sorcerer => startingLevel >= 4 ? 5 : 4,
-  BuiltInClass.wizard => startingLevel >= 4 ? 4 : 3,
+  BuiltInClass.sorcerer => switch (startingLevel) {
+    >= 10 => 6,
+    >= 4 => 5,
+    _ => 4,
+  },
+  BuiltInClass.wizard => switch (startingLevel) {
+    >= 10 => 5,
+    >= 4 => 4,
+    _ => 3,
+  },
   _ => 0,
 };
 int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
       BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
-      BuiltInClass.druid => const [
+      BuiltInClass.sorcerer when startingLevel < 4 => startingLevel * 2,
+      BuiltInClass.druid ||
+      BuiltInClass.bard ||
+      BuiltInClass.cleric ||
+      BuiltInClass.sorcerer => const [
         0,
         4,
         5,
@@ -149,25 +171,37 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
         19,
         20,
       ][startingLevel.clamp(0, 18)],
-      BuiltInClass.sorcerer when startingLevel < 4 => startingLevel * 2,
-      BuiltInClass.bard ||
-      BuiltInClass.cleric ||
-      BuiltInClass.sorcerer => startingLevel + (startingLevel >= 5 ? 4 : 3),
       BuiltInClass.paladin => paladinPreparedSpellCount(startingLevel),
       BuiltInClass.warlock => 2,
       BuiltInClass.wizard => 4 + 2 * startingLevel,
       _ => 0,
     };
 
-int quickWizardPreparedSpellCount(int startingLevel) =>
-    startingLevel >= 5 ? 9 : 3 + startingLevel;
+int quickWizardPreparedSpellCount(int startingLevel) => const [
+  0,
+  4,
+  5,
+  6,
+  7,
+  9,
+  10,
+  11,
+  12,
+  14,
+  15,
+  16,
+  16,
+  17,
+  18,
+  19,
+  21,
+  22,
+][startingLevel.clamp(0, 17)];
 
 int quickWizardSavantCount(BuiltInClass selected, int startingLevel) =>
     selected != BuiltInClass.wizard || startingLevel < 3
     ? 0
-    : startingLevel >= 5
-    ? 3
-    : 2;
+    : (startingLevel + 1) ~/ 2;
 
 List<String> quickWizardSavantOptions(
   CharacterOrigin origin,
@@ -178,12 +212,28 @@ List<String> quickWizardSavantOptions(
           BuiltInClass.wizard,
           origin,
           1,
-          startingLevel: selectionIndex < 2 ? 3 : startingLevel,
+          startingLevel: (selectionIndex < 2 ? 3 : 1 + 2 * selectionIndex)
+              .clamp(1, startingLevel.clamp(1, 17)),
         )
         .where(
           (name) => beta5SpellReferenceData[name]?['school'] == 'Evocation',
         )
         .toList();
+
+int _quickWizardSpellLevel(String name) =>
+    (originSpellMetadata[name] ?? beta5SpellReferenceData[name])!['level']
+        as int;
+
+int _wizardBookTierMaximum(int startingLevel, int tier) =>
+    2 * (startingLevel - 2 * tier + 2);
+
+int quickBardMagicalSecretLimit(int startingLevel) {
+  if (startingLevel < 10) return 0;
+  return quickSpellCount(BuiltInClass.bard, startingLevel: startingLevel) -
+      quickSpellCount(BuiltInClass.bard, startingLevel: 9) +
+      startingLevel -
+      9;
+}
 
 CharacterOrigin quickOrigin(
   BuiltInClass selected, {
@@ -288,19 +338,11 @@ List<String> quickSpellOptions(
             ).map(spellSlotLevel).lastOrNull ??
             1
       : level;
-  final originNames = originSpellGrants(
-    Character(
-      name: '',
-      characterClass: selected.label,
-      origin: origin,
-      level: startingLevel,
-      currentHp: 1,
-      maxHp: 1,
-      armourClass: 10,
-      initiativeModifier: 0,
-      status: 'Exploring',
-    ),
-  ).map((g) => Spell.normalizedName(g.$2)).toSet();
+  final originNames = _quickOriginSpellNames(
+    selected,
+    origin,
+    startingLevel,
+  ).map(Spell.normalizedName);
   final excluded = {
     ...originNames,
     if (selected == BuiltInClass.ranger) "hunter's mark",
@@ -317,6 +359,8 @@ List<String> quickSpellOptions(
         if (entry.value.$1 <= startingLevel) entry.key,
   };
   final catalog = {
+    if (selected == BuiltInClass.bard && startingLevel >= 10 && level == 1)
+      ...beta5SpellReferenceData,
     if (highestLevel >= 4)
       for (final entry in beta5SpellReferenceData.entries)
         if ((entry.value['level'] as int) >= 4) entry.key: entry.value,
@@ -327,13 +371,44 @@ List<String> quickSpellOptions(
         (e) =>
             (e.value['level'] as int) >= level &&
             (e.value['level'] as int) <= highestLevel &&
-            (e.value['classes'] as List).contains(selected.label) &&
+            ((e.value['classes'] as List).contains(selected.label) ||
+                (selected == BuiltInClass.bard &&
+                    level == 1 &&
+                    startingLevel >= 10 &&
+                    isBardMagicalSecretSource(e.value['classes'] as List))) &&
             !excluded.contains(Spell.normalizedName(e.key)),
       )
       .map((e) => e.key)
       .toList()
     ..sort();
 }
+
+Iterable<String> _quickOriginSpellNames(
+  BuiltInClass selected,
+  CharacterOrigin origin,
+  int level,
+) => originSpellGrants(
+  Character(
+    name: '',
+    characterClass: selected.label,
+    origin: origin,
+    level: level,
+    currentHp: 1,
+    maxHp: 1,
+    armourClass: 10,
+    initiativeModifier: 0,
+    status: 'Exploring',
+  ),
+).map((grant) => grant.$2);
+
+List<String> quickDiscoveryOptions(
+  CharacterOrigin origin,
+  int level,
+  Iterable<String> chosenSpells,
+) => magicalDiscoveryOptions(level, [
+  ..._quickOriginSpellNames(BuiltInClass.bard, origin, level),
+  ...chosenSpells,
+]);
 
 List<String> quickDefaultSpells(
   BuiltInClass selected,
@@ -369,7 +444,48 @@ List<String> quickDefaultSpells(
           'Cure Wounds',
           'Bless',
           if (startingLevel >= 5) ...['Lesser Restoration', 'Magic Weapon'],
+          if (startingLevel >= 9) 'Aura of Vitality',
+          if (startingLevel >= 13) 'Aura of Purity',
+          if (startingLevel >= 17) 'Dispel Evil and Good',
           'Command',
+        ]
+      : selected == BuiltInClass.cleric && startingLevel >= 9
+      ? [
+          'Healing Word',
+          'Guiding Bolt',
+          'Spiritual Weapon',
+          'Spirit Guardians',
+          'Freedom of Movement',
+          'Dispel Evil and Good',
+          if (startingLevel >= 11) 'Heal',
+          if (startingLevel >= 13) 'Divine Word',
+          if (startingLevel >= 15) 'Antimagic Field',
+          if (startingLevel >= 17) 'Mass Heal',
+        ]
+      : selected == BuiltInClass.sorcerer && startingLevel >= 9
+      ? [
+          'Shield',
+          'Misty Step',
+          'Fireball',
+          'Dimension Door',
+          'Telekinesis',
+          if (startingLevel >= 11) 'Chain Lightning',
+          if (startingLevel >= 13) 'Prismatic Spray',
+          if (startingLevel >= 15) 'Sunburst',
+          if (startingLevel >= 17) 'Wish',
+        ]
+      : selected == BuiltInClass.bard && startingLevel >= 9
+      ? [
+          'Healing Word',
+          'Dissonant Whispers',
+          'Invisibility',
+          'Hypnotic Pattern',
+          'Dimension Door',
+          'Greater Restoration',
+          if (startingLevel >= 11) 'Mass Suggestion',
+          if (startingLevel >= 13) 'Teleport',
+          if (startingLevel >= 15) 'Mind Blank',
+          if (startingLevel >= 17) 'Foresight',
         ]
       : selected == BuiltInClass.ranger && startingLevel >= 5
       ? [
@@ -415,6 +531,12 @@ List<String> quickDefaultSpells(
           'Scorching Ray',
           'Sleep',
           if (startingLevel >= 5) ...['Fireball', 'Counterspell'],
+          if (startingLevel >= 7) 'Dimension Door',
+          if (startingLevel >= 9) 'Wall of Force',
+          if (startingLevel >= 11) 'Disintegrate',
+          if (startingLevel >= 13) 'Teleport',
+          if (startingLevel >= 15) 'Maze',
+          if (startingLevel >= 17) 'Foresight',
         ]
       : [
           'Cure Wounds',
@@ -435,16 +557,32 @@ List<String> quickDefaultSpells(
           'Charm Person',
           'Burning Hands',
         ];
-  return [
+  final candidates = [
     ...preferred.where(options.contains),
-    ...options.where(
-      (n) =>
-          !preferred.contains(n) &&
-          (selected != BuiltInClass.wizard ||
-              level != 1 ||
-              originSpellMetadata[n]?['level'] == 1),
-    ),
-  ].take(count).toList();
+    ...options.where((name) => !preferred.contains(name)),
+  ];
+  if (selected == BuiltInClass.bard && level == 1 && startingLevel >= 10) {
+    return candidates.where(isBardSpell).take(count).toList();
+  }
+  if (selected != BuiltInClass.wizard || level != 1) {
+    return candidates.take(count).toList();
+  }
+  final book = <String>[];
+  for (final name in candidates) {
+    if (book.length == count) break;
+    final tier = _quickWizardSpellLevel(name);
+    if (Iterable<int>.generate(tier - 1, (index) => index + 2).any(
+      (minimum) =>
+          book
+              .where((spell) => _quickWizardSpellLevel(spell) >= minimum)
+              .length >=
+          _wizardBookTierMaximum(startingLevel, minimum),
+    )) {
+      continue;
+    }
+    book.add(name);
+  }
+  return book;
 }
 
 Iterable<Feature> quickAbilityImprovements(
@@ -488,6 +626,7 @@ Character buildQuickCharacter({
   String? subclass,
   List<Ability> abilityIncreases = const [],
   List<String> savantSpells = const [],
+  List<String> discoveredSpells = const [],
   DivineOrder divineOrder = DivineOrder.protector,
   PrimalOrder primalOrder = PrimalOrder.warden,
   bool finalize = true,
@@ -581,13 +720,35 @@ Character buildQuickCharacter({
       'Choose $savantCount new Evocation spells for Evocation Savant.',
     );
   }
+  if (selected == BuiltInClass.bard && startingLevel >= 6) {
+    final options = quickDiscoveryOptions(origin, startingLevel, [
+      ...cantrips,
+      ...spells,
+    ]);
+    if (discoveredSpells.length != loreBardDiscoveryCount ||
+        discoveredSpells.toSet().length != discoveredSpells.length ||
+        !discoveredSpells.every(options.contains)) {
+      throw ArgumentError(
+        'Choose two distinct eligible spells for Magical Discoveries.',
+      );
+    }
+    final maximumSecrets = quickBardMagicalSecretLimit(startingLevel);
+    final secrets = spells.where((name) => !isBardSpell(name)).length;
+    if (secrets > maximumSecrets) {
+      throw ArgumentError(
+        'Choose up to $maximumSecrets spells from outside the Bard spell list.',
+      );
+    }
+  } else if (discoveredSpells.isNotEmpty) {
+    throw ArgumentError('Magical Discoveries requires Lore Bard level 6.');
+  }
   if (selected == BuiltInClass.wizard) {
     for (final resource in spellSlotsForClass(selected.label, startingLevel)) {
       final tier = spellSlotLevel(resource)!;
       if (tier < 2) continue;
-      final maximum = 2 * (startingLevel - 2 * tier + 2);
+      final maximum = _wizardBookTierMaximum(startingLevel, tier);
       final count = spells
-          .where((name) => (originSpellMetadata[name]!['level'] as int) >= tier)
+          .where((name) => _quickWizardSpellLevel(name) >= tier)
           .length;
       if (count > maximum) {
         throw ArgumentError(
@@ -654,6 +815,7 @@ Character buildQuickCharacter({
                   cantrips.length +
                       quickWizardPreparedSpellCount(startingLevel),
         ),
+      ...discoveredSpells.map(magicalDiscoverySpell),
     ],
     clericCantripIds: selected == BuiltInClass.cleric
         ? cantrips.map(spellId).toSet()

@@ -2,6 +2,7 @@ import '../models/ability.dart';
 import '../models/character.dart';
 import '../models/character_state.dart';
 import '../models/spell.dart';
+import 'beta5_spell_reference.dart';
 import 'circle_spells.dart';
 import 'life_domain_spells.dart';
 import 'origin_grants.dart';
@@ -17,10 +18,26 @@ Character withBuiltInSpellGrants(Character character) {
   final draconic = withDraconicSpellGrants(
     withRangerSpellGrants(withPaladinSpellGrants(character)),
   );
-  final spells = withLifeDomainSpells(draconic);
+  final spells = [
+    for (final spell in withLifeDomainSpells(draconic))
+      if (!spell.isFiendGrant &&
+          (!spell.isBardDiscovery || draconic.isAlwaysPreparedSpell(spell)))
+        spell,
+    if (draconic.subclasses['Warlock'] == 'Fiend Patron')
+      for (final entry in Spell.fiendGrantLevels.entries)
+        if (draconic.levelInClass('Warlock') >= entry.value)
+          beta5ReferenceSpell(
+            entry.key,
+            id: '${Spell.fiendGrantPrefix}${entry.key.toLowerCase().replaceAll(' ', '-')}',
+            castingAbility: Ability.charisma,
+          ).withPrepared(true),
+  ];
   final removed = {
     for (final spell in draconic.spells)
-      if (spell.isLifeDomainGrant && !spells.any((s) => s.id == spell.id))
+      if ((spell.isLifeDomainGrant ||
+              spell.isBardDiscovery ||
+              spell.isFiendGrant) &&
+          !spells.any((s) => s.id == spell.id))
         spell.actionKey,
   };
   return withOriginGrants(

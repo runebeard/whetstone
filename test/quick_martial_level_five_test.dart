@@ -14,6 +14,68 @@ import 'quick_create_level_two_test.dart' as two;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  test(
+    'martial starts at levels nine through eighteen preserve each improvement',
+    () {
+      for (final selected in two.classes) {
+        for (var level = 9; level <= 18; level++) {
+          final origin = quickOrigin(selected);
+          final milestones = [
+            4,
+            if (selected == BuiltInClass.fighter) 6,
+            8,
+            if (selected == BuiltInClass.rogue && level >= 10) 10,
+            if (level >= 12) 12,
+            if (selected == BuiltInClass.fighter && level >= 14) 14,
+            if (level >= 16) 16,
+          ];
+          final character = buildQuickCharacter(
+            selected: selected,
+            origin: origin,
+            scores: quickScores(selected),
+            skills: quickClassSkills(selected, origin),
+            cantrips: const [],
+            spells: const [],
+            startingLevel: level,
+            name: '${selected.label} $level',
+            id: '${selected.name}-$level',
+            subclass: selected.basicRulesSubclass,
+            abilityIncreases: [
+              for (final ability in Ability.values.take(milestones.length)) ...[
+                ability,
+                ability,
+              ],
+            ],
+          );
+          final reopened = Character.fromJson(character.toJson());
+          expect(
+            reopened.features
+                .where((f) => f.name == 'Ability Score Improvement')
+                .map((f) => f.id),
+            milestones.map(
+              (at) =>
+                  'whetstone:quick:${selected.name}:ability-improvement:$at',
+            ),
+          );
+          expect(reopened.proficiencyBonus, 2 + (level - 1) ~/ 4);
+          expect(reopened.currentHp, reopened.maxHp);
+          expect(
+            reopened.spells.where(
+              (spell) => spell.id.startsWith('whetstone:quick:'),
+            ),
+            isEmpty,
+          );
+          expect(
+            reopened.attacksPerAction,
+            selected == BuiltInClass.rogue
+                ? 1
+                : (selected == BuiltInClass.fighter && level >= 11 ? 3 : 2),
+          );
+        }
+      }
+    },
+  );
+
   test('martial builds gain their level-six through eight milestones', () {
     for (final selected in two.classes) {
       for (final level in [6, 7, 8]) {

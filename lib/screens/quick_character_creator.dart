@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../content/bard_spells.dart';
 import '../content/quick_create.dart';
 import '../models/ability.dart';
 import '../models/built_in_class.dart';
@@ -33,6 +34,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   late CharacterOrigin origin;
   List<String> skills = [], cantrips = [], spells = [];
   List<String?> savantSpells = [];
+  List<String?> discoveredSpells = [];
   DivineOrder divineOrder = DivineOrder.protector;
   PrimalOrder primalOrder = PrimalOrder.warden;
   int revision = 0;
@@ -78,6 +80,12 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
       quickWizardSavantCount(selected, startingLevel),
       null,
     );
+    discoveredSpells = List.filled(
+      selected == BuiltInClass.bard && startingLevel >= 6
+          ? loreBardDiscoveryCount
+          : 0,
+      null,
+    );
     spells = quickDefaultSpells(
       selected,
       origin,
@@ -85,6 +93,13 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
       quickSpellCount(selected, startingLevel: startingLevel),
       startingLevel: startingLevel,
     );
+  }
+
+  void clearDiscoveryDuplicate(String name) {
+    final index = discoveredSpells.indexOf(name);
+    if (index < 0) return;
+    discoveredSpells[index] = null;
+    revision++;
   }
 
   @override
@@ -109,6 +124,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     cantrips: cantrips,
     spells: spells,
     savantSpells: savantSpells.nonNulls.toList(),
+    discoveredSpells: discoveredSpells.nonNulls.toList(),
     name: name.text,
     id: id,
     divineOrder: divineOrder,
@@ -295,6 +311,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                     );
                     if (level < 3) subclass = null;
                     final previousSavant = savantSpells;
+                    final previousDiscoveries = discoveredSpells;
                     resetSpells(keepCantrips: true);
                     final eligible = quickSpellOptions(
                       selected,
@@ -322,6 +339,17 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                             selectionIndex: i,
                           ).contains(oldSpell)) {
                         savantSpells[i] = oldSpell;
+                      }
+                    }
+                    if (discoveredSpells.isNotEmpty) {
+                      final options = quickDiscoveryOptions(origin, level, [
+                        ...cantrips,
+                        ...spells,
+                      ]);
+                      for (final (i, spell) in previousDiscoveries.indexed) {
+                        if (spell != null && options.contains(spell)) {
+                          discoveredSpells[i] = spell;
+                        }
                       }
                     }
                   });
@@ -484,13 +512,20 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
               Text(
                 'Choose ${spells.length} spellbook spells. The first ${quickWizardPreparedSpellCount(startingLevel)} are prepared.',
               ),
+            if (selected == BuiltInClass.bard && startingLevel >= 10)
+              Text(
+                'Magical Secrets allows up to ${quickBardMagicalSecretLimit(startingLevel)} preparations from the Cleric, Druid and Wizard lists.',
+              ),
             for (var i = 0; i < cantrips.length; i++)
               stringChoice(
                 'quick-cantrip-$i',
                 'Cantrip ${i + 1}',
                 cantrips[i],
                 quickSpellOptions(selected, origin, 0),
-                (v) => cantrips[i] = v,
+                (v) {
+                  cantrips[i] = v;
+                  clearDiscoveryDuplicate(v);
+                },
               ),
             for (var i = 0; i < spells.length; i++)
               stringChoice(
@@ -507,6 +542,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 ),
                 (v) {
                   spells[i] = v;
+                  clearDiscoveryDuplicate(v);
                   if (savantSpells.contains(v)) {
                     savantSpells[savantSpells.indexOf(v)] = null;
                     revision++;
@@ -529,6 +565,32 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                     selectionIndex: i,
                   ).where((name) => !spells.contains(name)).toList(),
                   (value) => savantSpells[i] = value,
+                ),
+            ],
+            if (discoveredSpells.isNotEmpty) ...[
+              heading('Magical Discoveries'),
+              const Text(
+                'Choose two always-prepared spells from the Cleric, Druid or Wizard lists.',
+              ),
+              for (var i = 0; i < discoveredSpells.length; i++)
+                stringChoice(
+                  'quick-discovery-$i',
+                  'Discovered spell ${i + 1}',
+                  discoveredSpells[i],
+                  quickDiscoveryOptions(origin, startingLevel, [
+                        ...cantrips,
+                        ...spells,
+                      ])
+                      .where(
+                        (spell) =>
+                            spell == discoveredSpells[i] ||
+                            !discoveredSpells.contains(spell),
+                      )
+                      .toList(),
+                  (spell) {
+                    discoveredSpells[i] = spell;
+                    revision++;
+                  },
                 ),
             ],
             const SizedBox(height: 24),

@@ -15,6 +15,97 @@ const wizard = BuiltInClass.wizard;
 
 void main() {
   test(
+    'Evoker starts at levels six through seventeen with level-legal book entries',
+    () {
+      final origin = quickOrigin(wizard);
+      for (final (level, prepared) in [
+        (6, 10),
+        (7, 11),
+        (8, 12),
+        (9, 14),
+        (10, 15),
+        (11, 16),
+        (12, 16),
+        (13, 17),
+        (14, 18),
+        (15, 19),
+        (16, 21),
+        (17, 22),
+      ]) {
+        final book = quickDefaultSpells(
+          wizard,
+          origin,
+          1,
+          4 + 2 * level,
+          startingLevel: level,
+        );
+        final savant = <String>[];
+        final tier = (level + 1) ~/ 2;
+        for (var index = 0; index < tier; index++) {
+          savant.add(
+            quickWizardSavantOptions(
+              origin,
+              level,
+              selectionIndex: index,
+            ).firstWhere(
+              (name) => !book.contains(name) && !savant.contains(name),
+            ),
+          );
+        }
+        final cantripCount = level >= 10 ? 5 : 4;
+        final character = buildQuickCharacter(
+          selected: wizard,
+          origin: origin,
+          scores: quickScores(wizard),
+          skills: quickClassSkills(wizard, origin),
+          cantrips: quickDefaultSpells(wizard, origin, 0, cantripCount),
+          spells: book,
+          savantSpells: savant,
+          startingLevel: level,
+          subclass: wizard.basicRulesSubclass,
+          abilityIncreases: [
+            Ability.intelligence,
+            Ability.intelligence,
+            if (level >= 8) ...[Ability.constitution, Ability.constitution],
+            if (level >= 12) ...[Ability.wisdom, Ability.wisdom],
+            if (level >= 16) ...[Ability.dexterity, Ability.dexterity],
+          ],
+          name: 'Evoker $level',
+          id: 'evoker-$level',
+        );
+        final owned = Character.fromJson(
+          character.toJson(),
+        ).spells.where((spell) => spell.id.startsWith('whetstone:quick:'));
+        expect(
+          owned.where((s) => s.level == 0).length,
+          cantripCount,
+          reason: 'Level $level',
+        );
+        expect(
+          owned.where((s) => s.level > 0).length,
+          book.length + tier,
+          reason: 'Level $level',
+        );
+        expect(
+          owned.where((s) => s.level > 0 && s.prepared).length,
+          prepared,
+          reason: 'Level $level',
+        );
+        expect(
+          owned.where((s) => s.level == tier),
+          isNotEmpty,
+          reason: 'Level $level',
+        );
+        expect(character.resources.map(spellSlotLevel), contains(tier));
+        for (final (index, name) in savant.indexed) {
+          final spell = owned.singleWhere((s) => s.name == name);
+          expect(spell.level, lessThanOrEqualTo(index < 2 ? 2 : index + 1));
+        }
+      }
+    },
+  );
+
+  test(
     'Evoker five gains two ordinary third-level choices and one new Savant spell',
     () {
       final origin = quickOrigin(wizard);

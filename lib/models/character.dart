@@ -891,6 +891,13 @@ class Character {
   bool isAlwaysPreparedSpell(Spell spell) =>
       (spell.isRangerGrant && levelInClass('Ranger') >= 1) ||
       spell.isPaladinGrant ||
+      (spell.isBardDiscovery &&
+          levelInClass('Bard') >= 6 &&
+          subclasses['Bard'] == 'College of Lore') ||
+      (spell.isFiendGrant &&
+          subclasses['Warlock'] == 'Fiend Patron' &&
+          levelInClass('Warlock') >=
+              (Spell.fiendGrantLevels[spell.name] ?? 99)) ||
       (spell.isOriginGrant && origin?.managedGrants == true) ||
       spell.isCircleGrant ||
       isDraconicClassSpell(spell) ||

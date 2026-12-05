@@ -3706,7 +3706,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool canSpendSpellAction(Spell spell, {bool fromScroll = false}) {
-    if ((spell.isOriginGrant || spell.isPaladinGrant) &&
+    if ((spell.isOriginGrant || spell.isPaladinGrant || spell.isFiendGrant) &&
         currentMode == CharacterMode.combat &&
         !{
           'action',
@@ -5082,6 +5082,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? switch (spell.name) {
             'Protection from Evil and Good' || 'Shield of Faith' => 100,
             'Beacon of Hope' => 10,
+            _ => null,
+          }
+        : spell.isFiendGrant
+        ? switch (spell.name) {
+            'Stinking Cloud' || 'Wall of Fire' => 10,
+            'Insect Plague' => 100,
+            'Suggestion' => 4800,
             _ => null,
           }
         : spell.isCircleGrant

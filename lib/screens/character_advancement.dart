@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../content/bard_spells.dart';
 import '../content/origin_grants.dart';
 import '../content/origin_equipment.dart';
 import '../content/origin_spell_metadata.dart';
@@ -56,6 +57,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   final originSpellReplacements = <String, String>{};
   final rangerSpellSelections = <String>{};
   final paladinSpellSelections = <String>{};
+  final bardDiscoveries = <String>{};
   late final Map<String, String> subclasses;
   PrimalOrder? primalOrder;
   DivineOrder? divineOrder;
@@ -174,6 +176,26 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             paladinPreparedSpellCount(widget.character.levelInClass('Paladin')))
         .clamp(0, 15);
   }
+
+  int bardDiscoveryGain(Character projected) {
+    if (projected.level <= widget.character.level ||
+        projected.level > 20 ||
+        projected.levelInClass('Bard') < 6 ||
+        projected.subclasses['Bard'] != 'College of Lore') {
+      return 0;
+    }
+    return (loreBardDiscoveryCount -
+            spells.where((spell) => spell.isBardDiscovery).length)
+        .clamp(0, loreBardDiscoveryCount);
+  }
+
+  List<String> bardDiscoveryOptions(Character projected) =>
+      magicalDiscoveryOptions(projected.levelInClass('Bard'), [
+        ...spells.map((s) => s.name),
+        ...rangerSpellSelections,
+        ...paladinSpellSelections,
+        ...originSpellGrants(projected).map((grant) => grant.$2),
+      ]);
 
   Iterable<BuiltInClass> eligibleSubclassClasses(
     int level,
@@ -557,6 +579,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       );
       return;
     }
+    if (bardDiscoveries.isNotEmpty &&
+        (bardDiscoveries.length != bardDiscoveryGain(projected) ||
+            !bardDiscoveries.every(bardDiscoveryOptions(projected).contains))) {
+      showProgressionMessage(
+        'Review the spells selected for Magical Discoveries.',
+      );
+      return;
+    }
     Navigator.pop(
       context,
       refreshStartingWeaponModifiers(
@@ -615,6 +645,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               ...spells,
               ...rangerSpellSelections.map(rangerAdvancementSpell),
               ...paladinSpellSelections.map(paladinAdvancementSpell),
+              ...bardDiscoveries.map(magicalDiscoverySpell),
             ],
             weapons: [...weapons],
             resources: updatedResources(level, allocation),
@@ -744,6 +775,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       subclasses: subclasses,
     );
     final paladinGain = paladinSpellGain(projected);
+    final discoveryGain = bardDiscoveryGain(projected);
     final eligibleSubclasses = eligibleSubclassClasses(
       int.tryParse(levelController.text) ?? 0,
       classAllocation,
@@ -1059,6 +1091,18 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     spells,
                   ).where((name) => !rangerSpellSelections.contains(name)),
                   paladinSpellLevel,
+                ),
+              ),
+            if (discoveryGain > 0 || bardDiscoveries.isNotEmpty)
+              classSpellControls(
+                'Magical Discoveries',
+                bardDiscoveries,
+                discoveryGain,
+                () => chooseClassSpell(
+                  'Magical Discoveries',
+                  bardDiscoveries,
+                  bardDiscoveryOptions(projected),
+                  magicalDiscoverySpellLevel,
                 ),
               ),
             const SizedBox(height: 16),
