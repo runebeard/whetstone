@@ -332,7 +332,7 @@ Character withRangerSpellGrants(Character character) {
           id: 'whetstone:ranger:roving',
           name: 'Roving',
           summary:
-              'Your Speed increases by 10 feet while you are not wearing Heavy armor. You also have Climb and Swim Speeds equal to your Speed. Confirm equipment and apply movement at the table; this feature does not alter your saved species Speed.',
+              'Your Speed increases by 10 feet while you are not wearing Heavy armor. Confirm armor in Profile. Climb and Swim Speeds equal your Speed. Resolve movement and terrain at the table.',
         ),
       if (level >= 9)
         const Feature(

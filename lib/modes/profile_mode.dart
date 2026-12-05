@@ -26,6 +26,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onRogueExpertise;
   final VoidCallback? onRogueLanguage;
   final VoidCallback? onRangerTraining;
+  final VoidCallback? onRovingArmour;
   final VoidCallback? onWeaponMastery;
   final VoidCallback? onHunterPrey;
   final VoidCallback? onHunterDefense;
@@ -51,6 +52,7 @@ class ProfileModeView extends StatelessWidget {
     this.onRogueExpertise,
     this.onRogueLanguage,
     this.onRangerTraining,
+    this.onRovingArmour,
     this.onWeaponMastery,
     this.onHunterPrey,
     this.onHunterDefense,
@@ -251,6 +253,15 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onRangerTraining,
               child: const Text('Ranger · Choose training'),
+            ),
+          if (onRovingArmour != null)
+            OutlinedButton(
+              onPressed: onRovingArmour,
+              child: Text(
+                character.rovingWithoutHeavyArmour
+                    ? 'Roving · No Heavy armor'
+                    : 'Roving · Review armor',
+              ),
             ),
           if (onDruidicWarrior != null)
             OutlinedButton(

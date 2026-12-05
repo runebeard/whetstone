@@ -399,6 +399,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       hunterPrey: previous?.hunterPrey,
       hunterDefense: previous?.hunterDefense,
       rangerArchery: previous?.rangerArchery ?? false,
+      rovingWithoutHeavyArmour: previous?.rovingWithoutHeavyArmour ?? false,
       druidicWarriorCantrips: previous?.druidicWarriorCantrips ?? const {},
       knownWildShapeForms:
           previous?.knownWildShapeForms ??

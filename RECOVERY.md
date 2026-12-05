@@ -31,6 +31,8 @@ improvements and all eighteen spells with the original origin selections.
 Ranger advancement can add eligible prepared spells as Ranger levels increase.
 Long Rest can replace one prepared Ranger spell selected through Quick Create
 or advancement.
+Rangers can confirm armor in Profile to apply Roving to walking, climbing and
+swimming speeds. Active Wild Shape uses the form’s movement.
 Starting weapon modifiers now recalculate after an ability or proficiency
 change when the saved weapon still matches its generated baseline.
 

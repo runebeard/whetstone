@@ -132,6 +132,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   String get movementActorLabel => activeWildShape == null
       ? 'Character'
       : 'Wild Shape: ${activeWildShape!.name}';
+  bool get usesRovingSpeeds => activeWildShape == null && character.hasRoving;
   int get movementReferenceSpeed {
     if (characterState.exhaustionLevel >= 6) return 0;
     final base = activeWildShape == null
@@ -141,10 +142,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final originBonus = characterState.wildShapeForm == null
         ? originWalkingSpeedBonusFor(character, characterState)
         : 0;
-    return (base + originBonus - characterState.exhaustionSpeedReduction).clamp(
-      0,
-      FormCardStats.limit,
-    );
+    final rovingBonus = usesRovingSpeeds ? character.rovingSpeedBonus : 0;
+    return (base +
+            originBonus +
+            rovingBonus -
+            characterState.exhaustionSpeedReduction)
+        .clamp(0, FormCardStats.limit);
   }
 
   int get recordedWalkingSpeed =>
@@ -15164,6 +15167,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       walkingSpeed: recordedWalkingSpeed,
+      matchingClimbAndSwim: usesRovingSpeeds,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
       onCharacterStateChanged: updateCharacterState,
@@ -15981,6 +15985,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       walkingSpeed: recordedWalkingSpeed,
+      matchingClimbAndSwim: usesRovingSpeeds,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
       formFixedDamage: activeFormFixedDamage,
@@ -17044,6 +17049,46 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> reviewRovingArmour() async {
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Roving · Armor'),
+        content: const Text(
+          'Confirm which armor you are wearing. Roving adds 10 feet to your Speed with no Heavy armor.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Heavy armor'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('No Heavy armor'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        !character.hasRoving ||
+        choice == character.rovingWithoutHeavyArmour) {
+      return;
+    }
+    final updated = character.copyWith(rovingWithoutHeavyArmour: choice);
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Roving armor reviewed',
+      detail: choice ? 'No Heavy armor' : 'Heavy armor',
+    );
+  }
+
   Widget buildProfileMode() {
     return ProfileModeView(
       character: character,
@@ -17063,6 +17108,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : null,
       onWeaponMastery: hasOpenWeaponMastery ? chooseStartingMastery : null,
       onElementalFury: pendingElementalFury ? chooseElementalFury : null,
+      onRovingArmour: character.hasRoving ? reviewRovingArmour : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null
           : chooseRangerTraining,

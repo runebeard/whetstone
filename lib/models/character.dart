@@ -124,6 +124,9 @@ class Character {
   final HunterDefense? hunterDefense;
   final bool rangerArchery;
   bool get hasRangerArchery => rangerArchery && levelInClass('Ranger') >= 2;
+  final bool rovingWithoutHeavyArmour;
+  bool get hasRoving => levelInClass('Ranger') >= 6;
+  int get rovingSpeedBonus => hasRoving && rovingWithoutHeavyArmour ? 10 : 0;
   final Set<String> druidicWarriorCantrips;
   // Null preserves older recovery saves with table-managed known forms.
   final List<String>? knownWildShapeForms;
@@ -183,6 +186,7 @@ class Character {
     this.hunterPrey,
     this.hunterDefense,
     this.rangerArchery = false,
+    this.rovingWithoutHeavyArmour = false,
     this.druidicWarriorCantrips = const {},
     this.knownWildShapeForms,
     this.weapons = const [],
@@ -234,6 +238,7 @@ class Character {
     HunterPrey? hunterPrey,
     HunterDefense? hunterDefense,
     bool? rangerArchery,
+    bool? rovingWithoutHeavyArmour,
     Set<String>? druidicWarriorCantrips,
     List<String>? knownWildShapeForms,
     Set<Ability>? savingThrowProficiencies,
@@ -287,6 +292,8 @@ class Character {
       hunterPrey: hunterPrey ?? this.hunterPrey,
       hunterDefense: hunterDefense ?? this.hunterDefense,
       rangerArchery: rangerArchery ?? this.rangerArchery,
+      rovingWithoutHeavyArmour:
+          rovingWithoutHeavyArmour ?? this.rovingWithoutHeavyArmour,
       druidicWarriorCantrips:
           druidicWarriorCantrips ?? this.druidicWarriorCantrips,
       knownWildShapeForms: knownWildShapeForms ?? this.knownWildShapeForms,
@@ -311,6 +318,7 @@ class Character {
       'hunterPrey': ?hunterPrey?.name,
       'hunterDefense': ?hunterDefense?.name,
       if (rangerArchery) 'rangerArchery': true,
+      if (rovingWithoutHeavyArmour) 'rovingWithoutHeavyArmour': true,
       if (druidicWarriorCantrips.isNotEmpty)
         'druidicWarriorCantrips': druidicWarriorCantrips.toList(),
       if (knownWildShapeForms != null)
@@ -462,6 +470,8 @@ class Character {
       id: json['id'] as String,
       name: json['name'] as String,
       rangerArchery: json['rangerArchery'] as bool? ?? false,
+      rovingWithoutHeavyArmour:
+          json['rovingWithoutHeavyArmour'] as bool? ?? false,
       druidicWarriorCantrips:
           ((json['druidicWarriorCantrips'] as List?) ?? const [])
               .cast<String>()
