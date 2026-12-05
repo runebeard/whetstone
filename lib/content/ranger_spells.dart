@@ -5,12 +5,74 @@ import '../models/character_resource.dart';
 import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../models/spell.dart';
+import '../models/spell_slots.dart';
 import 'origin_grants.dart';
+import 'origin_spell_metadata.dart';
 import 'druidic_warrior.dart';
 
 const huntersMarkSpellId = '${Spell.rangerGrantPrefix}hunters-mark';
 bool isHuntersMark(Spell spell) =>
     Spell.normalizedName(spell.name) == "hunter's mark";
+
+/// 2024 Ranger Spellcasting progression, independent of shared multiclass slots.
+int rangerPreparedSpellCount(int level) => const [
+  0,
+  2,
+  3,
+  4,
+  5,
+  6,
+  6,
+  7,
+  7,
+  9,
+  9,
+  10,
+  10,
+  11,
+  11,
+  12,
+  12,
+  14,
+  14,
+  15,
+  15,
+][level.clamp(0, 20)];
+
+List<String> rangerAdvancementSpellOptions(
+  Character projected,
+  int rangerLevel,
+  Iterable<Spell> spells,
+) {
+  final maxSpellLevel =
+      spellSlotsForClass(
+        'Ranger',
+        rangerLevel,
+      ).map(spellSlotLevel).lastOrNull ??
+      0;
+  final excluded = {
+    "hunter's mark",
+    for (final spell in spells) Spell.normalizedName(spell.name),
+    for (final grant in originSpellGrants(projected))
+      Spell.normalizedName(grant.$2),
+  };
+  return [
+    for (final entry in originSpellMetadata.entries)
+      if ((entry.value['level'] as int) > 0 &&
+          (entry.value['level'] as int) <= maxSpellLevel &&
+          (entry.value['classes'] as List).contains('Ranger') &&
+          !excluded.contains(Spell.normalizedName(entry.key)))
+        entry.key,
+  ]..sort();
+}
+
+Spell rangerAdvancementSpell(String name) => originSpell(
+  'advancement',
+  name,
+  Ability.wisdom,
+  id: 'whetstone:advancement:ranger:${name.toLowerCase().replaceAll(' ', '-')}',
+  summary: 'Ranger spell · Wisdom. Resolve targeting and effects at the table.',
+).withPrepared(true);
 
 String? preciseHunterTarget(Character character, CharacterState state) {
   if (character.levelInClass('Ranger') < 17) return null;

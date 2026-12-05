@@ -8,6 +8,7 @@ import '../models/spell_slots.dart';
 import 'class_spells.dart';
 import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
+import 'ranger_spells.dart';
 
 /// Starting levels supported by this quick flow.
 List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
@@ -96,11 +97,9 @@ int quickCantripCount(
 };
 int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
-      BuiltInClass.ranger when startingLevel >= 3 => startingLevel + 1,
-      BuiltInClass.ranger when startingLevel == 2 => 3,
+      BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
       BuiltInClass.bard || BuiltInClass.cleric || BuiltInClass.druid => 4,
       BuiltInClass.paladin ||
-      BuiltInClass.ranger ||
       BuiltInClass.sorcerer ||
       BuiltInClass.warlock => 2,
       BuiltInClass.wizard => 6,

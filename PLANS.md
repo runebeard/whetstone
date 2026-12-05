@@ -69,6 +69,7 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Restore Font of Inspiration spell slot conversion at Bard level 5 and Superior Inspiration recovery on initiative at Bard level 18. Focused combat tests passed.
 - [x] Add separate Cleric and Paladin Channel Divinity pools, with level-based capacities and rest recovery. Specific Channel Divinity effects still resolve at the table. Resource rules were reconstructed from the 2024 class tables.
 - [ ] Restore level-up choices for feats, ability increases, and spells. Preserve previous choices and live HP, resources, equipment, and spell state when saving.
+- [x] Add prepared Ranger spells during advancement from the built-in catalog. Use the new Ranger class level for spell tiers and the increase in prepared capacity for the number of additions. Filter existing and managed origin spells, keep prior choices, and allow cancelling or removing selections before saving. The level-4 Hunter regression adds Spike Growth at level 5 and preserves live HP. Long Rest replacement and other classes remain open.
 - [x] Offer Ability Score Improvement when advancement crosses a built-in class milestone. Choose +2 to one score or +1 to two under the score cap, retain existing choices, and apply Constitution HP and Dexterity initiative adjustments while preserving current HP and spent resources. The focused advancement tests passed. Other feats and spell choices remain open.
 
 ## 4. Spell slots

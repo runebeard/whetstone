@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../content/origin_grants.dart';
 import '../content/origin_equipment.dart';
 import '../content/origin_spell_metadata.dart';
+import '../content/ranger_spells.dart';
 
 import '../models/built_in_class.dart';
 import '../models/ability.dart';
@@ -52,6 +53,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   late final Set<String> pinnedActionKeys;
   final abilityIncreases = <Ability, int>{};
   final originSpellReplacements = <String, String>{};
+  final rangerSpellSelections = <String>{};
   late final Map<String, String> subclasses;
   PrimalOrder? primalOrder;
   DivineOrder? divineOrder;
@@ -148,6 +150,19 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       BuiltInClass.named(widget.character.characterClass) == BuiltInClass.cleric
       ? level - allocation.values.fold<int>(0, (sum, count) => sum + count)
       : allocation['Cleric'] ?? 0;
+
+  int rangerLevelAt(int level, Map<String, int> allocation) =>
+      BuiltInClass.named(widget.character.characterClass) == BuiltInClass.ranger
+      ? level - allocation.values.fold<int>(0, (sum, count) => sum + count)
+      : allocation['Ranger'] ?? 0;
+
+  int rangerSpellGain(int level, Map<String, int> allocation) {
+    if (level <= widget.character.level || level > 20) return 0;
+    final before = widget.character.levelInClass('Ranger');
+    final after = rangerLevelAt(level, allocation);
+    return (rangerPreparedSpellCount(after) - rangerPreparedSpellCount(before))
+        .clamp(0, 15);
+  }
 
   Iterable<BuiltInClass> eligibleSubclassClasses(
     int level,
@@ -498,6 +513,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         return;
       }
     }
+    final eligibleRangerSpells = rangerSpellSelections.isEmpty
+        ? const <String>[]
+        : rangerAdvancementSpellOptions(
+            current.copyWith(level: level, origin: updatedOrigin),
+            rangerLevelAt(level, allocation),
+            spells,
+          );
+    if (rangerSpellSelections.length > rangerSpellGain(level, allocation) ||
+        !rangerSpellSelections.every(eligibleRangerSpells.contains)) {
+      showProgressionMessage(
+        'Review the Ranger spells selected for the new class level.',
+      );
+      return;
+    }
     Navigator.pop(
       context,
       refreshStartingWeaponModifiers(
@@ -552,7 +581,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     ? proficiency - current.proficiencyBonus
                     : 0),
             proficiencyBonus: proficiency,
-            spells: [...spells],
+            spells: [
+              ...spells,
+              ...rangerSpellSelections.map(rangerAdvancementSpell),
+            ],
             weapons: [...weapons],
             resources: updatedResources(level, allocation),
             initialInventory: [...inventory],
@@ -673,6 +705,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   @override
   Widget build(BuildContext context) {
     final primary = BuiltInClass.named(widget.character.characterClass);
+    final draftLevel = int.tryParse(levelController.text) ?? 0;
+    final spellGain = rangerSpellGain(draftLevel, classAllocation);
     final eligibleSubclasses = eligibleSubclassClasses(
       int.tryParse(levelController.text) ?? 0,
       classAllocation,
@@ -968,6 +1002,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   ),
               ],
             ),
+            if (spellGain > 0 || rangerSpellSelections.isNotEmpty)
+              rangerSpellControls(draftLevel, spellGain),
             const SizedBox(height: 16),
             advancementSection(
               title: 'Weapons',
@@ -1240,6 +1276,63 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final weapon = weapons[index];
     if (!await confirmRemoval('Weapon', weapon.name)) return;
     setState(() => weapons.removeAt(index));
+  }
+
+  Widget rangerSpellControls(int draftLevel, int gain) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text('Ranger spell choices · ${rangerSpellSelections.length}/$gain'),
+      Wrap(
+        spacing: 8,
+        children: [
+          for (final name in rangerSpellSelections)
+            InputChip(
+              label: Text(name),
+              onDeleted: () =>
+                  setState(() => rangerSpellSelections.remove(name)),
+            ),
+        ],
+      ),
+      if (rangerSpellSelections.length < gain)
+        OutlinedButton(
+          onPressed: () => chooseRangerSpell(draftLevel),
+          child: const Text('Choose Ranger spell'),
+        ),
+    ],
+  );
+
+  Future<void> chooseRangerSpell(int draftLevel) async {
+    final options = rangerAdvancementSpellOptions(
+      widget.character.copyWith(level: draftLevel),
+      rangerLevelAt(draftLevel, classAllocation),
+      spells,
+    ).where((name) => !rangerSpellSelections.contains(name)).toList();
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose a Ranger spell'),
+        children: [
+          for (final name in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, name),
+              child: Text(
+                '$name · Level ${originSpellMetadata[name]!['level']}',
+              ),
+            ),
+          if (options.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('There are no eligible spells in the built-in list.'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => rangerSpellSelections.add(selected));
   }
 
   Future<void> addSpell() async {
