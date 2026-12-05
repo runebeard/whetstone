@@ -20,6 +20,7 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.ranger ||
   BuiltInClass.rogue => const [1, 2, 3, 4, 5],
   BuiltInClass.druid => const [1, 2, 3, 4, 5, 6, 7, 8],
+  BuiltInClass.cleric => const [1, 2, 3],
   _ => const [1],
 };
 
@@ -117,7 +118,8 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
       BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
       BuiltInClass.druid => startingLevel + (startingLevel >= 5 ? 4 : 3),
-      BuiltInClass.bard || BuiltInClass.cleric => 4,
+      BuiltInClass.cleric => startingLevel + 3,
+      BuiltInClass.bard => 4,
       BuiltInClass.paladin ||
       BuiltInClass.sorcerer ||
       BuiltInClass.warlock => 2,
@@ -240,7 +242,14 @@ List<String> quickSpellOptions(
       initiativeModifier: 0,
       status: 'Exploring',
     ),
-  ).map((g) => g.$2).toSet();
+  ).map((g) => Spell.normalizedName(g.$2)).toSet();
+  final excluded = {
+    ...originNames,
+    if (selected == BuiltInClass.ranger) "hunter's mark",
+    if (selected == BuiltInClass.cleric)
+      for (final entry in Spell.lifeDomainGrants.entries)
+        if (entry.value.$1 <= startingLevel) entry.key,
+  };
   final catalog = {
     if (highestLevel >= 4)
       for (final entry in beta5SpellReferenceData.entries)
@@ -253,8 +262,7 @@ List<String> quickSpellOptions(
             (e.value['level'] as int) >= level &&
             (e.value['level'] as int) <= highestLevel &&
             (e.value['classes'] as List).contains(selected.label) &&
-            !originNames.contains(e.key) &&
-            !(selected == BuiltInClass.ranger && e.key == 'Hunter’s Mark'),
+            !excluded.contains(Spell.normalizedName(e.key)),
       )
       .map((e) => e.key)
       .toList()

@@ -43,7 +43,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Restore Druid Quick Create at levels 2–3. Provide five or six prepared spells, eligible second-level spells at level 3, two Wild Shape uses and the Circle of the Land selection. Carry the Primal Order, spells and empty known-form list through Customize so the new character can pick their own forms.
 - [x] Restore Druid Quick Create at levels 4–5. Add the level-4 ability increase, third class cantrip and third-level spells at level 5. Keep manually chosen cantrips when the starting level changes and preserve prepared spells when switching Primal Order.
 - [x] Restore Druid Quick Create levels 6–8, including fourth-level SRD spells, the level-8 ability improvement and the level-8 suggested Standard Array and class skills from the original export. Tests reproduce the captured Druid’s six scores, HP, AC, skill ranks and eighteen spells with the original choices, and exercise both improvements through Customize.
-- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–8 for Druid, levels 1–5 for Barbarian, Fighter, Monk, Ranger and Rogue and level 1 for all twelve classes are restored. Higher levels, remaining caster progression and class-feature choices remain open.
+- [x] Restore Cleric Quick Create levels 2–3. Preserve Divine Order and its cantrips, grant Channel Divinity at level 2, and provide six ordinary preparations plus separate Life Domain grants and level-2 slots at level 3.
+- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–8 for Druid, levels 1–5 for Barbarian, Fighter, Monk, Ranger and Rogue, levels 1–3 for Cleric and level 1 for all twelve classes are restored. Higher levels, remaining caster progression and class-feature choices remain open.
 
 ## 3. Built-in advancement
 

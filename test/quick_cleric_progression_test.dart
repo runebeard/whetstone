@@ -1,0 +1,106 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/quick_create.dart';
+import 'package:whetstone/models/built_in_class.dart';
+import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/spell_slots.dart';
+import 'package:whetstone/screens/quick_character_creator.dart';
+import 'draconic_spell_grants_test.dart' as helpers;
+import 'quick_create_level_three_test.dart' as three;
+import 'quick_create_level_two_test.dart' as routes;
+import 'quick_create_test.dart' as quick;
+
+const cleric = BuiltInClass.cleric;
+
+void main() {
+  test('Life Domain spells are separate from ordinary Cleric preparations', () {
+    final origin = quickOrigin(cleric);
+    for (final level in [2, 3]) {
+      final expected = level + 3;
+      final options = quickSpellOptions(
+        cleric,
+        origin,
+        1,
+        startingLevel: level,
+      );
+      expect(options.contains('Cure Wounds'), level == 2);
+      expect(options.contains('Lesser Restoration'), isFalse);
+      expect(options.contains('Spiritual Weapon'), level == 3);
+      final c = buildQuickCharacter(
+        selected: cleric,
+        origin: origin,
+        scores: quickScores(cleric),
+        skills: quickClassSkills(cleric, origin),
+        cantrips: quickDefaultSpells(cleric, origin, 0, 4),
+        spells: quickDefaultSpells(
+          cleric,
+          origin,
+          1,
+          expected,
+          startingLevel: level,
+        ),
+        name: 'Cleric',
+        id: 'cleric',
+        startingLevel: level,
+        subclass: level == 3 ? 'Life Domain' : null,
+        divineOrder: DivineOrder.thaumaturge,
+      );
+      expect(
+        c.spells
+            .where(
+              (s) =>
+                  s.prepared &&
+                  s.id.startsWith('whetstone:quick:') &&
+                  s.level > 0,
+            )
+            .length,
+        expected,
+      );
+      expect(
+        c.spells.where((s) => s.isLifeDomainGrant).length,
+        level == 3 ? 4 : 0,
+      );
+      expect(c.clericCantripIds.length, 4);
+      expect(
+        c.resources.singleWhere((r) => r.id == clericChannelDivinityId).maximum,
+        2,
+      );
+    }
+  });
+  testWidgets(
+    'Level-three Life Cleric preserves the Divine Order and class grants through Customize',
+    (tester) async {
+      Character? saved;
+      await routes.open(
+        tester,
+        const QuickCharacterCreator(),
+        (value) => saved = value,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('quick-name')),
+        'Life Cleric',
+      );
+      await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
+      await helpers.tap(tester, find.text('Cleric').last);
+      await three.level(tester, 3, selected: 'cleric');
+      await three.chooseSubclass(tester, cleric);
+      await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+      await quick.scrollTap(
+        tester,
+        find.byKey(const ValueKey('quick-customize')),
+      );
+      for (var i = 0; i < 8; i++) {
+        await helpers.tap(tester, find.byKey(ValueKey('creator-continue-$i')));
+      }
+      await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
+      expect(saved!.level, 3);
+      expect(saved!.subclasses, {'Cleric': 'Life Domain'});
+      expect(saved!.divineOrder, DivineOrder.protector);
+      expect(
+        saved!.resources.singleWhere((r) => spellSlotLevel(r) == 2).maximum,
+        2,
+      );
+      expect(saved!.spells.where((s) => s.isLifeDomainGrant).length, 4);
+    },
+  );
+}
