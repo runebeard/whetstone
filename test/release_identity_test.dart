@@ -9,6 +9,32 @@ import 'package:whetstone/screens/character_vault.dart';
 import 'package:whetstone/widgets/app_title.dart';
 
 void main() {
+  testWidgets('Cold launch presents the portrait before a ready Vault', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: Text('Ready'))),
+    );
+    final context = tester.element(find.text('Ready'));
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage('assets/brand/soulsmith-splash.jpg'),
+        context,
+      ),
+    );
+    await tester.pumpWidget(
+      const MaterialApp(home: CharacterVault(showLaunchArtwork: true)),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(Image), findsOneWidget);
+    expect(find.byKey(const ValueKey('recovery-release-badge')), findsNothing);
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('recovery-release-badge')),
+      findsOneWidget,
+    );
+  });
+
   test('both appearances use Cinzel titles and Montserrat body text', () {
     for (final appearance in AppAppearance.values) {
       final text = whetstoneTheme(appearance).textTheme;

@@ -40,6 +40,7 @@ class CharacterVault extends StatefulWidget {
   final ContentPackRepository? contentPackRepository;
   final AppSettingsRepository? settingsRepository;
   final ValueChanged<AppSettings>? onSettingsChanged;
+  final bool showLaunchArtwork;
 
   const CharacterVault({
     super.key,
@@ -49,6 +50,7 @@ class CharacterVault extends StatefulWidget {
     this.contentPackRepository,
     this.settingsRepository,
     this.onSettingsChanged,
+    this.showLaunchArtwork = false,
   });
 
   @override
@@ -66,6 +68,7 @@ class _CharacterVaultState extends State<CharacterVault> {
   Map<String, ContentPack> installedContentPacks = {};
   AppSettings appSettings = const AppSettings();
   bool isLoading = true;
+  late bool launchArtworkPending = widget.showLaunchArtwork;
   Object? loadError;
 
   @override
@@ -883,9 +886,21 @@ class _CharacterVaultState extends State<CharacterVault> {
     );
   }
 
+  Widget presentLaunchArtwork(Widget artwork) {
+    if (!launchArtworkPending) return artwork;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.84, end: 1),
+      duration: const Duration(milliseconds: 650),
+      onEnd: () => setState(() => launchArtworkPending = false),
+      builder: (context, opacity, child) =>
+          Opacity(opacity: opacity, child: child),
+      child: artwork,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
+    if (isLoading || launchArtworkPending) {
       return Scaffold(
         backgroundColor: const Color(0xff1a232d),
         body: SizedBox.expand(
@@ -893,6 +908,10 @@ class _CharacterVaultState extends State<CharacterVault> {
             'assets/brand/soulsmith-splash.jpg',
             fit: BoxFit.contain,
             semanticLabel: 'Soulsmith 5E Character Sheet · Loading Vault',
+            frameBuilder: (context, child, frame, synchronous) =>
+                frame == null ? child : presentLaunchArtwork(child),
+            errorBuilder: (context, error, stack) =>
+                presentLaunchArtwork(const Center(child: WhetstoneAppTitle())),
           ),
         ),
       );

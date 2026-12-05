@@ -46,10 +46,11 @@ class CharacterCard extends StatelessWidget {
                       children: [
                         Text(
                           character.name,
-                          style: const TextStyle(
-                            fontSize: 21,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(
+                                fontSize: 21,
+                                fontWeight: FontWeight.bold,
+                              ),
                         ),
                         Text(
                           'Level ${character.level} '

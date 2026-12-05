@@ -13,6 +13,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(
     WhetstoneApp(
+      showLaunchArtwork: true,
       repository: FileCharacterSessionRepository(),
       definitionRepository: FileCharacterDefinitionRepository(),
       contentPackRepository: FileContentPackRepository(),
@@ -27,6 +28,7 @@ class WhetstoneApp extends StatefulWidget {
   final DiceRoller? diceRoller;
   final ContentPackRepository? contentPackRepository;
   final AppSettingsRepository? settingsRepository;
+  final bool showLaunchArtwork;
 
   const WhetstoneApp({
     super.key,
@@ -35,6 +37,7 @@ class WhetstoneApp extends StatefulWidget {
     this.diceRoller,
     this.contentPackRepository,
     this.settingsRepository,
+    this.showLaunchArtwork = false,
   });
 
   @override
@@ -55,6 +58,7 @@ class _WhetstoneAppState extends State<WhetstoneApp> {
         diceRoller: widget.diceRoller,
         contentPackRepository: widget.contentPackRepository,
         settingsRepository: widget.settingsRepository,
+        showLaunchArtwork: widget.showLaunchArtwork,
         onSettingsChanged: (settings) {
           if (mounted && appearance != settings.appearance) {
             setState(() => appearance = settings.appearance);
