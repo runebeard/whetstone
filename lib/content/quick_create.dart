@@ -17,6 +17,7 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.monk ||
   BuiltInClass.ranger ||
   BuiltInClass.rogue => const [1, 2, 3, 4, 5],
+  BuiltInClass.druid => const [1, 2, 3],
   _ => const [1],
 };
 
@@ -98,7 +99,8 @@ int quickCantripCount(
 int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
       BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
-      BuiltInClass.bard || BuiltInClass.cleric || BuiltInClass.druid => 4,
+      BuiltInClass.druid => startingLevel + 3,
+      BuiltInClass.bard || BuiltInClass.cleric => 4,
       BuiltInClass.paladin ||
       BuiltInClass.sorcerer ||
       BuiltInClass.warlock => 2,
@@ -198,6 +200,13 @@ List<String> quickSpellOptions(
   int level, {
   int startingLevel = 1,
 }) {
+  final highestLevel = level == 1
+      ? spellSlotsForClass(
+              selected.label,
+              startingLevel,
+            ).map(spellSlotLevel).lastOrNull ??
+            1
+      : level;
   final originNames = originSpellGrants(
     Character(
       name: '',
@@ -214,11 +223,8 @@ List<String> quickSpellOptions(
   return originSpellMetadata.entries
       .where(
         (e) =>
-            (e.value['level'] == level ||
-                (level == 1 &&
-                    selected == BuiltInClass.ranger &&
-                    startingLevel >= 5 &&
-                    e.value['level'] == 2)) &&
+            (e.value['level'] as int) >= level &&
+            (e.value['level'] as int) <= highestLevel &&
             (e.value['classes'] as List).contains(selected.label) &&
             !originNames.contains(e.key) &&
             !(selected == BuiltInClass.ranger && e.key == 'Hunter’s Mark'),
@@ -262,6 +268,15 @@ List<String> quickDefaultSpells(
           'Longstrider',
           'Lesser Restoration',
           'Pass without Trace',
+          'Spike Growth',
+        ]
+      : selected == BuiltInClass.druid && startingLevel >= 3
+      ? [
+          'Cure Wounds',
+          'Healing Word',
+          'Entangle',
+          'Thunderwave',
+          'Moonbeam',
           'Spike Growth',
         ]
       : [
