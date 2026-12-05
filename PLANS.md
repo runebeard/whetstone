@@ -49,7 +49,9 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Restore Wizard Quick Create levels 2–3. Use a level-aware spellbook and prepared count, enforce the two new level-2 book entries at level 3, and require two additional eligible Evocation Savant picks for Evoker. Preserve the new slots and spellbook through Customize.
 - [x] Restore Hunter Quick Create levels 6–8. Keep level-6 and level-8 preparation counts and slot tiers accurate, surface the existing level-7 Hunter choice, and save both ability improvements at level 8.
 - [x] Apply Roving movement for Ranger 6+ when the player confirms their armor in Profile. Show equal climbing and swimming speeds, account for Exhaustion and preserve the Beast’s own movement in Wild Shape. Tests cover cancellation, armor changes, class-level eligibility and save data.
-- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–8 for Druid and Ranger, levels 1–5 for Barbarian, Bard, Cleric, Fighter, Monk, Rogue and Sorcerer, levels 1–3 for Wizard and level 1 for all twelve classes are restored. Higher levels and further class-feature choices remain open.
+- [x] Restore Druid and Ranger Quick Create at levels 9–10. Offer fifth-level Druid and third-level Ranger spells, the larger prepared lists, and existing level-10 feature pools. Extend Ranger advancement and Long Rest choices to higher-tier spells in the retained SRD catalog.
+- [x] Restore Wizard Quick Create levels 4–5. Include the level-4 improvement, extra cantrip and level-5 prepared capacity. Validate the tier limits on ordinary book spells, retain earlier Evocation Savant choices and add its extra pick when third-level slots unlock.
+- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–10 for Druid and Ranger, levels 1–5 for Barbarian, Bard, Cleric, Fighter, Monk, Rogue, Sorcerer and Wizard and level 1 for all twelve classes are restored. Higher levels and further class-feature choices remain open.
 
 ## 3. Built-in advancement
 

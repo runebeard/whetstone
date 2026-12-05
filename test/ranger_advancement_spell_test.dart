@@ -34,6 +34,10 @@ void main() {
       expect(rangerPreparedSpellCount(6), 6);
       expect(rangerPreparedSpellCount(9), 9);
       expect(rangerPreparedSpellCount(20), 15);
+      final higher = rangerAdvancementSpellOptions(projected, 17, []);
+      expect(higher, contains('Greater Restoration'));
+      expect(rangerSpellLevel('Greater Restoration'), 5);
+      expect(rangerAdvancementSpell('Greater Restoration').prepared, isTrue);
     },
   );
 

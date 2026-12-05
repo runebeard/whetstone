@@ -1315,9 +1315,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
           for (final name in options)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, name),
-              child: Text(
-                '$name · Level ${originSpellMetadata[name]!['level']}',
-              ),
+              child: Text('$name · Level ${rangerSpellLevel(name)}'),
             ),
           if (options.isEmpty)
             const Padding(

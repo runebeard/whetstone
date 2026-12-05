@@ -18,6 +18,59 @@ import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  test(
+    'Druid nine and ten gain fifth-level slots and the fourth cantrip at ten',
+    () {
+      const selected = BuiltInClass.druid;
+      final o = quickOrigin(selected);
+      for (final level in [9, 10]) {
+        final c = buildQuickCharacter(
+          selected: selected,
+          origin: o,
+          scores: quickScores(selected, startingLevel: level),
+          skills: quickClassSkills(selected, o, startingLevel: level),
+          cantrips: quickDefaultSpells(selected, o, 0, level == 9 ? 3 : 4),
+          spells: quickDefaultSpells(
+            selected,
+            o,
+            1,
+            level == 9 ? 14 : 15,
+            startingLevel: level,
+          ),
+          name: 'Land Druid',
+          id: 'land-druid',
+          startingLevel: level,
+          subclass: selected.basicRulesSubclass,
+          abilityIncreases: const [
+            Ability.wisdom,
+            Ability.wisdom,
+            Ability.wisdom,
+            Ability.dexterity,
+          ],
+        );
+        expect(
+          c.spells
+              .where(
+                (s) =>
+                    s.prepared &&
+                    s.level > 0 &&
+                    s.id.startsWith('whetstone:quick:'),
+              )
+              .length,
+          level == 9 ? 14 : 15,
+        );
+        expect(
+          c.spells.singleWhere((s) => s.name == 'Greater Restoration').level,
+          5,
+        );
+        expect(
+          c.resources.singleWhere((r) => spellSlotLevel(r) == 5).maximum,
+          level == 9 ? 1 : 2,
+        );
+        expect(c.proficiencyBonus, 4);
+      }
+    },
+  );
   testWidgets(
     'Druid level seven can finish Elemental Fury from Profile without changing live state',
     (tester) async {

@@ -53,6 +53,40 @@ Character build(
 }
 
 void main() {
+  test('Ranger nine and ten receive third-level slots and Tireless at ten', () {
+    for (final level in [9, 10]) {
+      final c = build(
+        level,
+        increases: const [
+          Ability.dexterity,
+          Ability.dexterity,
+          Ability.dexterity,
+          Ability.wisdom,
+        ],
+      );
+      expect(
+        c.spells
+            .where(
+              (s) =>
+                  s.prepared &&
+                  s.level > 0 &&
+                  s.id.startsWith('whetstone:quick:'),
+            )
+            .length,
+        9,
+      );
+      expect(c.spells.singleWhere((s) => s.name == 'Plant Growth').level, 3);
+      expect(c.resources.singleWhere((r) => spellSlotLevel(r) == 3).maximum, 2);
+      expect(
+        c.resources.where((r) => r.id == tirelessResourceId).length,
+        level == 10 ? 1 : 0,
+      );
+      expect(
+        c.resources.singleWhere((r) => r.id == favoredEnemyResourceId).maximum,
+        4,
+      );
+    }
+  });
   test(
     'Hunter levels six through eight preserve choices, slots and qualifying features',
     () {

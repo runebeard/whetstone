@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/quick_create.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/spell_slots.dart';
@@ -13,6 +14,52 @@ import 'quick_create_test.dart' as quick;
 const wizard = BuiltInClass.wizard;
 
 void main() {
+  test(
+    'Evoker five gains two ordinary third-level choices and one new Savant spell',
+    () {
+      final origin = quickOrigin(wizard);
+      final ordinary = quickDefaultSpells(
+        wizard,
+        origin,
+        1,
+        14,
+        startingLevel: 5,
+      );
+      final lower = quickWizardSavantOptions(
+        origin,
+        5,
+      ).where((name) => !ordinary.contains(name)).take(2).toList();
+      final valid = [...lower, 'Lightning Bolt'];
+      Character attempt(List<String> choices) => buildQuickCharacter(
+        selected: wizard,
+        origin: origin,
+        scores: quickScores(wizard),
+        skills: quickClassSkills(wizard, origin),
+        cantrips: quickDefaultSpells(wizard, origin, 0, 4),
+        spells: ordinary,
+        savantSpells: choices,
+        name: 'Evoker Five',
+        id: 'evoker-five',
+        startingLevel: 5,
+        subclass: wizard.basicRulesSubclass,
+        abilityIncreases: const [Ability.intelligence, Ability.constitution],
+      );
+      expect(() => attempt(lower), throwsArgumentError);
+      expect(() => attempt(['Lightning Bolt', ...lower]), throwsArgumentError);
+      final c = attempt(valid);
+      final spells = c.spells.where(
+        (s) => s.level > 0 && s.id.startsWith('whetstone:quick:'),
+      );
+      expect(spells.length, 17);
+      expect(spells.where((s) => s.prepared).length, 9);
+      expect(spells.where((s) => s.level == 3).length, 3);
+      expect(
+        c.spells.singleWhere((s) => s.name == 'Lightning Bolt').prepared,
+        isFalse,
+      );
+      expect(c.resources.singleWhere((r) => spellSlotLevel(r) == 3).maximum, 2);
+    },
+  );
   testWidgets('Evoker Savant choices survive the detailed creator', (
     tester,
   ) async {

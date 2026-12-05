@@ -32,7 +32,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
       .toList();
   late CharacterOrigin origin;
   List<String> skills = [], cantrips = [], spells = [];
-  List<String?> savantSpells = [null, null];
+  List<String?> savantSpells = [];
   DivineOrder divineOrder = DivineOrder.protector;
   PrimalOrder primalOrder = PrimalOrder.warden;
   int revision = 0;
@@ -74,7 +74,10 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
 
   void resetSpells({bool keepCantrips = false}) {
     resetCantrips(keepChoices: keepCantrips);
-    savantSpells = [null, null];
+    savantSpells = List.filled(
+      quickWizardSavantCount(selected, startingLevel),
+      null,
+    );
     spells = quickDefaultSpells(
       selected,
       origin,
@@ -291,6 +294,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                           : null,
                     );
                     if (level < 3) subclass = null;
+                    final previousSavant = savantSpells;
                     resetSpells(keepCantrips: true);
                     final eligible = quickSpellOptions(
                       selected,
@@ -304,6 +308,22 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                               quickSpellCount(selected, startingLevel: level),
                             )
                             .toList();
+                    for (
+                      var i = 0;
+                      i < savantSpells.length && i < previousSavant.length;
+                      i++
+                    ) {
+                      final oldSpell = previousSavant[i];
+                      if (oldSpell != null &&
+                          !spells.contains(oldSpell) &&
+                          quickWizardSavantOptions(
+                            origin,
+                            level,
+                            selectionIndex: i,
+                          ).contains(oldSpell)) {
+                        savantSpells[i] = oldSpell;
+                      }
+                    }
                   });
                 }
               },
@@ -493,10 +513,10 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   }
                 },
               ),
-            if (selected == BuiltInClass.wizard && startingLevel >= 3) ...[
+            if (savantSpells.isNotEmpty) ...[
               heading('Evocation Savant'),
-              const Text(
-                'Add two different Evocation spells to your spellbook.',
+              Text(
+                'Add ${savantSpells.length} different Evocation spells to your spellbook.',
               ),
               for (var i = 0; i < savantSpells.length; i++)
                 stringChoice(
@@ -506,6 +526,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   quickWizardSavantOptions(
                     origin,
                     startingLevel,
+                    selectionIndex: i,
                   ).where((name) => !spells.contains(name)).toList(),
                   (value) => savantSpells[i] = value,
                 ),

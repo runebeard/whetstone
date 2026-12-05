@@ -6,12 +6,19 @@ import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../models/spell.dart';
 import '../models/spell_slots.dart';
+import 'beta5_spell_reference.dart';
 import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
 import 'druidic_warrior.dart';
 
 const huntersMarkSpellId = '${Spell.rangerGrantPrefix}hunters-mark';
 const rangerAdvancementSpellPrefix = 'whetstone:advancement:ranger:';
+final _rangerSpellCatalog = {
+  ...beta5SpellReferenceData,
+  ...originSpellMetadata,
+};
+
+int rangerSpellLevel(String name) => _rangerSpellCatalog[name]!['level'] as int;
 bool isHuntersMark(Spell spell) =>
     Spell.normalizedName(spell.name) == "hunter's mark";
 
@@ -59,7 +66,7 @@ List<String> rangerAdvancementSpellOptions(
   };
   final existingIds = spells.map((spell) => spell.id).toSet();
   return [
-    for (final entry in originSpellMetadata.entries)
+    for (final entry in _rangerSpellCatalog.entries)
       if ((entry.value['level'] as int) > 0 &&
           (entry.value['level'] as int) <= maxSpellLevel &&
           (entry.value['classes'] as List).contains('Ranger') &&
@@ -82,13 +89,24 @@ List<Spell> rangerPreparedChoices(Character character) => [
       spell,
 ];
 
-Spell rangerAdvancementSpell(String name) => originSpell(
-  'advancement',
-  name,
-  Ability.wisdom,
-  id: _rangerAdvancementSpellId(name),
-  summary: 'Ranger spell · Wisdom. Resolve targeting and effects at the table.',
-).withPrepared(true);
+Spell rangerAdvancementSpell(String name) {
+  final id = _rangerAdvancementSpellId(name);
+  if (!originSpellMetadata.containsKey(name)) {
+    return beta5ReferenceSpell(
+      name,
+      id: id,
+      castingAbility: Ability.wisdom,
+    ).withPrepared(true);
+  }
+  return originSpell(
+    'advancement',
+    name,
+    Ability.wisdom,
+    id: id,
+    summary:
+        'Ranger spell · Wisdom. Resolve targeting and effects at the table.',
+  );
+}
 
 String? preciseHunterTarget(Character character, CharacterState state) {
   if (character.levelInClass('Ranger') < 17) return null;
