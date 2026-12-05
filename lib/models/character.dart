@@ -4,6 +4,7 @@ import 'character_origin.dart';
 import 'check_roll.dart';
 import 'character_action.dart';
 import 'character_resource.dart';
+import 'epic_boon.dart';
 import 'feature.dart';
 import 'inventory_item.dart';
 import 'journal_entry.dart';
@@ -100,6 +101,8 @@ class Character {
   final Set<String> druidCantripIds;
   final Set<String> sorcererSpellIds;
   final Set<String> wizardMasteredSpellIds;
+  final EpicBoon? epicBoon;
+  final Ability? epicBoonAbility;
   final Set<Metamagic> metamagicOptions;
   final int? draconicHpBonus;
   final DraconicAffinity? elementalAffinity;
@@ -168,6 +171,8 @@ class Character {
     this.druidCantripIds = const {},
     this.sorcererSpellIds = const {},
     this.wizardMasteredSpellIds = const {},
+    this.epicBoon,
+    this.epicBoonAbility,
     this.metamagicOptions = const {},
     this.draconicHpBonus,
     this.elementalAffinity,
@@ -224,6 +229,8 @@ class Character {
     Set<String>? druidCantripIds,
     Set<String>? sorcererSpellIds,
     Set<String>? wizardMasteredSpellIds,
+    EpicBoon? epicBoon,
+    Ability? epicBoonAbility,
     Set<Metamagic>? metamagicOptions,
     int? draconicHpBonus,
     DraconicAffinity? elementalAffinity,
@@ -278,6 +285,8 @@ class Character {
       sorcererSpellIds: sorcererSpellIds ?? this.sorcererSpellIds,
       wizardMasteredSpellIds:
           wizardMasteredSpellIds ?? this.wizardMasteredSpellIds,
+      epicBoon: epicBoon ?? this.epicBoon,
+      epicBoonAbility: epicBoonAbility ?? this.epicBoonAbility,
       metamagicOptions: metamagicOptions ?? this.metamagicOptions,
       draconicHpBonus: draconicHpBonus ?? this.draconicHpBonus,
       elementalAffinity: elementalAffinity ?? this.elementalAffinity,
@@ -353,6 +362,8 @@ class Character {
         'sorcererSpellIds': sorcererSpellIds.toList(),
       if (wizardMasteredSpellIds.isNotEmpty)
         'wizardMasteredSpellIds': wizardMasteredSpellIds.toList(),
+      'epicBoon': ?epicBoon?.name,
+      'epicBoonAbility': ?epicBoonAbility?.name,
       if (metamagicOptions.isNotEmpty)
         'metamagicOptions': metamagicOptions
             .map((option) => option.name)
@@ -523,6 +534,12 @@ class Character {
           (json['wizardMasteredSpellIds'] as List<Object?>? ?? const [])
               .whereType<String>()
               .toSet(),
+      epicBoon: EpicBoon.values
+          .where((boon) => boon.name == json['epicBoon'])
+          .firstOrNull,
+      epicBoonAbility: Ability.values
+          .where((ability) => ability.name == json['epicBoonAbility'])
+          .firstOrNull,
       sorcererSpellIds: (json['sorcererSpellIds'] as List<Object?>? ?? const [])
           .cast<String>()
           .toSet(),
@@ -941,6 +958,20 @@ class Character {
   int scoreFor(Ability ability) {
     return abilityScores[ability] ?? 10;
   }
+
+  bool get canChooseEpicBoon =>
+      epicBoon == null &&
+      BuiltInClass.values.any((choice) => levelInClass(choice.label) >= 19);
+
+  bool get qualifiesForSpellRecall => [
+    'Bard',
+    'Cleric',
+    'Druid',
+    'Paladin',
+    'Ranger',
+    'Sorcerer',
+    'Wizard',
+  ].any((className) => levelInClass(className) > 0);
 
   int abilityModifierFor(Ability ability) {
     return ((scoreFor(ability) - 10) / 2).floor();

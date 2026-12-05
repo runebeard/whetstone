@@ -155,11 +155,8 @@ void main() {
     'unsupported levels and caster levels are rejected without fallback',
     () {
       for (final c in BuiltInClass.values) {
-        for (final level in [-1, 0, 19, 20, 21]) {
+        for (final level in [-1, 0, 20, 21]) {
           expect(() => build(c, level: level), throwsArgumentError);
-        }
-        if (!quickStartingLevels(c).contains(2)) {
-          expect(() => build(c), throwsArgumentError);
         }
         expect(
           build(

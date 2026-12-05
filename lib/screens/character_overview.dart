@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../content/class_spells.dart';
+import '../content/epic_boon_grants.dart';
 import '../content/origin_grants.dart';
 import '../content/origin_timed_traits.dart';
 import '../content/origin_combat_traits.dart';
@@ -39,6 +40,7 @@ import '../modes/exploration_mode.dart';
 import '../modes/profile_mode.dart';
 import '../modes/spellbook_mode.dart';
 import '../models/ability.dart';
+import '../models/epic_boon.dart';
 import '../models/built_in_class.dart';
 import '../widgets/stat_edit_dialog.dart';
 import '../models/authored_class.dart';
@@ -4072,6 +4074,33 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return false;
   }
 
+  bool spendSpellSlot(String id) {
+    final resource = castingResources
+        .where((resource) => resource.id == id)
+        .firstOrNull;
+    if (resource == null || remainingUses(resource) <= 0) return false;
+    final tier = spellSlotLevel(resource);
+    if (tier != null &&
+        tier <= 4 &&
+        character.level >= 19 &&
+        character.epicBoon == EpicBoon.spellRecall &&
+        character.qualifiesForSpellRecall) {
+      final roll = const DiceExpression(
+        diceCount: 1,
+        dieSides: 4,
+      ).roll('Boon of Spell Recall', diceRoller);
+      final recalled = roll.total == tier;
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Boon of Spell Recall',
+        detail:
+            'Rolled ${roll.total} on 1d4 · Level $tier slot ${recalled ? 'retained' : 'spent'}.',
+      );
+      if (recalled) return true;
+    }
+    return spendCastResource(id);
+  }
+
   bool supportsLifeHealing(Spell spell) =>
       spell.isLifeDomainGrant &&
       character.subclasses['Cleric'] == 'Life Domain' &&
@@ -4842,7 +4871,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (!mounted ||
             slot == null ||
             !canSpendSpellAction(spell, fromScroll: scrollName != null) ||
-            !spendCastResource(slot.$2)) {
+            !spendSpellSlot(slot.$2)) {
           return;
         }
       }
@@ -5052,7 +5081,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted ||
           slot == null ||
           !canSpendSpellAction(spell) ||
-          !spendCastResource(slot.$2)) {
+          !spendSpellSlot(slot.$2)) {
         return;
       }
       slotLevel = slot.$1;
@@ -5098,7 +5127,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    if (!(slot == null ? spendFreeCast(spell) : spendCastResource(slot.$2))) {
+    if (!(slot == null ? spendFreeCast(spell) : spendSpellSlot(slot.$2))) {
       return;
     }
     setState(() {
@@ -7143,7 +7172,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (!mounted ||
             slot == null ||
             !canSpendSpellAction(action, fromScroll: scrollName != null) ||
-            !spendCastResource(slot.$2)) {
+            !spendSpellSlot(slot.$2)) {
           return;
         }
       }
@@ -8335,7 +8364,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (castingSpell && action is Spell) {
       if (scrollName != null && !spendInventoryItem(scrollName)) return;
       if (useFreeCast && !spendFreeCast(action)) return;
-      if (chosenSlotId != null && !spendCastResource(chosenSlotId)) return;
+      if (chosenSlotId != null && !spendSpellSlot(chosenSlotId)) return;
       trackSpellAction(action);
       pendingAttackSlot = null;
       pendingCriticalActionKey = null;
@@ -9699,6 +9728,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> spendResource(CharacterResource resource) async {
+    if (resource.id == boonOfFateResource.id) {
+      await useBoonOfFate();
+      return;
+    }
     if (resource.id == naturesVeilResourceId) {
       await useNaturesVeil();
       return;
@@ -12563,6 +12596,133 @@ class _CharacterOverviewState extends State<CharacterOverview>
     saveSpellChanges(character.spells, characterState.pinnedActionKeys);
   }
 
+  Future<void> chooseEpicBoon() async {
+    final choices = availableEpicBoons(character);
+    if (choices.isEmpty) return;
+    final boon = await showDialog<EpicBoon>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose Epic Boon'),
+        children: [
+          for (final boon in choices)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, boon),
+              child: Text(boon.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        boon == null ||
+        !availableEpicBoons(character).contains(boon)) {
+      return;
+    }
+    final ability = await showDialog<Ability>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(boon.label),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              '${boon.guidance}\n\nIncrease one eligible ability score by 1.',
+            ),
+          ),
+          for (final ability in eligibleEpicBoonAbilities(character, boon))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, ability),
+              child: Text(
+                '${ability.label} · ${character.scoreFor(ability)} → ${character.scoreFor(ability) + 1}',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        ability == null ||
+        !availableEpicBoons(character).contains(boon) ||
+        !eligibleEpicBoonAbilities(character, boon).contains(ability)) {
+      return;
+    }
+    final previous = character;
+    final updated = applyEpicBoon(previous, boon, ability);
+    final hpIncrease = updated.maxHp - previous.maxHp;
+    final initiativeIncrease =
+        updated.initiativeModifier - previous.initiativeModifier;
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    updateCharacterState(
+      characterState.copyWith(
+        maxHp: characterState.maxHp + hpIncrease,
+        currentHp:
+            characterState.currentHp +
+            (characterState.currentHp > 0 ? hpIncrease : 0),
+        initiativeModifier:
+            characterState.initiativeModifier + initiativeIncrease,
+      ),
+    );
+  }
+
+  bool get canUseBoonOfFate =>
+      character.epicBoon == EpicBoon.fate &&
+      character.level >= 19 &&
+      !characterState.isDead &&
+      remainingUses(boonOfFateResource) > 0;
+
+  Future<void> useBoonOfFate() async {
+    if (!canUseBoonOfFate) return;
+    final sign = await showDialog<int>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Improve Fate'),
+        content: const Text(
+          'Confirm that you or a creature within 60 feet just succeeded or failed on a D20 Test. Apply the bonus or penalty to that roll at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, -1),
+            child: const Text('Subtract 2d4'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 1),
+            child: const Text('Add 2d4'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        sign == null ||
+        !canUseBoonOfFate ||
+        !spendCastResource(boonOfFateResource.id)) {
+      return;
+    }
+    final roll = const DiceExpression(
+      diceCount: 2,
+      dieSides: 4,
+    ).roll('Improve Fate', diceRoller);
+    addRollNotice(
+      title: 'Improve Fate',
+      calculation: '2d4 (${roll.dice.join(' + ')})',
+      total: roll.total * sign,
+      tone: RollNoticeTone.normal,
+      detail: sign == 1
+          ? 'Bonus to the confirmed D20 Test'
+          : 'Penalty to the confirmed D20 Test',
+    );
+  }
+
   Future<void> chooseMysticArcanum() async {
     final tier = pendingMysticArcanumTier;
     if (tier == null) return;
@@ -13877,6 +14037,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (firstInitiative) await recoverMonkOnInitiative();
     if (!mounted || currentMode != CharacterMode.combat) return;
+    if (firstInitiative &&
+        character.epicBoon == EpicBoon.fate &&
+        remainingUses(boonOfFateResource) == 0) {
+      updateCharacterState(
+        characterState.copyWith(
+          resourceValues: {
+            ...characterState.resourceValues,
+            boonOfFateResource.id: 1,
+          },
+        ),
+      );
+    }
     final inspiration = character.resources
         .where((resource) => resource.id == bardicInspirationResourceId)
         .firstOrNull;
@@ -17620,6 +17792,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onWarlockInvocation: availableWarlockInvocations(character).isEmpty
           ? null
           : chooseWarlockInvocation,
+      onEpicBoon: availableEpicBoons(character).isEmpty ? null : chooseEpicBoon,
+      onBoonOfFate: canUseBoonOfFate ? useBoonOfFate : null,
       onRovingArmour: character.hasRoving ? reviewRovingArmour : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null

@@ -436,6 +436,8 @@ class _CharacterEditorState extends State<CharacterEditor> {
                 if (previous?.isWizardMasteredSpell(spell) == true) spell.id,
             }
           : const {},
+      epicBoon: previous?.epicBoon,
+      epicBoonAbility: previous?.epicBoonAbility,
       druidCantripIds: previousClass == BuiltInClass.named(className)
           ? {
               for (final spell in spells)

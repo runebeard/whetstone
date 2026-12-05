@@ -22,7 +22,10 @@ recovery builds. Historical checkpoints below use the name at the time.
 
 ## Class progression — 5 December 2026
 
-Quick Create now reaches level 18 for all twelve classes.
+Quick Create now reaches level 19 for all twelve classes. Choose one of the
+seven Basic Rules Epic Boons in Profile. Spell Recall can preserve the casting
+slot, and Improve Fate rolls a signed 2d4 modifier with a limit that resets at
+Initiative or on a rest. The other boon effects have reference guidance.
 Fiend Warlocks receive ten patron spells between levels 3 and 9. Contact
 Patron and each selected Mystic Arcanum have separate Long Rest uses, alongside
 Pact Magic. Choose newly unlocked Arcanum spells and six supported Eldritch
@@ -56,6 +59,11 @@ were reconstructed from the [2024 Basic Rules](https://www.dndbeyond.com/sources
 On Android, a temporary Land Druid created at level 8 reached 59 HP, AC 15 and
 Wisdom 20. Primal Strike was selected in Profile and persisted after a cold
 restart. The test character was removed through the normal Vault controls.
+On the verified `b6e794b` APK, a temporary fifth-level Devotion Paladin
+reached 49 HP and AC 18. The free Divine Smite rolled six Radiant dice for a
+confirmed critical hit on a Fiend. The separate Faithful Steed use summoned a
+level-two Celestial companion. Both casting records persisted after a cold
+restart. The temporary Paladin was removed and the recovery emulator closed.
 
 ## Checkpoints through 4 December 2026
 

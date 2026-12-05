@@ -62,7 +62,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Restore Lore Bard Quick Create levels 6–18 with separate Magical Discoveries, Bard spell preparation and Magical Secrets choices starting at level 10. Add initial Magical Discoveries choices to advancement. Discovery replacement and broader Magical Secrets advancement remain open.
 - [x] Restore Wizard level 18 and Spell Mastery. Choose one first-tier and one second-tier Action spell from the spellbook in Profile. Always prepare both, cast at their base tiers without spell slots, and allow one same-tier replacement after each Long Rest.
 - [x] Restore Warlock Quick Create levels 2–18 with level-based Pact Magic, cantrip and preparation counts, Fiend spells, Contact Patron and Mystic Arcanum choices from Profile. Check that the class uses and Pact Magic spend and recharge separately.
-- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–18 for all twelve classes are available. Epic Boons, remaining Eldritch Invocations and other class-feature choices remain open.
+- [x] Restore level 19 Quick Create for all twelve classes and choose from the seven Basic Rules Epic Boons in Profile. Persist the qualifying ability increase and apply it to derived HP and initiative. Automate Spell Recall on level 1–4 slot casts and Improve Fate with Initiative or rest recovery. Other boon effects use Profile guidance and table resolution.
+- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–19 for all twelve classes are available. Level 20 starting builds, remaining Eldritch Invocations and other class-feature choices remain open.
 
 ## 3. Built-in advancement
 

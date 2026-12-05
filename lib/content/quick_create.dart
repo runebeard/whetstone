@@ -15,20 +15,8 @@ import 'paladin_spells.dart';
 import 'ranger_spells.dart';
 
 /// Starting levels supported by this quick flow.
-List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
-  BuiltInClass.wizard => List.generate(18, (index) => index + 1),
-  BuiltInClass.barbarian ||
-  BuiltInClass.bard ||
-  BuiltInClass.fighter ||
-  BuiltInClass.monk ||
-  BuiltInClass.rogue ||
-  BuiltInClass.cleric ||
-  BuiltInClass.sorcerer ||
-  BuiltInClass.paladin ||
-  BuiltInClass.druid ||
-  BuiltInClass.ranger ||
-  BuiltInClass.warlock => List.generate(18, (index) => index + 1),
-};
+List<int> quickStartingLevels(BuiltInClass _) =>
+    List.generate(19, (index) => index + 1);
 
 /// HP before applying the origin. Calculate minimum gains with final CON so
 /// applying the origin's per-level CON adjustment cannot count it twice.
@@ -174,7 +162,8 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
         18,
         19,
         20,
-      ][startingLevel.clamp(0, 18)],
+        21,
+      ][startingLevel.clamp(0, 19)],
       BuiltInClass.paladin => paladinPreparedSpellCount(startingLevel),
       BuiltInClass.warlock => const [
         0,
@@ -196,7 +185,8 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
         13,
         14,
         14,
-      ][startingLevel.clamp(0, 18)],
+        15,
+      ][startingLevel.clamp(0, 19)],
       BuiltInClass.wizard => 4 + 2 * startingLevel,
       _ => 0,
     };
@@ -221,12 +211,13 @@ int quickWizardPreparedSpellCount(int startingLevel) => const [
   21,
   22,
   23,
-][startingLevel.clamp(0, 18)];
+  24,
+][startingLevel.clamp(0, 19)];
 
 int quickWizardSavantCount(BuiltInClass selected, int startingLevel) =>
     selected != BuiltInClass.wizard || startingLevel < 3
     ? 0
-    : (startingLevel + 1) ~/ 2;
+    : ((startingLevel + 1) ~/ 2).clamp(2, 9);
 
 List<String> quickWizardSavantOptions(
   CharacterOrigin origin,
@@ -238,7 +229,7 @@ List<String> quickWizardSavantOptions(
           origin,
           1,
           startingLevel: (selectionIndex < 2 ? 3 : 1 + 2 * selectionIndex)
-              .clamp(1, startingLevel.clamp(1, 18)),
+              .clamp(1, startingLevel.clamp(1, 19)),
         )
         .where(
           (name) => beta5SpellReferenceData[name]?['school'] == 'Evocation',

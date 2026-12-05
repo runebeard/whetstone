@@ -22,6 +22,8 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onWizardMastery;
   final VoidCallback? onMysticArcanum;
   final VoidCallback? onWarlockInvocation;
+  final VoidCallback? onEpicBoon;
+  final VoidCallback? onBoonOfFate;
   final VoidCallback? onPrimalKnowledge;
   final VoidCallback? onElementalFury;
   final VoidCallback? onBlessedStrikes;
@@ -52,6 +54,8 @@ class ProfileModeView extends StatelessWidget {
     this.onWizardMastery,
     this.onMysticArcanum,
     this.onWarlockInvocation,
+    this.onEpicBoon,
+    this.onBoonOfFate,
     this.onPrimalKnowledge,
     this.onElementalFury,
     this.onBlessedStrikes,
@@ -256,6 +260,24 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onWarlockInvocation,
               child: const Text('Eldritch Invocations · Choose'),
+            ),
+          if (onEpicBoon != null)
+            OutlinedButton(
+              onPressed: onEpicBoon,
+              child: const Text('Choose Epic Boon'),
+            ),
+          if (character.epicBoon case final boon?)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(boon.label),
+              subtitle: Text(
+                '${character.epicBoonAbility?.label ?? 'Ability score'} +1 · ${boon.guidance}',
+              ),
+            ),
+          if (onBoonOfFate != null)
+            OutlinedButton(
+              onPressed: onBoonOfFate,
+              child: const Text('Improve Fate · Roll 2d4'),
             ),
           if (onPrimalKnowledge != null)
             OutlinedButton(
