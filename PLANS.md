@@ -60,7 +60,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Offer additional Paladin preparations when advancement increases the class limit. Check choices against Paladin class levels and exclude origin, oath and other managed grants. Preserve existing spell IDs and live HP when applying the choices. Focused Paladin and Ranger advancement checks passed.
 - [x] Restore higher starting levels for Barbarian, Cleric, Fighter, Monk, Paladin, Rogue and Sorcerer through level 18, with class-specific resources, extra Fighter and Rogue ability improvements and the appropriate spell tiers. Extend Evoker through level 17 with two distinct initial Savant choices and another at each new spell tier.
 - [x] Restore Lore Bard Quick Create levels 6–18 with separate Magical Discoveries, Bard spell preparation and Magical Secrets choices starting at level 10. Add initial Magical Discoveries choices to advancement. Discovery replacement and broader Magical Secrets advancement remain open.
-- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–18 for ten classes, levels 1–17 for Wizard and level 1 for Warlock are restored. Wizard Spell Mastery, Warlock invocations, Epic Boons and remaining class-feature choices are open.
+- [x] Restore Wizard level 18 and Spell Mastery. Choose one first-tier and one second-tier Action spell from the spellbook in Profile. Always prepare both, cast at their base tiers without spell slots, and allow one same-tier replacement after each Long Rest.
+- [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–18 for eleven classes and level 1 for Warlock are restored. Warlock invocations, Epic Boons and remaining class-feature choices are open.
 
 ## 3. Built-in advancement
 

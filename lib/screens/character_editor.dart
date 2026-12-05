@@ -430,6 +430,12 @@ class _CharacterEditorState extends State<CharacterEditor> {
                   spell.id,
             }
           : const {},
+      wizardMasteredSpellIds: previousClass == BuiltInClass.named(className)
+          ? {
+              for (final spell in spells)
+                if (previous?.isWizardMasteredSpell(spell) == true) spell.id,
+            }
+          : const {},
       druidCantripIds: previousClass == BuiltInClass.named(className)
           ? {
               for (final spell in spells)

@@ -9,6 +9,7 @@ class ActionDetailsDialog extends StatelessWidget {
   final VoidCallback? onBattleMedic;
   final VoidCallback? onHealerKitUses;
   final VoidCallback? onCastFree;
+  final String freeCastLabel;
   final VoidCallback? onCastRitual;
   final VoidCallback? onCastQuickened;
   final VoidCallback? onCastQuickenedFree;
@@ -39,6 +40,7 @@ class ActionDetailsDialog extends StatelessWidget {
     this.onBattleMedic,
     this.onHealerKitUses,
     this.onCastFree,
+    this.freeCastLabel = 'Use Free Cast',
     this.onCastRitual,
     this.onCastQuickened,
     this.onCastQuickenedFree,
@@ -163,7 +165,7 @@ class ActionDetailsDialog extends StatelessWidget {
       if (onCast != null)
         TextButton(onPressed: onCast, child: const Text('Cast')),
       if (onCastFree != null)
-        TextButton(onPressed: onCastFree, child: const Text('Use Free Cast')),
+        TextButton(onPressed: onCastFree, child: Text(freeCastLabel)),
     ];
     return AlertDialog(
       title: Text(action.name),

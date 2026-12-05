@@ -22,13 +22,15 @@ recovery builds. Historical checkpoints below use the name at the time.
 
 ## Class progression — 5 December 2026
 
-Quick Create now reaches level 18 for ten classes and level 17 for Wizard.
+Quick Create now reaches level 18 for eleven classes.
 Warlock Quick Create covers level 1. Existing or advanced Fiend Warlocks
 receive the ten patron spells in four batches between levels 3 and 9.
 Lore Bard has separate Magical Discoveries choices and can select spells
 from the Bard, Cleric, Druid and Wizard lists through Magical Secrets.
 Evoker keeps ordinary spellbook entries separate from the additions granted
 at each new spell tier through Evocation Savant.
+Wizard Spell Mastery adds at-will casting for one first-tier and one second-tier
+Action spell from the spellbook, with one same-tier swap after each Long Rest.
 The original Orc Criminal Hunter and Dwarf
 Acolyte Land Druid exports anchor direct comparison tests for ability scores,
 starting statistics and spell choices. Druid 8 supports both recorded ability

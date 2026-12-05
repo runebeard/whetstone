@@ -16,7 +16,7 @@ import 'ranger_spells.dart';
 
 /// Starting levels supported by this quick flow.
 List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
-  BuiltInClass.wizard => List.generate(17, (index) => index + 1),
+  BuiltInClass.wizard => List.generate(18, (index) => index + 1),
   BuiltInClass.barbarian ||
   BuiltInClass.bard ||
   BuiltInClass.fighter ||
@@ -196,7 +196,8 @@ int quickWizardPreparedSpellCount(int startingLevel) => const [
   19,
   21,
   22,
-][startingLevel.clamp(0, 17)];
+  23,
+][startingLevel.clamp(0, 18)];
 
 int quickWizardSavantCount(BuiltInClass selected, int startingLevel) =>
     selected != BuiltInClass.wizard || startingLevel < 3
@@ -213,7 +214,7 @@ List<String> quickWizardSavantOptions(
           origin,
           1,
           startingLevel: (selectionIndex < 2 ? 3 : 1 + 2 * selectionIndex)
-              .clamp(1, startingLevel.clamp(1, 17)),
+              .clamp(1, startingLevel.clamp(1, 18)),
         )
         .where(
           (name) => beta5SpellReferenceData[name]?['school'] == 'Evocation',

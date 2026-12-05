@@ -2085,6 +2085,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final canPin = spell.isAvailableInCombat || isPinned;
     final isConcentrating = characterState.concentrationSpellId == spell.id;
     final freeCast = freeCastResource(spell);
+    final mastered = character.isWizardMasteredSpell(spell);
     final scrolls = inventory.where((item) {
       final name = item.name.trim().toLowerCase();
       final spellName = spell.name.trim().toLowerCase();
@@ -2127,23 +2128,29 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     ? () => Navigator.pop(context, 'concentration')
                     : null,
               ),
-              if (!spell.isCantrip && freeCast == null)
+              if (!spell.isCantrip && freeCast == null && !mastered)
                 ListTile(
                   leading: const Icon(Icons.add_circle_outline),
                   title: const Text('Track One Free Cast per Long Rest'),
                   onTap: () => Navigator.pop(context, 'add-free-cast'),
                 ),
-              if (freeCast != null)
+              if (mastered || freeCast != null)
                 ListTile(
                   leading: const Icon(Icons.auto_awesome),
                   title: Text(
-                    freeCast.id == dragonCompanionResourceId
+                    mastered
+                        ? 'Spell Mastery · Cast at Will'
+                        : freeCast?.id == dragonCompanionResourceId
                         ? 'Dragon Companion · Free cast'
                         : 'Use Free Cast',
                   ),
-                  subtitle: Text('${remainingUses(freeCast)} remaining'),
+                  subtitle: Text(
+                    mastered
+                        ? 'Level ${spell.level} · No spell slot'
+                        : '${remainingUses(freeCast!)} remaining',
+                  ),
                   onTap:
-                      remainingUses(freeCast) > 0 &&
+                      (mastered || remainingUses(freeCast!) > 0) &&
                           characterState.canConcentrate
                       ? () => Navigator.pop(context, 'free-cast')
                       : null,
@@ -2579,6 +2586,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         for (final spell in spells)
           if (spell.isCantrip && character.druidCantripIds.contains(spell.id))
             spell.id,
+      },
+      wizardMasteredSpellIds: {
+        for (final spell in spells)
+          if (character.isWizardMasteredSpell(spell)) spell.id,
       },
       clericCantripIds: {
         for (final spell in spells)
@@ -3171,12 +3182,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 castSimpleMetamagic(action, Metamagic.distant);
               }
             : null,
+        freeCastLabel:
+            action is Spell && character.isWizardMasteredSpell(action)
+            ? 'Cast at Will'
+            : 'Use Free Cast',
         onCastFree:
             action is Spell &&
                 action.isAvailableInCombat &&
                 characterState.currentHp > 0 &&
-                freeCastResource(action) != null &&
-                remainingUses(freeCastResource(action)!) > 0
+                hasAvailableFreeCast(action)
             ? () {
                 Navigator.pop(context);
                 castSpell(action, useFreeCast: true);
@@ -3185,8 +3199,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onCastQuickenedFree:
             action is Spell &&
                 quickenedSpellAvailable(action) &&
-                freeCastResource(action) != null &&
-                remainingUses(freeCastResource(action)!) > 0
+                hasAvailableFreeCast(action)
             ? () {
                 Navigator.pop(context);
                 castQuickenedSpell(action, useFreeCast: true);
@@ -3909,6 +3922,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool spendFreeCast(Spell spell) {
+    if (interveningSpellId != spell.id &&
+        character.isWizardMasteredSpell(spell)) {
+      return true;
+    }
     final resource = freeCastResource(spell);
     if (resource == null || remainingUses(resource) <= 0) return false;
     if (resource.id == circleFreeCast.id) {
@@ -3918,6 +3935,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return true;
     }
     return spendCastResource(resource.id);
+  }
+
+  bool hasAvailableFreeCast(Spell spell) {
+    if (character.isWizardMasteredSpell(spell)) return true;
+    final free = freeCastResource(spell);
+    return free != null && remainingUses(free) > 0;
   }
 
   bool tracksSlotsFor(Spell spell) =>
@@ -12408,7 +12431,108 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (restType == RestType.longRest && mounted) {
       await changeHighElfCantripAfterRest();
       if (mounted) await changeRangerSpellAfterRest();
+      if (mounted) await changeWizardMasteryAfterRest();
     }
+  }
+
+  List<Spell> get wizardMasteredSpells =>
+      character.spells.where(character.isWizardMasteredSpell).toList();
+
+  List<Spell> wizardMasteryChoices(int level) => [
+    for (final spell in character.spells)
+      if (spell.level == level &&
+          spell.isWizardMasteryCandidate &&
+          !character.isWizardMasteredSpell(spell))
+        spell,
+  ];
+
+  bool get canChooseWizardMastery =>
+      character.levelInClass('Wizard') >= 18 &&
+      [1, 2].any(
+        (tier) =>
+            !wizardMasteredSpells.any((spell) => spell.level == tier) &&
+            wizardMasteryChoices(tier).isNotEmpty,
+      );
+
+  Future<Spell?> chooseWizardMasterySpell(int tier) => showDialog<Spell>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text('Spell Mastery · Level $tier'),
+      children: [
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(
+            'Confirm a Wizard spell from your spellbook with a casting time of one Action. You can cast it at its lowest level without a spell slot.',
+          ),
+        ),
+        for (final spell in wizardMasteryChoices(tier))
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, spell),
+            child: Text(spell.name),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> chooseWizardMastery() async {
+    if (!canChooseWizardMastery) return;
+    final spells = wizardMasteredSpells;
+    for (final tier in [1, 2]) {
+      if (spells.any((spell) => spell.level == tier) ||
+          wizardMasteryChoices(tier).isEmpty) {
+        continue;
+      }
+      final choice = await chooseWizardMasterySpell(tier);
+      if (!mounted || choice == null) return;
+      spells.add(choice);
+    }
+    applyWizardMastery(spells);
+  }
+
+  void applyWizardMastery(List<Spell> mastered, {Spell? previous}) {
+    final ids = mastered.map((spell) => spell.id).toSet();
+    character = character.copyWith(wizardMasteredSpellIds: ids);
+    saveSpellChanges([
+      for (final spell in character.spells)
+        if (spell.id == previous?.id) spell.withPrepared(false) else spell,
+    ], characterState.pinnedActionKeys);
+  }
+
+  Future<void> changeWizardMasteryAfterRest() async {
+    if (character.levelInClass('Wizard') < 18) return;
+    final spells = wizardMasteredSpells;
+    final eligible = spells
+        .where((spell) => wizardMasteryChoices(spell.level).isNotEmpty)
+        .toList();
+    if (eligible.isEmpty) return;
+    final previous = await showDialog<Spell>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Spell Mastery · Long Rest'),
+        children: [
+          for (final spell in eligible)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, spell),
+              child: Text('Replace ${spell.name}'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep mastered spells'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || previous == null) return;
+    final next = await chooseWizardMasterySpell(previous.level);
+    if (!mounted || next == null) return;
+    applyWizardMastery([
+      for (final spell in spells)
+        if (spell.id == previous.id) next else spell,
+    ], previous: previous);
   }
 
   List<(int, CharacterResource)> get naturalRecoverySlots => [
@@ -17331,6 +17455,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onWeaponMastery: hasOpenWeaponMastery ? chooseStartingMastery : null,
       onElementalFury: pendingElementalFury ? chooseElementalFury : null,
       onBlessedStrikes: pendingBlessedStrikes ? chooseBlessedStrikes : null,
+      onWizardMastery: canChooseWizardMastery ? chooseWizardMastery : null,
       onRovingArmour: character.hasRoving ? reviewRovingArmour : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null

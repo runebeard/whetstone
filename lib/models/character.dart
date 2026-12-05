@@ -98,6 +98,7 @@ class Character {
   final Set<String> clericCantripIds;
   final Set<String> druidCantripIds;
   final Set<String> sorcererSpellIds;
+  final Set<String> wizardMasteredSpellIds;
   final Set<Metamagic> metamagicOptions;
   final int? draconicHpBonus;
   final DraconicAffinity? elementalAffinity;
@@ -165,6 +166,7 @@ class Character {
     this.clericCantripIds = const {},
     this.druidCantripIds = const {},
     this.sorcererSpellIds = const {},
+    this.wizardMasteredSpellIds = const {},
     this.metamagicOptions = const {},
     this.draconicHpBonus,
     this.elementalAffinity,
@@ -220,6 +222,7 @@ class Character {
     Set<String>? clericCantripIds,
     Set<String>? druidCantripIds,
     Set<String>? sorcererSpellIds,
+    Set<String>? wizardMasteredSpellIds,
     Set<Metamagic>? metamagicOptions,
     int? draconicHpBonus,
     DraconicAffinity? elementalAffinity,
@@ -272,6 +275,8 @@ class Character {
       clericCantripIds: clericCantripIds ?? this.clericCantripIds,
       druidCantripIds: druidCantripIds ?? this.druidCantripIds,
       sorcererSpellIds: sorcererSpellIds ?? this.sorcererSpellIds,
+      wizardMasteredSpellIds:
+          wizardMasteredSpellIds ?? this.wizardMasteredSpellIds,
       metamagicOptions: metamagicOptions ?? this.metamagicOptions,
       draconicHpBonus: draconicHpBonus ?? this.draconicHpBonus,
       elementalAffinity: elementalAffinity ?? this.elementalAffinity,
@@ -345,6 +350,8 @@ class Character {
         'druidCantripIds': druidCantripIds.toList(),
       if (sorcererSpellIds.isNotEmpty)
         'sorcererSpellIds': sorcererSpellIds.toList(),
+      if (wizardMasteredSpellIds.isNotEmpty)
+        'wizardMasteredSpellIds': wizardMasteredSpellIds.toList(),
       if (metamagicOptions.isNotEmpty)
         'metamagicOptions': metamagicOptions
             .map((option) => option.name)
@@ -511,6 +518,10 @@ class Character {
       druidCantripIds: (json['druidCantripIds'] as List<Object?>? ?? const [])
           .cast<String>()
           .toSet(),
+      wizardMasteredSpellIds:
+          (json['wizardMasteredSpellIds'] as List<Object?>? ?? const [])
+              .whereType<String>()
+              .toSet(),
       sorcererSpellIds: (json['sorcererSpellIds'] as List<Object?>? ?? const [])
           .cast<String>()
           .toSet(),
@@ -889,6 +900,7 @@ class Character {
   }
 
   bool isAlwaysPreparedSpell(Spell spell) =>
+      isWizardMasteredSpell(spell) ||
       (spell.isRangerGrant && levelInClass('Ranger') >= 1) ||
       spell.isPaladinGrant ||
       (spell.isBardDiscovery &&
@@ -906,6 +918,20 @@ class Character {
           levelInClass('Cleric') >=
               (Spell.lifeDomainGrants[Spell.normalizedName(spell.name)]?.$1 ??
                   99));
+
+  bool isWizardMasteredSpell(Spell spell) =>
+      levelInClass('Wizard') >= 18 &&
+      spell.isWizardMasteryCandidate &&
+      spells
+              .where(
+                (known) =>
+                    known.level == spell.level &&
+                    known.isWizardMasteryCandidate &&
+                    wizardMasteredSpellIds.contains(known.id),
+              )
+              .firstOrNull
+              ?.id ==
+          spell.id;
 
   int scoreFor(Ability ability) {
     return abilityScores[ability] ?? 10;

@@ -27,6 +27,11 @@ class Spell extends CharacterAction {
       isPaladinGrant ||
       isBardDiscovery ||
       isFiendGrant;
+  bool get isWizardMasteryCandidate =>
+      !isClassGrant &&
+      (level == 1 || level == 2) &&
+      castingAbility == Ability.intelligence &&
+      {'action', '1 action'}.contains(castingTime?.trim().toLowerCase());
   static const fiendGrantLevels = {
     'Burning Hands': 3,
     'Command': 3,

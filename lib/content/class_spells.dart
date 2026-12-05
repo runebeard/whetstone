@@ -22,7 +22,9 @@ Character withBuiltInSpellGrants(Character character) {
     for (final spell in withLifeDomainSpells(draconic))
       if (!spell.isFiendGrant &&
           (!spell.isBardDiscovery || draconic.isAlwaysPreparedSpell(spell)))
-        spell,
+        draconic.isWizardMasteredSpell(spell)
+            ? spell.withPrepared(true)
+            : spell,
     if (draconic.subclasses['Warlock'] == 'Fiend Patron')
       for (final entry in Spell.fiendGrantLevels.entries)
         if (draconic.levelInClass('Warlock') >= entry.value)

@@ -15,7 +15,7 @@ const wizard = BuiltInClass.wizard;
 
 void main() {
   test(
-    'Evoker starts at levels six through seventeen with level-legal book entries',
+    'Evoker starts at levels six through eighteen with level-legal book entries',
     () {
       final origin = quickOrigin(wizard);
       for (final (level, prepared) in [
@@ -31,6 +31,7 @@ void main() {
         (15, 19),
         (16, 21),
         (17, 22),
+        (18, 23),
       ]) {
         final book = quickDefaultSpells(
           wizard,
