@@ -103,6 +103,11 @@ class _CharacterEditorState extends State<CharacterEditor> {
       ? widget.draftAbilityIncreases.where((a) => a == ability).length
       : 0;
 
+  int get draftDraconicHpBonus =>
+      builtInClass == BuiltInClass.sorcerer && builtInStartingLevel >= 3
+      ? builtInStartingLevel
+      : 0;
+
   int draftScore(Ability ability) =>
       (int.tryParse(abilityControllers[ability]!.text) ?? 10) +
       draftIncrease(ability);
@@ -250,8 +255,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
       final hp = builtInClass == null
           ? max(1, hitDie + ((constitution - 10) / 2).floor())
           : quickBaseHitPoints(builtInClass!, builtInStartingLevel, {
-              Ability.constitution: constitution,
-            }, origin);
+                  Ability.constitution: constitution,
+                }, origin) +
+                draftDraconicHpBonus;
       maxHpController.text = '$hp';
     }
     goToStep(currentStep + 1);
@@ -332,11 +338,12 @@ class _CharacterEditorState extends State<CharacterEditor> {
         ? int.parse(maxHpController.text)
         : builtInClass != null
         ? quickBaseHitPoints(
-            builtInClass!,
-            builtInStartingLevel,
-            abilityScores,
-            origin,
-          )
+                builtInClass!,
+                builtInStartingLevel,
+                abilityScores,
+                origin,
+              ) +
+              draftDraconicHpBonus
         : max(1, hitDie + constitution);
     final dexterity = ((abilityScores[Ability.dexterity]! - 10) / 2).floor();
     final previous = widget.character ?? widget.initialDraft;
@@ -385,7 +392,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
           ? previous!.additionalClassLevels
           : const {},
       subclasses: keepSubclasses ? previous!.subclasses : const {},
-      draconicHpBonus: previous?.draconicHpBonus,
+      draconicHpBonus: isEditing
+          ? previous?.draconicHpBonus
+          : (draftDraconicHpBonus > 0 ? draftDraconicHpBonus : null),
       additionalLanguages: previous?.additionalLanguages ?? const {},
       hunterPrey: previous?.hunterPrey,
       hunterDefense: previous?.hunterDefense,

@@ -485,5 +485,7 @@ int startingArmourClass(Character character) {
           ? character.abilityModifierFor(Ability.constitution)
           : character.characterClass == 'Monk'
           ? character.abilityModifierFor(Ability.wisdom)
+          : character.hasDraconicResilience
+          ? character.abilityModifierFor(Ability.charisma)
           : 0);
 }

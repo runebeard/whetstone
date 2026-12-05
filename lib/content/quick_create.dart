@@ -20,7 +20,9 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.ranger ||
   BuiltInClass.rogue => const [1, 2, 3, 4, 5],
   BuiltInClass.druid => const [1, 2, 3, 4, 5, 6, 7, 8],
-  BuiltInClass.cleric => const [1, 2, 3],
+  BuiltInClass.bard ||
+  BuiltInClass.cleric ||
+  BuiltInClass.sorcerer => const [1, 2, 3],
   _ => const [1],
 };
 
@@ -118,11 +120,9 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
       BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
       BuiltInClass.druid => startingLevel + (startingLevel >= 5 ? 4 : 3),
-      BuiltInClass.cleric => startingLevel + 3,
-      BuiltInClass.bard => 4,
-      BuiltInClass.paladin ||
-      BuiltInClass.sorcerer ||
-      BuiltInClass.warlock => 2,
+      BuiltInClass.bard || BuiltInClass.cleric => startingLevel + 3,
+      BuiltInClass.sorcerer => startingLevel * 2,
+      BuiltInClass.paladin || BuiltInClass.warlock => 2,
       BuiltInClass.wizard => 6,
       _ => 0,
     };
@@ -248,6 +248,9 @@ List<String> quickSpellOptions(
     if (selected == BuiltInClass.ranger) "hunter's mark",
     if (selected == BuiltInClass.cleric)
       for (final entry in Spell.lifeDomainGrants.entries)
+        if (entry.value.$1 <= startingLevel) entry.key,
+    if (selected == BuiltInClass.sorcerer)
+      for (final entry in Spell.draconicGrants.entries)
         if (entry.value.$1 <= startingLevel) entry.key,
   };
   final catalog = {
@@ -475,7 +478,13 @@ Character buildQuickCharacter({
               '${selected.label} spell · ${ability.label}. Resolve published targeting, components and effects at the table. ${name == 'Eldritch Blast' ? 'Each beam is a separate attack for 1d10 Force. At levels 5/11/17, resolve the additional beams at the table; this entry tracks one beam.' : ''}',
         )
       : beta5ReferenceSpell(name, id: spellId(name), castingAbility: ability);
-  final hp = quickBaseHitPoints(selected, startingLevel, improved, origin);
+  final draconicHpBonus =
+      selected == BuiltInClass.sorcerer && startingLevel >= 3
+      ? startingLevel
+      : null;
+  final hp =
+      quickBaseHitPoints(selected, startingLevel, improved, origin) +
+      (draconicHpBonus ?? 0);
   final character = Character(
     id: id,
     name: name.trim(),
@@ -483,6 +492,7 @@ Character buildQuickCharacter({
     knownWildShapeForms: selected == BuiltInClass.druid ? const [] : null,
     level: startingLevel,
     subclasses: {selected.label: ?subclass},
+    draconicHpBonus: draconicHpBonus,
     origin: origin,
     abilityScores: improved,
     features: [
