@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/quick_create.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/quick_character_creator.dart';
+import 'package:whetstone/screens/character_overview.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_create_level_three_test.dart' as three;
 import 'quick_create_level_two_test.dart' as routes;
@@ -13,6 +16,57 @@ import 'quick_create_test.dart' as quick;
 const cleric = BuiltInClass.cleric;
 
 void main() {
+  testWidgets(
+    'level-eight Life Cleric has fourth-level slots and can finish Blessed Strikes from Profile',
+    (tester) async {
+      final origin = quickOrigin(cleric);
+      var c = buildQuickCharacter(
+        selected: cleric,
+        origin: origin,
+        scores: quickScores(cleric),
+        skills: quickClassSkills(cleric, origin),
+        cantrips: quickDefaultSpells(cleric, origin, 0, 4),
+        spells: quickDefaultSpells(cleric, origin, 1, 12, startingLevel: 8),
+        startingLevel: 8,
+        subclass: cleric.basicRulesSubclass,
+        abilityIncreases: const [
+          Ability.wisdom,
+          Ability.wisdom,
+          Ability.dexterity,
+          Ability.constitution,
+        ],
+        name: 'Life Eight',
+        id: 'life-eight',
+      );
+      expect(c.spells.where((s) => s.isLifeDomainGrant).length, 8);
+      expect(c.resources.singleWhere((r) => spellSlotLevel(r) == 4).maximum, 2);
+      final before = c;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: c,
+            initialSession: CharacterSession.fromCharacter(c),
+            onCharacterChanged: (v) => c = v,
+            onSessionChanged: (_) {},
+          ),
+        ),
+      );
+      await helpers.tap(tester, find.text('Profile'));
+      final button = find.text('Blessed Strikes · Choose option');
+      await quick.scrollTap(tester, button);
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(c.blessedStrikes, isNull);
+      await quick.scrollTap(tester, button);
+      await helpers.tap(tester, find.text('Divine Strike'));
+      expect(
+        Character.fromJson(c.toJson()).blessedStrikes,
+        BlessedStrikes.divineStrike,
+      );
+      expect(c.maxHp, before.maxHp);
+      expect(c.resources.map((r) => r.id), before.resources.map((r) => r.id));
+      expect(button, findsNothing);
+    },
+  );
   test('Life Domain spells are separate from ordinary Cleric preparations', () {
     final origin = quickOrigin(cleric);
     for (final level in [2, 3]) {

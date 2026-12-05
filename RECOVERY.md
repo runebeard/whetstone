@@ -22,8 +22,8 @@ recovery builds. Historical checkpoints below use the name at the time.
 
 ## Class progression — 5 December 2026
 
-Quick Create now reaches level 5 for Barbarian, Bard, Cleric, Fighter, Monk,
-Rogue, Sorcerer and Wizard, and level 10 for Druid and Ranger.
+Quick Create now reaches level 5 for Bard and Wizard, level 8 for Barbarian,
+Cleric, Fighter, Monk, Rogue and Sorcerer, and level 18 for Druid and Ranger.
 The original Orc Criminal Hunter and Dwarf
 Acolyte Land Druid exports anchor direct comparison tests for ability scores,
 starting statistics and spell choices. Druid 8 supports both recorded ability

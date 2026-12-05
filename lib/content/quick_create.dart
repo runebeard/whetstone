@@ -14,16 +14,15 @@ import 'ranger_spells.dart';
 
 /// Starting levels supported by this quick flow.
 List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
+  BuiltInClass.bard || BuiltInClass.wizard => const [1, 2, 3, 4, 5],
   BuiltInClass.barbarian ||
-  BuiltInClass.bard ||
-  BuiltInClass.cleric ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
   BuiltInClass.rogue ||
-  BuiltInClass.sorcerer ||
-  BuiltInClass.wizard => const [1, 2, 3, 4, 5],
+  BuiltInClass.cleric ||
+  BuiltInClass.sorcerer => const [1, 2, 3, 4, 5, 6, 7, 8],
   BuiltInClass.druid ||
-  BuiltInClass.ranger => const [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  BuiltInClass.ranger => List.generate(18, (index) => index + 1),
   _ => const [1],
 };
 
@@ -127,12 +126,31 @@ int quickCantripCount(
 int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
       BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
-      BuiltInClass.druid when startingLevel >= 9 => startingLevel + 5,
+      BuiltInClass.druid => const [
+        0,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11,
+        12,
+        14,
+        15,
+        16,
+        16,
+        17,
+        17,
+        18,
+        18,
+        19,
+        20,
+      ][startingLevel.clamp(0, 18)],
       BuiltInClass.sorcerer when startingLevel < 4 => startingLevel * 2,
       BuiltInClass.bard ||
       BuiltInClass.cleric ||
-      BuiltInClass.sorcerer ||
-      BuiltInClass.druid => startingLevel + (startingLevel >= 5 ? 4 : 3),
+      BuiltInClass.sorcerer => startingLevel + (startingLevel >= 5 ? 4 : 3),
       BuiltInClass.paladin || BuiltInClass.warlock => 2,
       BuiltInClass.wizard => 4 + 2 * startingLevel,
       _ => 0,
@@ -345,6 +363,8 @@ List<String> quickDefaultSpells(
           'Pass without Trace',
           'Spike Growth',
           if (startingLevel >= 9) ...['Plant Growth', 'Dispel Magic'],
+          if (startingLevel >= 13) 'Freedom of Movement',
+          if (startingLevel >= 17) 'Greater Restoration',
         ]
       : selected == BuiltInClass.druid && startingLevel >= 3
       ? [
@@ -364,6 +384,10 @@ List<String> quickDefaultSpells(
             'Greater Restoration',
             'Mass Cure Wounds',
           ],
+          if (startingLevel >= 11) 'Heal',
+          if (startingLevel >= 13) 'Regenerate',
+          if (startingLevel >= 15) 'Animal Shapes',
+          if (startingLevel >= 17) 'Foresight',
         ]
       : selected == BuiltInClass.wizard && startingLevel >= 3
       ? [

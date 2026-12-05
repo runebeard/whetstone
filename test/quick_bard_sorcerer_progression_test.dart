@@ -14,6 +14,38 @@ import 'quick_create_test.dart' as quick;
 
 void main() {
   test(
+    'Draconic Sorcerer eight records eight HP and separates fourth-level class grants',
+    () {
+      const selected = BuiltInClass.sorcerer;
+      final origin = quickOrigin(selected);
+      final c = buildQuickCharacter(
+        selected: selected,
+        origin: origin,
+        scores: quickScores(selected),
+        skills: quickClassSkills(selected, origin),
+        cantrips: quickDefaultSpells(selected, origin, 0, 5),
+        spells: quickDefaultSpells(selected, origin, 1, 12, startingLevel: 8),
+        id: 'draconic-eight',
+        name: 'Draconic Eight',
+        startingLevel: 8,
+        subclass: selected.basicRulesSubclass,
+        abilityIncreases: const [
+          Ability.charisma,
+          Ability.charisma,
+          Ability.charisma,
+          Ability.constitution,
+        ],
+      );
+      expect(c.draconicHpBonus, 8);
+      expect(c.spells.where((s) => s.isDraconicGrant).length, 8);
+      expect(
+        c.spells.singleWhere((s) => s.name == 'Charm Monster').isDraconicGrant,
+        isTrue,
+      );
+      expect(c.resources.singleWhere((r) => spellSlotLevel(r) == 4).maximum, 2);
+    },
+  );
+  test(
     'fifth-level Bard, Cleric and Sorcerer have nine preparations and third-level slots',
     () {
       for (final (selected, cantrips, managed) in [

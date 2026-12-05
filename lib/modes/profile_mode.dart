@@ -21,6 +21,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onScholar;
   final VoidCallback? onPrimalKnowledge;
   final VoidCallback? onElementalFury;
+  final VoidCallback? onBlessedStrikes;
   final VoidCallback? onLoreProficiencies;
   final VoidCallback? onBardExpertise;
   final VoidCallback? onRogueExpertise;
@@ -47,6 +48,7 @@ class ProfileModeView extends StatelessWidget {
     this.onScholar,
     this.onPrimalKnowledge,
     this.onElementalFury,
+    this.onBlessedStrikes,
     this.onLoreProficiencies,
     this.onBardExpertise,
     this.onRogueExpertise,
@@ -243,6 +245,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onElementalFury,
               child: const Text('Elemental Fury · Choose option'),
+            ),
+          if (onBlessedStrikes != null)
+            OutlinedButton(
+              onPressed: onBlessedStrikes,
+              child: const Text('Blessed Strikes · Choose option'),
             ),
           if (onWeaponMastery != null)
             OutlinedButton(

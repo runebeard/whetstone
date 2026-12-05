@@ -17094,6 +17094,51 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get pendingBlessedStrikes =>
+      character.levelInClass('Cleric') >= 7 && character.blessedStrikes == null;
+
+  Future<void> chooseBlessedStrikes() async {
+    if (!pendingBlessedStrikes) return;
+    final choice = await showDialog<BlessedStrikes>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose Blessed Strikes'),
+        children: [
+          for (final option in BlessedStrikes.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      option.label,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(option.guidance),
+                  ],
+                ),
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || !pendingBlessedStrikes) return;
+    final updated = character.copyWith(blessedStrikes: choice);
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Blessed Strikes chosen',
+      detail: choice.label,
+    );
+  }
+
   Future<void> reviewRovingArmour() async {
     final choice = await showDialog<bool>(
       context: context,
@@ -17153,6 +17198,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : null,
       onWeaponMastery: hasOpenWeaponMastery ? chooseStartingMastery : null,
       onElementalFury: pendingElementalFury ? chooseElementalFury : null,
+      onBlessedStrikes: pendingBlessedStrikes ? chooseBlessedStrikes : null,
       onRovingArmour: character.hasRoving ? reviewRovingArmour : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null

@@ -14,6 +14,60 @@ import 'quick_create_level_two_test.dart' as two;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  test('martial builds gain their level-six through eight milestones', () {
+    for (final selected in two.classes) {
+      for (final level in [6, 7, 8]) {
+        final origin = quickOrigin(selected);
+        final count =
+            (level >= 8 ? 2 : 1) + (selected == BuiltInClass.fighter ? 1 : 0);
+        const increases = [
+          Ability.constitution,
+          Ability.charisma,
+          Ability.wisdom,
+          Ability.intelligence,
+          Ability.dexterity,
+          Ability.strength,
+        ];
+        final c = buildQuickCharacter(
+          selected: selected,
+          origin: origin,
+          scores: quickScores(selected),
+          skills: quickClassSkills(selected, origin),
+          cantrips: const [],
+          spells: const [],
+          startingLevel: level,
+          name: 'Martial Eight',
+          id: 'martial-eight',
+          subclass: selected.basicRulesSubclass,
+          abilityIncreases: increases.take(2 * count).toList(),
+        );
+        expect(
+          c.features.where((f) => f.name == 'Ability Score Improvement').length,
+          count,
+        );
+        expect(c.subclasses[selected.label], selected.basicRulesSubclass);
+        expect(c.proficiencyBonus, 3);
+        if (selected == BuiltInClass.barbarian) {
+          expect(
+            c.resources.singleWhere((r) => r.id == rageResourceId).maximum,
+            4,
+          );
+        }
+        if (selected == BuiltInClass.monk) {
+          expect(
+            c.resources.singleWhere((r) => r.id == focusResourceId).maximum,
+            level,
+          );
+          expect(
+            c.resources
+                .singleWhere((r) => r.id == wholenessOfBodyResourceId)
+                .maximum,
+            greaterThanOrEqualTo(1),
+          );
+        }
+      }
+    }
+  });
   for (final selected in two.classes) {
     test(
       '${selected.label} levels four and five retain subclass and grants',
