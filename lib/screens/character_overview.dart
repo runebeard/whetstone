@@ -12674,7 +12674,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool get canUseBoonOfFate =>
       character.epicBoon == EpicBoon.fate &&
       character.level >= 19 &&
-      !characterState.isDead &&
+      characterState.deathSaveFailures < 3 &&
+      characterState.exhaustionLevel < 6 &&
       remainingUses(boonOfFateResource) > 0;
 
   Future<void> useBoonOfFate() async {
