@@ -14,6 +14,18 @@ const uncannyMetabolismResourceId = 'whetstone:class:uncanny-metabolism';
 const wholenessOfBodyResourceId = 'whetstone:subclass:wholeness-of-body';
 const arcaneRecoveryResourceId = 'arcane_recovery';
 const magicalCunningResourceId = 'whetstone:class:magical-cunning';
+const contactPatronResourceId = 'whetstone:class:contact-patron';
+const _mysticArcanumResourceIds = [
+  'whetstone:class:mystic-arcanum:6',
+  'whetstone:class:mystic-arcanum:7',
+  'whetstone:class:mystic-arcanum:8',
+  'whetstone:class:mystic-arcanum:9',
+];
+String mysticArcanumResourceId(int tier) => _mysticArcanumResourceIds[tier - 6];
+List<int> warlockArcanumTiers(int level) => [
+  for (final tier in [6, 7, 8, 9])
+    if (level >= 2 * tier - 1) tier,
+];
 const darkOnesOwnLuckResourceId = 'whetstone:subclass:dark-ones-own-luck';
 const hurlThroughHellResourceId = 'whetstone:subclass:hurl-through-hell';
 const sorceryPointsResourceId = 'whetstone:class:sorcery-points';
@@ -54,6 +66,8 @@ const progressingClassResourceIds = {
   wholenessOfBodyResourceId,
   arcaneRecoveryResourceId,
   magicalCunningResourceId,
+  contactPatronResourceId,
+  ..._mysticArcanumResourceIds,
   darkOnesOwnLuckResourceId,
   hurlThroughHellResourceId,
   sorceryPointsResourceId,
@@ -342,6 +356,23 @@ enum BuiltInClass {
           initialValue: 1,
           rechargePeriod: RechargePeriod.longRest,
         ),
+      if (this == warlock && level >= 9)
+        const CharacterResource(
+          id: contactPatronResourceId,
+          name: 'Contact Patron',
+          maximum: 1,
+          initialValue: 1,
+          rechargePeriod: RechargePeriod.longRest,
+        ),
+      if (this == warlock)
+        for (final tier in warlockArcanumTiers(level))
+          CharacterResource(
+            id: mysticArcanumResourceId(tier),
+            name: 'Mystic Arcanum · Level $tier',
+            maximum: 1,
+            initialValue: 1,
+            rechargePeriod: RechargePeriod.longRest,
+          ),
       if (this == barbarian &&
           level >= 14 &&
           subclass == 'Path of the Berserker')

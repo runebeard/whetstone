@@ -12,6 +12,7 @@ import '../content/origin_timed_traits.dart';
 import '../content/origin_combat_traits.dart';
 import '../content/ranger_spells.dart';
 import '../content/paladin_spells.dart';
+import '../content/warlock_spells.dart';
 import '../content/ranger_training.dart';
 import '../content/rogue_language.dart';
 import '../content/druidic_warrior.dart';
@@ -327,20 +328,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                         resource.id == dragonWingsResourceId ||
                         resource.id == dragonCompanionResourceId,
                   ),
-              ...BuiltInClass.warlock
-                  .classResources(
-                    character.levelInClass('Warlock'),
-                    charismaModifier: character.abilityModifierFor(
-                      Ability.charisma,
-                    ),
-                    subclass: character.subclasses['Warlock'],
-                  )
-                  .where(
-                    (resource) =>
-                        resource.id == magicalCunningResourceId ||
-                        resource.id == darkOnesOwnLuckResourceId ||
-                        resource.id == hurlThroughHellResourceId,
-                  ),
+              ...BuiltInClass.warlock.classResources(
+                character.levelInClass('Warlock'),
+                charismaModifier: character.abilityModifierFor(
+                  Ability.charisma,
+                ),
+                subclass: character.subclasses['Warlock'],
+              ),
               ...BuiltInClass.barbarian
                   .classResources(
                     character.levelInClass('Barbarian'),
@@ -2140,6 +2134,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   title: Text(
                     mastered
                         ? 'Spell Mastery · Cast at Will'
+                        : spell.isPatronContact
+                        ? 'Contact Patron · Free Cast'
+                        : spell.isMysticArcanum
+                        ? 'Use Mystic Arcanum'
                         : freeCast?.id == dragonCompanionResourceId
                         ? 'Dragon Companion · Free cast'
                         : 'Use Free Cast',
@@ -3185,6 +3183,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         freeCastLabel:
             action is Spell && character.isWizardMasteredSpell(action)
             ? 'Cast at Will'
+            : action is Spell && action.isPatronContact
+            ? 'Contact Patron · Free Cast'
+            : action is Spell && action.isMysticArcanum
+            ? 'Use Mystic Arcanum'
             : 'Use Free Cast',
         onCastFree:
             action is Spell &&
@@ -3246,6 +3248,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             : null,
         onCast:
             action is Spell &&
+                !action.isMysticArcanum &&
                 action.isAvailableInCombat &&
                 characterState.currentHp > 0
             ? () {
@@ -3719,7 +3722,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool canSpendSpellAction(Spell spell, {bool fromScroll = false}) {
-    if ((spell.isOriginGrant || spell.isPaladinGrant || spell.isFiendGrant) &&
+    if ((spell.isOriginGrant ||
+            spell.isPaladinGrant ||
+            spell.isFiendGrant ||
+            spell.isPatronContact ||
+            spell.isMysticArcanum) &&
         currentMode == CharacterMode.combat &&
         !{
           'action',
@@ -3872,6 +3879,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
   CharacterResource? freeCastResource(Spell spell) {
     if (interveningSpellId == spell.id) {
       return resourceWithId(divineInterventionResourceId);
+    }
+    if (spell.isPatronContact && character.levelInClass('Warlock') >= 9) {
+      return resourceWithId(contactPatronResourceId);
+    }
+    if (spell.isMysticArcanum && character.isAlwaysPreparedSpell(spell)) {
+      return resourceWithId(mysticArcanumResourceId(spell.level));
     }
     if (spell.isRangerGrant &&
         isHuntersMark(spell) &&
@@ -4533,6 +4546,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool useFreeCast = false,
     String? scrollName,
   }) async {
+    if (spell.isMysticArcanum && scrollName == null) {
+      if (asRitual) return;
+      useFreeCast = true;
+    }
     if (spell.isDraconicGrant &&
         spell.name == 'Legend Lore' &&
         currentMode == CharacterMode.combat) {
@@ -4547,6 +4564,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!canSpendSpellAction(spell, fromScroll: scrollName != null)) return;
+    if (spell.isPatronContact && useFreeCast && scrollName == null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Contact Patron'),
+          content: const Text(
+            'Complete the one-minute casting to contact your patron. '
+            'You automatically succeed on the Intelligence saving throw. '
+            'Ask your questions and resolve the answers at the table.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Contact your patron'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true || !canSpendSpellAction(spell)) return;
+    }
     if (spell.id == divineSmiteSpellId && scrollName == null) {
       await castDivineSmite(spell, useFreeCast: useFreeCast);
       return;
@@ -4922,8 +4963,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         recordSessionEvent(
           SessionEventType.combat,
           '${spell.name} cast',
-          detail:
-              '${spell.summary}${interveningSpellId == spell.id ? ' Divine Intervention waives all Material components for this casting.' : ''}',
+          detail: spell.isPatronContact && useFreeCast
+              ? 'Contact Patron use spent. Intelligence save succeeded automatically. Ask up to five questions at the table.'
+              : '${spell.summary}${interveningSpellId == spell.id ? ' Divine Intervention waives all Material components for this casting.' : ''}',
         );
       }
     }
@@ -12438,6 +12480,48 @@ class _CharacterOverviewState extends State<CharacterOverview>
   List<Spell> get wizardMasteredSpells =>
       character.spells.where(character.isWizardMasteredSpell).toList();
 
+  int? get pendingMysticArcanumTier =>
+      warlockArcanumTiers(character.levelInClass('Warlock'))
+          .where(
+            (tier) => !character.spells.any(
+              (spell) => spell.isMysticArcanum && spell.level == tier,
+            ),
+          )
+          .firstOrNull;
+
+  Future<void> chooseMysticArcanum() async {
+    final tier = pendingMysticArcanumTier;
+    if (tier == null) return;
+    final name = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Mystic Arcanum · Level $tier'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Choose a Warlock spell. Cast it once per Long Rest using Mystic Arcanum.',
+            ),
+          ),
+          for (final name in mysticArcanumOptions(tier))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, name),
+              child: Text(name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || name == null || pendingMysticArcanumTier != tier) return;
+    saveSpellChanges([
+      ...character.spells,
+      mysticArcanumSpell(name),
+    ], characterState.pinnedActionKeys);
+  }
+
   List<Spell> wizardMasteryChoices(int level) => [
     for (final spell in character.spells)
       if (spell.level == level &&
@@ -17456,6 +17540,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onElementalFury: pendingElementalFury ? chooseElementalFury : null,
       onBlessedStrikes: pendingBlessedStrikes ? chooseBlessedStrikes : null,
       onWizardMastery: canChooseWizardMastery ? chooseWizardMastery : null,
+      onMysticArcanum: pendingMysticArcanumTier == null
+          ? null
+          : chooseMysticArcanum,
       onRovingArmour: character.hasRoving ? reviewRovingArmour : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null

@@ -272,7 +272,7 @@ void main() {
     },
   );
   testWidgets(
-    'changing to a class without the selected level resets the review',
+    'switching from Fighter to Warlock retains the selected level and adds Pact Magic',
     (tester) async {
       await open(tester, const QuickCharacterCreator(), (_) {});
       await tester.enterText(
@@ -288,15 +288,9 @@ void main() {
       await tester.pumpAndSettle();
       await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
       await helpers.tap(tester, find.text('Warlock').last);
-      expect(find.text('Quick Create · Level 1'), findsOneWidget);
-      await helpers.tap(
-        tester,
-        find.byKey(const ValueKey('quick-level-warlock')),
-      );
-      expect(find.text('Level 2'), findsNothing);
-      await helpers.tap(tester, find.text('Level 1').last);
+      expect(find.text('Quick Create · Level 2'), findsOneWidget);
       await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
-      expect(find.text('Caster · Level 1 Warlock'), findsOneWidget);
+      expect(find.text('Caster · Level 2 Warlock'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

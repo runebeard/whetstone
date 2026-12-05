@@ -21,7 +21,9 @@ Character withBuiltInSpellGrants(Character character) {
   final spells = [
     for (final spell in withLifeDomainSpells(draconic))
       if (!spell.isFiendGrant &&
-          (!spell.isBardDiscovery || draconic.isAlwaysPreparedSpell(spell)))
+          !spell.isPatronContact &&
+          (!(spell.isBardDiscovery || spell.isMysticArcanum) ||
+              draconic.isAlwaysPreparedSpell(spell)))
         draconic.isWizardMasteredSpell(spell)
             ? spell.withPrepared(true)
             : spell,
@@ -33,12 +35,20 @@ Character withBuiltInSpellGrants(Character character) {
             id: '${Spell.fiendGrantPrefix}${entry.key.toLowerCase().replaceAll(' ', '-')}',
             castingAbility: Ability.charisma,
           ).withPrepared(true),
+    if (draconic.levelInClass('Warlock') >= 9)
+      beta5ReferenceSpell(
+        'Contact Other Plane',
+        id: Spell.contactPatronSpellId,
+        castingAbility: Ability.charisma,
+      ).withPrepared(true),
   ];
   final removed = {
     for (final spell in draconic.spells)
       if ((spell.isLifeDomainGrant ||
               spell.isBardDiscovery ||
-              spell.isFiendGrant) &&
+              spell.isFiendGrant ||
+              spell.isPatronContact ||
+              spell.isMysticArcanum) &&
           !spells.any((s) => s.id == spell.id))
         spell.actionKey,
   };

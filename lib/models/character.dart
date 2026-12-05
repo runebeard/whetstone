@@ -1,4 +1,5 @@
 import 'ability.dart';
+import 'built_in_class.dart';
 import 'character_origin.dart';
 import 'check_roll.dart';
 import 'character_action.dart';
@@ -910,6 +911,9 @@ class Character {
           subclasses['Warlock'] == 'Fiend Patron' &&
           levelInClass('Warlock') >=
               (Spell.fiendGrantLevels[spell.name] ?? 99)) ||
+      (spell.isPatronContact && levelInClass('Warlock') >= 9) ||
+      (spell.isMysticArcanum &&
+          warlockArcanumTiers(levelInClass('Warlock')).contains(spell.level)) ||
       (spell.isOriginGrant && origin?.managedGrants == true) ||
       spell.isCircleGrant ||
       isDraconicClassSpell(spell) ||

@@ -26,8 +26,8 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.sorcerer ||
   BuiltInClass.paladin ||
   BuiltInClass.druid ||
-  BuiltInClass.ranger => List.generate(18, (index) => index + 1),
-  _ => const [1],
+  BuiltInClass.ranger ||
+  BuiltInClass.warlock => List.generate(18, (index) => index + 1),
 };
 
 /// HP before applying the origin. Calculate minimum gains with final CON so
@@ -116,7 +116,11 @@ int quickCantripCount(
     >= 4 => 3,
     _ => 2,
   },
-  BuiltInClass.warlock => 2,
+  BuiltInClass.warlock => switch (startingLevel) {
+    >= 10 => 4,
+    >= 4 => 3,
+    _ => 2,
+  },
   BuiltInClass.cleric =>
     (switch (startingLevel) {
           >= 10 => 5,
@@ -172,7 +176,27 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
         20,
       ][startingLevel.clamp(0, 18)],
       BuiltInClass.paladin => paladinPreparedSpellCount(startingLevel),
-      BuiltInClass.warlock => 2,
+      BuiltInClass.warlock => const [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        10,
+        11,
+        11,
+        12,
+        12,
+        13,
+        13,
+        14,
+        14,
+      ][startingLevel.clamp(0, 18)],
       BuiltInClass.wizard => 4 + 2 * startingLevel,
       _ => 0,
     };
@@ -358,6 +382,11 @@ List<String> quickSpellOptions(
     if (selected == BuiltInClass.sorcerer)
       for (final entry in Spell.draconicGrants.entries)
         if (entry.value.$1 <= startingLevel) entry.key,
+    if (selected == BuiltInClass.warlock) ...[
+      for (final entry in Spell.fiendGrantLevels.entries)
+        if (entry.value <= startingLevel) Spell.normalizedName(entry.key),
+      if (startingLevel >= 9) 'contact other plane',
+    ],
   };
   final catalog = {
     if (selected == BuiltInClass.bard && startingLevel >= 10 && level == 1)
@@ -449,6 +478,16 @@ List<String> quickDefaultSpells(
           if (startingLevel >= 13) 'Aura of Purity',
           if (startingLevel >= 17) 'Dispel Evil and Good',
           'Command',
+        ]
+      : selected == BuiltInClass.warlock && startingLevel >= 2
+      ? [
+          'Hex',
+          'Charm Person',
+          'Armor of Agathys',
+          if (startingLevel >= 3) ...['Misty Step', 'Darkness'],
+          if (startingLevel >= 5) ...['Counterspell', 'Hunger of Hadar'],
+          if (startingLevel >= 7) 'Dimension Door',
+          if (startingLevel >= 9) 'Hold Monster',
         ]
       : selected == BuiltInClass.cleric && startingLevel >= 9
       ? [

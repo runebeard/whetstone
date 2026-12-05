@@ -22,9 +22,11 @@ recovery builds. Historical checkpoints below use the name at the time.
 
 ## Class progression — 5 December 2026
 
-Quick Create now reaches level 18 for eleven classes.
-Warlock Quick Create covers level 1. Existing or advanced Fiend Warlocks
-receive the ten patron spells in four batches between levels 3 and 9.
+Quick Create now reaches level 18 for all twelve classes.
+Fiend Warlocks receive ten patron spells between levels 3 and 9. Contact
+Patron and each selected Mystic Arcanum have separate Long Rest uses, alongside
+Pact Magic. Choose newly unlocked Arcanum spells in Profile. Eldritch Invocation
+choices and Arcanum replacement during advancement remain open.
 Lore Bard has separate Magical Discoveries choices and can select spells
 from the Bard, Cleric, Druid and Wizard lists through Magical Secrets.
 Evoker keeps ordinary spellbook entries separate from the additions granted
