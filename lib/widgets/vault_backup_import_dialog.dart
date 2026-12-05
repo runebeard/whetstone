@@ -40,11 +40,11 @@ class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
       });
     } on UnsupportedPortableVaultVersion {
       setState(() {
-        error = 'This backup was created by an unsupported Whetstone version.';
+        error = 'This backup was created by an unsupported Soulsmith version.';
       });
     } catch (_) {
       setState(() {
-        error = 'This is not a valid Whetstone Vault backup.';
+        error = 'This is not a valid Soulsmith Vault backup.';
       });
     }
   }
@@ -74,7 +74,7 @@ class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'Paste a Whetstone Vault backup below. You can inspect it before '
+            'Paste a Soulsmith Vault backup below. You can inspect it before '
             'anything is replaced.',
           ),
           const SizedBox(height: 12),

@@ -41,7 +41,7 @@ class PortableContentPackDocument {
 
   factory PortableContentPackDocument.fromJson(Map<String, Object?> json) {
     if (json['format'] != format) {
-      throw const FormatException('This is not a Whetstone content pack.');
+      throw const FormatException('This is not a Soulsmith content pack.');
     }
     final version = json['schemaVersion'];
     if (version != currentSchemaVersion && version != 3) {

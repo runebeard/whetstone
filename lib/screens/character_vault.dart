@@ -886,7 +886,16 @@ class _CharacterVaultState extends State<CharacterVault> {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return Scaffold(
+        backgroundColor: const Color(0xff1a232d),
+        body: SizedBox.expand(
+          child: Image.asset(
+            'assets/brand/soulsmith-splash.jpg',
+            fit: BoxFit.contain,
+            semanticLabel: 'Soulsmith 5E Character Sheet · Loading Vault',
+          ),
+        ),
+      );
     }
 
     if (loadError != null) {
@@ -901,7 +910,7 @@ class _CharacterVaultState extends State<CharacterVault> {
                 const Icon(Icons.save_outlined, size: 40),
                 const SizedBox(height: 16),
                 const Text(
-                  'Whetstone could not open your saved characters.',
+                  'Soulsmith could not open your saved characters.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
@@ -1040,7 +1049,7 @@ class _EmptyVault extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Create a character to begin, or restore Whetstone\'s sample '
+                'Create a character to begin, or restore Soulsmith\'s sample '
                 'adventurers.',
                 textAlign: TextAlign.center,
               ),

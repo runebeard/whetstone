@@ -6,7 +6,7 @@ class UnsupportedSaveVersion implements Exception {
   const UnsupportedSaveVersion(this.version);
 
   @override
-  String toString() => 'Unsupported Whetstone save version: $version';
+  String toString() => 'Unsupported Soulsmith save version: $version';
 }
 
 class CharacterSaveDocument {

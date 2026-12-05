@@ -3132,7 +3132,7 @@ void main() {
     await tester.pumpWidget(const WhetstoneApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Whetstone Recovery'), findsOneWidget);
+    expect(find.text('Soulsmith'), findsOneWidget);
     expect(find.text('Eldrin'), findsOneWidget);
 
     await tester.tap(find.text('Eldrin'));
@@ -3329,7 +3329,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('This is not a valid Whetstone character package.'),
+      find.text('This is not a valid Soulsmith character package.'),
       findsOneWidget,
     );
     expect(
@@ -4461,7 +4461,7 @@ void main() {
     await tester.tap(find.text('Exit'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Whetstone Recovery'), findsOneWidget);
+    expect(find.text('Soulsmith'), findsOneWidget);
     expect(find.text('Eldrin'), findsOneWidget);
   });
 

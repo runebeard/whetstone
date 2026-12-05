@@ -22,9 +22,24 @@ ThemeData whetstoneTheme(AppAppearance appearance) {
       onPrimaryContainer: const Color(0xffffdce4),
     );
   }
-  return ThemeData(
+  final theme = ThemeData(
     brightness: Brightness.dark,
     colorScheme: scheme,
     useMaterial3: true,
+    fontFamily: 'Montserrat',
+  );
+  final text = theme.textTheme;
+  return theme.copyWith(
+    textTheme: text.copyWith(
+      displayLarge: text.displayLarge?.copyWith(fontFamily: 'Cinzel'),
+      displayMedium: text.displayMedium?.copyWith(fontFamily: 'Cinzel'),
+      displaySmall: text.displaySmall?.copyWith(fontFamily: 'Cinzel'),
+      headlineLarge: text.headlineLarge?.copyWith(fontFamily: 'Cinzel'),
+      headlineMedium: text.headlineMedium?.copyWith(fontFamily: 'Cinzel'),
+      headlineSmall: text.headlineSmall?.copyWith(fontFamily: 'Cinzel'),
+      titleLarge: text.titleLarge?.copyWith(fontFamily: 'Cinzel'),
+      titleMedium: text.titleMedium?.copyWith(fontFamily: 'Cinzel'),
+      titleSmall: text.titleSmall?.copyWith(fontFamily: 'Cinzel'),
+    ),
   );
 }

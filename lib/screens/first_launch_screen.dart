@@ -28,10 +28,16 @@ class FirstLaunchScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    Icons.shield_outlined,
-                    size: 64,
-                    color: Theme.of(context).colorScheme.primary,
+                  Center(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.asset(
+                        'assets/brand/soulsmith-logo.jpg',
+                        width: 88,
+                        height: 88,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 20),
                   Text(
@@ -41,7 +47,7 @@ class FirstLaunchScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Build your own character, or explore Whetstone with a '
+                    'Build your own character, or explore Soulsmith with a '
                     'few ready-made adventurers first.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodyLarge,

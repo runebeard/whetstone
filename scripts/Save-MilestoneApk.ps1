@@ -33,13 +33,13 @@ try {
     if ($LASTEXITCODE -ne 0 -or !($signature -match $certificate)) { throw 'APK signing identity mismatch.' }
     $badging = & (Join-Path $buildTools 'aapt.exe') dump badging $apk
     if ($LASTEXITCODE -ne 0 -or !($badging -match "^package: name='com\.runebeard\.whetstone\.recovery'") -or
-        !($badging -match "^application-label:'Whetstone Recovery'")) { throw 'APK package or launcher identity mismatch.' }
+        !($badging -match "^application-label:'Soulsmith'")) { throw 'APK package or launcher identity mismatch.' }
 } finally {
     $env:JAVA_HOME = $savedJava
 }
 
 New-Item -ItemType Directory -Path $outputRoot -Force | Out-Null
-$artifactName = "Whetstone-recovery-$Milestone-debug.apk"
+$artifactName = "Soulsmith-recovery-$Milestone-debug.apk"
 $destination = Join-Path $outputRoot $artifactName
 $hash = (Get-FileHash -LiteralPath $apk -Algorithm SHA256).Hash.ToLowerInvariant()
 if (Test-Path -LiteralPath $destination) {

@@ -39,11 +39,11 @@ class _CharacterImportDialogState extends State<CharacterImportDialog> {
       });
     } on UnsupportedPortableCharacterVersion {
       setState(() {
-        error = 'This package was created by an unsupported Whetstone version.';
+        error = 'This package was created by an unsupported Soulsmith version.';
       });
     } catch (_) {
       setState(() {
-        error = 'This is not a valid Whetstone character package.';
+        error = 'This is not a valid Soulsmith character package.';
       });
     }
   }
@@ -73,7 +73,7 @@ class _CharacterImportDialogState extends State<CharacterImportDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'Paste a Whetstone character package below. Nothing will be '
+            'Paste a Soulsmith character package below. Nothing will be '
             'changed until you review and confirm it.',
           ),
           const SizedBox(height: 12),
@@ -170,7 +170,7 @@ class _CharacterImportDialogState extends State<CharacterImportDialog> {
         ),
         const SizedBox(height: 20),
         const Text(
-          'If this character already exists, Whetstone will create a separate '
+          'If this character already exists, Soulsmith will create a separate '
           'copy rather than overwrite it.',
           textAlign: TextAlign.center,
         ),

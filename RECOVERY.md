@@ -1,4 +1,16 @@
-# Whetstone recovery
+# Soulsmith recovery
+
+## Branding — 5 December 2026
+
+Soulsmith is the new app and launcher name. The supplied square anvil artwork
+is the launcher icon and appears on the welcome screen. The portrait artwork
+fills the startup view at its original aspect ratio while the Vault loads.
+Cinzel is used for titles and headings, with Montserrat for body text and
+controls. Both font licenses are bundled.
+
+The GitHub recovery branch, application identifiers, saved data and transfer
+file formats retain their existing identifiers for compatibility with earlier
+recovery builds. Historical checkpoints below use the name at the time.
 
 ## Current checkpoint — 4 December 2026
 

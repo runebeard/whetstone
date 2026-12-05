@@ -10,7 +10,7 @@ class UnsupportedPortableCharacterVersion implements Exception {
   const UnsupportedPortableCharacterVersion(this.version);
 
   @override
-  String toString() => 'Unsupported Whetstone character version: $version';
+  String toString() => 'Unsupported Soulsmith character version: $version';
 }
 
 class PortableCharacterDocument {
@@ -50,7 +50,7 @@ class PortableCharacterDocument {
 
   factory PortableCharacterDocument.fromJson(Map<String, Object?> json) {
     if (json['format'] != format) {
-      throw const FormatException('This is not a Whetstone character package.');
+      throw const FormatException('This is not a Soulsmith character package.');
     }
     final version = json['schemaVersion'];
     if (version != currentSchemaVersion) {

@@ -1,6 +1,6 @@
-# whetstone
+# Soulsmith
 
-A new Flutter project.
+A 5E character sheet and tabletop RPG companion, formerly named Whetstone.
 
 ## Getting Started
 

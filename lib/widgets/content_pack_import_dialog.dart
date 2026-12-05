@@ -40,11 +40,11 @@ class _ContentPackImportDialogState extends State<ContentPackImportDialog> {
       });
     } on UnsupportedPortableContentPackVersion {
       setState(() {
-        error = 'This pack was created by an unsupported Whetstone version.';
+        error = 'This pack was created by an unsupported Soulsmith version.';
       });
     } catch (_) {
       setState(() {
-        error = 'This is not a valid Whetstone content pack.';
+        error = 'This is not a valid Soulsmith content pack.';
       });
     }
   }
@@ -74,7 +74,7 @@ class _ContentPackImportDialogState extends State<ContentPackImportDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const Text(
-            'Paste a versioned Whetstone content-pack package. You can review '
+            'Paste a versioned Soulsmith content-pack package. You can review '
             'its system, author, and contents before installing it.',
           ),
           const SizedBox(height: 12),

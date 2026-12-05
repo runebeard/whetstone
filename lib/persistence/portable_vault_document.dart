@@ -10,7 +10,7 @@ class UnsupportedPortableVaultVersion implements Exception {
   const UnsupportedPortableVaultVersion(this.version);
 
   @override
-  String toString() => 'Unsupported Whetstone Vault version: $version';
+  String toString() => 'Unsupported Soulsmith Vault version: $version';
 }
 
 class PortableVaultDocument {
@@ -55,7 +55,7 @@ class PortableVaultDocument {
 
   factory PortableVaultDocument.fromJson(Map<String, Object?> json) {
     if (json['format'] != format) {
-      throw const FormatException('This is not a Whetstone Vault backup.');
+      throw const FormatException('This is not a Soulsmith Vault backup.');
     }
     final version = json['schemaVersion'];
     if (version != currentSchemaVersion) {

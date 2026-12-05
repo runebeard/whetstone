@@ -42,7 +42,7 @@ class CharacterExportDialog extends StatelessWidget {
               const SizedBox(height: 6),
               const Text(
                 'This package includes the character and their current live '
-                'state. Copy it into another Whetstone installation to import.',
+                'state. Copy it into another Soulsmith installation to import.',
               ),
               const SizedBox(height: 16),
               Expanded(
