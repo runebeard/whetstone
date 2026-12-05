@@ -10,6 +10,7 @@ import 'beta5_spell_reference.dart';
 import 'class_spells.dart';
 import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
+import 'paladin_spells.dart';
 import 'ranger_spells.dart';
 
 /// Starting levels supported by this quick flow.
@@ -18,6 +19,7 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.barbarian ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
+  BuiltInClass.paladin ||
   BuiltInClass.rogue ||
   BuiltInClass.cleric ||
   BuiltInClass.sorcerer => const [1, 2, 3, 4, 5, 6, 7, 8],
@@ -151,7 +153,18 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
       BuiltInClass.bard ||
       BuiltInClass.cleric ||
       BuiltInClass.sorcerer => startingLevel + (startingLevel >= 5 ? 4 : 3),
-      BuiltInClass.paladin || BuiltInClass.warlock => 2,
+      BuiltInClass.paladin => const [
+        0,
+        2,
+        3,
+        4,
+        5,
+        6,
+        6,
+        7,
+        7,
+      ][startingLevel.clamp(0, 8)],
+      BuiltInClass.warlock => 2,
       BuiltInClass.wizard => 4 + 2 * startingLevel,
       _ => 0,
     };
@@ -301,6 +314,11 @@ List<String> quickSpellOptions(
   final excluded = {
     ...originNames,
     if (selected == BuiltInClass.ranger) "hunter's mark",
+    if (selected == BuiltInClass.paladin && startingLevel >= 2) 'divine smite',
+    if (selected == BuiltInClass.paladin && startingLevel >= 5) 'find steed',
+    if (selected == BuiltInClass.paladin)
+      for (final entry in devotionSpellLevels.entries)
+        if (entry.value <= startingLevel) Spell.normalizedName(entry.key),
     if (selected == BuiltInClass.cleric)
       for (final entry in Spell.lifeDomainGrants.entries)
         if (entry.value.$1 <= startingLevel) entry.key,
@@ -353,6 +371,15 @@ List<String> quickDefaultSpells(
           'Prestidigitation',
           'Minor Illusion',
           'Thorn Whip',
+        ]
+      : selected == BuiltInClass.paladin
+      ? [
+          'Heroism',
+          'Searing Smite',
+          'Cure Wounds',
+          'Bless',
+          if (startingLevel >= 5) ...['Lesser Restoration', 'Magic Weapon'],
+          'Command',
         ]
       : selected == BuiltInClass.ranger && startingLevel >= 5
       ? [

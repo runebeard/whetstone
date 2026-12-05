@@ -890,6 +890,7 @@ class Character {
 
   bool isAlwaysPreparedSpell(Spell spell) =>
       (spell.isRangerGrant && levelInClass('Ranger') >= 1) ||
+      spell.isPaladinGrant ||
       (spell.isOriginGrant && origin?.managedGrants == true) ||
       spell.isCircleGrant ||
       isDraconicClassSpell(spell) ||

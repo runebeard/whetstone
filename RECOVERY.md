@@ -23,7 +23,8 @@ recovery builds. Historical checkpoints below use the name at the time.
 ## Class progression — 5 December 2026
 
 Quick Create now reaches level 5 for Bard and Wizard, level 8 for Barbarian,
-Cleric, Fighter, Monk, Rogue and Sorcerer, and level 18 for Druid and Ranger.
+Cleric, Fighter, Monk, Paladin, Rogue and Sorcerer, and level 18 for Druid and
+Ranger.
 The original Orc Criminal Hunter and Dwarf
 Acolyte Land Druid exports anchor direct comparison tests for ability scores,
 starting statistics and spell choices. Druid 8 supports both recorded ability
@@ -35,12 +36,18 @@ Rangers can confirm armor in Profile to apply Roving to walking, climbing and
 swimming speeds. Active Wild Shape uses the form’s movement.
 Starting weapon modifiers now recalculate after an ability or proficiency
 change when the saved weapon still matches its generated baseline.
+Paladins have separate Long Rest uses for Divine Smite and Faithful Steed,
+alongside ordinary spell slots. The player confirms a melee hit before Smite
+spends a Bonus Action and rolls Radiant damage. A completed Find Steed cast
+records one summon and leaves manual steed cards available. Oath of Devotion
+spells prepare automatically at the relevant class levels. These mechanics
+were reconstructed from the [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/character-classes#Paladin).
 
 On Android, a temporary Land Druid created at level 8 reached 59 HP, AC 15 and
 Wisdom 20. Primal Strike was selected in Profile and persisted after a cold
 restart. The test character was removed through the normal Vault controls.
 
-## Current checkpoint — 4 December 2026
+## Checkpoints through 4 December 2026
 
 Ranger levels 4–5 are available in Quick Create. Source `1b386d8` passed 2,021 tests, clean analysis and Android verification, and was pushed with tag `milestone/quick-ranger-five-2026-12-04`. On the recovery emulator an Orc Criminal Hunter with Dexterity +2 reached HP 44, AC 16, initiative +7 and proficiency +3. The review showed the second-level prepared spells, three free Hunter’s Marks, three Adrenaline Rush uses and the mistletoe focus. The original export supplies the regression expectations for all six scores and six ordinary prepared spells.
 

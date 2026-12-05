@@ -11,6 +11,7 @@ import '../content/origin_grants.dart';
 import '../content/origin_timed_traits.dart';
 import '../content/origin_combat_traits.dart';
 import '../content/ranger_spells.dart';
+import '../content/paladin_spells.dart';
 import '../content/ranger_training.dart';
 import '../content/rogue_language.dart';
 import '../content/druidic_warrior.dart';
@@ -296,8 +297,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   @override
   void initState() {
     super.initState();
-    character = withOriginGrants(widget.character);
-    if (widget.character.origin != null) {
+    final originCharacter = withOriginGrants(widget.character);
+    character = withPaladinSpellGrants(originCharacter);
+    if (widget.character.origin != null ||
+        character.resources.length != originCharacter.resources.length ||
+        character.spells.length != originCharacter.spells.length) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onCharacterChanged(character);
       });
@@ -3702,7 +3706,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool canSpendSpellAction(Spell spell, {bool fromScroll = false}) {
-    if (spell.isOriginGrant &&
+    if ((spell.isOriginGrant || spell.isPaladinGrant) &&
         currentMode == CharacterMode.combat &&
         !{
           'action',
@@ -3713,9 +3717,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '1 reaction',
         }.contains(spell.castingTime?.toLowerCase())) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Complete this origin spell’s longer casting outside combat.',
+            spell.isOriginGrant
+                ? 'Complete this origin spell’s longer casting outside combat.'
+                : 'Complete this spell’s longer casting outside combat.',
           ),
         ),
       );
@@ -4518,6 +4524,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!canSpendSpellAction(spell, fromScroll: scrollName != null)) return;
+    if (spell.id == divineSmiteSpellId && scrollName == null) {
+      await castDivineSmite(spell, useFreeCast: useFreeCast);
+      return;
+    }
+    if (spell.id == faithfulSteedSpellId && scrollName == null) {
+      await castFaithfulSteed(spell, useFreeCast: useFreeCast);
+      return;
+    }
     String? markTarget;
     if (spell.isRangerGrant && isHuntersMark(spell)) {
       var target = '';
@@ -4892,6 +4906,111 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  Future<void> castDivineSmite(Spell spell, {required bool useFreeCast}) async {
+    final hit = await showDialog<(bool, bool)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Divine Smite · Confirm melee hit'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Text(
+              'Cast immediately after you hit with a melee weapon or an '
+              'Unarmed Strike. Confirm the hit and target type at the table.',
+            ),
+          ),
+          for (final (label, critical, fiendOrUndead) in const [
+            ('Hit', false, false),
+            ('Hit · Fiend or Undead', false, true),
+            ('Critical hit', true, false),
+            ('Critical hit · Fiend or Undead', true, true),
+          ])
+            SimpleDialogOption(
+              onPressed: () =>
+                  Navigator.pop(context, (critical, fiendOrUndead)),
+              child: Text(label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || hit == null || !canSpendSpellAction(spell)) return;
+    var slotLevel = spell.level;
+    if (useFreeCast) {
+      if (!spendFreeCast(spell)) return;
+    } else {
+      final slot = await chooseTrackedSlot(spell);
+      if (!mounted ||
+          slot == null ||
+          !canSpendSpellAction(spell) ||
+          !spendCastResource(slot.$2)) {
+        return;
+      }
+      slotLevel = slot.$1;
+    }
+    final (critical, fiendOrUndead) = hit;
+    final roll = DiceExpression(
+      diceCount: (slotLevel + 1 + (fiendOrUndead ? 1 : 0)) * (critical ? 2 : 1),
+      dieSides: 8,
+    ).roll(spell.name, diceRoller);
+    trackSpellAction(spell);
+    addRollNotice(
+      title: 'Divine Smite damage',
+      calculation: '${roll.expression.notation} (${roll.dice.join(' + ')})',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'Radiant · ${useFreeCast ? 'Free cast' : 'Level $slotLevel slot'}',
+    );
+  }
+
+  Future<void> castFaithfulSteed(
+    Spell spell, {
+    required bool useFreeCast,
+  }) async {
+    const summonedSteedId = 'faithful-steed';
+    final slot = useFreeCast ? null : await chooseTrackedSlot(spell);
+    if (!mounted || (!useFreeCast && slot == null)) return;
+    final slotLevel = slot?.$1 ?? spell.level;
+    final choice = await showDialog<SteedChoice>(
+      context: context,
+      builder: (_) => OtherworldlySteedDialog(castingSlotLevel: slotLevel),
+    );
+    if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
+    final steed = OtherworldlySteed.create(
+      summonedSteedId,
+      slotLevel,
+      choice.creatureType,
+    );
+    if (otherworldlySteeds.length >= OtherworldlySteed.maximumCards &&
+        !otherworldlySteeds.any((old) => old.id == summonedSteedId)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your steed cards are full.')),
+      );
+      return;
+    }
+    if (!(slot == null ? spendFreeCast(spell) : spendCastResource(slot.$2))) {
+      return;
+    }
+    setState(() {
+      otherworldlySteeds = [
+        for (final old in otherworldlySteeds)
+          if (old.id != summonedSteedId) old,
+        steed,
+      ];
+    });
+    trackSpellAction(spell);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Find Steed · ${steed.creatureType.label} summoned',
+      detail:
+          'Level $slotLevel · ${useFreeCast ? 'Free cast' : 'Spell slot spent'}',
+    );
+  }
+
   Future<void> resolveCircleControlSave(Spell spell, int? dc) async {
     final ability = spell.savingThrowAbility;
     if (ability == null) return;
@@ -4957,6 +5076,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Alter Self' || 'Arcane Eye' || 'Summon Dragon' => 600,
             "Dragon's Breath" || 'Fear' => 10,
             'Fly' => 100,
+            _ => null,
+          }
+        : spell.isPaladinGrant
+        ? switch (spell.name) {
+            'Protection from Evil and Good' || 'Shield of Faith' => 100,
+            'Beacon of Hope' => 10,
             _ => null,
           }
         : spell.isCircleGrant

@@ -4,14 +4,16 @@ import '../models/otherworldly_steed.dart';
 typedef SteedChoice = ({int slotLevel, SteedCreatureType creatureType});
 
 class OtherworldlySteedDialog extends StatefulWidget {
-  const OtherworldlySteedDialog({super.key});
+  final int? castingSlotLevel;
+
+  const OtherworldlySteedDialog({super.key, this.castingSlotLevel});
   @override
   State<OtherworldlySteedDialog> createState() =>
       _OtherworldlySteedDialogState();
 }
 
 class _OtherworldlySteedDialogState extends State<OtherworldlySteedDialog> {
-  int slotLevel = 2;
+  late int slotLevel = widget.castingSlotLevel ?? 2;
   SteedCreatureType creatureType = SteedCreatureType.celestial;
   @override
   Widget build(BuildContext context) {
@@ -27,22 +29,27 @@ class _OtherworldlySteedDialogState extends State<OtherworldlySteedDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Record an existing steed. Resolve Find Steed eligibility, summoning and casting costs at the table.',
+          Text(
+            widget.castingSlotLevel == null
+                ? 'Record an existing steed. Resolve Find Steed eligibility, summoning and casting costs at the table.'
+                : 'Confirm an unoccupied space within 30 feet. Choose your summoned steed’s creature type. A previous steed summoned through this spell is replaced.',
           ),
-          DropdownButtonFormField<int>(
-            isExpanded: true,
-            key: const ValueKey('steed-slot-level'),
-            initialValue: slotLevel,
-            decoration: const InputDecoration(labelText: 'Spell slot level'),
-            items: [
-              for (var level = 2; level <= 9; level++)
-                DropdownMenuItem(value: level, child: Text('Level $level')),
-            ],
-            onChanged: (value) {
-              if (value != null) setState(() => slotLevel = value);
-            },
-          ),
+          if (widget.castingSlotLevel != null)
+            Text('Spell level $slotLevel')
+          else
+            DropdownButtonFormField<int>(
+              isExpanded: true,
+              key: const ValueKey('steed-slot-level'),
+              initialValue: slotLevel,
+              decoration: const InputDecoration(labelText: 'Spell slot level'),
+              items: [
+                for (var level = 2; level <= 9; level++)
+                  DropdownMenuItem(value: level, child: Text('Level $level')),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => slotLevel = value);
+              },
+            ),
           DropdownButtonFormField<SteedCreatureType>(
             isExpanded: true,
             key: const ValueKey('steed-creature-type'),
@@ -74,7 +81,9 @@ class _OtherworldlySteedDialogState extends State<OtherworldlySteedDialog> {
             slotLevel: slotLevel,
             creatureType: creatureType,
           )),
-          child: const Text('Add Steed'),
+          child: Text(
+            widget.castingSlotLevel == null ? 'Add Steed' : 'Summon Steed',
+          ),
         ),
       ],
     );
