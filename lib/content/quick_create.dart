@@ -153,17 +153,7 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
       BuiltInClass.bard ||
       BuiltInClass.cleric ||
       BuiltInClass.sorcerer => startingLevel + (startingLevel >= 5 ? 4 : 3),
-      BuiltInClass.paladin => const [
-        0,
-        2,
-        3,
-        4,
-        5,
-        6,
-        6,
-        7,
-        7,
-      ][startingLevel.clamp(0, 8)],
+      BuiltInClass.paladin => paladinPreparedSpellCount(startingLevel),
       BuiltInClass.warlock => 2,
       BuiltInClass.wizard => 4 + 2 * startingLevel,
       _ => 0,
@@ -314,11 +304,11 @@ List<String> quickSpellOptions(
   final excluded = {
     ...originNames,
     if (selected == BuiltInClass.ranger) "hunter's mark",
-    if (selected == BuiltInClass.paladin && startingLevel >= 2) 'divine smite',
-    if (selected == BuiltInClass.paladin && startingLevel >= 5) 'find steed',
     if (selected == BuiltInClass.paladin)
-      for (final entry in devotionSpellLevels.entries)
-        if (entry.value <= startingLevel) Spell.normalizedName(entry.key),
+      ...paladinGrantedSpellNames(
+        startingLevel,
+        devotion: true,
+      ).map(Spell.normalizedName),
     if (selected == BuiltInClass.cleric)
       for (final entry in Spell.lifeDomainGrants.entries)
         if (entry.value.$1 <= startingLevel) entry.key,

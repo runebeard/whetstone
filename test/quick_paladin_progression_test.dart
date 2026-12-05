@@ -9,9 +9,12 @@ import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/otherworldly_steed.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
+import 'package:whetstone/screens/character_advancement.dart';
 import 'package:whetstone/screens/character_overview.dart';
 
 import 'draconic_spell_grants_test.dart' as helpers;
+import 'quick_create_level_two_test.dart' as routes;
+import 'quick_create_test.dart' as quick;
 import 'support/sequence_dice_roller.dart';
 
 const paladin = BuiltInClass.paladin;
@@ -106,6 +109,47 @@ void main() {
       }
     },
   );
+
+  testWidgets('Paladin advancement offers a new prepared spell at level five', (
+    tester,
+  ) async {
+    final before = buildPaladin(4);
+    Character? saved;
+    await routes.open(
+      tester,
+      CharacterAdvancement(character: before),
+      (value) => saved = value,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('advancement-level')),
+      '5',
+    );
+    await quick.scrollTap(
+      tester,
+      find.text('Apply level-up HP and proficiency'),
+    );
+    await quick.scrollTap(tester, find.text('Choose Paladin spell'));
+    expect(find.text('Find Steed · Level 2'), findsNothing);
+    expect(find.text('Aid · Level 2'), findsNothing);
+    final choice = find.text('Magic Weapon · Level 2');
+    await tester.scrollUntilVisible(
+      choice,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await helpers.tap(tester, choice);
+    expect(find.text('Paladin spell choices · 1/1'), findsOneWidget);
+    await quick.scrollTap(tester, find.text('Save Advancement'));
+    final result = saved!;
+    final spell = result.spells.singleWhere((s) => s.name == 'Magic Weapon');
+    expect(spell.castingAbility, Ability.charisma);
+    expect(spell.prepared, isTrue);
+    expect(result.currentHp, before.currentHp);
+    expect(
+      result.spells.map((s) => s.id),
+      containsAll(before.spells.map((s) => s.id)),
+    );
+  });
 
   testWidgets('Smite confirms hit before spending and recovers on Long Rest', (
     tester,

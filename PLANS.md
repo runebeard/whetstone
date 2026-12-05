@@ -57,6 +57,7 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Restore Barbarian, Fighter, Monk and Rogue Quick Create levels 6–8. Include the Fighter’s extra level-6 ability improvement and prepare the correct pools for higher Rage, Focus and Wholeness of Body.
 - [x] Restore Cleric and Sorcerer Quick Create through level 8, with fourth-level slots and separate always-prepared spells. Unassigned Blessed Strikes can be chosen in Profile through the existing Divine Strike and Potent Spellcasting rules.
 - [x] Restore Paladin Quick Create levels 2–8 with prepared spell counts, Oath of Devotion spells, spell slots and separate ability improvements at levels 4 and 8. Track Divine Smite and Faithful Steed free casts separately. Focused checks cover these grants and casting costs.
+- [x] Offer additional Paladin preparations when advancement increases the class limit. Check choices against Paladin class levels and exclude origin, oath and other managed grants. Preserve existing spell IDs and live HP when applying the choices. Focused Paladin and Ranger advancement checks passed.
 - [ ] Complete higher-level Quick Create and remaining class-feature choices, and compare the recovered flow with the APK. Levels 1–18 for Druid and Ranger, levels 1–8 for Barbarian, Cleric, Fighter, Monk, Paladin, Rogue and Sorcerer, levels 1–5 for Bard and Wizard and level 1 for all twelve classes are restored. Higher levels, Epic Boons and further class-feature choices remain open.
 
 ## 3. Built-in advancement

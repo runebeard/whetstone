@@ -2,7 +2,10 @@ import '../models/ability.dart';
 import '../models/character.dart';
 import '../models/character_resource.dart';
 import '../models/spell.dart';
+import '../models/spell_slots.dart';
 import 'beta5_spell_reference.dart';
+import 'origin_grants.dart';
+import 'origin_spell_metadata.dart';
 
 const divineSmiteSpellId = '${Spell.paladinGrantPrefix}divine-smite';
 const divineSmiteFreeCastId = 'whetstone:free-cast:$divineSmiteSpellId';
@@ -22,16 +25,98 @@ const devotionSpellLevels = {
   'Flame Strike': 17,
 };
 
+int paladinPreparedSpellCount(int level) => const [
+  0,
+  2,
+  3,
+  4,
+  5,
+  6,
+  6,
+  7,
+  7,
+  9,
+  9,
+  10,
+  10,
+  11,
+  11,
+  12,
+  12,
+  14,
+  14,
+  15,
+  15,
+][level.clamp(0, 20)];
+
+final _paladinSpellCatalog = {
+  ...beta5SpellReferenceData,
+  ...originSpellMetadata,
+};
+
+int paladinSpellLevel(String name) =>
+    _paladinSpellCatalog[name]!['level'] as int;
+
+Set<String> paladinGrantedSpellNames(int level, {required bool devotion}) => {
+  if (level >= 2) 'Divine Smite',
+  if (level >= 5) 'Find Steed',
+  if (devotion)
+    for (final entry in devotionSpellLevels.entries)
+      if (level >= entry.value) entry.key,
+};
+
+List<String> paladinAdvancementSpellOptions(
+  Character projected,
+  List<Spell> spells,
+) {
+  final level = projected.levelInClass('Paladin');
+  final highestTier =
+      spellSlotsForClass('Paladin', level).map(spellSlotLevel).lastOrNull ?? 0;
+  final excluded = {
+    ...paladinGrantedSpellNames(
+      level,
+      devotion: projected.subclasses['Paladin'] == 'Oath of Devotion',
+    ).map(Spell.normalizedName),
+    for (final spell in spells) Spell.normalizedName(spell.name),
+    for (final grant in originSpellGrants(projected))
+      Spell.normalizedName(grant.$2),
+  };
+  return [
+    for (final entry in _paladinSpellCatalog.entries)
+      if ((entry.value['level'] as int) > 0 &&
+          (entry.value['level'] as int) <= highestTier &&
+          (entry.value['classes'] as List).contains('Paladin') &&
+          !excluded.contains(Spell.normalizedName(entry.key)))
+        entry.key,
+  ]..sort();
+}
+
+Spell paladinAdvancementSpell(String name) {
+  final id =
+      'whetstone:advancement:paladin:${name.toLowerCase().replaceAll(' ', '-')}';
+  return originSpellMetadata.containsKey(name)
+      ? originSpell(
+          'advancement',
+          name,
+          Ability.charisma,
+          id: id,
+          summary:
+              'Paladin spell · Charisma. Resolve targeting and effects at the table.',
+        )
+      : beta5ReferenceSpell(
+          name,
+          id: id,
+          castingAbility: Ability.charisma,
+        ).withPrepared(true);
+}
+
 Character withPaladinSpellGrants(Character character) {
   final level = character.levelInClass('Paladin');
   final ownsSmite = level >= 2;
-  final grants = [
-    if (ownsSmite) 'Divine Smite',
-    if (level >= 5) 'Find Steed',
-    if (character.subclasses['Paladin'] == 'Oath of Devotion')
-      for (final entry in devotionSpellLevels.entries)
-        if (level >= entry.value) entry.key,
-  ];
+  final grants = paladinGrantedSpellNames(
+    level,
+    devotion: character.subclasses['Paladin'] == 'Oath of Devotion',
+  );
   if (grants.isEmpty &&
       !character.spells.any((spell) => spell.isPaladinGrant) &&
       !character.resources.any(
