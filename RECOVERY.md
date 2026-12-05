@@ -8,9 +8,24 @@ fills the startup view at its original aspect ratio while the Vault loads.
 Cinzel is used for titles and headings, with Montserrat for body text and
 controls. Both font licenses are bundled.
 
+The default Soulsmith appearance combines the supplied slate, iron, steel,
+cyan, teal, gold, orange, parchment and ash colors. Earlier Classic settings
+now show Soulsmith. The existing Gothic option is available in Settings.
+
 The GitHub recovery branch, application identifiers, saved data and transfer
 file formats retain their existing identifiers for compatibility with earlier
 recovery builds. Historical checkpoints below use the name at the time.
+
+## Class progression — 5 December 2026
+
+Quick Create now reaches level 5 for Barbarian, Fighter, Monk, Ranger and
+Rogue, and level 8 for Druid. The original Orc Criminal Hunter and Dwarf
+Acolyte Land Druid exports anchor direct comparison tests for ability scores,
+starting statistics and spell choices. Druid 8 supports both recorded ability
+improvements and all eighteen spells with the original origin selections.
+Ranger advancement can add eligible prepared spells as Ranger levels increase.
+Starting weapon modifiers now recalculate after an ability or proficiency
+change when the saved weapon still matches its generated baseline.
 
 ## Current checkpoint — 4 December 2026
 

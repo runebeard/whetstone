@@ -225,7 +225,7 @@ void main() {
         find.byKey(const ValueKey('ability-dexterity')),
       );
       expect(dex.controller!.text, '15');
-      expect(find.textContaining('(+2 level 4)'), findsNothing);
+      expect(find.textContaining('(+2 advancement)'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

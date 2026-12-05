@@ -1,4 +1,5 @@
 import '../models/spell.dart';
+import '../models/ability.dart';
 import 'beta5_spell_reference_data.dart';
 
 export 'beta5_spell_reference_data.dart';
@@ -6,14 +7,15 @@ export 'beta5_spell_reference_data.dart';
 /// A text-and-casting-details template, with no inferred damage automation.
 /// Preserve the original rules text rather than approximating unsupported
 /// projectile, healing, delayed, or additional effects with one damage roll.
-Spell beta5ReferenceSpell(String name) {
+Spell beta5ReferenceSpell(String name, {String? id, Ability? castingAbility}) {
   final data = beta5SpellReferenceData[name];
   if (data == null) throw ArgumentError.value(name, 'name', 'Unknown spell');
   return Spell(
-    id: 'spell-${DateTime.now().microsecondsSinceEpoch}',
+    id: id ?? 'spell-${DateTime.now().microsecondsSinceEpoch}',
     name: name,
     level: data['level'] as int,
     prepared: false,
+    castingAbility: castingAbility,
     concentration: data['concentration'] as bool,
     ritual: data['ritual'] as bool,
     castingTime: data['castingTime'] as String,

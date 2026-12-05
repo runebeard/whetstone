@@ -475,7 +475,11 @@ class _CharacterEditorState extends State<CharacterEditor> {
         ...features,
         if (builtInStartingLevel >= 4 &&
             widget.draftAbilityIncreases.isNotEmpty)
-          quickAbilityImprovement(builtInClass!, widget.draftAbilityIncreases),
+          ...quickAbilityImprovements(
+            builtInClass!,
+            builtInStartingLevel,
+            widget.draftAbilityIncreases,
+          ),
         ...?authored?.grants(1),
       ],
       journalEntries: [...?widget.character?.journalEntries],
@@ -973,7 +977,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
                           key: 'ability-${ability.name}',
                           controller: abilityControllers[ability]!,
                           label:
-                              '${ability.label}${draftIncrease(ability) > 0 ? ' (+${draftIncrease(ability)} level 4)' : ''}${!isEditing && (origin?.abilityBonuses[ability] ?? 0) > 0 ? ' (+${origin!.abilityBonuses[ability]} origin)' : ''}',
+                              '${ability.label}${draftIncrease(ability) > 0 ? ' (+${draftIncrease(ability)} advancement)' : ''}${!isEditing && (origin?.abilityBonuses[ability] ?? 0) > 0 ? ' (+${origin!.abilityBonuses[ability]} origin)' : ''}',
                           minimum: 1,
                           maximum: !isEditing && origin != null
                               ? 20 -

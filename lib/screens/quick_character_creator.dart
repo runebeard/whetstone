@@ -26,7 +26,10 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   BuiltInClass selected = BuiltInClass.fighter;
   int startingLevel = 1;
   String? subclass;
-  List<Ability?> increases = [null, null];
+  List<Ability?> increases = [];
+  List<int> get improvementLevels => selected.abilityImprovementLevels
+      .where((level) => level <= startingLevel)
+      .toList();
   late CharacterOrigin origin;
   List<String> skills = [], cantrips = [], spells = [];
   DivineOrder divineOrder = DivineOrder.protector;
@@ -41,7 +44,10 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   }
 
   void resetScores() {
-    for (final e in quickScores(selected).entries) {
+    for (final e in quickScores(
+      selected,
+      startingLevel: startingLevel,
+    ).entries) {
       scores[e.key]!.text = '${e.value}';
     }
   }
@@ -217,10 +223,10 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                   setState(() {
                     selected = c;
                     subclass = null;
-                    increases = [null, null];
                     if (!quickStartingLevels(c).contains(startingLevel)) {
                       startingLevel = 1;
                     }
+                    increases = List.filled(2 * improvementLevels.length, null);
                     origin = quickOrigin(c, species: origin.speciesId);
                     resetScores();
                     resetTraining();
@@ -264,8 +270,22 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                         startingLevel: level,
                       );
                     }
+                    final oldScores = quickScores(
+                      selected,
+                      startingLevel: startingLevel,
+                    );
+                    final hasDefaultScores = oldScores.entries.every(
+                      (e) => scores[e.key]!.text == '${e.value}',
+                    );
                     startingLevel = level;
-                    if (level < 4) increases = [null, null];
+                    if (hasDefaultScores) resetScores();
+                    final oldIncreases = increases;
+                    increases = List.generate(
+                      2 * improvementLevels.length,
+                      (index) => index < oldIncreases.length
+                          ? oldIncreases[index]
+                          : null,
+                    );
                     if (level < 3) subclass = null;
                     resetSpells(keepCantrips: true);
                     final eligible = quickSpellOptions(
@@ -360,15 +380,17 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                       : null;
                 },
               ),
-            if (startingLevel >= 4) ...[
-              heading('Level 4 · Ability Score Improvement'),
-              for (var i = 0; i < increases.length; i++)
+            for (final (index, level) in improvementLevels.indexed) ...[
+              heading('Level $level · Ability Score Improvement'),
+              for (final i in [index * 2, index * 2 + 1])
                 DropdownButtonFormField<Ability>(
                   key: ValueKey('quick-increase-$i'),
                   initialValue: increases[i],
                   isExpanded: true,
                   decoration: InputDecoration(
-                    labelText: 'Ability increase ${i + 1} (+1)',
+                    labelText: level == 4
+                        ? 'Ability increase ${i % 2 + 1} (+1)'
+                        : 'Level $level ability increase ${i % 2 + 1} (+1)',
                   ),
                   items: [
                     for (final ability in Ability.values)

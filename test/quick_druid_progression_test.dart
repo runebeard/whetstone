@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/quick_create.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/character_origin.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/quick_character_creator.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
@@ -11,6 +16,137 @@ import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  test(
+    'the original level-eight Druid can be rebuilt with both improvements and all eighteen spells',
+    () {
+      final reference =
+          jsonDecode(
+                File(
+                  'recovery/beta5-reference/original-quick-druid8-tiger.character.json',
+                ).readAsStringSync(),
+              )['character']
+              as Map;
+      const selected = BuiltInClass.druid;
+      final suggested = quickOrigin(selected);
+      final origin = CharacterOrigin.fromJson({
+        ...suggested.toJson(),
+        'choices': {
+          ...suggested.choices,
+          'background.spell2': 'Light',
+          'background.spell3': 'Cure Wounds',
+        },
+      });
+      final c = buildQuickCharacter(
+        selected: selected,
+        origin: origin,
+        scores: quickScores(selected, startingLevel: 8),
+        skills: quickClassSkills(selected, origin, startingLevel: 8),
+        cantrips: const ['Produce Flame', 'Druidcraft', 'Elementalism'],
+        spells: const [
+          'Healing Word',
+          'Moonbeam',
+          'Call Lightning',
+          'Blight',
+          'Entangle',
+          'Spike Growth',
+          'Dispel Magic',
+          'Charm Monster',
+          'Thunderwave',
+          'Lesser Restoration',
+          'Conjure Animals',
+          'Confusion',
+        ],
+        id: 'druid-eight',
+        name: 'Druid Eight',
+        startingLevel: 8,
+        subclass: selected.basicRulesSubclass,
+        abilityIncreases: const [
+          Ability.wisdom,
+          Ability.wisdom,
+          Ability.wisdom,
+          Ability.dexterity,
+        ],
+      );
+      final saved = c.toJson();
+      for (final key in [
+        'abilityScores',
+        'maxHp',
+        'armourClass',
+        'proficiencyBonus',
+        'skillProficiencies',
+      ]) {
+        expect(saved[key], reference[key], reason: key);
+      }
+      expect(
+        c.spells.map((s) => (s.name, s.level)),
+        unorderedEquals([
+          for (final spell in reference['spells'])
+            (spell['name'], spell['level']),
+        ]),
+      );
+      expect(
+        c.features
+            .where((f) => f.name == 'Ability Score Improvement')
+            .map((f) => f.summary),
+        [
+          'Druid level 4 · Wisdom +2',
+          'Druid level 8 · Wisdom +1, Dexterity +1',
+        ],
+      );
+      expect(c.resources.singleWhere((r) => r.name == 'Wild Shape').maximum, 3);
+    },
+  );
+
+  testWidgets(
+    'Druid eight hands both improvement choices and tier-four spells to Customize',
+    (tester) async {
+      Character? saved;
+      await routes.open(
+        tester,
+        const QuickCharacterCreator(),
+        (value) => saved = value,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('quick-name')),
+        'Druid Eight',
+      );
+      await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
+      await helpers.tap(tester, find.text('Druid').last);
+      await three.level(tester, 8, selected: 'druid');
+      await three.chooseSubclass(tester, BuiltInClass.druid);
+      for (final (i, name) in [
+        'Wisdom',
+        'Wisdom',
+        'Wisdom',
+        'Dexterity',
+      ].indexed) {
+        await quick.scrollTap(
+          tester,
+          find.byKey(ValueKey('quick-increase-$i')),
+        );
+        await helpers.tap(tester, find.text(name).last);
+      }
+      await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+      await quick.scrollTap(
+        tester,
+        find.byKey(const ValueKey('quick-customize')),
+      );
+      for (var i = 0; i < 8; i++) {
+        await helpers.tap(tester, find.byKey(ValueKey('creator-continue-$i')));
+      }
+      await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
+      final c = saved!;
+      expect(c.level, 8);
+      expect(c.scoreFor(Ability.wisdom), 20);
+      expect(c.scoreFor(Ability.dexterity), 15);
+      expect(c.maxHp, 59);
+      expect(c.spells.where((s) => s.level == 4).length, 3);
+      expect(
+        c.features.where((f) => f.name == 'Ability Score Improvement').length,
+        2,
+      );
+    },
+  );
   testWidgets(
     'Druid five preserves a custom cantrip and learns third-level spells',
     (tester) async {

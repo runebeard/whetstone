@@ -5,6 +5,8 @@ import '../models/character_origin.dart';
 import '../models/feature.dart';
 import '../models/skill.dart';
 import '../models/spell_slots.dart';
+import '../models/spell.dart';
+import 'beta5_spell_reference.dart';
 import 'class_spells.dart';
 import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
@@ -16,8 +18,8 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
   BuiltInClass.ranger ||
-  BuiltInClass.rogue ||
-  BuiltInClass.druid => const [1, 2, 3, 4, 5],
+  BuiltInClass.rogue => const [1, 2, 3, 4, 5],
+  BuiltInClass.druid => const [1, 2, 3, 4, 5, 6, 7, 8],
   _ => const [1],
 };
 
@@ -73,10 +75,22 @@ List<Ability> quickPriority(BuiltInClass selected) =>
         .split(' ')
         .map(Ability.values.byName)
         .toList();
-Map<Ability, int> quickScores(BuiltInClass selected) => {
-  for (final (index, ability) in quickPriority(selected).indexed)
-    ability: const [15, 14, 13, 12, 10, 8][index],
-};
+Map<Ability, int> quickScores(BuiltInClass selected, {int startingLevel = 1}) =>
+    {
+      for (final (index, ability)
+          in (selected == BuiltInClass.druid && startingLevel == 8
+                  ? const [
+                      Ability.wisdom,
+                      Ability.dexterity,
+                      Ability.constitution,
+                      Ability.intelligence,
+                      Ability.charisma,
+                      Ability.strength,
+                    ]
+                  : quickPriority(selected))
+              .indexed)
+        ability: const [15, 14, 13, 12, 10, 8][index],
+    };
 Ability quickCastingAbility(BuiltInClass selected) => switch (selected) {
   BuiltInClass.cleric ||
   BuiltInClass.druid ||
@@ -102,7 +116,7 @@ int quickCantripCount(
 int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
     switch (selected) {
       BuiltInClass.ranger => rangerPreparedSpellCount(startingLevel),
-      BuiltInClass.druid => startingLevel >= 5 ? 9 : startingLevel + 3,
+      BuiltInClass.druid => startingLevel + (startingLevel >= 5 ? 4 : 3),
       BuiltInClass.bard || BuiltInClass.cleric => 4,
       BuiltInClass.paladin ||
       BuiltInClass.sorcerer ||
@@ -189,6 +203,10 @@ List<String> quickClassSkills(
       'survival',
       'nature',
     ],
+    if (selected == BuiltInClass.druid && startingLevel == 8) ...[
+      'nature',
+      'perception',
+    ],
     for (final skill in standardSkills) skill.id,
   };
   return skills
@@ -223,7 +241,13 @@ List<String> quickSpellOptions(
       status: 'Exploring',
     ),
   ).map((g) => g.$2).toSet();
-  return originSpellMetadata.entries
+  final catalog = {
+    if (highestLevel >= 4)
+      for (final entry in beta5SpellReferenceData.entries)
+        if ((entry.value['level'] as int) >= 4) entry.key: entry.value,
+    ...originSpellMetadata,
+  };
+  return catalog.entries
       .where(
         (e) =>
             (e.value['level'] as int) >= level &&
@@ -286,6 +310,7 @@ List<String> quickDefaultSpells(
             'Plant Growth',
             'Dispel Magic',
           ],
+          if (startingLevel >= 7) ...['Blight', 'Charm Monster', 'Confusion'],
         ]
       : [
           'Cure Wounds',
@@ -312,14 +337,32 @@ List<String> quickDefaultSpells(
   ].take(count).toList();
 }
 
-Feature quickAbilityImprovement(
+Iterable<Feature> quickAbilityImprovements(
   BuiltInClass selected,
+  int startingLevel,
+  List<Ability> increases,
+) sync* {
+  final milestones = selected.abilityImprovementLevels.where(
+    (level) => level <= startingLevel,
+  );
+  for (final (index, level) in milestones.indexed) {
+    yield _quickAbilityImprovement(
+      selected,
+      level,
+      increases.sublist(index * 2, index * 2 + 2),
+    );
+  }
+}
+
+Feature _quickAbilityImprovement(
+  BuiltInClass selected,
+  int level,
   List<Ability> increases,
 ) => Feature(
-  id: 'whetstone:quick:${selected.name}:ability-improvement:4',
+  id: 'whetstone:quick:${selected.name}:ability-improvement:$level',
   name: 'Ability Score Improvement',
   summary:
-      '${selected.label} level 4 · ${[for (final a in increases.toSet()) '${a.label} +${increases.where((other) => other == a).length}'].join(', ')}',
+      '${selected.label} level $level · ${[for (final a in increases.toSet()) '${a.label} +${increases.where((other) => other == a).length}'].join(', ')}',
 );
 
 Character buildQuickCharacter({
@@ -355,8 +398,11 @@ Character buildQuickCharacter({
       'Quick Create requires a new managed origin for the selected class.',
     );
   }
-  if (abilityIncreases.length != (startingLevel >= 4 ? 2 : 0)) {
-    throw ArgumentError('Choose both level-4 ability increases.');
+  final improvementCount = selected.abilityImprovementLevels
+      .where((level) => level <= startingLevel)
+      .length;
+  if (abilityIncreases.length != 2 * improvementCount) {
+    throw ArgumentError('Choose both ability increases for each improvement.');
   }
   final improved = {
     for (final e in scores.entries)
@@ -411,6 +457,16 @@ Character buildQuickCharacter({
   final chosen = [...cantrips, ...spells];
   String spellId(String name) =>
       'whetstone:quick:${selected.name}:spell:${name.toLowerCase().replaceAll(' ', '-')}';
+  Spell chosenSpell(String name) => originSpellMetadata.containsKey(name)
+      ? originSpell(
+          'quick',
+          name,
+          ability,
+          id: spellId(name),
+          summary:
+              '${selected.label} spell · ${ability.label}. Resolve published targeting, components and effects at the table. ${name == 'Eldritch Blast' ? 'Each beam is a separate attack for 1d10 Force. At levels 5/11/17, resolve the additional beams at the table; this entry tracks one beam.' : ''}',
+        )
+      : beta5ReferenceSpell(name, id: spellId(name), castingAbility: ability);
   final hp = quickBaseHitPoints(selected, startingLevel, improved, origin);
   final character = Character(
     id: id,
@@ -423,7 +479,7 @@ Character buildQuickCharacter({
     abilityScores: improved,
     features: [
       if (finalize && abilityIncreases.isNotEmpty)
-        quickAbilityImprovement(selected, abilityIncreases),
+        ...quickAbilityImprovements(selected, startingLevel, abilityIncreases),
     ],
     maxHp: hp,
     currentHp: hp,
@@ -442,14 +498,7 @@ Character buildQuickCharacter({
     primalOrder: selected == BuiltInClass.druid ? primalOrder : null,
     spells: [
       for (final (index, n) in chosen.indexed)
-        originSpell(
-          'quick',
-          n,
-          ability,
-          id: spellId(n),
-          summary:
-              '${selected.label} spell · ${ability.label}. Resolve published targeting, components and effects at the table. ${n == 'Eldritch Blast' ? 'Each beam is a separate attack for 1d10 Force. At levels 5/11/17, resolve the additional beams at the table; this entry tracks one beam.' : ''}',
-        ).withPrepared(
+        chosenSpell(n).withPrepared(
           selected != BuiltInClass.wizard || index < cantrips.length + 4,
         ),
     ],
