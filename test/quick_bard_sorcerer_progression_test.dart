@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/bard_spells.dart';
 import 'package:whetstone/content/quick_create.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
@@ -14,6 +15,63 @@ import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  testWidgets(
+    'a Lore Bard can replace one discovery within its new spell tiers',
+    (tester) async {
+      const selected = BuiltInClass.bard;
+      final origin = quickOrigin(selected);
+      final previous = magicalDiscoverySpell('Fire Bolt');
+      final other = magicalDiscoverySpell('Counterspell');
+      final bard = buildQuickCharacter(
+        selected: selected,
+        origin: origin,
+        scores: quickScores(selected),
+        skills: quickClassSkills(selected, origin),
+        cantrips: quickDefaultSpells(selected, origin, 0, 3),
+        spells: quickDefaultSpells(selected, origin, 1, 10, startingLevel: 6),
+        discoveredSpells: [previous.name, other.name],
+        subclass: selected.basicRulesSubclass,
+        startingLevel: 6,
+        abilityIncreases: [Ability.charisma, Ability.charisma],
+        name: 'Lore Bard',
+        id: 'replace-lore',
+      ).copyWith(initiallyPinnedActionKeys: {previous.actionKey});
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: bard),
+        (value) => saved = value,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '7',
+      );
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await quick.scrollTap(tester, find.text('Replace one Magical Discovery'));
+      await helpers.tap(tester, find.text('Fire Bolt · Level 0'));
+      final replacement = find.text('Arcane Eye');
+      await tester.scrollUntilVisible(
+        replacement,
+        140,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await helpers.tap(tester, replacement);
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final after = saved!;
+      final eye = after.spells.singleWhere((s) => s.name == 'Arcane Eye');
+      expect(after.spells.where((s) => s.isBardDiscovery).map((s) => s.id), [
+        eye.id,
+        other.id,
+      ]);
+      expect(after.initiallyPinnedActionKeys, {eye.actionKey});
+      expect(eye.level, 4);
+      expect(eye.castingAbility, Ability.charisma);
+    },
+  );
+
   test(
     'Magical Secrets adds other traditions within Bard levels and limits',
     () {

@@ -7,6 +7,7 @@ const rageResourceId = 'whetstone:class:rage';
 const intimidatingPresenceResourceId =
     'whetstone:subclass:intimidating-presence';
 const secondWindResourceId = 'whetstone:class:second-wind';
+const strokeOfLuckResourceId = 'whetstone:class:stroke-of-luck';
 const indomitableResourceId = 'whetstone:class:indomitable';
 const actionSurgeResourceId = 'whetstone:class:action-surge';
 const focusResourceId = 'whetstone:class:focus';
@@ -59,6 +60,7 @@ const progressingClassResourceIds = {
   rageResourceId,
   intimidatingPresenceResourceId,
   secondWindResourceId,
+  strokeOfLuckResourceId,
   indomitableResourceId,
   actionSurgeResourceId,
   focusResourceId,
@@ -331,6 +333,14 @@ enum BuiltInClass {
           maximum: 1,
           initialValue: 1,
           rechargePeriod: RechargePeriod.longRest,
+        ),
+      if (this == rogue && level >= 20)
+        const CharacterResource(
+          id: strokeOfLuckResourceId,
+          name: 'Stroke of Luck',
+          maximum: 1,
+          initialValue: 1,
+          rechargePeriod: RechargePeriod.shortRest,
         ),
       if (this == warlock && level >= 14 && subclass == 'Fiend Patron')
         const CharacterResource(

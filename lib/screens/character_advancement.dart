@@ -7,6 +7,7 @@ import '../content/origin_spell_metadata.dart';
 import '../content/paladin_spells.dart';
 import '../content/ranger_spells.dart';
 import '../content/starting_capstones.dart';
+import '../content/warlock_spells.dart';
 
 import '../models/built_in_class.dart';
 import '../models/ability.dart';
@@ -59,6 +60,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   final rangerSpellSelections = <String>{};
   final paladinSpellSelections = <String>{};
   final bardDiscoveries = <String>{};
+  (Spell, Spell)? arcanumReplacement;
+  (Spell, Spell)? discoveryReplacement;
   late final Map<String, String> subclasses;
   PrimalOrder? primalOrder;
   DivineOrder? divineOrder;
@@ -197,6 +200,46 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         ...paladinSpellSelections,
         ...originSpellGrants(projected).map((grant) => grant.$2),
       ]);
+
+  List<Spell> replaceableDiscoveries(Character projected) {
+    final bardLevel = projected.levelInClass('Bard');
+    if (projected.level <= widget.character.level ||
+        projected.level > 20 ||
+        bardLevel <= widget.character.levelInClass('Bard') ||
+        bardLevel < 6 ||
+        projected.subclasses['Bard'] != 'College of Lore') {
+      return [];
+    }
+    return spells.where((spell) => spell.isBardDiscovery).toList();
+  }
+
+  List<Spell> replaceableArcana(Character projected) {
+    final level = projected.levelInClass('Warlock');
+    if (projected.level <= widget.character.level ||
+        projected.level > 20 ||
+        level <= widget.character.levelInClass('Warlock')) {
+      return [];
+    }
+    final tiers = warlockArcanumTiers(level);
+    return spells
+        .where(
+          (spell) =>
+              spell.isMysticArcanum &&
+              tiers.contains(spell.level) &&
+              arcanumReplacements(spell).isNotEmpty,
+        )
+        .toList();
+  }
+
+  List<String> arcanumReplacements(Spell spell) {
+    final previous = spells
+        .where((entry) => entry.isMysticArcanum)
+        .map((entry) => Spell.normalizedName(entry.name))
+        .toSet();
+    return mysticArcanumOptions(
+      spell.level,
+    ).where((name) => !previous.contains(Spell.normalizedName(name))).toList();
+  }
 
   Iterable<BuiltInClass> eligibleSubclassClasses(
     int level,
@@ -582,6 +625,35 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       );
       return;
     }
+    final swap = arcanumReplacement;
+    if (swap != null &&
+        (!replaceableArcana(projected).any((spell) => spell.id == swap.$1.id) ||
+            !arcanumReplacements(swap.$1).contains(swap.$2.name))) {
+      showProgressionMessage(
+        'Review the Mystic Arcanum replacement for the new Warlock level.',
+      );
+      return;
+    }
+    final discovery = discoveryReplacement;
+    if (discovery != null &&
+        (!replaceableDiscoveries(
+              projected,
+            ).any((spell) => spell.id == discovery.$1.id) ||
+            bardDiscoveries.contains(discovery.$2.name) ||
+            !bardDiscoveryOptions(projected).contains(discovery.$2.name))) {
+      showProgressionMessage(
+        'Review the Magical Discoveries replacement for the new Bard level.',
+      );
+      return;
+    }
+    final pins = {...pinnedActionKeys};
+    final replacements = {
+      for (final (previous, next) in [swap, discovery].nonNulls)
+        previous.id: next,
+    };
+    for (final (previous, next) in [swap, discovery].nonNulls) {
+      if (pins.remove(previous.actionKey)) pins.add(next.actionKey);
+    }
     Navigator.pop(
       context,
       refreshStartingWeaponModifiers(
@@ -637,7 +709,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     : 0),
             proficiencyBonus: proficiency,
             spells: [
-              ...spells,
+              for (final spell in spells) replacements[spell.id] ?? spell,
               ...rangerSpellSelections.map(rangerAdvancementSpell),
               ...paladinSpellSelections.map(paladinAdvancementSpell),
               ...bardDiscoveries.map(magicalDiscoverySpell),
@@ -650,7 +722,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               if (grantsBodyAndMind) bodyAndMindFeature,
               if (grantsPrimalChampion) primalChampionFeature,
             ],
-            initiallyPinnedActionKeys: {...pinnedActionKeys},
+            initiallyPinnedActionKeys: pins,
           ),
         ),
       ),
@@ -1084,9 +1156,51 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                 () => chooseClassSpell(
                   'Magical Discoveries',
                   bardDiscoveries,
-                  bardDiscoveryOptions(projected),
+                  bardDiscoveryOptions(
+                    projected,
+                  ).where((name) => name != discoveryReplacement?.$2.name),
                   magicalDiscoverySpellLevel,
                 ),
+              ),
+            if (discoveryReplacement case (final previous, final next))
+              InputChip(
+                label: Text('${previous.name} → ${next.name}'),
+                onDeleted: () => setState(() => discoveryReplacement = null),
+              ),
+            if (replaceableDiscoveries(projected).isNotEmpty)
+              OutlinedButton(
+                onPressed: () async {
+                  final replacement = await chooseSpellReplacement(
+                    'Magical Discoveries',
+                    replaceableDiscoveries(projected),
+                    (_) => bardDiscoveryOptions(
+                      projected,
+                    ).where((name) => !bardDiscoveries.contains(name)),
+                    magicalDiscoverySpell,
+                  );
+                  if (!mounted || replacement == null) return;
+                  setState(() => discoveryReplacement = replacement);
+                },
+                child: const Text('Replace one Magical Discovery'),
+              ),
+            if (arcanumReplacement case (final previous, final next))
+              InputChip(
+                label: Text('${previous.name} → ${next.name}'),
+                onDeleted: () => setState(() => arcanumReplacement = null),
+              ),
+            if (replaceableArcana(projected).isNotEmpty)
+              OutlinedButton(
+                onPressed: () async {
+                  final replacement = await chooseSpellReplacement(
+                    'Mystic Arcanum',
+                    replaceableArcana(projected),
+                    arcanumReplacements,
+                    mysticArcanumSpell,
+                  );
+                  if (!mounted || replacement == null) return;
+                  setState(() => arcanumReplacement = replacement);
+                },
+                child: const Text('Replace one Mystic Arcanum'),
               ),
             const SizedBox(height: 16),
             advancementSection(
@@ -1436,6 +1550,50 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     );
     if (!mounted || selected == null) return;
     setState(() => selections.add(selected));
+  }
+
+  Future<(Spell, Spell)?> chooseSpellReplacement(
+    String feature,
+    List<Spell> replaceable,
+    Iterable<String> Function(Spell) replacements,
+    Spell Function(String) buildSpell,
+  ) async {
+    final previous = await showDialog<Spell>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('$feature · Replace'),
+        children: [
+          for (final spell in replaceable)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, spell),
+              child: Text('${spell.name} · Level ${spell.level}'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || previous == null) return null;
+    final next = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('$feature · Choose replacement'),
+        children: [
+          for (final name in replacements(previous))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, name),
+              child: Text(name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    return next == null ? null : (previous, buildSpell(next));
   }
 
   Future<void> addSpell() async {

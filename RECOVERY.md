@@ -30,10 +30,12 @@ Fiend Warlocks receive ten patron spells between levels 3 and 9. Contact
 Patron and each selected Mystic Arcanum have separate Long Rest uses, alongside
 Pact Magic. Choose newly unlocked Arcanum spells and six supported Eldritch
 Invocations in Profile. Eldritch Mind applies to Concentration saves. Four
-invocations grant at-will casting through the Spellbook. Pact choices,
-additional invocations and Arcanum replacement remain open.
+invocations grant at-will casting through the Spellbook. Warlock advancement
+can replace one Arcanum at the same tier and preserve a spent use. Pact choices
+and additional invocations remain open.
 Lore Bard has separate Magical Discoveries choices and can select spells
 from the Bard, Cleric, Druid and Wizard lists through Magical Secrets.
+Lore Bard advancement can replace one discovery with a newly eligible spell.
 Evoker keeps ordinary spellbook entries separate from the additions granted
 at each new spell tier through Evocation Savant.
 Wizard Spell Mastery adds at-will casting for one first-tier and one second-tier
@@ -42,6 +44,8 @@ At level 20, choose two Signature Spells with separate Short Rest charges.
 Words of Creation adds the two Power Words and supports confirming two nearby
 targets for one cast. New Monk and Barbarian builds apply their capstone
 stat increases and recompute starting statistics.
+Rogue Stroke of Luck changes a confirmed failed test to a natural 20. A
+confirmed in-app attack uses critical dice on its matching damage roll.
 The original Orc Criminal Hunter and Dwarf
 Acolyte Land Druid exports anchor direct comparison tests for ability scores,
 starting statistics and spell choices. Druid 8 supports both recorded ability

@@ -25,6 +25,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onWarlockInvocation;
   final VoidCallback? onEpicBoon;
   final VoidCallback? onBoonOfFate;
+  final VoidCallback? onStrokeOfLuck;
   final VoidCallback? onPrimalKnowledge;
   final VoidCallback? onElementalFury;
   final VoidCallback? onBlessedStrikes;
@@ -58,6 +59,7 @@ class ProfileModeView extends StatelessWidget {
     this.onWarlockInvocation,
     this.onEpicBoon,
     this.onBoonOfFate,
+    this.onStrokeOfLuck,
     this.onPrimalKnowledge,
     this.onElementalFury,
     this.onBlessedStrikes,
@@ -285,6 +287,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onBoonOfFate,
               child: const Text('Improve Fate · Roll 2d4'),
+            ),
+          if (onStrokeOfLuck != null)
+            OutlinedButton(
+              onPressed: onStrokeOfLuck,
+              child: const Text('Stroke of Luck · Confirm failed test'),
             ),
           if (onPrimalKnowledge != null)
             OutlinedButton(

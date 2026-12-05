@@ -278,6 +278,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   int formInstanceGeneration = 0;
   CheckRoll? tacticalMindCheck;
   CheckRoll? peerlessSkillRoll;
+  CheckRoll? strokeOfLuckRoll;
+  String? strokeOfLuckAttackKey;
   CheckRoll? darkLuckRoll;
   late final DiceRoller diceRoller;
   String? pendingCriticalActionKey;
@@ -352,6 +354,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ),
               ...BuiltInClass.wizard.classResources(
                 character.levelInClass('Wizard'),
+                charismaModifier: 0,
+              ),
+              ...BuiltInClass.rogue.classResources(
+                character.levelInClass('Rogue'),
                 charismaModifier: 0,
               ),
               ...BuiltInClass.bard.classResources(
@@ -7297,6 +7303,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted) return;
     }
     final critical = roll.naturalRoll >= threshold;
+    if (identical(strokeOfLuckRoll, roll)) {
+      strokeOfLuckAttackKey = action.actionKey;
+    }
     pendingCriticalActionKey =
         critical &&
             (DiceExpression.tryParse(
@@ -8431,6 +8440,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (useAttackSlot) pendingAttackSlot = null;
     if (critical) pendingCriticalActionKey = null;
+    if (strokeOfLuckAttackKey == action.actionKey) {
+      strokeOfLuckAttackKey = null;
+      strokeOfLuckRoll = null;
+    }
     damageType = action is Spell
         ? effectiveSpellDamageType(action)
         : action.damageType;
@@ -8878,6 +8891,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String Function(CheckRoll)? describe,
     void Function(D20Mode, List<int>)? onD20Rolled,
   }) {
+    strokeOfLuckAttackKey = null;
+    strokeOfLuckRoll = null;
     final exhaustionPenalty = applyExhaustion
         ? characterState.exhaustionPenalty
         : 0;
@@ -8959,6 +8974,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     final minimumApplied = roll.effectiveRoll != roll.naturalRoll;
     if (darkLuckEligible && hasDarkOnesOwnLuck) darkLuckRoll = roll;
+    if (character.levelInClass('Rogue') >= 20 &&
+        (attackRoll || peerlessEligible || darkLuckEligible) &&
+        describe == null &&
+        !roll.isNaturalTwenty) {
+      strokeOfLuckRoll = roll;
+    }
     final totalMinimumApplied = roll.total != roll.unadjustedTotal;
     if (hasPeerlessSkill &&
         peerlessEligible &&
@@ -9780,6 +9801,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> spendResource(CharacterResource resource) async {
     if (resource.id == boonOfFateResource.id) {
       await useBoonOfFate();
+      return;
+    }
+    if (resource.id == strokeOfLuckResourceId) {
+      await useStrokeOfLuck();
       return;
     }
     if (resource.id == naturesVeilResourceId) {
@@ -12829,6 +12854,69 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get canUseStrokeOfLuck {
+    final resource = resourceWithId(strokeOfLuckResourceId);
+    return resource != null &&
+        character.levelInClass('Rogue') >= 20 &&
+        characterState.deathSaveFailures < 3 &&
+        characterState.exhaustionLevel < 6 &&
+        remainingUses(resource) > 0;
+  }
+
+  Future<void> useStrokeOfLuck() async {
+    if (!canUseStrokeOfLuck) return;
+    final roll = strokeOfLuckRoll;
+    final attackKey = strokeOfLuckAttackKey;
+    final choose = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stroke of Luck'),
+        content: Text(
+          'Confirm that you just failed a D20 Test. Change the die to 20 and keep the test’s modifiers. '
+          '${roll == null ? 'Resolve the new result at the table.' : '${roll.label} rolled ${roll.naturalRoll} for a total of ${roll.total}.'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          if (roll != null)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Use on this failed test'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Use on a failed test at the table'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choose == null ||
+        !canUseStrokeOfLuck ||
+        (choose && (roll == null || !identical(roll, strokeOfLuckRoll))) ||
+        !spendCastResource(strokeOfLuckResourceId)) {
+      return;
+    }
+    strokeOfLuckRoll = null;
+    strokeOfLuckAttackKey = null;
+    final adjusted = choose ? roll : null;
+    final critical = adjusted != null && attackKey != null;
+    if (critical) pendingCriticalActionKey = attackKey;
+    addRollNotice(
+      title: 'Stroke of Luck',
+      calculation: adjusted == null
+          ? 'D20 result 20'
+          : 'd20 20 ${adjusted.displayModifier}',
+      total: 20 + (adjusted?.modifier ?? 0),
+      tone: critical ? RollNoticeTone.criticalSuccess : RollNoticeTone.normal,
+      detail: critical
+          ? 'Critical hit · Roll the attack’s damage'
+          : 'Use the new d20 result to resolve the failed test.',
+    );
+  }
+
   Future<void> chooseMysticArcanum() async {
     final tier = pendingMysticArcanumTier;
     if (tier == null) return;
@@ -15538,6 +15626,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void advanceCombatTurn() {
+    strokeOfLuckRoll = null;
+    strokeOfLuckAttackKey = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
     colossusSlayerUsedThisTurn = false;
@@ -16981,6 +17071,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         tacticalMindCheck = null;
         peerlessSkillRoll = null;
         darkLuckRoll = null;
+        strokeOfLuckRoll = null;
+        strokeOfLuckAttackKey = null;
       }),
       onTogglePinned: togglePinnedAction,
       onSavingThrowTap: handleSavingThrowTap,
@@ -17903,6 +17995,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : chooseWarlockInvocation,
       onEpicBoon: availableEpicBoons(character).isEmpty ? null : chooseEpicBoon,
       onBoonOfFate: canUseBoonOfFate ? useBoonOfFate : null,
+      onStrokeOfLuck: canUseStrokeOfLuck ? useStrokeOfLuck : null,
       onRovingArmour: character.hasRoving ? reviewRovingArmour : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null

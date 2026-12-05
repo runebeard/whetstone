@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/quick_create.dart';
+import 'package:whetstone/content/warlock_spells.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
@@ -45,6 +46,70 @@ Character buildWarlock(int level) {
 }
 
 void main() {
+  testWidgets(
+    'advancing a Warlock can replace one Arcanum without refilling it',
+    (tester) async {
+      final learned = mysticArcanumSpell('Circle of Death');
+      final starting = buildWarlock(11);
+      var character = starting.copyWith(
+        spells: [...starting.spells, learned],
+        initiallyPinnedActionKeys: {learned.actionKey},
+      );
+      final initial = CharacterSession.fromCharacter(character);
+      final resource = mysticArcanumResourceId(6);
+      var session = CharacterSession(
+        characterState: initial.characterState.copyWith(
+          resourceValues: {
+            ...initial.characterState.resourceValues,
+            resource: 0,
+          },
+        ),
+        inventory: initial.inventory,
+        archivedInventory: [],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (value) => character = value,
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await quick.scrollTap(tester, find.text('Advance Character'));
+      final button = find.text('Replace one Mystic Arcanum');
+      expect(button, findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '12',
+      );
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await quick.scrollTap(tester, button);
+      await helpers.tap(tester, find.text('Circle of Death · Level 6'));
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(find.text('Circle of Death → Eyebite'), findsNothing);
+      await quick.scrollTap(tester, button);
+      await helpers.tap(tester, find.text('Circle of Death · Level 6'));
+      await helpers.tap(tester, find.text('Eyebite'));
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      expect(character.level, 12);
+      final replacement = character.spells.singleWhere(
+        (spell) => spell.isMysticArcanum,
+      );
+      expect(replacement.name, 'Eyebite');
+      expect(replacement.level, 6);
+      expect(session.characterState.resourceValues[resource], 0);
+      expect(session.characterState.pinnedActionKeys, {replacement.actionKey});
+      expect(character.currentHp, starting.currentHp);
+    },
+  );
+
   test(
     'Warlock Quick Create uses the Pact Magic table through level eighteen',
     () {
