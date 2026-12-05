@@ -14,8 +14,8 @@ List<int> quickStartingLevels(BuiltInClass selected) => switch (selected) {
   BuiltInClass.barbarian ||
   BuiltInClass.fighter ||
   BuiltInClass.monk ||
-  BuiltInClass.rogue => const [1, 2, 3],
-  BuiltInClass.ranger => const [1, 2, 3, 4, 5],
+  BuiltInClass.ranger ||
+  BuiltInClass.rogue => const [1, 2, 3, 4, 5],
   _ => const [1],
 };
 
@@ -290,11 +290,14 @@ List<String> quickDefaultSpells(
   ].take(count).toList();
 }
 
-Feature quickAbilityImprovement(List<Ability> increases) => Feature(
-  id: 'whetstone:quick:ranger:ability-improvement:4',
+Feature quickAbilityImprovement(
+  BuiltInClass selected,
+  List<Ability> increases,
+) => Feature(
+  id: 'whetstone:quick:${selected.name}:ability-improvement:4',
   name: 'Ability Score Improvement',
   summary:
-      'Ranger level 4 · ${[for (final a in increases.toSet()) '${a.label} +${increases.where((other) => other == a).length}'].join(', ')}',
+      '${selected.label} level 4 · ${[for (final a in increases.toSet()) '${a.label} +${increases.where((other) => other == a).length}'].join(', ')}',
 );
 
 Character buildQuickCharacter({
@@ -397,7 +400,7 @@ Character buildQuickCharacter({
     abilityScores: improved,
     features: [
       if (finalize && abilityIncreases.isNotEmpty)
-        quickAbilityImprovement(abilityIncreases),
+        quickAbilityImprovement(selected, abilityIncreases),
     ],
     maxHp: hp,
     currentHp: hp,

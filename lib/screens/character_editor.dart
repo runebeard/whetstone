@@ -475,7 +475,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
         ...features,
         if (builtInStartingLevel >= 4 &&
             widget.draftAbilityIncreases.isNotEmpty)
-          quickAbilityImprovement(widget.draftAbilityIncreases),
+          quickAbilityImprovement(builtInClass!, widget.draftAbilityIncreases),
         ...?authored?.grants(1),
       ],
       journalEntries: [...?widget.character?.journalEntries],
