@@ -20,6 +20,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback onAdvanceCharacter;
   final VoidCallback? onScholar;
   final VoidCallback? onPrimalKnowledge;
+  final VoidCallback? onElementalFury;
   final VoidCallback? onLoreProficiencies;
   final VoidCallback? onBardExpertise;
   final VoidCallback? onRogueExpertise;
@@ -44,6 +45,7 @@ class ProfileModeView extends StatelessWidget {
     required this.onAdvanceCharacter,
     this.onScholar,
     this.onPrimalKnowledge,
+    this.onElementalFury,
     this.onLoreProficiencies,
     this.onBardExpertise,
     this.onRogueExpertise,
@@ -128,6 +130,11 @@ class ProfileModeView extends StatelessWidget {
                 ),
                 subtitle: Text(character.blessedStrikes!.guidance),
               ),
+            ),
+          if (character.elementalFury case final choice?
+              when character.levelInClass('Druid') >= 7)
+            Card(
+              child: ListTile(title: Text('Elemental Fury · ${choice.label}')),
             ),
           if (characterState.divineInterventionRestsRemaining > 0)
             Card(
@@ -229,6 +236,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onPrimalKnowledge,
               child: const Text('Primal Knowledge · Choose skill'),
+            ),
+          if (onElementalFury != null)
+            OutlinedButton(
+              onPressed: onElementalFury,
+              child: const Text('Elemental Fury · Choose option'),
             ),
           if (onWeaponMastery != null)
             OutlinedButton(

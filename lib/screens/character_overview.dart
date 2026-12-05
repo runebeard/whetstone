@@ -16920,6 +16920,56 @@ class _CharacterOverviewState extends State<CharacterOverview>
     publishSession();
   }
 
+  bool get pendingElementalFury =>
+      character.levelInClass('Druid') >= 7 && character.elementalFury == null;
+
+  Future<void> chooseElementalFury() async {
+    if (!pendingElementalFury) return;
+    final choice = await showDialog<ElementalFury>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose Elemental Fury'),
+        children: [
+          for (final option in ElementalFury.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      option.label,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(switch (option) {
+                      ElementalFury.potentSpellcasting =>
+                        'Add Wisdom to Druid cantrip damage.',
+                      ElementalFury.primalStrike =>
+                        'Add elemental damage to an eligible weapon or Beast hit once per turn.',
+                    }),
+                  ],
+                ),
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || !pendingElementalFury) return;
+    final updated = character.copyWith(elementalFury: choice);
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Elemental Fury chosen',
+      detail: choice.label,
+    );
+  }
+
   Widget buildProfileMode() {
     return ProfileModeView(
       character: character,
@@ -16938,6 +16988,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? chooseArcheryStyle
           : null,
       onWeaponMastery: hasOpenWeaponMastery ? chooseStartingMastery : null,
+      onElementalFury: pendingElementalFury ? chooseElementalFury : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null
           : chooseRangerTraining,

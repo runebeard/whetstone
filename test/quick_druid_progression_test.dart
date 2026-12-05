@@ -7,15 +7,57 @@ import 'package:whetstone/content/quick_create.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_origin.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/quick_character_creator.dart';
+import 'package:whetstone/screens/character_overview.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_create_level_three_test.dart' as three;
 import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  testWidgets(
+    'Druid level seven can finish Elemental Fury from Profile without changing live state',
+    (tester) async {
+      var c = Character(
+        id: 'druid-seven',
+        name: 'Druid Seven',
+        characterClass: 'Druid',
+        level: 7,
+        currentHp: 20,
+        maxHp: 48,
+        armourClass: 11,
+        initiativeModifier: 0,
+        status: 'Exploring',
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: c,
+            initialSession: CharacterSession.fromCharacter(c),
+            onCharacterChanged: (value) => c = value,
+            onSessionChanged: (_) {},
+          ),
+        ),
+      );
+      await helpers.tap(tester, find.text('Profile'));
+      final choose = find.text('Elemental Fury · Choose option');
+      await quick.scrollTap(tester, choose);
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(c.elementalFury, isNull);
+      await quick.scrollTap(tester, choose);
+      await helpers.tap(tester, find.text('Primal Strike'));
+      expect(c.elementalFury, ElementalFury.primalStrike);
+      expect(
+        Character.fromJson(c.toJson()).elementalFury,
+        ElementalFury.primalStrike,
+      );
+      expect(c.currentHp, 20);
+      expect(choose, findsNothing);
+    },
+  );
   test(
     'the original level-eight Druid can be rebuilt with both improvements and all eighteen spells',
     () {
