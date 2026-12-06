@@ -13,6 +13,109 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('Shield of Faith raises only the confirmed self target’s AC', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Shield of Faith',
+      id: 'shield-of-faith',
+    ).withPrepared(true);
+    final c = seedCharacters.first.copyWith(
+      armourClass: 14,
+      spells: [spell],
+      resources: fullCasterSlots(1),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(c, combat: true);
+    await lucky.show(tester, c, session, SequenceDiceRoller([]), (value) {
+      session = value;
+    });
+    int displayedAc() => tester.widget<AcBox>(find.byType(AcBox)).armourClass;
+    Future<void> cast(String target, int remaining) async {
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text(target));
+      await helpers.tap(tester, find.text('Level 1 · $remaining remaining'));
+    }
+
+    await cast('Another creature', 2);
+    expect(displayedAc(), 14);
+    expect(session.characterState.concentrationSpellId, spell.id);
+    expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+    await helpers.tap(tester, find.text('Next Turn'));
+    await cast('Yourself', 1);
+    expect(displayedAc(), 16);
+    expect(session.characterState.concentrationTurnsRemaining, 100);
+    expect(session.characterState.armourClass, 14);
+
+    final saved = CharacterSession.fromJson(session.toJson()).characterState;
+    expect(saved.shieldOfFaithBonusFor(c), 2);
+    expect(
+      saved.copyWith(clearConcentration: true).shieldOfFaithBonusFor(c),
+      0,
+    );
+    expect(
+      saved
+          .copyWith(concentrationTurnsRemaining: 1)
+          .advanceConcentrationTurn()
+          .shieldOfFaithBonusFor(c),
+      0,
+    );
+    expect(saved.copyWith(currentHp: 0).shieldOfFaithBonusFor(c), 0);
+    final rested = RestPlan.forCharacter(
+      character: c,
+      currentState: saved,
+      type: RestType.shortRest,
+    ).updatedState;
+    expect(rested.concentrationSpellId, isNull);
+    expect(rested.shieldOfFaithBonusFor(c), 0);
+  });
+
+  testWidgets('Barkskin floors AC after modifiers and expires after an hour', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Barkskin',
+      id: 'barkskin',
+    ).withPrepared(true);
+    final c = seedCharacters.first.copyWith(
+      armourClass: 10,
+      spells: [spell],
+      resources: fullCasterSlots(3),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(c, combat: true);
+    await lucky.show(tester, c, session, SequenceDiceRoller([]), (value) {
+      session = value;
+    });
+    int displayedAc() => tester.widget<AcBox>(find.byType(AcBox)).armourClass;
+    expect(displayedAc(), 10);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Yourself'));
+    await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+    expect(displayedAc(), 17);
+    expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+    expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+    expect(session.characterState.armourClass, 10);
+    expect(session.characterState.concentrationSpellId, isNull);
+
+    final saved = CharacterSession.fromJson(session.toJson()).characterState;
+    expect(saved.armourClassWithSpellEffects(19), 19);
+    final shielded = saved.copyWith(
+      activeConditions: {barkskinCondition, shieldSpellCondition},
+      conditionTurns: {barkskinCondition: 600, shieldSpellCondition: 1},
+    );
+    expect(shielded.armourClassWithSpellEffects(10), 17);
+    expect(shielded.armourClassWithSpellEffects(14), 19);
+    final rested = RestPlan.forCharacter(
+      character: c,
+      currentState: saved,
+      type: RestType.shortRest,
+    ).updatedState;
+    expect(rested.armourClassWithSpellEffects(10), 10);
+  });
+
   testWidgets('Shield spends a Reaction and adds AC until the next turn', (
     tester,
   ) async {

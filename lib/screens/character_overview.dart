@@ -174,10 +174,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? character.fastMovementSpeedBonus
         : 0;
     final longstriderBonus =
-        characterState.activeConditions.contains(longstriderCondition) &&
-            (characterState.conditionTurns[longstriderCondition] ?? 0) > 0
-        ? 10
-        : 0;
+        characterState.hasTimedCondition(longstriderCondition) ? 10 : 0;
     final monkBonus =
         activeWildShape == null && character.monkUnarmoredConfirmed
         ? character.monkUnarmoredMovement
@@ -5136,28 +5133,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     bool? freedomTarget;
     if (spell.isClassGrant && spell.name == 'Freedom of Movement') {
-      freedomTarget = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Freedom of Movement target'),
-          content: const Text(
-            'Choose the willing creature you touch. The protection lasts one hour.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Another creature'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Yourself'),
-            ),
-          ],
-        ),
+      freedomTarget = await chooseSpellSelfTarget(
+        'Freedom of Movement target',
+        'Choose the willing creature you touch. The protection lasts one hour.',
       );
       if (!mounted ||
           freedomTarget == null ||
@@ -5165,30 +5143,69 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
-    final timedTouch = switch ((
+    bool? shieldOfFaithTarget;
+    if (Spell.normalizedName(spell.name) == 'shield of faith' &&
+        spell.level == 1 &&
+        spell.concentration &&
+        spell.damageFormula == null &&
+        character.attackModifierFor(spell) == null) {
+      shieldOfFaithTarget = await chooseSpellSelfTarget(
+        'Shield of Faith · Target',
+        'Confirm a creature within range. It gains +2 AC while you concentrate.',
+      );
+      if (!mounted ||
+          shieldOfFaithTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
+    final touchEffects = switch ((
       Spell.normalizedName(spell.name),
       spell.level,
     )) {
-      ('longstrider', 1) => longstriderCondition,
-      ('protection from poison', 2) => poisonProtectionCondition,
+      ('longstrider', 1) => (
+        condition: longstriderCondition,
+        prompt:
+            'Confirm the targets you touch. Track your own +10 ft. Speed here. Resolve other targets at the table, including one additional creature for each slot level above 1.',
+        self: 'Include yourself',
+        others: 'Other targets only',
+        ownEffect:
+            'Your Speed increases by 10 ft. Resolve any other targets at the table.',
+        otherEffect: 'Apply the Speed bonus to the other targets at the table.',
+      ),
+      ('protection from poison', 2) => (
+        condition: poisonProtectionCondition,
+        prompt:
+            'Confirm one creature you touch. End Poisoned and grant Poison resistance for one hour. Select Avoid/end Poisoned when rolling an eligible saving throw. Resolve other creatures at the table.',
+        self: 'Yourself',
+        others: 'Another creature',
+        ownEffect:
+            'Poisoned removed if present. Poison damage resistance begins. Select Avoid/end Poisoned for eligible saving throws.',
+        otherEffect:
+            'Resolve removal, Poison resistance and Poisoned saves for the other creature at the table.',
+      ),
+      ('barkskin', 2) => (
+        condition: barkskinCondition,
+        prompt:
+            'Confirm a willing creature you touch. Its Armor Class is at least 17 for one hour. Resolve other creatures at the table.',
+        self: 'Yourself',
+        others: 'Another creature',
+        ownEffect: 'Your Armor Class is at least 17 while Barkskin is active.',
+        otherEffect: 'Apply Barkskin to the confirmed creature at the table.',
+      ),
       _ => null,
     };
-    final protectsFromPoison = timedTouch == poisonProtectionCondition;
     bool? timedTouchSelf;
     final timedTouchTurns = extendingSpell(spell) ? 1200 : 600;
-    if (timedTouch != null &&
+    if (touchEffects != null &&
         !spell.concentration &&
         spell.damageFormula == null &&
         character.attackModifierFor(spell) == null) {
       timedTouchSelf = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('$timedTouch · Targets'),
-          content: Text(
-            protectsFromPoison
-                ? 'Confirm one creature you touch. End Poisoned and grant Poison resistance for one hour. Select Avoid/end Poisoned when rolling an eligible saving throw. Resolve other creatures at the table.'
-                : 'Confirm the targets you touch. Track your own +10 ft. Speed here. Resolve other targets at the table, including one additional creature for each slot level above 1.',
-          ),
+          title: Text('${touchEffects.condition} · Targets'),
+          content: Text(touchEffects.prompt),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -5196,13 +5213,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: Text(
-                protectsFromPoison ? 'Another creature' : 'Other targets only',
-              ),
+              child: Text(touchEffects.others),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: Text(protectsFromPoison ? 'Yourself' : 'Include yourself'),
+              child: Text(touchEffects.self),
             ),
           ],
         ),
@@ -5301,14 +5316,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       } else if (spell.concentration) {
         startSpellConcentration(spell, slotLevel: slotLevel);
-        if (markTarget != null &&
+        final concentrationTarget = shieldOfFaithTarget == true
+            ? 'Self'
+            : markTarget;
+        if (concentrationTarget != null &&
             characterState.concentrationSpellId == spell.id) {
           updateCharacterState(
-            characterState.copyWith(concentrationTarget: markTarget),
+            characterState.copyWith(concentrationTarget: concentrationTarget),
           );
         }
       }
       trackSpellAction(spell);
+      if (shieldOfFaithTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Shield of Faith cast',
+          detail: shieldOfFaithTarget
+              ? '+2 AC for you while concentrating.'
+              : 'Apply +2 AC to the other creature while concentrating.',
+        );
+        return;
+      }
       if (shieldTrigger != null) {
         updateCharacterState(
           characterState.copyWith(
@@ -5361,7 +5389,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
         return;
       }
-      if (timedTouch != null && timedTouchSelf != null) {
+      if (touchEffects != null && timedTouchSelf != null) {
+        final timedTouch = touchEffects.condition;
+        final protectsFromPoison = timedTouch == poisonProtectionCondition;
         if (timedTouchSelf) {
           final previous = characterState.conditionTurns[timedTouch] ?? 0;
           updateCharacterState(
@@ -5383,13 +5413,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         recordSessionEvent(
           SessionEventType.combat,
           '$timedTouch cast',
-          detail: protectsFromPoison
-              ? (timedTouchSelf
-                    ? 'Poisoned removed if present. Poison damage resistance begins. Select Avoid/end Poisoned for eligible saving throws.'
-                    : 'Resolve removal, Poison resistance and Poisoned saves for the other creature at the table.')
-              : (timedTouchSelf
-                    ? 'Your Speed increases by 10 ft. Resolve any other targets at the table.'
-                    : 'Apply the Speed bonus to the other targets at the table.'),
+          detail: timedTouchSelf
+              ? touchEffects.ownEffect
+              : touchEffects.otherEffect,
         );
         return;
       }
@@ -5541,6 +5567,29 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
   }
+
+  Future<bool?> chooseSpellSelfTarget(String title, String prompt) =>
+      showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(prompt),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Another creature'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Yourself'),
+            ),
+          ],
+        ),
+      );
 
   Future<String?> chooseShieldTrigger() => showDialog<String>(
     context: context,
@@ -5819,6 +5868,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!characterState.canConcentrate || characterState.isRaging) return;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
+        : spell.level == 1 &&
+              Spell.normalizedName(spell.name) == 'shield of faith'
+        ? 100
         : spell.id.startsWith(druidicWarriorSpellPrefix)
         ? originSpellConcentrationTurns(spell)
         : spell.isOriginGrant
@@ -5838,7 +5890,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }
         : spell.isPaladinGrant
         ? switch (spell.name) {
-            'Protection from Evil and Good' || 'Shield of Faith' => 100,
+            'Protection from Evil and Good' => 100,
             'Beacon of Hope' => 10,
             _ => null,
           }

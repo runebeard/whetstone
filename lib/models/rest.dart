@@ -228,29 +228,30 @@ class RestPlan {
         : character.origin?.speciesId == 'elf'
         ? 2400
         : 4800;
-    final mark = character.spells
-        .where(
-          (s) =>
-              s.id == currentState.concentrationSpellId &&
-              Spell.normalizedName(s.name) == "hunter's mark",
-        )
+    final concentrating = character.spells
+        .where((spell) => spell.id == currentState.concentrationSpellId)
         .firstOrNull;
-    final markTurns = mark == null
+    final isMark =
+        concentrating != null &&
+        Spell.normalizedName(concentrating.name) == "hunter's mark";
+    final concentrationTurns = concentrating == null
         ? null
         : currentState.concentrationTurnsRemaining;
-    final markRemaining = markTurns == null
+    final concentrationRemaining = concentrationTurns == null
         ? null
-        : (markTurns - elapsedTurns).clamp(0, markTurns);
-    final endMark =
-        mark != null &&
-        (markRemaining == 0 ||
-            (type == RestType.longRest &&
-                character.origin?.speciesId != 'elf'));
-    if (endMark || markRemaining != null) {
+        : (concentrationTurns - elapsedTurns).clamp(0, concentrationTurns);
+    final endConcentration =
+        concentrationRemaining == 0 ||
+        (isMark &&
+            type == RestType.longRest &&
+            character.origin?.speciesId != 'elf');
+    if (concentrating != null &&
+        (endConcentration || concentrationRemaining != null)) {
+      final name = isMark ? 'Hunter’s Mark' : concentrating.name;
       changes.add(
-        endMark
-            ? 'Hunter’s Mark concentration ended'
-            : 'Hunter’s Mark: $markRemaining six-second turns remain after rest',
+        endConcentration
+            ? '$name concentration ended'
+            : '$name: $concentrationRemaining six-second turns remain after rest',
       );
     }
     final wardTurns = currentState.conditionTurns[deathWardCondition];
@@ -264,6 +265,7 @@ class RestPlan {
         longstriderCondition,
         poisonProtectionCondition,
         mageArmorCondition,
+        barkskinCondition,
       ])
         if (restConditions.contains(effect))
           effect: (currentState.conditionTurns[effect] ?? 0) - elapsedTurns,
@@ -366,8 +368,8 @@ class RestPlan {
     return RestPlan(
       type: type,
       updatedState: currentState.endDragonCompanion().copyWith(
-        clearConcentration: endMark,
-        concentrationTurnsRemaining: markRemaining,
+        clearConcentration: endConcentration,
+        concentrationTurnsRemaining: concentrationRemaining,
         exhaustionLevel: exhaustion,
         divineInterventionRestsRemaining: interventionRests,
         fiendishResilienceAvailable: character.hasFiendishResilience,

@@ -454,7 +454,9 @@ class CombatModeView extends StatelessWidget {
             characterState: characterState,
             formArmourClass: formArmourClass,
             magicArmourClass: characterState.mageArmorClassFor(character),
-            armourClassBonus: armourClassBonus,
+            armourClassBonus:
+                armourClassBonus +
+                characterState.shieldOfFaithBonusFor(character),
             conditionProtections: (state) =>
                 state.paladinConditionAurasFor(character),
             walkingSpeed: walkingSpeed,

@@ -79,7 +79,7 @@ class CharacterCard extends StatelessWidget {
                       icon: Icons.shield_outlined,
                       label: 'AC',
                       value:
-                          '${(state.mageArmorClassFor(character) ?? state.armourClass) + state.shieldSpellArmourBonus}',
+                          '${state.armourClassWithSpellEffects((state.mageArmorClassFor(character) ?? state.armourClass) + state.shieldOfFaithBonusFor(character))}',
                     ),
                   ),
                   const SizedBox(width: 10),

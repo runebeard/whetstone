@@ -3,6 +3,7 @@ import 'character.dart';
 import '../content/wild_shape_forms.dart';
 import 'built_in_class.dart';
 import 'metamagic.dart';
+import 'spell.dart';
 
 const ragingCondition = 'Raging';
 const recklessAttackCondition = 'Reckless Attack';
@@ -15,6 +16,7 @@ const longstriderCondition = 'Longstrider';
 const poisonProtectionCondition = 'Protection from Poison';
 const mageArmorCondition = 'Mage Armor';
 const shieldSpellCondition = 'Shield spell';
+const barkskinCondition = 'Barkskin';
 const divineSenseCondition = 'Divine Sense';
 const sacredWeaponCondition = 'Sacred Weapon';
 const smiteOfProtectionCondition = 'Smite of Protection';
@@ -492,22 +494,41 @@ class CharacterState {
             ..removeAll(hunterSuperiorDefenseMarkers),
         );
 
-  bool get hasPoisonProtection =>
-      activeConditions.contains(poisonProtectionCondition) &&
-      (conditionTurns[poisonProtectionCondition] ?? 0) > 0;
+  bool hasTimedCondition(String condition) =>
+      activeConditions.contains(condition) &&
+      (conditionTurns[condition] ?? 0) > 0;
+
+  bool get hasPoisonProtection => hasTimedCondition(poisonProtectionCondition);
 
   int? mageArmorClassFor(Character character) =>
-      activeConditions.contains(mageArmorCondition) &&
-          (conditionTurns[mageArmorCondition] ?? 0) > 0
+      hasTimedCondition(mageArmorCondition)
       ? 13 +
             character.abilityModifierFor(Ability.dexterity) +
             (mageArmorShieldWielded ? 2 : 0)
       : null;
 
   int get shieldSpellArmourBonus =>
-      activeConditions.contains(shieldSpellCondition) &&
-          (conditionTurns[shieldSpellCondition] ?? 0) > 0
-      ? 5
+      hasTimedCondition(shieldSpellCondition) ? 5 : 0;
+
+  int armourClassWithSpellEffects(int adjustedArmourClass) {
+    final shielded = adjustedArmourClass + shieldSpellArmourBonus;
+    return hasTimedCondition(barkskinCondition) && shielded < 17
+        ? 17
+        : shielded;
+  }
+
+  int shieldOfFaithBonusFor(Character character) =>
+      canConcentrate &&
+          !isRaging &&
+          concentrationTarget == 'Self' &&
+          character.spells.any(
+            (spell) =>
+                spell.id == concentrationSpellId &&
+                spell.concentration &&
+                spell.level == 1 &&
+                Spell.normalizedName(spell.name) == 'shield of faith',
+          )
+      ? 2
       : 0;
 
   int damageAfterResistance(

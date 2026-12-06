@@ -355,12 +355,12 @@ class _CombatSummaryState extends State<CombatSummary> {
                 ),
                 Expanded(
                   child: AcBox(
-                    armourClass:
-                        (widget.magicArmourClass ??
-                            widget.formArmourClass ??
-                            characterState.armourClass) +
-                        widget.armourClassBonus +
-                        characterState.shieldSpellArmourBonus,
+                    armourClass: characterState.armourClassWithSpellEffects(
+                      (widget.magicArmourClass ??
+                              widget.formArmourClass ??
+                              characterState.armourClass) +
+                          widget.armourClassBonus,
+                    ),
                     onLongPress:
                         widget.magicArmourClass != null ||
                             widget.formArmourClass == null
