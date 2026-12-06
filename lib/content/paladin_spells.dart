@@ -12,6 +12,7 @@ const divineSmiteFreeCastId = 'whetstone:free-cast:$divineSmiteSpellId';
 const faithfulSteedSpellId = '${Spell.paladinGrantPrefix}find-steed';
 const faithfulSteedFreeCastId = 'whetstone:free-cast:$faithfulSteedSpellId';
 const holyNimbusResourceId = 'whetstone:class:holy-nimbus';
+const blessedWarriorSpellPrefix = '${Spell.paladinGrantPrefix}blessed-warrior:';
 const _managedResourceIds = {
   divineSmiteFreeCastId,
   faithfulSteedFreeCastId,
@@ -29,6 +30,47 @@ const devotionSpellLevels = {
   'Commune': 17,
   'Flame Strike': 17,
 };
+
+final blessedWarriorOptions = [
+  for (final entry in originSpellMetadata.entries)
+    if (entry.value['level'] == 0 &&
+        (entry.value['classes'] as List).contains('Cleric'))
+      entry.key,
+]..sort();
+
+bool hasBlessedWarrior(Character character) =>
+    character.levelInClass('Paladin') >= 2 &&
+    character.blessedWarriorCantrips.length == 2 &&
+    character.blessedWarriorCantrips.every(blessedWarriorOptions.contains);
+
+int blessedWarriorReplacements(Character character) {
+  if (!hasBlessedWarrior(character)) return 0;
+  final level = character.levelInClass('Paladin');
+  return level -
+      (character.blessedWarriorThroughLevel ?? level).clamp(2, level);
+}
+
+Character chooseBlessedWarrior(Character character, Set<String> choices) {
+  final level = character.levelInClass('Paladin');
+  final existing = hasBlessedWarrior(character);
+  final changed = choices.difference(character.blessedWarriorCantrips).length;
+  final replacements = blessedWarriorReplacements(character);
+  if (level < 2 ||
+      choices.length != 2 ||
+      !choices.every(blessedWarriorOptions.contains) ||
+      (existing && (changed > 1 || (changed == 1 && replacements == 0)))) {
+    throw ArgumentError(
+      'Select two Cleric cantrips and replace at most one per Paladin level gained.',
+    );
+  }
+  if (existing && changed == 0) return character;
+  return withPaladinSpellGrants(
+    character.copyWith(
+      blessedWarriorCantrips: {...choices},
+      blessedWarriorThroughLevel: existing ? level - replacements + 1 : level,
+    ),
+  );
+}
 
 int paladinPreparedSpellCount(int level) => const [
   0,
@@ -141,6 +183,15 @@ Character withPaladinSpellGrants(Character character) {
           _ => null,
         },
       ).withPrepared(true),
+    if (hasBlessedWarrior(character))
+      for (final name in character.blessedWarriorCantrips)
+        originSpell(
+          'Blessed Warrior',
+          name,
+          Ability.charisma,
+          id: '$blessedWarriorSpellPrefix${name.toLowerCase().replaceAll(' ', '-')}',
+          summary: 'Blessed Warrior · Paladin cantrip using Charisma.',
+        ),
   ];
   final removedKeys = {
     for (final old in character.spells)

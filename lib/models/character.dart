@@ -140,6 +140,8 @@ class Character {
   bool get hasRoving => levelInClass('Ranger') >= 6;
   int get rovingSpeedBonus => hasRoving && rovingWithoutHeavyArmour ? 10 : 0;
   final Set<String> druidicWarriorCantrips;
+  final Set<String> blessedWarriorCantrips;
+  final int? blessedWarriorThroughLevel;
   // Null preserves older recovery saves with table-managed known forms.
   final List<String>? knownWildShapeForms;
   bool get hasDefensiveTactics =>
@@ -208,6 +210,8 @@ class Character {
     this.rovingWithoutHeavyArmour = false,
     this.monkUnarmoredConfirmed = false,
     this.druidicWarriorCantrips = const {},
+    this.blessedWarriorCantrips = const {},
+    this.blessedWarriorThroughLevel,
     this.knownWildShapeForms,
     this.weapons = const [],
     this.spells = const [],
@@ -269,6 +273,8 @@ class Character {
     bool? rovingWithoutHeavyArmour,
     bool? monkUnarmoredConfirmed,
     Set<String>? druidicWarriorCantrips,
+    Set<String>? blessedWarriorCantrips,
+    int? blessedWarriorThroughLevel,
     List<String>? knownWildShapeForms,
     Set<Ability>? savingThrowProficiencies,
     Set<String>? initiallyPinnedActionKeys,
@@ -339,6 +345,10 @@ class Character {
           monkUnarmoredConfirmed ?? this.monkUnarmoredConfirmed,
       druidicWarriorCantrips:
           druidicWarriorCantrips ?? this.druidicWarriorCantrips,
+      blessedWarriorCantrips:
+          blessedWarriorCantrips ?? this.blessedWarriorCantrips,
+      blessedWarriorThroughLevel:
+          blessedWarriorThroughLevel ?? this.blessedWarriorThroughLevel,
       knownWildShapeForms: knownWildShapeForms ?? this.knownWildShapeForms,
       weapons: weapons ?? this.weapons,
       spells: spells ?? this.spells,
@@ -365,6 +375,9 @@ class Character {
       if (monkUnarmoredConfirmed) 'monkUnarmoredConfirmed': true,
       if (druidicWarriorCantrips.isNotEmpty)
         'druidicWarriorCantrips': druidicWarriorCantrips.toList(),
+      if (blessedWarriorCantrips.isNotEmpty)
+        'blessedWarriorCantrips': blessedWarriorCantrips.toList()..sort(),
+      'blessedWarriorThroughLevel': ?blessedWarriorThroughLevel,
       if (knownWildShapeForms != null)
         'knownWildShapeForms': [...knownWildShapeForms!],
       if (additionalLanguages.isNotEmpty)
@@ -532,6 +545,11 @@ class Character {
       knownWildShapeForms: rawForms == null
           ? null
           : List<String>.from(rawForms as List),
+      blessedWarriorCantrips:
+          (json['blessedWarriorCantrips'] as List<Object?>? ?? const [])
+              .cast<String>()
+              .toSet(),
+      blessedWarriorThroughLevel: json['blessedWarriorThroughLevel'] as int?,
       hunterPrey: HunterPrey.values
           .where((v) => v.name == json['hunterPrey'])
           .firstOrNull,

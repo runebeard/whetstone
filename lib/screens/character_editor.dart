@@ -406,6 +406,8 @@ class _CharacterEditorState extends State<CharacterEditor> {
       rovingWithoutHeavyArmour: previous?.rovingWithoutHeavyArmour ?? false,
       monkUnarmoredConfirmed: previous?.monkUnarmoredConfirmed ?? false,
       druidicWarriorCantrips: previous?.druidicWarriorCantrips ?? const {},
+      blessedWarriorCantrips: previous?.blessedWarriorCantrips ?? const {},
+      blessedWarriorThroughLevel: previous?.blessedWarriorThroughLevel,
       knownWildShapeForms:
           previous?.knownWildShapeForms ??
           (previous == null && builtInClass == BuiltInClass.druid

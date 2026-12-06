@@ -40,6 +40,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onHunterPrey;
   final VoidCallback? onHunterDefense;
   final VoidCallback? onDruidicWarrior;
+  final VoidCallback? onBlessedWarrior;
   final VoidCallback? onRangerArchery;
   final VoidCallback? onMetamagic;
   final VoidCallback? onEditWalkingSpeed;
@@ -76,6 +77,7 @@ class ProfileModeView extends StatelessWidget {
     this.onHunterPrey,
     this.onHunterDefense,
     this.onDruidicWarrior,
+    this.onBlessedWarrior,
     this.onRangerArchery,
     this.onMetamagic,
     this.onEditWalkingSpeed,
@@ -397,6 +399,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onRogueLanguage,
               child: const Text('Thieves’ Cant · Choose language'),
+            ),
+          if (onBlessedWarrior != null)
+            OutlinedButton(
+              onPressed: onBlessedWarrior,
+              child: const Text('Blessed Warrior · Choose cantrips'),
             ),
           if (onEditWalkingSpeed != null)
             ListTile(

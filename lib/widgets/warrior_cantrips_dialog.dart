@@ -1,44 +1,49 @@
 import 'package:flutter/material.dart';
-import '../content/druidic_warrior.dart';
-import '../models/character.dart';
 
-class DruidicWarriorDialog extends StatefulWidget {
-  final Character character;
-  final bool replacementAvailable;
+class WarriorCantripsDialog extends StatefulWidget {
+  final String style;
+  final String characterClass;
+  final String sourceClass;
+  final String castingAbility;
+  final List<String> options;
+  final Set<String> current;
+  final bool existing;
   final int replacementsRemaining;
-  const DruidicWarriorDialog({
+  const WarriorCantripsDialog({
     super.key,
-    required this.character,
-    required this.replacementAvailable,
+    required this.style,
+    required this.characterClass,
+    required this.sourceClass,
+    required this.castingAbility,
+    required this.options,
+    required this.current,
+    required this.existing,
     this.replacementsRemaining = 0,
   });
   @override
-  State<DruidicWarriorDialog> createState() => _DruidicWarriorDialogState();
+  State<WarriorCantripsDialog> createState() => _WarriorCantripsDialogState();
 }
 
-class _DruidicWarriorDialogState extends State<DruidicWarriorDialog> {
-  late final selected = widget.character.druidicWarriorCantrips
-      .where(druidicWarriorOptions.contains)
+class _WarriorCantripsDialogState extends State<WarriorCantripsDialog> {
+  late final selected = widget.current
+      .where(widget.options.contains)
       .take(2)
       .toSet();
   bool confirmed = false;
   @override
   Widget build(BuildContext context) {
-    final existing = hasDruidicWarrior(widget.character);
-    final editable = !existing || widget.replacementAvailable;
+    final existing = widget.existing;
+    final editable = !existing || widget.replacementsRemaining > 0;
+    final keyPrefix = widget.style.toLowerCase().replaceAll(' ', '-');
     final valid =
         selected.length == 2 &&
-        (!existing ||
-            selected
-                    .difference(widget.character.druidicWarriorCantrips)
-                    .length <=
-                1) &&
+        (!existing || selected.difference(widget.current).length <= 1) &&
         (existing || confirmed);
     return AlertDialog(
       title: Text(
         existing
-            ? 'Druidic Warrior · Cantrips'
-            : 'Druidic Warrior · Choose two cantrips',
+            ? '${widget.style} · Cantrips'
+            : '${widget.style} · Choose two cantrips',
       ),
       scrollable: true,
       content: Column(
@@ -46,8 +51,8 @@ class _DruidicWarriorDialogState extends State<DruidicWarriorDialog> {
         children: [
           Text(
             existing
-                ? 'After gaining a Ranger level, you can replace one of these cantrips with another Druid cantrip. Keep at least one current choice. Rests do not grant a replacement.'
-                : 'Choose two Druid cantrips. They count as Ranger spells using Wisdom. Druidic Warrior replaces this class’s Fighting Style feat option; review any older manually recorded style before selecting it.',
+                ? 'After gaining a ${widget.characterClass} level, you can replace one of these cantrips with another ${widget.sourceClass} cantrip. Keep at least one current choice.'
+                : 'Choose two ${widget.sourceClass} cantrips. They count as ${widget.characterClass} spells using ${widget.castingAbility}. ${widget.style} is your Fighting Style choice. Review any manually recorded style before saving.',
           ),
           if (existing && widget.replacementsRemaining > 0)
             Text(
@@ -56,16 +61,16 @@ class _DruidicWarriorDialogState extends State<DruidicWarriorDialog> {
             ),
           if (!existing)
             CheckboxListTile(
-              key: const ValueKey('druidic-warrior-style'),
-              title: const Text(
-                'Druidic Warrior is my Ranger Fighting Style choice',
+              key: ValueKey('$keyPrefix-style'),
+              title: Text(
+                '${widget.style} is my ${widget.characterClass} Fighting Style choice',
               ),
               value: confirmed,
               onChanged: (v) => setState(() => confirmed = v == true),
             ),
-          for (final name in druidicWarriorOptions)
+          for (final name in widget.options)
             CheckboxListTile(
-              key: ValueKey('druidic-warrior-$name'),
+              key: ValueKey('$keyPrefix-$name'),
               title: Text(name),
               value: selected.contains(name),
               onChanged:
@@ -91,7 +96,7 @@ class _DruidicWarriorDialogState extends State<DruidicWarriorDialog> {
           onPressed: editable && valid
               ? () => Navigator.pop(context, {...selected})
               : null,
-          child: const Text('Save Druidic Warrior cantrips'),
+          child: Text('Save ${widget.style} cantrips'),
         ),
       ],
     );

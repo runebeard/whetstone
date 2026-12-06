@@ -21,7 +21,7 @@ import '../content/rogue_language.dart';
 import '../content/druidic_warrior.dart';
 import '../content/ranger_fighting_style.dart';
 import '../widgets/ranger_archery_dialog.dart';
-import '../widgets/druidic_warrior_dialog.dart';
+import '../widgets/warrior_cantrips_dialog.dart';
 import '../widgets/hunter_superior_prey_dialog.dart';
 import '../widgets/ranger_training_dialog.dart';
 import '../content/origin_spell_metadata.dart';
@@ -17702,9 +17702,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (character.levelInClass('Ranger') < 2 || character.rangerArchery) return;
     final names = await showDialog<Set<String>>(
       context: context,
-      builder: (_) => DruidicWarriorDialog(
-        character: character,
-        replacementAvailable: characterState.druidicWarriorReplacementAvailable,
+      builder: (_) => WarriorCantripsDialog(
+        style: 'Druidic Warrior',
+        characterClass: 'Ranger',
+        sourceClass: 'Druid',
+        castingAbility: 'Wisdom',
+        options: druidicWarriorOptions,
+        current: character.druidicWarriorCantrips,
+        existing: hasDruidicWarrior(character),
         replacementsRemaining:
             characterState.druidicWarriorReplacementsRemaining,
       ),
@@ -17754,6 +17759,57 @@ class _CharacterOverviewState extends State<CharacterOverview>
     recordSessionEvent(
       SessionEventType.condition,
       'Druidic Warrior cantrips saved',
+      detail: names.join(', '),
+    );
+  }
+
+  Future<void> chooseBlessedWarriorCantrips() async {
+    if (character.levelInClass('Paladin') < 2) return;
+    final startingCharacter = character;
+    final names = await showDialog<Set<String>>(
+      context: context,
+      builder: (_) => WarriorCantripsDialog(
+        style: 'Blessed Warrior',
+        characterClass: 'Paladin',
+        sourceClass: 'Cleric',
+        castingAbility: 'Charisma',
+        options: blessedWarriorOptions,
+        current: character.blessedWarriorCantrips,
+        existing: hasBlessedWarrior(character),
+        replacementsRemaining: blessedWarriorReplacements(character),
+      ),
+    );
+    if (!mounted || names == null || !identical(character, startingCharacter)) {
+      return;
+    }
+    final chosen = chooseBlessedWarrior(character, names);
+    if (identical(chosen, character)) return;
+    final grants = chosen.spells.where(
+      (spell) => spell.id.startsWith(blessedWarriorSpellPrefix),
+    );
+    final kept = grants.map((spell) => spell.id).toSet();
+    final removed = character.spells.where(
+      (spell) =>
+          spell.id.startsWith(blessedWarriorSpellPrefix) &&
+          !kept.contains(spell.id),
+    );
+    final pins = {...characterState.pinnedActionKeys}
+      ..removeAll(removed.map((spell) => spell.actionKey))
+      ..addAll(grants.map((spell) => spell.actionKey));
+    final updated = chosen.copyWith(initiallyPinnedActionKeys: pins);
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    updateCharacterState(
+      characterState.copyWith(
+        pinnedActionKeys: pins,
+        clearConcentration: removed.any(
+          (spell) => spell.id == characterState.concentrationSpellId,
+        ),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Blessed Warrior cantrips saved',
       detail: names.join(', '),
     );
   }
@@ -18584,6 +18640,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       onEditWalkingSpeed: editBaseWalkingSpeed,
       onEditBiography: editBiography,
+      onBlessedWarrior: character.levelInClass('Paladin') >= 2
+          ? chooseBlessedWarriorCantrips
+          : null,
       onHunterPrey: character.hasHunterSubclass ? chooseHunterPrey : null,
       onHunterDefense: character.hasDefensiveTactics
           ? chooseHunterDefense
