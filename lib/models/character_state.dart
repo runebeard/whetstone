@@ -11,6 +11,7 @@ const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';
 const freedomOfMovementCondition = 'Freedom of Movement';
 const longstriderCondition = 'Longstrider';
+const poisonProtectionCondition = 'Protection from Poison';
 const divineSenseCondition = 'Divine Sense';
 const sacredWeaponCondition = 'Sacred Weapon';
 const smiteOfProtectionCondition = 'Smite of Protection';
@@ -484,6 +485,10 @@ class CharacterState {
             ..removeAll(hunterSuperiorDefenseMarkers),
         );
 
+  bool get hasPoisonProtection =>
+      activeConditions.contains(poisonProtectionCondition) &&
+      (conditionTurns[poisonProtectionCondition] ?? 0) > 0;
+
   int damageAfterResistance(
     int amount,
     IncomingDamageType type, {
@@ -492,6 +497,7 @@ class CharacterState {
   }) =>
       type == additionalResistance ||
           additionalResistances.contains(type) ||
+          (type == IncomingDamageType.poison && hasPoisonProtection) ||
           (fiendishResistance != null &&
               fiendishResistance != IncomingDamageType.force &&
               fiendishResistance != IncomingDamageType.other &&

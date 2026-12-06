@@ -258,9 +258,14 @@ class RestPlan {
         (wardTurns == null && type == RestType.longRest)) {
       restConditions.remove(deathWardCondition);
     }
-    final longstriderRemaining =
-        (currentState.conditionTurns[longstriderCondition] ?? 0) - elapsedTurns;
-    if (longstriderRemaining <= 0) restConditions.remove(longstriderCondition);
+    final timedSpellTurns = {
+      for (final effect in [longstriderCondition, poisonProtectionCondition])
+        if (restConditions.contains(effect))
+          effect: (currentState.conditionTurns[effect] ?? 0) - elapsedTurns,
+    };
+    for (final entry in timedSpellTurns.entries) {
+      if (entry.value <= 0) restConditions.remove(entry.key);
+    }
     final ended = currentState.activeConditions.difference(restConditions);
     if (ended.isNotEmpty) changes.add('Ended ${ended.join(', ')}');
 
@@ -371,8 +376,8 @@ class RestPlan {
           ...currentState.conditionTurns,
           if (wardRemaining != null && wardRemaining > 0)
             deathWardCondition: wardRemaining,
-          if (longstriderRemaining > 0)
-            longstriderCondition: longstriderRemaining,
+          for (final entry in timedSpellTurns.entries)
+            if (entry.value > 0) entry.key: entry.value,
         },
         currentHp: currentHp,
         hitDiceSpent: type == RestType.longRest

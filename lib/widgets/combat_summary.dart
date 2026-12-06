@@ -294,6 +294,7 @@ class _CombatSummaryState extends State<CombatSummary> {
                           superiorDefenseCondition,
                         ) ||
                         characterState.isRaging ||
+                        characterState.hasPoisonProtection ||
                         characterState.fiendishResistance != null ||
                         widget.additionalResistance != null ||
                         widget.additionalResistances.isNotEmpty,

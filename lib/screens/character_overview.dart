@@ -5116,21 +5116,29 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
-    bool? longstriderSelf;
-    final longstriderTurns = extendingSpell(spell) ? 1200 : 600;
-    if (Spell.normalizedName(spell.name) == 'longstrider' &&
-        spell.level == 1 &&
+    final timedTouch = switch ((
+      Spell.normalizedName(spell.name),
+      spell.level,
+    )) {
+      ('longstrider', 1) => longstriderCondition,
+      ('protection from poison', 2) => poisonProtectionCondition,
+      _ => null,
+    };
+    final protectsFromPoison = timedTouch == poisonProtectionCondition;
+    bool? timedTouchSelf;
+    final timedTouchTurns = extendingSpell(spell) ? 1200 : 600;
+    if (timedTouch != null &&
         !spell.concentration &&
         spell.damageFormula == null &&
         character.attackModifierFor(spell) == null) {
-      longstriderSelf = await showDialog<bool>(
+      timedTouchSelf = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Longstrider · Targets'),
-          content: const Text(
-            'Confirm the targets you touch. Track your own +10 ft. Speed here. '
-            'Resolve other targets at the table, including one additional '
-            'creature for each slot level above 1.',
+          title: Text('$timedTouch · Targets'),
+          content: Text(
+            protectsFromPoison
+                ? 'Confirm one creature you touch. End Poisoned and grant Poison resistance for one hour. Use Advantage when saving against becoming or staying Poisoned. Resolve those saves and other targets at the table.'
+                : 'Confirm the targets you touch. Track your own +10 ft. Speed here. Resolve other targets at the table, including one additional creature for each slot level above 1.',
           ),
           actions: [
             TextButton(
@@ -5139,17 +5147,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ),
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Other targets only'),
+              child: Text(
+                protectsFromPoison ? 'Another creature' : 'Other targets only',
+              ),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Include yourself'),
+              child: Text(protectsFromPoison ? 'Yourself' : 'Include yourself'),
             ),
           ],
         ),
       );
       if (!mounted ||
-          longstriderSelf == null ||
+          timedTouchSelf == null ||
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
         return;
       }
@@ -5217,31 +5227,35 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
-      if (longstriderSelf != null) {
-        if (longstriderSelf) {
-          final previous =
-              characterState.conditionTurns[longstriderCondition] ?? 0;
+      if (timedTouch != null && timedTouchSelf != null) {
+        if (timedTouchSelf) {
+          final previous = characterState.conditionTurns[timedTouch] ?? 0;
           updateCharacterState(
             characterState.copyWith(
               activeConditions: {
-                ...characterState.activeConditions,
-                longstriderCondition,
+                for (final condition in characterState.activeConditions)
+                  if (!protectsFromPoison || condition != 'Poisoned') condition,
+                timedTouch,
               },
               conditionTurns: {
                 ...characterState.conditionTurns,
-                longstriderCondition: previous > longstriderTurns
+                timedTouch: previous > timedTouchTurns
                     ? previous
-                    : longstriderTurns,
+                    : timedTouchTurns,
               },
             ),
           );
         }
         recordSessionEvent(
           SessionEventType.combat,
-          'Longstrider cast',
-          detail: longstriderSelf
-              ? 'Your Speed increases by 10 ft. Resolve any other targets at the table.'
-              : 'Apply the Speed bonus to the other targets at the table.',
+          '$timedTouch cast',
+          detail: protectsFromPoison
+              ? (timedTouchSelf
+                    ? 'Poisoned removed if present. Poison damage resistance begins. Use Advantage for saves against becoming or staying Poisoned.'
+                    : 'Resolve removal, Poison resistance and Poisoned saves for the other creature at the table.')
+              : (timedTouchSelf
+                    ? 'Your Speed increases by 10 ft. Resolve any other targets at the table.'
+                    : 'Apply the Speed bonus to the other targets at the table.'),
         );
         return;
       }
