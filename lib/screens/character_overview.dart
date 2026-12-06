@@ -2,7 +2,7 @@ import 'dart:async';
 import '../models/turn_movement.dart';
 import '../widgets/turn_movement_card.dart';
 
-import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -46,6 +46,7 @@ import '../models/built_in_class.dart';
 import '../widgets/stat_edit_dialog.dart';
 import '../models/authored_class.dart';
 import '../models/character.dart';
+import '../models/character_biography.dart';
 import '../models/character_origin.dart';
 import '../models/character_action.dart';
 import '../models/check_roll.dart';
@@ -18518,11 +18519,71 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> editBiography() async {
+    final draft = {...character.biography.values};
+    final result = await showDialog<CharacterBiography>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Biography'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final field in BiographyField.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: TextFormField(
+                  key: ValueKey('biography-${field.name}'),
+                  initialValue: draft[field] ?? '',
+                  decoration: InputDecoration(labelText: field.label),
+                  textCapitalization: field.multiline
+                      ? TextCapitalization.sentences
+                      : TextCapitalization.none,
+                  minLines: field.multiline ? 2 : 1,
+                  maxLines: field.multiline ? 5 : 1,
+                  onChanged: (value) {
+                    final text = value.trim();
+                    if (text.isEmpty) {
+                      draft.remove(field);
+                    } else {
+                      draft[field] = text;
+                    }
+                  },
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              CharacterBiography(Map.unmodifiable(draft)),
+            ),
+            child: const Text('Save Biography'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        result == null ||
+        mapEquals(result.values, character.biography.values)) {
+      return;
+    }
+    final updated = character.copyWith(biography: result);
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+  }
+
   Widget buildProfileMode() {
     return ProfileModeView(
       character: character,
       characterState: characterState,
       onEditWalkingSpeed: editBaseWalkingSpeed,
+      onEditBiography: editBiography,
       onHunterPrey: character.hasHunterSubclass ? chooseHunterPrey : null,
       onHunterDefense: character.hasDefensiveTactics
           ? chooseHunterDefense

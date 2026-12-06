@@ -44,6 +44,8 @@ envelope and paired character/session IDs. Restore Vault now uses the same
 conversion for every compatible record, and rejects a mixed backup in full
 if any record requires further conversion. The original five-character
 backup contains structured and custom-class data that still needs work.
+The two original manually created sample characters, Eldrin and Rowan,
+both convert from that captured backup as individual records.
 
 The Purse under Inventory tracks platinum, gold, electrum, silver and copper
 and shows their equivalent value and carried weight. It uses the same coin
@@ -60,9 +62,15 @@ Profile allows a permanent base walking Speed and can reset it to the origin
 value. Live class and condition modifiers still apply. Combat retains its
 separate per-turn correction, and form speeds use their own records.
 
+Biography fields in Profile preserve age, pronouns, alignment, appearance,
+backstory, personality traits, and motivations. Compatible original imports
+retain these descriptive fields, including multiline text.
+
 The Sacred Weapon build was tested on the recovery emulator with a temporary
 level-3 Devotion Paladin. Imbuing the Longsword spent one Channel Divinity
-use and the Attack action. The one-handed damage roll was 10 Radiant. A
+use and the Attack action. The one-handed damage roll was 10 Radiant and the
+roll and imbue records persisted after a cold restart. The temporary test
+character was removed. A
 subsequent correction also displays the live Charisma bonus on the weapon’s
 Hit button.
 

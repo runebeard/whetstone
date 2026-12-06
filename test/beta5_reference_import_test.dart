@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/character_biography.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/currency_purse.dart';
 import 'package:whetstone/models/inventory_item.dart';
@@ -228,6 +229,24 @@ void main() {
     expect(
       () => PortableCharacterDocument.fromJson(data),
       throwsFormatException,
+    );
+  });
+
+  test('manual conversion preserves the original biography text', () {
+    final data = jsonDecode(source) as Map<String, Object?>;
+    final character = data['character'] as Map<String, Object?>;
+    final identity = character['identity'] as Map<String, Object?>;
+    identity['pronouns'] = 'they/them';
+    identity['backstory'] = 'Grew up near the coast.\nLater joined the guild.';
+    final converted = PortableCharacterDocument.fromJson(data);
+    final reopened = PortableCharacterDocument.decode(converted.encode());
+    expect(
+      reopened.character.biography.valueOf(BiographyField.pronouns),
+      'they/them',
+    );
+    expect(
+      reopened.character.biography.valueOf(BiographyField.backstory),
+      identity['backstory'],
     );
   });
 

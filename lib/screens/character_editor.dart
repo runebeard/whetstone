@@ -15,6 +15,7 @@ import '../models/ability.dart';
 import '../models/built_in_class.dart';
 import '../models/authored_class.dart';
 import '../models/character.dart';
+import '../models/character_biography.dart';
 import '../models/character_resource.dart';
 import '../models/content_pack.dart';
 import '../models/inventory_item.dart';
@@ -389,6 +390,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       characterClass: className,
       origin: origin,
       walkingSpeedOverride: previous?.walkingSpeedOverride,
+      biography: previous?.biography ?? const CharacterBiography(),
       savedClassRules: authored?.snapshot ?? widget.character?.savedClassRules,
       additionalClassLevels: keepClassAllocation
           ? previous!.additionalClassLevels

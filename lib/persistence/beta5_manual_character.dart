@@ -1,5 +1,6 @@
 import '../models/built_in_class.dart';
 import '../models/character.dart';
+import '../models/character_biography.dart';
 import '../models/character_session.dart';
 import '../models/currency_purse.dart';
 import '../models/spell_slots.dart';
@@ -59,6 +60,8 @@ class UnsupportedBeta5CharacterData extends FormatException {
     if (identity['abilityScoreMethod'] == 'manual') 'abilityScoreMethod',
     if (identity['hitPointMethod'] == 'manual') 'hitPointMethod',
     if (identity['speed'] is int) 'speed',
+    for (final field in BiographyField.values)
+      if (identity[field.name] is String) field.name,
   });
   _requireNeutral(definition, 'structured character features or feats', {
     'id',
@@ -190,6 +193,7 @@ class UnsupportedBeta5CharacterData extends FormatException {
         ...definition,
         'characterClass': characterClass.label,
         if (identity['speed'] is int) 'walkingSpeedOverride': identity['speed'],
+        'biography': CharacterBiography.fromJson(identity).toJson(),
         'weapons': _records(definition['weapons']).map(_weapon).toList(),
         'spells': _records(definition['spells']).map(_spell).toList(),
         'resources': resources,

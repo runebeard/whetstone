@@ -1,4 +1,5 @@
 import 'ability.dart';
+import 'character_biography.dart';
 import 'built_in_class.dart';
 import 'character_origin.dart';
 import 'check_roll.dart';
@@ -122,6 +123,7 @@ class Character {
   final int armourClass;
   final int initiativeModifier;
   final int? walkingSpeedOverride;
+  final CharacterBiography biography;
   int get baseWalkingSpeed => walkingSpeedOverride ?? origin?.speed ?? 30;
   final String status;
   final Map<Ability, int> abilityScores;
@@ -193,6 +195,7 @@ class Character {
     required this.armourClass,
     required this.initiativeModifier,
     this.walkingSpeedOverride,
+    this.biography = const CharacterBiography(),
     required this.status,
     this.abilityScores = const {},
     this.proficiencyBonus = 2,
@@ -254,6 +257,7 @@ class Character {
     int? initiativeModifier,
     int? walkingSpeedOverride,
     bool clearWalkingSpeedOverride = false,
+    CharacterBiography? biography,
     String? status,
     Map<Ability, int>? abilityScores,
     int? proficiencyBonus,
@@ -319,6 +323,7 @@ class Character {
       walkingSpeedOverride: clearWalkingSpeedOverride
           ? null
           : walkingSpeedOverride ?? this.walkingSpeedOverride,
+      biography: biography ?? this.biography,
       status: status ?? this.status,
       abilityScores: abilityScores ?? this.abilityScores,
       proficiencyBonus: proficiencyBonus ?? this.proficiencyBonus,
@@ -397,6 +402,7 @@ class Character {
       'armourClass': armourClass,
       'initiativeModifier': initiativeModifier,
       'walkingSpeedOverride': ?walkingSpeedOverride,
+      if (biography.values.isNotEmpty) 'biography': biography.toJson(),
       'status': status,
       'abilityScores': abilityScores.map(
         (ability, score) => MapEntry(ability.name, score),
@@ -599,6 +605,9 @@ class Character {
       armourClass: json['armourClass'] as int,
       initiativeModifier: json['initiativeModifier'] as int,
       walkingSpeedOverride: json['walkingSpeedOverride'] as int?,
+      biography: CharacterBiography.fromJson(
+        json['biography'] as Map<String, Object?>? ?? const {},
+      ),
       status: json['status'] as String,
       abilityScores: abilityScoresJson.map(
         (ability, score) =>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/ability.dart';
 import '../models/character.dart';
+import '../models/character_biography.dart';
 import '../models/character_action.dart';
 import '../models/character_state.dart';
 import '../models/feature.dart';
@@ -42,6 +43,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onRangerArchery;
   final VoidCallback? onMetamagic;
   final VoidCallback? onEditWalkingSpeed;
+  final VoidCallback? onEditBiography;
 
   const ProfileModeView({
     super.key,
@@ -77,6 +79,7 @@ class ProfileModeView extends StatelessWidget {
     this.onRangerArchery,
     this.onMetamagic,
     this.onEditWalkingSpeed,
+    this.onEditBiography,
   });
 
   String get displayProficiencyBonus {
@@ -86,6 +89,15 @@ class ProfileModeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final biography = character.biography;
+    final bioLine = [
+      if (biography.valueOf(BiographyField.age).isNotEmpty)
+        'Age ${biography.valueOf(BiographyField.age)}',
+      if (biography.valueOf(BiographyField.pronouns).isNotEmpty)
+        biography.valueOf(BiographyField.pronouns),
+      if (biography.valueOf(BiographyField.alignment).isNotEmpty)
+        biography.valueOf(BiographyField.alignment),
+    ].join(' · ');
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -142,6 +154,17 @@ class ProfileModeView extends StatelessWidget {
               subtitle: Text('${character.baseWalkingSpeed} ft.'),
               trailing: const Icon(Icons.edit_outlined),
               onTap: onEditWalkingSpeed,
+            ),
+          if (onEditBiography != null)
+            ListTile(
+              key: const ValueKey('character-biography'),
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Biography'),
+              subtitle: bioLine.isEmpty
+                  ? null
+                  : Text(bioLine, maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: onEditBiography,
             ),
           if (character.levelInClass('Cleric') > 0 &&
               character.divineOrder != null)
