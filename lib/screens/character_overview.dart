@@ -396,6 +396,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .normalizeWildShape(character);
     characterState = normalizeOriginTimedTraits(character, characterState);
     characterState = normalizeRangerEffects(character, characterState);
+    characterState = normalizeSacredWeapon(characterState);
     if (!widget.initialSession.isInCombat) {
       characterState = characterState.endSuperiorHunterDefense();
     }
@@ -787,6 +788,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ..remove(divineSenseCondition),
       );
     }
+    updatedState = normalizeSacredWeapon(updatedState);
     if (!updatedState.canConcentrate &&
         updatedState.activeConditions.contains(naturesSanctuaryCondition)) {
       updatedState = updatedState.copyWith(
@@ -7155,7 +7157,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asReaction = false,
     bool retaliation = false,
     bool? beastTargetAdvantageChoice,
+    bool imbueWithSacredWeapon = false,
   }) async {
+    if (imbueWithSacredWeapon &&
+        (action is! Weapon ||
+            !canImbueSacredWeapon ||
+            !sacredWeaponChoices.contains(action))) {
+      return;
+    }
     if (retaliation && !canRetaliate) return;
     final modifier = scrollName != null && action is Spell
         ? action.scrollAttackBonus
@@ -7244,6 +7253,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (action case Weapon(ammunitionName: final name?)) {
       if (!spendInventoryItem(name)) return;
     }
+    if (imbueWithSacredWeapon) activateSacredWeapon(action as Weapon);
     var multiattackAttack = false;
     if (ownWeaponAttack) {
       if (!canMakeWeaponAttack()) return;
@@ -7279,7 +7289,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var attackDice = <int>[];
     var roll = rollCheck(
       '${action.name} Attack',
-      modifier,
+      modifier + sacredWeaponAttackBonus(action),
       strengthAttack: action is Weapon
           ? action.usesStrength
           : action is Spell && action.castingAbility == Ability.strength,
@@ -7791,9 +7801,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : null;
     final attack = rollCheck(
       '${weapon.name} $mastery Attack',
-      fullWeaponDamage
-          ? character.attackModifierFor(weapon) ?? weapon.attackModifier
-          : weapon.attackModifier,
+      (fullWeaponDamage
+              ? character.attackModifierFor(weapon) ?? weapon.attackModifier
+              : weapon.attackModifier) +
+          sacredWeaponAttackBonus(weapon),
       strengthAttack: weapon.usesStrength,
       peerlessEligible: true,
       attackRoll: true,
@@ -7841,6 +7852,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     var expression = DiceExpression.tryParse(formula ?? '');
     if (expression == null) return;
+    var damageType = weapon.damageType;
+    if (sacredWeaponAttackBonus(weapon) > 0) {
+      final radiant = await chooseSacredWeaponRadiantDamage(weapon);
+      if (radiant == null) return;
+      if (radiant) damageType = 'Radiant';
+    }
     final ability = weapon.usesStrength ? Ability.strength : Ability.dexterity;
     final modifier = character.abilityModifierFor(ability);
     if (modifier > 0) expression = expression.withModifierBonus(-modifier);
@@ -7854,7 +7871,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${expression.notation} · ${damage.dice.join(' + ')} = ${damage.total}',
       total: damage.total,
       tone: RollNoticeTone.damage,
-      detail: weapon.damageType,
+      detail: damageType,
     );
     if (weapon.isMelee) {
       rollRadiantStrikes(
@@ -8134,6 +8151,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var damageType = action is Spell
         ? effectiveSpellDamageType(action)
         : action.damageType;
+    if (action is Weapon && sacredWeaponAttackBonus(action) > 0) {
+      final radiant = await chooseSacredWeaponRadiantDamage(action);
+      if (!mounted || radiant == null) return;
+      if (radiant) damageType = 'Radiant';
+    }
     final formAttack = activeWildShape;
     String? movingHitFormula;
     if (formAttack?.combatAttack?.id == action.id &&
@@ -8444,9 +8466,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       strokeOfLuckAttackKey = null;
       strokeOfLuckRoll = null;
     }
-    damageType = action is Spell
-        ? effectiveSpellDamageType(action)
-        : action.damageType;
+    if (action is Spell) damageType = effectiveSpellDamageType(action);
     if (noDamage) {
       addRollNotice(
         title: repeatingEffect
@@ -9807,6 +9827,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await useStrokeOfLuck();
       return;
     }
+    if (resource.id == paladinChannelDivinityId &&
+        characterState.activeConditions.contains(sacredWeaponCondition)) {
+      await usePaladinChannelDivinity(resource);
+      return;
+    }
     if (resource.id == naturesVeilResourceId) {
       await useNaturesVeil();
       return;
@@ -10844,6 +10869,140 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get hasSacredWeapon =>
+      character.levelInClass('Paladin') >= 3 &&
+      character.subclasses['Paladin'] == 'Oath of Devotion';
+
+  List<Weapon> get sacredWeaponChoices => [
+    for (final weapon in character.weapons)
+      if (weapon.isMelee &&
+          weapon.name.trim().toLowerCase() != 'unarmed strike')
+        weapon,
+  ];
+
+  CharacterState normalizeSacredWeapon(CharacterState state) {
+    final active = state.activeConditions.contains(sacredWeaponCondition);
+    if (!active && state.sacredWeaponId == null) return state;
+    if (active &&
+        hasSacredWeapon &&
+        (state.conditionTurns[sacredWeaponCondition] ?? 0) > 0 &&
+        sacredWeaponChoices.any(
+          (weapon) => weapon.id == state.sacredWeaponId,
+        )) {
+      return state;
+    }
+    return state.copyWith(
+      activeConditions: {...state.activeConditions}
+        ..remove(sacredWeaponCondition),
+    );
+  }
+
+  Future<bool?> chooseSacredWeaponRadiantDamage(Weapon weapon) async {
+    final damageType = weapon.damageType;
+    final radiant = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Sacred Weapon · Hit damage'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(
+              damageType == null
+                  ? 'Normal weapon damage'
+                  : '$damageType damage',
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Radiant damage'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    return mounted && sacredWeaponAttackBonus(weapon) > 0 ? radiant : null;
+  }
+
+  bool get canImbueSacredWeapon {
+    final pool = resourceWithId(paladinChannelDivinityId);
+    return hasSacredWeapon &&
+        characterState.canConcentrate &&
+        activeWildShape == null &&
+        pool != null &&
+        remainingUses(pool) > 0 &&
+        sacredWeaponChoices.isNotEmpty &&
+        (currentMode != CharacterMode.combat ||
+            (canUseAttackAction && attackActionAttacksRemaining == 0));
+  }
+
+  int sacredWeaponAttackBonus(CharacterAction action) =>
+      hasSacredWeapon &&
+          action is Weapon &&
+          action.id == characterState.sacredWeaponId &&
+          characterState.activeConditions.contains(sacredWeaponCondition)
+      ? character.abilityModifierFor(Ability.charisma).clamp(1, 30)
+      : 0;
+
+  Future<void> chooseSacredWeapon() async {
+    if (!canImbueSacredWeapon) return;
+    final weapon = await showDialog<Weapon>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Sacred Weapon · Attack'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm the melee weapon you are holding. Take the Attack action and spend one Channel Divinity use to imbue it for 10 minutes.',
+            ),
+          ),
+          for (final weapon in sacredWeaponChoices)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, weapon),
+              child: Text(weapon.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && weapon != null) {
+      await rollAttack(weapon, imbueWithSacredWeapon: true);
+    }
+  }
+
+  void activateSacredWeapon(Weapon weapon) {
+    final pool = resourceWithId(paladinChannelDivinityId)!;
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {
+          ...characterState.activeConditions,
+          sacredWeaponCondition,
+        },
+        conditionTurns: {
+          ...characterState.conditionTurns,
+          sacredWeaponCondition: 100,
+        },
+        sacredWeaponId: weapon.id,
+        resourceValues: {
+          ...characterState.resourceValues,
+          pool.id: remainingUses(pool) - 1,
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Sacred Weapon · ${weapon.name}',
+      detail:
+          'One Channel Divinity use spent. +${sacredWeaponAttackBonus(weapon)} to this weapon’s attacks, optional Radiant hit damage, and 20 feet of Bright Light plus 20 feet of Dim Light.',
+    );
+  }
+
   Future<void> usePaladinChannelDivinity(CharacterResource resource) async {
     bool canUse(String choice) =>
         characterState.canConcentrate &&
@@ -10856,7 +11015,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ? CombatActionCost.bonusAction
                   : CombatActionCost.action,
             ));
-    if (!canUse('manual')) return;
+    final sacredActive = characterState.activeConditions.contains(
+      sacredWeaponCondition,
+    );
+    if (!canUse('manual') && !sacredActive) return;
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -10872,12 +11034,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'abjure'),
               child: const Text('Abjure Foes · Magic Action'),
             ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, 'manual'),
-            child: const Text(
-              'Spend one use · Resolve another effect at the table',
+          if (canImbueSacredWeapon)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'sacred'),
+              child: const Text('Sacred Weapon · Attack'),
             ),
-          ),
+          if (sacredActive)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'end-sacred'),
+              child: const Text('End Sacred Weapon'),
+            ),
+          if (canUse('manual'))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'manual'),
+              child: const Text(
+                'Spend one use · Resolve another effect at the table',
+              ),
+            ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
@@ -10885,7 +11058,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ],
       ),
     );
-    if (!mounted || choice == null || !canUse(choice)) return;
+    if (!mounted) return;
+    if (choice == 'end-sacred') {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {...characterState.activeConditions}
+            ..remove(sacredWeaponCondition),
+        ),
+      );
+      return;
+    }
+    if (choice == 'sacred') {
+      await chooseSacredWeapon();
+      return;
+    }
+    if (choice == null || !canUse(choice)) return;
     final maximum = character.abilityModifierFor(Ability.charisma).clamp(1, 99);
     var targets = 0;
     if (choice == 'abjure') {

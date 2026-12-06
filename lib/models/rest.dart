@@ -202,6 +202,7 @@ class RestPlan {
         dodgingCondition,
         disengagingCondition,
         divineSenseCondition,
+        sacredWeaponCondition,
         ragingCondition,
         recklessAttackCondition,
         steadyAimCondition,

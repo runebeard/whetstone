@@ -11,6 +11,7 @@ const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';
 const freedomOfMovementCondition = 'Freedom of Movement';
 const divineSenseCondition = 'Divine Sense';
+const sacredWeaponCondition = 'Sacred Weapon';
 const deathWardCondition = 'Death Ward';
 const steadyAimCondition = 'Steady Aim';
 const superiorDefenseCondition = 'Superior Defense';
@@ -142,6 +143,7 @@ class CharacterState {
   final int deathSaveSuccesses;
   final int deathSaveFailures;
   final Set<String> activeConditions;
+  final String? sacredWeaponId;
   final Map<String, int> conditionTurns;
   final Set<String> pinnedActionKeys;
   final Map<String, int> resourceValues;
@@ -185,6 +187,7 @@ class CharacterState {
     required this.deathSaveSuccesses,
     required this.deathSaveFailures,
     required this.activeConditions,
+    this.sacredWeaponId,
     this.conditionTurns = const {},
     required this.pinnedActionKeys,
     required this.resourceValues,
@@ -276,6 +279,7 @@ class CharacterState {
       'deathSaveSuccesses': deathSaveSuccesses,
       'deathSaveFailures': deathSaveFailures,
       'activeConditions': activeConditions.toList()..sort(),
+      'sacredWeaponId': ?sacredWeaponId,
       if (conditionTurns.isNotEmpty) 'conditionTurns': conditionTurns,
       'pinnedActionKeys': pinnedActionKeys.toList()..sort(),
       'resourceValues': resourceValues,
@@ -365,6 +369,7 @@ class CharacterState {
       deathSaveSuccesses: json['deathSaveSuccesses'] as int,
       deathSaveFailures: json['deathSaveFailures'] as int,
       activeConditions: stringSet('activeConditions'),
+      sacredWeaponId: json['sacredWeaponId'] as String?,
       conditionTurns:
           ((json['conditionTurns'] as Map<String, Object?>?) ??
                   const <String, Object?>{})
@@ -675,6 +680,7 @@ class CharacterState {
     int? deathSaveSuccesses,
     int? deathSaveFailures,
     Set<String>? activeConditions,
+    String? sacredWeaponId,
     Map<String, int>? conditionTurns,
     Set<String>? pinnedActionKeys,
     Map<String, int>? resourceValues,
@@ -787,6 +793,12 @@ class CharacterState {
       deathSaveSuccesses: deathSaveSuccesses ?? this.deathSaveSuccesses,
       deathSaveFailures: deathSaveFailures ?? this.deathSaveFailures,
       activeConditions: activeConditions ?? this.activeConditions,
+      sacredWeaponId:
+          (activeConditions ?? this.activeConditions).contains(
+            sacredWeaponCondition,
+          )
+          ? sacredWeaponId ?? this.sacredWeaponId
+          : null,
       conditionTurns: {
         for (final entry in (conditionTurns ?? this.conditionTurns).entries)
           if ((activeConditions ?? this.activeConditions).contains(entry.key) &&
