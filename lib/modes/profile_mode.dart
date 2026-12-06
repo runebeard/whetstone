@@ -146,26 +146,6 @@ class ProfileModeView extends StatelessWidget {
                 largeFormCondition,
               ),
             ),
-          if (onEditWalkingSpeed != null)
-            ListTile(
-              key: const ValueKey('base-walking-speed'),
-              leading: const Icon(Icons.directions_walk),
-              title: const Text('Base walking Speed'),
-              subtitle: Text('${character.baseWalkingSpeed} ft.'),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: onEditWalkingSpeed,
-            ),
-          if (onEditBiography != null)
-            ListTile(
-              key: const ValueKey('character-biography'),
-              leading: const Icon(Icons.badge_outlined),
-              title: const Text('Biography'),
-              subtitle: bioLine.isEmpty
-                  ? null
-                  : Text(bioLine, maxLines: 2, overflow: TextOverflow.ellipsis),
-              trailing: const Icon(Icons.edit_outlined),
-              onTap: onEditBiography,
-            ),
           if (character.levelInClass('Cleric') > 0 &&
               character.divineOrder != null)
             Card(
@@ -417,6 +397,26 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onRogueLanguage,
               child: const Text('Thieves’ Cant · Choose language'),
+            ),
+          if (onEditWalkingSpeed != null)
+            ListTile(
+              key: const ValueKey('base-walking-speed'),
+              leading: const Icon(Icons.directions_walk),
+              title: const Text('Base walking Speed'),
+              subtitle: Text('${character.baseWalkingSpeed} ft.'),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: onEditWalkingSpeed,
+            ),
+          if (onEditBiography != null)
+            ListTile(
+              key: const ValueKey('character-biography'),
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Biography'),
+              subtitle: bioLine.isEmpty
+                  ? null
+                  : Text(bioLine, maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: onEditBiography,
             ),
           OutlinedButton.icon(
             onPressed: onExitCharacter,
