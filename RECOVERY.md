@@ -56,6 +56,16 @@ equipped status. Compatible original imports retain item IDs and their
 weapon links. The equipped flag tracks gear on the sheet. Armor Class and
 attack availability still use their existing controls.
 
+Profile allows a permanent base walking Speed and can reset it to the origin
+value. Live class and condition modifiers still apply. Combat retains its
+separate per-turn correction, and form speeds use their own records.
+
+The Sacred Weapon build was tested on the recovery emulator with a temporary
+level-3 Devotion Paladin. Imbuing the Longsword spent one Channel Divinity
+use and the Attack action. The one-handed damage roll was 10 Radiant. A
+subsequent correction also displays the live Charisma bonus on the weapon’s
+Hit button.
+
 ## Class progression — 5 December 2026
 
 Quick Create now reaches level 20 for all twelve classes. Choose one of the

@@ -87,6 +87,10 @@ void main() {
       expect(session.characterState.sacredWeaponId, sword.id);
       expect(session.characterState.conditionTurns[sacredWeaponCondition], 100);
       expect(
+        find.text('Hit +${character.attackModifierFor(sword)! + 3}'),
+        findsOneWidget,
+      );
+      expect(
         session.timeline.map((event) => event.title),
         contains(
           '${sword.name} Attack: ${8 + character.attackModifierFor(sword)! + 3}',

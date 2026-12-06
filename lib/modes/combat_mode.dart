@@ -143,6 +143,7 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onNewSneakAttackTurn;
   final VoidCallback? onTriggerReadiedAction;
   final ValueChanged<CharacterAction> onTogglePinned;
+  final int Function(CharacterAction)? extraAttackBonusFor;
   final ValueChanged<SavingThrowCheck> onSavingThrowTap;
   final ValueChanged<CharacterResource> onResourceSpend;
   final ValueChanged<CharacterResource> onResourceManage;
@@ -276,6 +277,7 @@ class CombatModeView extends StatelessWidget {
     this.onNewSneakAttackTurn,
     this.onTriggerReadiedAction,
     required this.onTogglePinned,
+    this.extraAttackBonusFor,
     required this.onSavingThrowTap,
     required this.onResourceSpend,
     required this.onResourceManage,
@@ -387,7 +389,10 @@ class CombatModeView extends StatelessWidget {
               controlKeyPrefix: title.toLowerCase().replaceAll(' ', '-'),
               isPinned: isPinned(action),
               onDetails: () => onActionDetails(action),
-              attackModifier: character.attackModifierFor(action),
+              attackModifier: switch (character.attackModifierFor(action)) {
+                final base? => base + (extraAttackBonusFor?.call(action) ?? 0),
+                null => null,
+              },
               ammunitionLabel: ammunitionLabel?.call(action),
               fixedDamage: action.id.startsWith('wild-shape-')
                   ? formFixedDamage

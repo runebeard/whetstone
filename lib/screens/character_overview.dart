@@ -11303,6 +11303,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   int sacredWeaponAttackBonus(CharacterAction action) =>
       hasSacredWeapon &&
           action is Weapon &&
+          action.isMelee &&
           action.id == characterState.sacredWeaponId &&
           characterState.activeConditions.contains(sacredWeaponCondition)
       ? character.abilityModifierFor(Ability.charisma).clamp(1, 30)
@@ -17629,6 +17630,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }),
       onTogglePinned: togglePinnedAction,
       onSavingThrowTap: handleSavingThrowTap,
+      extraAttackBonusFor: sacredWeaponAttackBonus,
       onResourceSpend: spendResource,
       onResourceManage: adjustResource,
     );
