@@ -57,6 +57,7 @@ class CharacterSession {
   final bool superiorHunterPreyUsedThisTurn;
   final bool hordeBreakerUsedThisTurn;
   final bool hurlThroughHellUsedThisTurn;
+  final bool pactFamiliarAttackUsedThisTurn;
   final bool levelledSpellCastThisTurn;
   final bool quickenedSpellUsedThisTurn;
   final bool apotheosisUsedThisTurn;
@@ -112,6 +113,7 @@ class CharacterSession {
     this.superiorHunterPreyUsedThisTurn = false,
     this.hordeBreakerUsedThisTurn = false,
     this.hurlThroughHellUsedThisTurn = false,
+    this.pactFamiliarAttackUsedThisTurn = false,
     this.levelledSpellCastThisTurn = false,
     this.quickenedSpellUsedThisTurn = false,
     this.apotheosisUsedThisTurn = false,
@@ -325,6 +327,8 @@ class CharacterSession {
         'hordeBreakerUsedThisTurn': true,
       if (isInCombat && hurlThroughHellUsedThisTurn)
         'hurlThroughHellUsedThisTurn': true,
+      if (isInCombat && pactFamiliarAttackUsedThisTurn)
+        'pactFamiliarAttackUsedThisTurn': true,
       if (isInCombat && levelledSpellCastThisTurn)
         'levelledSpellCastThisTurn': true,
       if (isInCombat && quickenedSpellUsedThisTurn)
@@ -436,6 +440,8 @@ class CharacterSession {
           json['hordeBreakerUsedThisTurn'] as bool? ?? false,
       hurlThroughHellUsedThisTurn:
           json['hurlThroughHellUsedThisTurn'] as bool? ?? false,
+      pactFamiliarAttackUsedThisTurn:
+          json['pactFamiliarAttackUsedThisTurn'] as bool? ?? false,
       stunningStrikeUsedThisTurn:
           json['stunningStrikeUsedThisTurn'] as bool? ?? false,
       selfRestorationUsedThisTurn:

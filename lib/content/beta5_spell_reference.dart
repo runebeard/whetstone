@@ -12,6 +12,8 @@ Spell beta5ReferenceSpell(
   String? id,
   Ability? castingAbility,
   String? castingGuidance,
+  String? castingTime,
+  bool? ritual,
 }) {
   final data = beta5SpellReferenceData[name];
   if (data == null) throw ArgumentError.value(name, 'name', 'Unknown spell');
@@ -22,8 +24,8 @@ Spell beta5ReferenceSpell(
     prepared: false,
     castingAbility: castingAbility,
     concentration: data['concentration'] as bool,
-    ritual: data['ritual'] as bool,
-    castingTime: data['castingTime'] as String,
+    ritual: ritual ?? data['ritual'] as bool,
+    castingTime: castingTime ?? data['castingTime'] as String,
     range: data['range'] as String,
     components: data['components'] as String,
     duration: data['duration'] as String,

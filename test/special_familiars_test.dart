@@ -27,6 +27,12 @@ const sourceProfiles = {
     'Medium Undead',
     'Understands Common plus one other language but cannot speak',
   ),
+  'Slaad Tadpole': (
+    7,
+    12,
+    'Tiny Aberration',
+    'Understands Slaad without speaking it',
+  ),
   'Sphinx of Wonder': (24, 13, 'Tiny Celestial', 'Celestial, Common'),
   'Sprite': (10, 15, 'Tiny Fey', 'Common, Elvish, Sylvan'),
   'Venomous Snake': (5, 12, 'Tiny Beast', 'None'),
@@ -34,14 +40,14 @@ const sourceProfiles = {
 
 void main() {
   test(
-    'complete eighteen-entry catalog replays source special profiles and senses',
+    'the familiar catalog preserves original forms and includes Slaad Tadpole',
     () {
       expect(srdFamiliarForms, [
         ...ordinarySrdFamiliarForms,
         ...sourceProfiles.keys,
       ]);
       expect(srdFamiliarReferences.keys.toList(), srdFamiliarForms);
-      expect(srdFamiliarForms.toSet(), hasLength(18));
+      expect(srdFamiliarForms.toSet(), hasLength(19));
       for (final entry in sourceProfiles.entries) {
         final ref = srdFamiliarReference(entry.key)!;
         expect((

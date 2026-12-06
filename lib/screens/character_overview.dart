@@ -288,6 +288,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool superiorHunterPreyUsedThisTurn = false;
   bool hordeBreakerUsedThisTurn = false;
   bool hurlThroughHellUsedThisTurn = false;
+  bool pactFamiliarAttackUsedThisTurn = false;
   bool levelledSpellCastThisTurn = false;
   bool quickenedSpellUsedThisTurn = false;
   bool apotheosisUsedThisTurn = false;
@@ -476,6 +477,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       hordeBreakerUsedThisTurn = widget.initialSession.hordeBreakerUsedThisTurn;
       hurlThroughHellUsedThisTurn =
           widget.initialSession.hurlThroughHellUsedThisTurn;
+      pactFamiliarAttackUsedThisTurn =
+          widget.initialSession.pactFamiliarAttackUsedThisTurn;
       attackRollMadeThisTurn =
           widget.initialSession.attackRollMadeThisTurn ||
           widget.initialSession.attackActionAttacksRemaining > 0;
@@ -728,6 +731,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         superiorHunterPreyUsedThisTurn: superiorHunterPreyUsedThisTurn,
         hordeBreakerUsedThisTurn: hordeBreakerUsedThisTurn,
         hurlThroughHellUsedThisTurn: hurlThroughHellUsedThisTurn,
+        pactFamiliarAttackUsedThisTurn: pactFamiliarAttackUsedThisTurn,
         levelledSpellCastThisTurn: levelledSpellCastThisTurn,
         quickenedSpellUsedThisTurn: quickenedSpellUsedThisTurn,
         apotheosisUsedThisTurn: apotheosisUsedThisTurn,
@@ -4815,6 +4819,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!canSpendSpellAction(spell, fromScroll: scrollName != null)) return;
+    if (spell.id == WarlockInvocation.pactOfTheChain.spellId &&
+        scrollName == null) {
+      await summonPactFamiliar(spell);
+      return;
+    }
     bool? twoCreationTargets;
     if (spell.isBardCreationWord && scrollName == null) {
       twoCreationTargets = await showDialog<bool>(
@@ -14706,6 +14715,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
+    pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
@@ -16211,6 +16221,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
+    pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
@@ -16301,6 +16312,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
     hurlThroughHellUsedThisTurn = false;
+    pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
@@ -16854,6 +16866,133 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  static const pactFamiliarId = 'pact-of-the-chain';
+
+  SrdFamiliar? get pactFamiliar => srdFamiliars
+      .where((familiar) => familiar.id == pactFamiliarId)
+      .firstOrNull;
+
+  bool get hasPactOfTheChain => knownWarlockInvocations(
+    character,
+  ).contains(WarlockInvocation.pactOfTheChain);
+
+  Future<void> summonPactFamiliar(Spell spell) async {
+    bool canSummon() =>
+        hasPactOfTheChain &&
+        (pactFamiliar != null ||
+            srdFamiliars.length < SrdFamiliar.maximumCards);
+    if (!canSummon()) return;
+    final form = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Find Familiar · Pact of the Chain'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm an eligible space and the consumed components at the table. Summon with a Magic action and no spell slot, replacing your tracked Pact familiar.',
+            ),
+          ),
+          for (final name in srdFamiliarForms)
+            SimpleDialogOption(
+              key: ValueKey('summon-pact-familiar-$name'),
+              onPressed: () => Navigator.pop(context, name),
+              child: Text(name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        form == null ||
+        !canSummon() ||
+        !canSpendSpellAction(spell)) {
+      return;
+    }
+    final existing = pactFamiliar;
+    final familiar =
+        existing != null &&
+            existing.formName == form &&
+            existing.hitPoints.current > 0
+        ? existing
+        : SrdFamiliar.create(pactFamiliarId, form);
+    setState(() {
+      srdFamiliars = [
+        for (final old in srdFamiliars)
+          if (old.id != pactFamiliarId) old,
+        familiar,
+      ];
+    });
+    trackSpellAction(spell);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Pact of the Chain · $form summoned',
+      detail: 'Magic action · No spell slot spent · Components confirmed.',
+    );
+  }
+
+  bool get canUsePactFamiliarAttack {
+    final familiar = pactFamiliar;
+    return currentMode == CharacterMode.combat &&
+        hasPactOfTheChain &&
+        !pactFamiliarAttackUsedThisTurn &&
+        canUseAttackAction &&
+        familiar != null &&
+        familiar.hitPoints.current > 0 &&
+        !familiar.conditions.any(
+          const {
+            'Incapacitated',
+            'Paralyzed',
+            'Petrified',
+            'Stunned',
+            'Unconscious',
+          }.contains,
+        );
+  }
+
+  Future<void> usePactFamiliarAttack() async {
+    if (!canUsePactFamiliarAttack) return;
+    final familiar = pactFamiliar!;
+    final round = combatRound;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Pact familiar attack'),
+        content: Text(
+          'Confirm this is your turn and ${familiar.displayName} has its Reaction available. Replace one of your Attack action attacks with one attack by your familiar. Resolve the target, roll and familiar Reaction at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Replace one attack'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        combatRound != round ||
+        pactFamiliar != familiar ||
+        !canUsePactFamiliarAttack) {
+      return;
+    }
+    pactFamiliarAttackUsedThisTurn = true;
+    spendAttackActionAttack();
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Pact of the Chain · Familiar attack',
+      detail:
+          '${familiar.displayName} uses its Reaction · One owner attack replaced.',
+    );
+  }
+
   Future<void> addSrdFamiliar() async {
     if (srdFamiliars.length >= SrdFamiliar.maximumCards) return;
     final name = await showDialog<String>(
@@ -17305,6 +17444,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onEditProfile: editFamiliarProfile,
         onEditCardStats: editFamiliarCardStats,
       ),
+      if (currentMode == CharacterMode.combat &&
+          hasPactOfTheChain &&
+          pactFamiliar != null)
+        OutlinedButton(
+          onPressed: canUsePactFamiliarAttack ? usePactFamiliarAttack : null,
+          child: const Text('Pact familiar · Replace one attack'),
+        ),
       OtherworldlySteedsSection(
         steeds: otherworldlySteeds,
         onAdd: addOtherworldlySteed,

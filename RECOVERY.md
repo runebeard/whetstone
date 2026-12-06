@@ -96,8 +96,12 @@ Patron and each selected Mystic Arcanum have separate Long Rest uses, alongside
 Pact Magic. Choose newly unlocked Arcanum spells and six supported Eldritch
 Invocations in Profile. Eldritch Mind applies to Concentration saves. Four
 invocations grant at-will casting through the Spellbook. Warlock advancement
-can replace one Arcanum at the same tier and preserve a spent use. Pact choices
-and additional invocations remain open.
+can replace one Arcanum at the same tier and preserve a spent use.
+Pact of the Chain adds a Find Familiar cast without a slot, including the
+Slaad Tadpole. A confirmed familiar Reaction can replace one owner attack.
+Soulsmith tracks the owner's attack budget and the use within that turn.
+Familiar attack rolls, target positions and material components resolve at
+the table. Other pacts and invocations remain open.
 Lore Bard has separate Magical Discoveries choices and can select spells
 from the Bard, Cleric, Druid and Wizard lists through Magical Secrets.
 Lore Bard advancement can replace one discovery with a newly eligible spell.

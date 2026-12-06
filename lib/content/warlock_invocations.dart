@@ -17,6 +17,12 @@ enum WarlockInvocation {
     spellName: 'Mage Armor',
     selfOnly: true,
   ),
+  pactOfTheChain(
+    'Pact of the Chain',
+    1,
+    'Cast Find Familiar as a Magic action without a spell slot. Choose a normal or Pact familiar. You can replace one attack on your turn with an attack using the familiar’s Reaction.',
+    spellName: 'Find Familiar',
+  ),
   devilsSight(
     'Devil’s Sight',
     2,
@@ -115,5 +121,12 @@ List<Spell> warlockInvocationSpells(Character character) => [
         name,
         id: choice.spellId,
         castingAbility: Ability.charisma,
+        castingTime: choice == WarlockInvocation.pactOfTheChain
+            ? 'Action'
+            : null,
+        castingGuidance: choice == WarlockInvocation.pactOfTheChain
+            ? choice.guidance
+            : null,
+        ritual: choice == WarlockInvocation.pactOfTheChain ? false : null,
       ).withPrepared(true),
 ];

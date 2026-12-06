@@ -472,6 +472,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       superiorHunterPreyUsedThisTurn: session.superiorHunterPreyUsedThisTurn,
       hordeBreakerUsedThisTurn: session.hordeBreakerUsedThisTurn,
       hurlThroughHellUsedThisTurn: session.hurlThroughHellUsedThisTurn,
+      pactFamiliarAttackUsedThisTurn: session.pactFamiliarAttackUsedThisTurn,
       levelledSpellCastThisTurn: session.levelledSpellCastThisTurn,
       quickenedSpellUsedThisTurn: session.quickenedSpellUsedThisTurn,
       apotheosisUsedThisTurn: session.apotheosisUsedThisTurn,

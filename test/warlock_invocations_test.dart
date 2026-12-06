@@ -17,6 +17,7 @@ void main() {
     expect(availableWarlockInvocations(first), [
       WarlockInvocation.eldritchMind,
       WarlockInvocation.armorOfShadows,
+      WarlockInvocation.pactOfTheChain,
     ]);
     final withSelections = first.copyWith(
       features: [
