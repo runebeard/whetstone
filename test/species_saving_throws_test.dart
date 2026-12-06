@@ -3,6 +3,8 @@ import 'package:whetstone/content/origin_grants.dart';
 import 'package:whetstone/content/origin_combat_traits.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/character_state.dart';
 import 'character_origins_test.dart' as origins;
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'lucky_feat_test.dart' as lucky;
@@ -30,6 +32,47 @@ Character hero(
 );
 
 void main() {
+  for (final species in ['dwarf', 'elf']) {
+    testWidgets('$species can use a timed poison ward for an eligible save', (
+      tester,
+    ) async {
+      final c = hero(species);
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(c).copyWith(
+          activeConditions: {poisonProtectionCondition},
+          conditionTurns: {poisonProtectionCondition: 1},
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([2, 18, 10]);
+      await lucky.show(tester, c, session, dice, (value) => session = value);
+      await helpers.tap(tester, find.byTooltip('Wisdom saving throw'));
+      expect(
+        find.text('Avoid/end Charmed'),
+        species == 'elf' ? findsOneWidget : findsNothing,
+      );
+      await helpers.tap(tester, find.text('Avoid/end Poisoned'));
+      expect(dice.index, 2);
+      expect(
+        session.timeline.first.detail,
+        contains(poisonProtectionCondition),
+      );
+      if (species == 'dwarf') {
+        expect(session.timeline.first.detail, contains('Dwarven Resilience'));
+      }
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, find.byTooltip('Wisdom saving throw'));
+      expect(
+        find.text('Avoid/end Poisoned'),
+        species == 'dwarf' ? findsOneWidget : findsNothing,
+      );
+      await helpers.tap(tester, find.text('Ordinary save'));
+      expect(dice.index, 3);
+    });
+  }
+
   testWidgets(
     'cancelling a species trigger preserves the queued roll mode for an ordinary save',
     (tester) async {

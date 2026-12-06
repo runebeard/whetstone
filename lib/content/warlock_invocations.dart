@@ -14,7 +14,7 @@ enum WarlockInvocation {
   armorOfShadows(
     'Armor of Shadows',
     1,
-    'Cast Mage Armor on yourself at will. Confirm your armor and calculate the resulting AC at the table.',
+    'Cast Mage Armor on yourself at will. Confirm you are wearing no armor and whether you wield a Shield.',
     spellName: 'Mage Armor',
     selfOnly: true,
   ),

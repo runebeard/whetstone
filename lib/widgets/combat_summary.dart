@@ -19,6 +19,7 @@ class CombatSummary extends StatefulWidget {
   final IncomingDamageType? additionalResistance;
   final Set<IncomingDamageType> additionalResistances;
   final int? formArmourClass;
+  final int? magicArmourClass;
   final int armourClassBonus;
   final Map<String, String> Function(CharacterState)? conditionProtections;
   final int? walkingSpeed;
@@ -44,6 +45,7 @@ class CombatSummary extends StatefulWidget {
     this.additionalResistance,
     this.additionalResistances = const {},
     this.formArmourClass,
+    this.magicArmourClass,
     this.armourClassBonus = 0,
     this.conditionProtections,
     this.walkingSpeed,
@@ -189,6 +191,49 @@ class _CombatSummaryState extends State<CombatSummary> {
   }
 
   Future<void> editArmourClass(BuildContext context) async {
+    if (widget.magicArmourClass != null) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Mage Armor'),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'shield'),
+              child: const Text('Wielding a Shield · +2 AC'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'no-shield'),
+              child: const Text('No Shield'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'end'),
+              child: const Text('End Mage Armor'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null || widget.magicArmourClass == null) {
+        return;
+      }
+      if (choice == 'end') {
+        widget.onChanged(
+          characterState.copyWith(
+            activeConditions: {...characterState.activeConditions}
+              ..remove(mageArmorCondition),
+          ),
+        );
+      } else if (characterState.mageArmorShieldWielded !=
+          (choice == 'shield')) {
+        widget.onChanged(
+          characterState.copyWith(mageArmorShieldWielded: choice == 'shield'),
+        );
+      }
+      return;
+    }
     final newArmourClass = await showDialog<int>(
       context: context,
       builder: (context) =>
@@ -311,9 +356,14 @@ class _CombatSummaryState extends State<CombatSummary> {
                 Expanded(
                   child: AcBox(
                     armourClass:
-                        (widget.formArmourClass ?? characterState.armourClass) +
-                        widget.armourClassBonus,
-                    onLongPress: widget.formArmourClass == null
+                        (widget.magicArmourClass ??
+                            widget.formArmourClass ??
+                            characterState.armourClass) +
+                        widget.armourClassBonus +
+                        characterState.shieldSpellArmourBonus,
+                    onLongPress:
+                        widget.magicArmourClass != null ||
+                            widget.formArmourClass == null
                         ? () => editArmourClass(context)
                         : null,
                   ),

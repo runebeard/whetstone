@@ -170,6 +170,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? originWalkingSpeedBonusFor(character, characterState)
         : 0;
     final rovingBonus = usesRovingSpeeds ? character.rovingSpeedBonus : 0;
+    final fastMovementBonus = activeWildShape == null
+        ? character.fastMovementSpeedBonus
+        : 0;
     final longstriderBonus =
         characterState.activeConditions.contains(longstriderCondition) &&
             (characterState.conditionTurns[longstriderCondition] ?? 0) > 0
@@ -182,6 +185,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return (base +
             originBonus +
             rovingBonus +
+            fastMovementBonus +
             longstriderBonus +
             monkBonus -
             characterState.exhaustionSpeedReduction)
@@ -3142,15 +3146,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
       useHolyWard = ward && holyNimbusBenefitsActive;
     }
     final speciesBenefit = speciesSaveBenefit(character.origin?.speciesId);
-    var useSpeciesBenefit = false;
-    if (speciesBenefit != null) {
-      final choice = await showDialog<bool>(
+    final conditionBenefits = <String, List<String>>{
+      if (speciesBenefit != null) speciesBenefit.$2: [speciesBenefit.$1],
+    };
+    if (characterState.hasPoisonProtection) {
+      (conditionBenefits['Poisoned'] ??= []).add(poisonProtectionCondition);
+    }
+    String? chosenBenefit;
+    if (conditionBenefits.isNotEmpty) {
+      final title = conditionBenefits.values
+          .expand((sources) => sources)
+          .join(' and ');
+      final choice = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('${speciesBenefit.$1} · ${check.ability.label} save'),
+          title: Text('$title · ${check.ability.label} save'),
           scrollable: true,
-          content: Text(
-            'Is this saving throw to avoid or end the ${speciesBenefit.$2} condition? ${speciesBenefit.$1} grants Advantage for that trigger. It combines with other sources without stacking and cancels Disadvantage normally. The benefit has no resource or action cost.',
+          content: const Text(
+            'Choose the condition this save avoids or ends. Advantage applies only to the chosen trigger and cancels Disadvantage normally.',
           ),
           actions: [
             TextButton(
@@ -3158,19 +3171,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Cancel'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context, ''),
               child: const Text('Ordinary save'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text('Avoid/end ${speciesBenefit.$2}'),
-            ),
+            for (final condition in conditionBenefits.keys)
+              FilledButton(
+                onPressed: () => Navigator.pop(context, condition),
+                child: Text('Avoid/end $condition'),
+              ),
           ],
         ),
       );
       if (!mounted || choice == null) return;
-      useSpeciesBenefit = choice;
+      chosenBenefit = choice.isEmpty ? null : choice;
     }
+    final conditionSources = conditionBenefits[chosenBenefit];
     final hasDangerSense =
         check.ability == Ability.dexterity &&
         character.levelInClass('Barbarian') >= 2 &&
@@ -3179,7 +3194,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     useHolyWard = useHolyWard && holyNimbusBenefitsActive;
     final hasAdvantage =
         useHolyWard ||
-        useSpeciesBenefit ||
+        conditionSources != null ||
         hasDangerSense ||
         (character.origin?.speciesId == 'gnome' &&
             {
@@ -3197,11 +3212,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       hasAdvantage: hasAdvantage,
       checkAbility: check.ability,
       darkLuckEligible: true,
-      describe: useHolyWard || useSpeciesBenefit
+      describe: useHolyWard || conditionSources != null
           ? (_) => [
               if (useHolyWard) 'Holy Ward · Fiend or Undead',
-              if (useSpeciesBenefit)
-                '${speciesBenefit!.$1} · Avoid/end ${speciesBenefit.$2}',
+              if (conditionSources != null)
+                '${conditionSources.join(' and ')} · Avoid/end $chosenBenefit',
             ].join(' · ')
           : null,
     );
@@ -4909,7 +4924,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         character,
       ).where((option) => option.spellId == spell.id).firstOrNull;
       if (invocation == null) return;
-      if (invocation.selfOnly) {
+      if (invocation.selfOnly &&
+          invocation != WarlockInvocation.armorOfShadows) {
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -5170,7 +5186,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           title: Text('$timedTouch · Targets'),
           content: Text(
             protectsFromPoison
-                ? 'Confirm one creature you touch. End Poisoned and grant Poison resistance for one hour. Use Advantage when saving against becoming or staying Poisoned. Resolve those saves and other targets at the table.'
+                ? 'Confirm one creature you touch. End Poisoned and grant Poison resistance for one hour. Select Avoid/end Poisoned when rolling an eligible saving throw. Resolve other creatures at the table.'
                 : 'Confirm the targets you touch. Track your own +10 ft. Speed here. Resolve other targets at the table, including one additional creature for each slot level above 1.',
           ),
           actions: [
@@ -5193,6 +5209,39 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted ||
           timedTouchSelf == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
+    final mageArmor =
+        Spell.normalizedName(spell.name) == 'mage armor' &&
+        spell.level == 1 &&
+        !spell.concentration &&
+        spell.damageFormula == null &&
+        character.attackModifierFor(spell) == null;
+    final mageArmorTurns = extendingSpell(spell) ? 9600 : 4800;
+    (bool, bool)? mageArmorTarget;
+    if (mageArmor) {
+      final shadows =
+          useFreeCast && spell.id == WarlockInvocation.armorOfShadows.spellId;
+      mageArmorTarget = await chooseMageArmorTarget(selfOnly: shadows);
+      if (!mounted ||
+          mageArmorTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
+    String? shieldTrigger;
+    if (currentMode == CharacterMode.combat &&
+        Spell.normalizedName(spell.name) == 'shield' &&
+        spell.level == 1 &&
+        spellActionCost(spell) == CombatActionCost.reaction &&
+        !spell.concentration &&
+        spell.damageFormula == null &&
+        character.attackModifierFor(spell) == null) {
+      shieldTrigger = await chooseShieldTrigger();
+      if (!mounted ||
+          shieldTrigger == null ||
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
         return;
       }
@@ -5260,6 +5309,58 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (shieldTrigger != null) {
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {
+              ...characterState.activeConditions,
+              shieldSpellCondition,
+            },
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              shieldSpellCondition: 1,
+            },
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Shield cast',
+          detail:
+              '$shieldTrigger · +5 AC until your next turn. '
+              'Recheck the triggering hit against the increased AC. '
+              'Ignore Magic Missile damage at the table for the duration.',
+        );
+        return;
+      }
+      if (mageArmorTarget case (final self, final shield)) {
+        if (self) {
+          final previous =
+              characterState.conditionTurns[mageArmorCondition] ?? 0;
+          updateCharacterState(
+            characterState.copyWith(
+              mageArmorShieldWielded: shield,
+              activeConditions: {
+                ...characterState.activeConditions,
+                mageArmorCondition,
+              },
+              conditionTurns: {
+                ...characterState.conditionTurns,
+                mageArmorCondition: previous > mageArmorTurns
+                    ? previous
+                    : mageArmorTurns,
+              },
+            ),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Mage Armor cast',
+          detail: self
+              ? 'Mage Armor AC ${characterState.mageArmorClassFor(characterForPhysicalChecks)}. Hold AC to update your Shield or end the spell if you don armor.'
+              : 'Use Mage Armor for the confirmed target at the table.',
+        );
+        return;
+      }
       if (timedTouch != null && timedTouchSelf != null) {
         if (timedTouchSelf) {
           final previous = characterState.conditionTurns[timedTouch] ?? 0;
@@ -5284,7 +5385,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '$timedTouch cast',
           detail: protectsFromPoison
               ? (timedTouchSelf
-                    ? 'Poisoned removed if present. Poison damage resistance begins. Use Advantage for saves against becoming or staying Poisoned.'
+                    ? 'Poisoned removed if present. Poison damage resistance begins. Select Avoid/end Poisoned for eligible saving throws.'
                     : 'Resolve removal, Poison resistance and Poisoned saves for the other creature at the table.')
               : (timedTouchSelf
                     ? 'Your Speed increases by 10 ft. Resolve any other targets at the table.'
@@ -5439,6 +5540,77 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       }
     }
+  }
+
+  Future<String?> chooseShieldTrigger() => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Shield · Confirm trigger'),
+      children: [
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(
+            'Spend your Reaction for +5 AC until your next turn, including '
+            'against the triggering attack. Ignore damage from Magic Missile '
+            'at the table while Shield is active.',
+          ),
+        ),
+        for (final trigger in ['Hit by an attack', 'Targeted by Magic Missile'])
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, trigger),
+            child: Text(trigger),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Future<(bool, bool)?> chooseMageArmorTarget({required bool selfOnly}) {
+    var shield = characterState.mageArmorShieldWielded;
+    return showDialog<(bool, bool)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(selfOnly ? 'Armor of Shadows' : 'Mage Armor · Target'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm a willing target wearing no armor. Your Mage Armor '
+                'base is 13 + Dexterity for eight hours. Hold AC to update '
+                'your Shield or end the spell if you don armor. Apply any other AC formulas '
+                'or bonuses at the table.',
+              ),
+              CheckboxListTile(
+                title: const Text('Wielding a Shield · +2 AC'),
+                value: shield,
+                onChanged: (value) =>
+                    setDialogState(() => shield = value ?? false),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            if (!selfOnly)
+              TextButton(
+                onPressed: () => Navigator.pop(context, (false, false)),
+                child: const Text('Another creature'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, (true, shield)),
+              child: const Text('Cast on yourself'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   void applyFalseLife({required int slotLevel, required bool maximized}) {
@@ -6497,7 +6669,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               Text(
                 'Confirm you are wearing no armor. Base AC: 10 + $dexterity Dexterity + $constitution Constitution = $base. '
                 'This replaces your tracked AC and does not stack with another base AC formula. Confirm other bonuses separately. '
-                '${character.levelInClass('Barbarian') >= 5 ? 'Fast Movement adds 10 feet to Speed while you are not wearing Heavy armor; resolve movement at the table. ' : ''}'
+                '${character.hasFastMovement ? 'Confirm armor for Fast Movement in Profile. ' : ''}'
                 'Recalculate when equipment or ability scores change.',
               ),
               CheckboxListTile(
@@ -16543,6 +16715,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       naturesSanctuaryCondition,
       steadyAimCondition,
       smiteOfProtectionCondition,
+      shieldSpellCondition,
     };
     if (ended.activeConditions.any(turnEffects.contains)) {
       ended = ended.copyWith(
@@ -18922,13 +19095,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<void> reviewRovingArmour() async {
+  Future<void> reviewMovementArmour() async {
+    final feature = character.movementArmourFeature;
     final choice = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Roving · Armor'),
-        content: const Text(
-          'Confirm which armor you are wearing. Roving adds 10 feet to your Speed with no Heavy armor.',
+        title: Text('$feature · Armor'),
+        content: Text(
+          'Confirm which armor you are wearing. $feature increases Speed while you wear no Heavy armor.',
         ),
         actions: [
           TextButton(
@@ -18948,7 +19122,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted ||
         choice == null ||
-        !character.hasRoving ||
+        !(character.hasRoving || character.hasFastMovement) ||
         choice == character.rovingWithoutHeavyArmour) {
       return;
     }
@@ -18957,7 +19131,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     widget.onCharacterChanged(updated);
     recordSessionEvent(
       SessionEventType.condition,
-      'Roving armor reviewed',
+      '$feature armor reviewed',
       detail: choice ? 'No Heavy armor' : 'Heavy armor',
     );
   }
@@ -19071,7 +19245,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onEpicBoon: availableEpicBoons(character).isEmpty ? null : chooseEpicBoon,
       onBoonOfFate: canUseBoonOfFate ? useBoonOfFate : null,
       onStrokeOfLuck: canUseStrokeOfLuck ? useStrokeOfLuck : null,
-      onRovingArmour: character.hasRoving ? reviewRovingArmour : null,
+      onMovementArmour: character.hasRoving || character.hasFastMovement
+          ? reviewMovementArmour
+          : null,
       onRangerTraining: pendingRangerTraining(character) == null
           ? null
           : chooseRangerTraining,

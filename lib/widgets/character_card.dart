@@ -78,7 +78,8 @@ class CharacterCard extends StatelessWidget {
                     child: _LiveStat(
                       icon: Icons.shield_outlined,
                       label: 'AC',
-                      value: '${state.armourClass}',
+                      value:
+                          '${(state.mageArmorClassFor(character) ?? state.armourClass) + state.shieldSpellArmourBonus}',
                     ),
                   ),
                   const SizedBox(width: 10),

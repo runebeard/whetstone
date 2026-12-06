@@ -204,6 +204,7 @@ class RestPlan {
         divineSenseCondition,
         sacredWeaponCondition,
         smiteOfProtectionCondition,
+        shieldSpellCondition,
         holyNimbusCondition,
         ragingCondition,
         recklessAttackCondition,
@@ -259,7 +260,11 @@ class RestPlan {
       restConditions.remove(deathWardCondition);
     }
     final timedSpellTurns = {
-      for (final effect in [longstriderCondition, poisonProtectionCondition])
+      for (final effect in [
+        longstriderCondition,
+        poisonProtectionCondition,
+        mageArmorCondition,
+      ])
         if (restConditions.contains(effect))
           effect: (currentState.conditionTurns[effect] ?? 0) - elapsedTurns,
     };

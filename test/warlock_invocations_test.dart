@@ -4,6 +4,7 @@ import 'package:whetstone/content/class_spells.dart';
 import 'package:whetstone/content/warlock_invocations.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/character_overview.dart';
@@ -352,6 +353,7 @@ void main() {
       await helpers.tap(tester, find.text('Cast on yourself'));
       expect(session.usedCombatActions, {CombatActionCost.action});
       expect(session.characterState.resourceValues[spellSlotId(2)], 2);
+      expect(session.characterState.conditionTurns[mageArmorCondition], 4800);
 
       await helpers.tap(tester, find.text('Next Turn'));
       await helpers.tap(tester, find.text('Silent Image').first);

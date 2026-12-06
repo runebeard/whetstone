@@ -1,0 +1,134 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/beta5_spell_reference.dart';
+import 'package:whetstone/content/sample_characters.dart';
+import 'package:whetstone/models/ability.dart';
+import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/character_state.dart';
+import 'package:whetstone/models/rest.dart';
+import 'package:whetstone/models/spell_slots.dart';
+import 'package:whetstone/widgets/ac_box.dart';
+
+import 'draconic_spell_grants_test.dart' as helpers;
+import 'lucky_feat_test.dart' as lucky;
+import 'support/sequence_dice_roller.dart';
+
+void main() {
+  testWidgets('Shield spends a Reaction and adds AC until the next turn', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Shield',
+      id: 'shield-spell',
+    ).withPrepared(true);
+    final c = seedCharacters.first.copyWith(
+      spells: [spell],
+      resources: fullCasterSlots(1),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(c, combat: true);
+    await lucky.show(tester, c, session, SequenceDiceRoller([]), (value) {
+      session = value;
+    });
+    int displayedAc() => tester.widget<AcBox>(find.byType(AcBox)).armourClass;
+    Future<void> openCast() async {
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+    }
+
+    final original = displayedAc();
+    await openCast();
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.usedCombatActions, isEmpty);
+    expect(session.characterState.resourceValues[spellSlotId(1)], 2);
+    expect(displayedAc(), original);
+
+    await openCast();
+    await helpers.tap(tester, find.text('Targeted by Magic Missile'));
+    await helpers.tap(tester, find.text('Level 1 · 2 remaining'));
+    expect(session.usedCombatActions, {CombatActionCost.reaction});
+    expect(session.characterState.resourceValues[spellSlotId(1)], 1);
+    expect(displayedAc(), original + 5);
+    expect(session.timeline.first.detail, contains('Magic Missile'));
+    final reloaded = CharacterSession.fromJson(session.toJson());
+    expect(reloaded.characterState.shieldSpellArmourBonus, 5);
+    expect(reloaded.usedCombatActions, {CombatActionCost.reaction});
+
+    await helpers.tap(tester, find.text('Next Turn'));
+    expect(displayedAc(), original);
+    expect(session.characterState.shieldSpellArmourBonus, 0);
+    expect(session.usedCombatActions, isEmpty);
+  });
+
+  testWidgets('Mage Armor overlays the saved AC until the effect ends', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Mage Armor',
+      id: 'mage-armor',
+    ).withPrepared(true);
+    final c = seedCharacters.first.copyWith(
+      armourClass: 11,
+      spells: [spell],
+      resources: fullCasterSlots(1),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(c, combat: true);
+    await lucky.show(tester, c, session, SequenceDiceRoller([]), (value) {
+      session = value;
+    });
+    int displayedAc() => tester.widget<AcBox>(find.byType(AcBox)).armourClass;
+    Future<void> selectTarget() async {
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+    }
+
+    expect(displayedAc(), 11);
+    await selectTarget();
+    await helpers.tap(tester, find.text('Another creature'));
+    await helpers.tap(tester, find.text('Level 1 · 2 remaining'));
+    expect(displayedAc(), 11);
+    expect(session.characterState.activeConditions, isEmpty);
+
+    await helpers.tap(tester, find.text('Next Turn'));
+    await selectTarget();
+    await helpers.tap(tester, find.text('Wielding a Shield · +2 AC'));
+    await helpers.tap(tester, find.text('Cast on yourself'));
+    await helpers.tap(tester, find.text('Level 1 · 1 remaining'));
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    expect(session.characterState.resourceValues[spellSlotId(1)], 0);
+    expect(displayedAc(), 15 + c.abilityModifierFor(Ability.dexterity));
+    expect(session.characterState.armourClass, 11);
+    expect(session.characterState.concentrationSpellId, isNull);
+
+    final restored = CharacterSession.fromJson(session.toJson()).characterState;
+    expect(restored.mageArmorClassFor(c), displayedAc());
+    expect(restored.conditionTurns[mageArmorCondition], 4800);
+    final shortRest = RestPlan.forCharacter(
+      character: c,
+      currentState: restored,
+      type: RestType.shortRest,
+    ).updatedState;
+    expect(shortRest.conditionTurns[mageArmorCondition], 4200);
+    final longRest = RestPlan.forCharacter(
+      character: c,
+      currentState: restored,
+      type: RestType.longRest,
+    ).updatedState;
+    expect(longRest.mageArmorClassFor(c), isNull);
+    expect(longRest.armourClass, 11);
+    expect(longRest.mageArmorShieldWielded, isFalse);
+
+    await tester.ensureVisible(find.byType(AcBox));
+    await tester.longPress(find.byType(AcBox));
+    await tester.pumpAndSettle();
+    await helpers.tap(tester, find.text('No Shield'));
+    expect(displayedAc(), 13 + c.abilityModifierFor(Ability.dexterity));
+    expect(session.characterState.conditionTurns[mageArmorCondition], 4800);
+    await tester.longPress(find.byType(AcBox));
+    await tester.pumpAndSettle();
+    await helpers.tap(tester, find.text('End Mage Armor'));
+    expect(displayedAc(), 11);
+    expect(session.characterState.conditionTurns, isEmpty);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+  });
+}

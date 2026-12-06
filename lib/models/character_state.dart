@@ -1,3 +1,4 @@
+import 'ability.dart';
 import 'character.dart';
 import '../content/wild_shape_forms.dart';
 import 'built_in_class.dart';
@@ -12,6 +13,8 @@ const naturesSanctuaryCondition = 'Nature’s Sanctuary';
 const freedomOfMovementCondition = 'Freedom of Movement';
 const longstriderCondition = 'Longstrider';
 const poisonProtectionCondition = 'Protection from Poison';
+const mageArmorCondition = 'Mage Armor';
+const shieldSpellCondition = 'Shield spell';
 const divineSenseCondition = 'Divine Sense';
 const sacredWeaponCondition = 'Sacred Weapon';
 const smiteOfProtectionCondition = 'Smite of Protection';
@@ -104,6 +107,7 @@ class CharacterState {
   final int currentHp;
   final int maxHp;
   final int temporaryHp;
+  final bool mageArmorShieldWielded;
   final int exhaustionLevel;
   final int divineInterventionRestsRemaining;
   final int healerKitUsesRemaining;
@@ -156,6 +160,7 @@ class CharacterState {
     required this.currentHp,
     required this.maxHp,
     required this.temporaryHp,
+    this.mageArmorShieldWielded = false,
     this.exhaustionLevel = 0,
     this.divineInterventionRestsRemaining = 0,
     this.healerKitUsesRemaining = 10,
@@ -234,6 +239,7 @@ class CharacterState {
       'currentHp': currentHp,
       'maxHp': maxHp,
       'temporaryHp': temporaryHp,
+      if (mageArmorShieldWielded) 'mageArmorShieldWielded': true,
       if (exhaustionLevel > 0) 'exhaustionLevel': exhaustionLevel,
       if (divineInterventionRestsRemaining > 0)
         'divineInterventionRestsRemaining': divineInterventionRestsRemaining,
@@ -299,6 +305,7 @@ class CharacterState {
       currentHp: json['currentHp'] as int,
       maxHp: json['maxHp'] as int,
       temporaryHp: json['temporaryHp'] as int,
+      mageArmorShieldWielded: json['mageArmorShieldWielded'] == true,
       exhaustionLevel: (json['exhaustionLevel'] as int? ?? 0).clamp(0, 6),
       divineInterventionRestsRemaining:
           (json['divineInterventionRestsRemaining'] as int? ?? 0).clamp(0, 8),
@@ -489,6 +496,20 @@ class CharacterState {
       activeConditions.contains(poisonProtectionCondition) &&
       (conditionTurns[poisonProtectionCondition] ?? 0) > 0;
 
+  int? mageArmorClassFor(Character character) =>
+      activeConditions.contains(mageArmorCondition) &&
+          (conditionTurns[mageArmorCondition] ?? 0) > 0
+      ? 13 +
+            character.abilityModifierFor(Ability.dexterity) +
+            (mageArmorShieldWielded ? 2 : 0)
+      : null;
+
+  int get shieldSpellArmourBonus =>
+      activeConditions.contains(shieldSpellCondition) &&
+          (conditionTurns[shieldSpellCondition] ?? 0) > 0
+      ? 5
+      : 0;
+
   int damageAfterResistance(
     int amount,
     IncomingDamageType type, {
@@ -664,6 +685,7 @@ class CharacterState {
     int? currentHp,
     int? maxHp,
     int? temporaryHp,
+    bool? mageArmorShieldWielded,
     int? exhaustionLevel,
     int? divineInterventionRestsRemaining,
     String? wildShapeForm,
@@ -720,6 +742,11 @@ class CharacterState {
       currentHp: currentHp ?? this.currentHp,
       maxHp: maxHp ?? this.maxHp,
       temporaryHp: temporaryHp ?? this.temporaryHp,
+      mageArmorShieldWielded:
+          (activeConditions ?? this.activeConditions).contains(
+            mageArmorCondition,
+          ) &&
+          (mageArmorShieldWielded ?? this.mageArmorShieldWielded),
       exhaustionLevel: (exhaustionLevel ?? this.exhaustionLevel).clamp(0, 6),
       divineInterventionRestsRemaining: interventionRests,
       wildShapeForm: clearWildShape

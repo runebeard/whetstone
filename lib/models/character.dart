@@ -136,10 +136,19 @@ class Character {
   final HunterDefense? hunterDefense;
   final bool rangerArchery;
   bool get hasRangerArchery => rangerArchery && levelInClass('Ranger') >= 2;
+  // This existing saved confirmation also applies to Fast Movement.
   final bool rovingWithoutHeavyArmour;
   final bool monkUnarmoredConfirmed;
   bool get hasRoving => levelInClass('Ranger') >= 6;
   int get rovingSpeedBonus => hasRoving && rovingWithoutHeavyArmour ? 10 : 0;
+  bool get hasFastMovement => levelInClass('Barbarian') >= 5;
+  int get fastMovementSpeedBonus =>
+      hasFastMovement && rovingWithoutHeavyArmour ? 10 : 0;
+  String get movementArmourFeature => switch ((hasRoving, hasFastMovement)) {
+    (true, true) => 'Roving and Fast Movement',
+    (true, false) => 'Roving',
+    _ => 'Fast Movement',
+  };
   final Set<String> druidicWarriorCantrips;
   final Set<String> blessedWarriorCantrips;
   final int? blessedWarriorThroughLevel;
