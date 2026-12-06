@@ -16,7 +16,11 @@ enum CoinDenomination {
 
   static CoinDenomination? forItem(InventoryItem item) {
     if (item.category != ItemCategory.equipment ||
-        item.weightPerItem != weight) {
+        item.weightPerItem != weight ||
+        item.equipped ||
+        item.linkedWeaponId != null ||
+        (item.cost?.isNotEmpty ?? false) ||
+        (item.description?.isNotEmpty ?? false)) {
       return null;
     }
     final name = item.name.trim().toLowerCase();

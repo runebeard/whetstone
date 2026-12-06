@@ -46,6 +46,14 @@ class InventoryItemCard extends StatelessWidget {
                         '${item.totalWeight.toStringAsFixed(1)} lb total',
                         style: TextStyle(color: Colors.grey.shade500),
                       ),
+                      if (item.equipped && !isDepleted) const Text('Equipped'),
+                      if (item.cost case final cost?) Text(cost),
+                      if (item.description case final description?)
+                        Text(
+                          description,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                     ],
                   ),
                 ),

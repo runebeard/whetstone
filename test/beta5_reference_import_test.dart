@@ -6,6 +6,7 @@ import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/currency_purse.dart';
+import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/persistence/portable_character_document.dart';
@@ -227,6 +228,29 @@ void main() {
     expect(purse.count(CoinDenomination.electrum), BigInt.two);
     expect(purse.weight, closeTo(.14, .001));
   });
+
+  test(
+    'original gear notes, prices, links and equip status survive import',
+    () {
+      const gear = InventoryItem(
+        id: 'gear-original-longbow',
+        name: 'Longbow',
+        quantity: 1,
+        weightPerItem: 2,
+        category: ItemCategory.equipment,
+        cost: '50 GP',
+        description: 'A gift from the archery guild.',
+        equipped: true,
+        linkedWeaponId: 'longbow',
+      );
+      final data = jsonDecode(source) as Map<String, Object?>;
+      final session = data['session'] as Map<String, Object?>;
+      session['inventory'] = [gear.toJson()];
+      final imported = PortableCharacterDocument.fromJson(data);
+      final reopened = PortableCharacterDocument.decode(imported.encode());
+      expect(reopened.session.inventory.single.toJson(), gear.toJson());
+    },
+  );
 
   test('conversion stops when an unsupported value would be lost', () {
     final data = jsonDecode(source) as Map<String, Object?>;

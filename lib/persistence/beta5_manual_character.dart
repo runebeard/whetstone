@@ -278,12 +278,16 @@ Map<String, Object?> _spell(Map<String, Object?> spell) {
 }
 
 Map<String, Object?> _inventory(Map<String, Object?> item) {
-  _requireNeutral(item, 'equipment links, item notes or prices', {
+  _requireNeutral(item, 'unsupported inventory data', {
     'id',
     'name',
     'quantity',
     'weightPerItem',
     'category',
+    'equipped',
+    'linkedWeaponId',
+    'description',
+    'cost',
   });
   return item;
 }

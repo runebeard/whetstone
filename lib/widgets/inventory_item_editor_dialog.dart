@@ -18,7 +18,10 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
   late final TextEditingController nameController;
   late final TextEditingController quantityController;
   late final TextEditingController weightController;
+  late final TextEditingController costController;
+  late final TextEditingController descriptionController;
   late ItemCategory category;
+  late bool equipped;
 
   @override
   void initState() {
@@ -30,7 +33,12 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
     weightController = TextEditingController(
       text: '${widget.item?.weightPerItem ?? 0}',
     );
+    costController = TextEditingController(text: widget.item?.cost ?? '');
+    descriptionController = TextEditingController(
+      text: widget.item?.description ?? '',
+    );
     category = widget.item?.category ?? ItemCategory.general;
+    equipped = widget.item?.equipped ?? false;
   }
 
   @override
@@ -38,18 +46,31 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
     nameController.dispose();
     quantityController.dispose();
     weightController.dispose();
+    costController.dispose();
+    descriptionController.dispose();
     super.dispose();
   }
 
   void save() {
     if (!formKey.currentState!.validate()) return;
+    final quantity = int.parse(quantityController.text);
+    final cost = costController.text.trim();
+    final description = descriptionController.text.trim();
     Navigator.pop(
       context,
       InventoryItem(
+        id: widget.item?.id,
         name: nameController.text.trim(),
-        quantity: int.parse(quantityController.text),
+        quantity: quantity,
         weightPerItem: double.parse(weightController.text),
         category: category,
+        cost: cost.isEmpty ? null : cost,
+        description: description.isEmpty ? null : description,
+        equipped:
+            category == ItemCategory.equipment && quantity > 0 && equipped,
+        linkedWeaponId: category == ItemCategory.equipment
+            ? widget.item?.linkedWeaponId
+            : null,
       ),
     );
   }
@@ -96,7 +117,7 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
                     ),
                 ],
                 onChanged: (value) {
-                  if (value != null) category = value;
+                  if (value != null) setState(() => category = value);
                 },
               ),
               const SizedBox(height: 12),
@@ -133,6 +154,29 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
                       ? '0–999'
                       : null;
                 },
+              ),
+              if (category == ItemCategory.equipment)
+                SwitchListTile(
+                  key: const ValueKey('inventory-equipped'),
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Equipped'),
+                  value: equipped,
+                  onChanged: (value) => setState(() => equipped = value),
+                ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('inventory-cost'),
+                controller: costController,
+                decoration: const InputDecoration(labelText: 'Cost'),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                key: const ValueKey('inventory-description'),
+                controller: descriptionController,
+                textCapitalization: TextCapitalization.sentences,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Description'),
               ),
             ],
           ),

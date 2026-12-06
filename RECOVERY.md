@@ -51,6 +51,11 @@ entries as starting equipment. Consolidation requires confirmation and
 preserves copper value. Compatible original character and Vault imports now
 carry over their recorded coin balances.
 
+Inventory editors and cards now preserve item descriptions, prices and
+equipped status. Compatible original imports retain item IDs and their
+weapon links. The equipped flag tracks gear on the sheet. Armor Class and
+attack availability still use their existing controls.
+
 ## Class progression — 5 December 2026
 
 Quick Create now reaches level 20 for all twelve classes. Choose one of the

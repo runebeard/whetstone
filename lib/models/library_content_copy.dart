@@ -93,6 +93,8 @@ class LibraryContentCopy {
       quantity: source.quantity,
       weightPerItem: source.weightPerItem,
       category: source.category,
+      cost: source.cost,
+      description: source.description,
     );
   }
 }
