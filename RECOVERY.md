@@ -93,7 +93,7 @@ slot, and Improve Fate rolls a signed 2d4 modifier with a limit that resets at
 Initiative or on a rest. The other boon effects have reference guidance.
 Fiend Warlocks receive ten patron spells between levels 3 and 9. Contact
 Patron and each selected Mystic Arcanum have separate Long Rest uses, alongside
-Pact Magic. Choose newly unlocked Arcanum spells and six supported Eldritch
+Pact Magic. Choose newly unlocked Arcanum spells and eleven supported Eldritch
 Invocations in Profile. Eldritch Mind applies to Concentration saves. Four
 invocations grant at-will casting through the Spellbook. Warlock advancement
 can replace one Arcanum at the same tier and preserve a spent use.
@@ -101,7 +101,10 @@ Pact of the Chain adds a Find Familiar cast without a slot, including the
 Slaad Tadpole. A confirmed familiar Reaction can replace one owner attack.
 Soulsmith tracks the owner's attack budget and the use within that turn.
 Familiar attack rolls, target positions and material components resolve at
-the table. Other pacts and invocations remain open.
+the table. Warlock advancement also allows one replacement per Warlock level
+gained. Ascendant Step, Master of Myriad Forms, Whispers of the Grave, and
+Visions of Distant Realms add their level-gated casts without spending a slot.
+Other pacts and invocations remain open.
 Lore Bard has separate Magical Discoveries choices and can select spells
 from the Bard, Cleric, Druid and Wizard lists through Magical Secrets.
 Lore Bard advancement can replace one discovery with a newly eligible spell.

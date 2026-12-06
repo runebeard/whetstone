@@ -408,6 +408,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       druidicWarriorCantrips: previous?.druidicWarriorCantrips ?? const {},
       blessedWarriorCantrips: previous?.blessedWarriorCantrips ?? const {},
       blessedWarriorThroughLevel: previous?.blessedWarriorThroughLevel,
+      warlockInvocationThroughLevel: previous?.warlockInvocationThroughLevel,
       knownWildShapeForms:
           previous?.knownWildShapeForms ??
           (previous == null && builtInClass == BuiltInClass.druid

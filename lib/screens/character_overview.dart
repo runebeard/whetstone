@@ -1171,6 +1171,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
     final updated = result.copyWith(
       spells: circleSpells,
+      warlockInvocationThroughLevel:
+          editableCharacter.warlockInvocationThroughLevel ??
+          (result.levelInClass('Warlock') >
+                      editableCharacter.levelInClass('Warlock') &&
+                  knownWarlockInvocations(editableCharacter).isNotEmpty
+              ? editableCharacter.levelInClass('Warlock')
+              : null),
       initiallyPinnedActionKeys: result.initiallyPinnedActionKeys.difference(
         removedCircleKeys,
       ),
@@ -13281,25 +13288,33 @@ class _CharacterOverviewState extends State<CharacterOverview>
           )
           .firstOrNull;
 
+  Future<WarlockInvocation?> pickWarlockInvocation(
+    String title,
+    Iterable<WarlockInvocation> choices,
+  ) => showDialog<WarlockInvocation>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(title),
+      children: [
+        for (final choice in choices)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, choice),
+            child: Text(choice.label),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
   Future<void> chooseWarlockInvocation() async {
     final eligible = availableWarlockInvocations(character);
     if (eligible.isEmpty) return;
-    final invocation = await showDialog<WarlockInvocation>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Choose an Eldritch Invocation'),
-        children: [
-          for (final choice in eligible)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, choice),
-              child: Text(choice.label),
-            ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
+    final invocation = await pickWarlockInvocation(
+      'Choose an Eldritch Invocation',
+      eligible,
     );
     if (!mounted ||
         invocation == null ||
@@ -13308,8 +13323,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     character = character.copyWith(
       features: [...character.features, invocation.feature],
+      warlockInvocationThroughLevel:
+          character.warlockInvocationThroughLevel ??
+          character.levelInClass('Warlock'),
     );
     saveSpellChanges(character.spells, characterState.pinnedActionKeys);
+  }
+
+  Future<void> changeWarlockInvocation() async {
+    if (warlockInvocationReplacements(character) == 0) return;
+    final old = await pickWarlockInvocation(
+      'Replace an Eldritch Invocation',
+      knownWarlockInvocations(character),
+    );
+    if (!mounted || old == null) return;
+    final replacement = await pickWarlockInvocation(
+      'Replace ${old.label}',
+      warlockInvocationAlternatives(character),
+    );
+    if (!mounted ||
+        replacement == null ||
+        warlockInvocationReplacements(character) == 0 ||
+        !knownWarlockInvocations(character).contains(old) ||
+        !warlockInvocationAlternatives(character).contains(replacement)) {
+      return;
+    }
+    character = replaceWarlockInvocation(character, old, replacement);
+    saveSpellChanges(character.spells, characterState.pinnedActionKeys);
+    recordSessionEvent(
+      SessionEventType.resource,
+      'Eldritch Invocation replaced',
+      detail: '${old.label} → ${replacement.label}',
+    );
   }
 
   Future<void> chooseEpicBoon() async {
@@ -18841,6 +18886,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onWarlockInvocation: availableWarlockInvocations(character).isEmpty
           ? null
           : chooseWarlockInvocation,
+      onReplaceWarlockInvocation:
+          warlockInvocationReplacements(character) > 0 &&
+              warlockInvocationAlternatives(character).isNotEmpty
+          ? changeWarlockInvocation
+          : null,
       onEpicBoon: availableEpicBoons(character).isEmpty ? null : chooseEpicBoon,
       onBoonOfFate: canUseBoonOfFate ? useBoonOfFate : null,
       onStrokeOfLuck: canUseStrokeOfLuck ? useStrokeOfLuck : null,

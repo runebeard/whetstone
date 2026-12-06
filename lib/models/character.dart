@@ -103,6 +103,7 @@ class Character {
   final Set<String> sorcererSpellIds;
   final Set<String> wizardMasteredSpellIds;
   final Set<String> wizardSignatureSpellIds;
+  final int? warlockInvocationThroughLevel;
   final EpicBoon? epicBoon;
   final Ability? epicBoonAbility;
   final Set<Metamagic> metamagicOptions;
@@ -180,6 +181,7 @@ class Character {
     this.sorcererSpellIds = const {},
     this.wizardMasteredSpellIds = const {},
     this.wizardSignatureSpellIds = const {},
+    this.warlockInvocationThroughLevel,
     this.epicBoon,
     this.epicBoonAbility,
     this.metamagicOptions = const {},
@@ -244,6 +246,7 @@ class Character {
     Set<String>? sorcererSpellIds,
     Set<String>? wizardMasteredSpellIds,
     Set<String>? wizardSignatureSpellIds,
+    int? warlockInvocationThroughLevel,
     EpicBoon? epicBoon,
     Ability? epicBoonAbility,
     Set<Metamagic>? metamagicOptions,
@@ -308,6 +311,8 @@ class Character {
           wizardMasteredSpellIds ?? this.wizardMasteredSpellIds,
       wizardSignatureSpellIds:
           wizardSignatureSpellIds ?? this.wizardSignatureSpellIds,
+      warlockInvocationThroughLevel:
+          warlockInvocationThroughLevel ?? this.warlockInvocationThroughLevel,
       epicBoon: epicBoon ?? this.epicBoon,
       epicBoonAbility: epicBoonAbility ?? this.epicBoonAbility,
       metamagicOptions: metamagicOptions ?? this.metamagicOptions,
@@ -400,6 +405,7 @@ class Character {
         'wizardMasteredSpellIds': wizardMasteredSpellIds.toList(),
       if (wizardSignatureSpellIds.isNotEmpty)
         'wizardSignatureSpellIds': wizardSignatureSpellIds.toList(),
+      'warlockInvocationThroughLevel': ?warlockInvocationThroughLevel,
       'epicBoon': ?epicBoon?.name,
       'epicBoonAbility': ?epicBoonAbility?.name,
       if (metamagicOptions.isNotEmpty)
@@ -582,6 +588,8 @@ class Character {
       epicBoon: EpicBoon.values
           .where((boon) => boon.name == json['epicBoon'])
           .firstOrNull,
+      warlockInvocationThroughLevel:
+          json['warlockInvocationThroughLevel'] as int?,
       epicBoonAbility: Ability.values
           .where((ability) => ability.name == json['epicBoonAbility'])
           .firstOrNull,

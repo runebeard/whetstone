@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/class_spells.dart';
 import 'package:whetstone/content/warlock_invocations.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
@@ -12,6 +13,33 @@ import 'quick_warlock_progression_test.dart' as warlock;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  test(
+    'higher-level at-will invocations use their own class thresholds and spells',
+    () {
+      for (final (level, invocation, spellName) in [
+        (5, WarlockInvocation.ascendantStep, 'Levitate'),
+        (5, WarlockInvocation.masterOfMyriadForms, 'Alter Self'),
+        (7, WarlockInvocation.whispersOfTheGrave, 'Speak with Dead'),
+        (9, WarlockInvocation.visionsOfDistantRealms, 'Arcane Eye'),
+      ]) {
+        final eligible = warlock.buildWarlock(level);
+        expect(availableWarlockInvocations(eligible), contains(invocation));
+        expect(
+          availableWarlockInvocations(eligible.copyWith(level: level - 1)),
+          isNot(contains(invocation)),
+        );
+        final spell = warlockInvocationSpells(
+          eligible.copyWith(
+            features: [...eligible.features, invocation.feature],
+          ),
+        ).single;
+        expect(spell.name, spellName);
+        expect(spell.prepared, isTrue);
+        expect(spell.isInvocationSpell, isTrue);
+      }
+    },
+  );
+
   test('invocation options enforce the level-one prerequisites and cap', () {
     final first = warlock.buildWarlock(1);
     expect(availableWarlockInvocations(first), [
@@ -32,6 +60,83 @@ void main() {
     });
     expect(availableWarlockInvocations(withSelections), isEmpty);
   });
+
+  testWidgets(
+    'Warlock advancement unlocks one invocation exchange without refilling spent slots',
+    (tester) async {
+      final base = warlock.buildWarlock(1);
+      const old = WarlockInvocation.armorOfShadows;
+      const replacement = WarlockInvocation.pactOfTheChain;
+      var character = withBuiltInSpellGrants(
+        base.copyWith(
+          features: [...base.features, old.feature],
+          initiallyPinnedActionKeys: {'spell:${old.spellId}'},
+        ),
+      );
+      final initial = CharacterSession.fromCharacter(character);
+      var session = CharacterSession(
+        characterState: initial.characterState.copyWith(
+          resourceValues: {
+            ...initial.characterState.resourceValues,
+            spellSlotId(1): 0,
+          },
+        ),
+        inventory: initial.inventory,
+        archivedInventory: [],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (value) => character = value,
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      final swap = find.text('Eldritch Invocations · Replace one');
+      expect(swap, findsNothing);
+      await quick.scrollTap(tester, find.text('Advance Character'));
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '2',
+      );
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      expect(character.levelInClass('Warlock'), 2);
+      expect(warlockInvocationReplacements(character), 1);
+      final remaining = session.characterState.resourceValues[spellSlotId(1)];
+      expect(remaining, 1);
+      await quick.scrollTap(tester, swap);
+      await helpers.tap(tester, find.text('Armor of Shadows').last);
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(warlockInvocationReplacements(character), 1);
+      await quick.scrollTap(tester, swap);
+      await helpers.tap(tester, find.text('Armor of Shadows').last);
+      await helpers.tap(tester, find.text('Pact of the Chain'));
+      expect(warlockInvocationReplacements(character), 0);
+      expect(knownWarlockInvocations(character), {replacement});
+      expect(character.spells.any((spell) => spell.id == old.spellId), isFalse);
+      expect(
+        character.spells.any((spell) => spell.id == replacement.spellId),
+        isTrue,
+      );
+      expect(
+        session.characterState.pinnedActionKeys,
+        isNot(contains('spell:${old.spellId}')),
+      );
+      expect(session.characterState.resourceValues[spellSlotId(1)], remaining);
+      expect(
+        warlockInvocationReplacements(Character.fromJson(character.toJson())),
+        0,
+      );
+    },
+  );
 
   testWidgets(
     'invocation choices persist, cast at will, and aid concentration',

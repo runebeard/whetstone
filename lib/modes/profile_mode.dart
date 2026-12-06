@@ -24,6 +24,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onWizardSignature;
   final VoidCallback? onMysticArcanum;
   final VoidCallback? onWarlockInvocation;
+  final VoidCallback? onReplaceWarlockInvocation;
   final VoidCallback? onEpicBoon;
   final VoidCallback? onBoonOfFate;
   final VoidCallback? onStrokeOfLuck;
@@ -61,6 +62,7 @@ class ProfileModeView extends StatelessWidget {
     this.onWizardSignature,
     this.onMysticArcanum,
     this.onWarlockInvocation,
+    this.onReplaceWarlockInvocation,
     this.onEpicBoon,
     this.onBoonOfFate,
     this.onStrokeOfLuck,
@@ -404,6 +406,11 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onBlessedWarrior,
               child: const Text('Blessed Warrior · Choose cantrips'),
+            ),
+          if (onReplaceWarlockInvocation != null)
+            OutlinedButton(
+              onPressed: onReplaceWarlockInvocation,
+              child: const Text('Eldritch Invocations · Replace one'),
             ),
           if (onEditWalkingSpeed != null)
             ListTile(

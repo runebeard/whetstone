@@ -46,6 +46,31 @@ enum WarlockInvocation {
     'Cast Jump on yourself at will. Resolve jumps and distance at the table.',
     spellName: 'Jump',
     selfOnly: true,
+  ),
+  ascendantStep(
+    'Ascendant Step',
+    5,
+    'Cast Levitate on yourself without spending a spell slot. Confirm movement and height at the table.',
+    spellName: 'Levitate',
+    selfOnly: true,
+  ),
+  masterOfMyriadForms(
+    'Master of Myriad Forms',
+    5,
+    'Cast Alter Self without spending a spell slot. Resolve the chosen transformation at the table.',
+    spellName: 'Alter Self',
+  ),
+  whispersOfTheGrave(
+    'Whispers of the Grave',
+    7,
+    'Cast Speak with Dead without spending a spell slot. Confirm a suitable corpse and resolve the questions at the table.',
+    spellName: 'Speak with Dead',
+  ),
+  visionsOfDistantRealms(
+    'Visions of Distant Realms',
+    9,
+    'Cast Arcane Eye without spending a spell slot. Resolve the eye’s movement and what it sees at the table.',
+    spellName: 'Arcane Eye',
   );
 
   const WarlockInvocation(
@@ -106,12 +131,50 @@ Set<WarlockInvocation> knownWarlockInvocations(Character character) {
 
 List<WarlockInvocation> availableWarlockInvocations(Character character) {
   final level = character.levelInClass('Warlock');
+  if (knownWarlockInvocations(character).length >=
+      warlockInvocationLimit(level)) {
+    return [];
+  }
+  return warlockInvocationAlternatives(character);
+}
+
+List<WarlockInvocation> warlockInvocationAlternatives(Character character) {
+  final level = character.levelInClass('Warlock');
   final known = knownWarlockInvocations(character);
-  if (known.length >= warlockInvocationLimit(level)) return [];
   return [
     for (final choice in WarlockInvocation.values)
       if (level >= choice.minimumLevel && !known.contains(choice)) choice,
   ];
+}
+
+int warlockInvocationReplacements(Character character) {
+  if (knownWarlockInvocations(character).isEmpty) return 0;
+  final level = character.levelInClass('Warlock');
+  return level -
+      (character.warlockInvocationThroughLevel ?? level).clamp(1, level);
+}
+
+Character replaceWarlockInvocation(
+  Character character,
+  WarlockInvocation before,
+  WarlockInvocation after,
+) {
+  final replacements = warlockInvocationReplacements(character);
+  if (replacements == 0 ||
+      !knownWarlockInvocations(character).contains(before) ||
+      !warlockInvocationAlternatives(character).contains(after)) {
+    throw ArgumentError(
+      'Choose an eligible new invocation after gaining a Warlock level.',
+    );
+  }
+  return character.copyWith(
+    features: [
+      for (final feature in character.features)
+        if (feature.id == before.featureId) after.feature else feature,
+    ],
+    warlockInvocationThroughLevel:
+        character.levelInClass('Warlock') - replacements + 1,
+  );
 }
 
 List<Spell> warlockInvocationSpells(Character character) => [
