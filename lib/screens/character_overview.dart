@@ -5132,10 +5132,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     bool? freedomTarget;
-    if (spell.isClassGrant && spell.name == 'Freedom of Movement') {
+    final freedomTurns = extendingSpell(spell) ? 1200 : 600;
+    if (Spell.normalizedName(spell.name) == 'freedom of movement' &&
+        spell.level == 4 &&
+        !spell.concentration &&
+        spell.damageFormula == null &&
+        character.attackModifierFor(spell) == null) {
       freedomTarget = await chooseSpellSelfTarget(
         'Freedom of Movement target',
-        'Choose the willing creature you touch. The protection lasts one hour.',
+        'Confirm whether you are one of the willing creatures touched. '
+            'The protection lasts one hour. Resolve other targets at the table, '
+            'including one additional creature per slot level above four.',
       );
       if (!mounted ||
           freedomTarget == null ||
@@ -5327,6 +5334,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (isExpeditiousRetreat(spell)) {
+        if (currentMode == CharacterMode.combat) {
+          setState(() => turnMovement = turnMovement.addDash());
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Expeditious Retreat cast',
+          detail:
+              'Dash once when you cast. While concentrating, spend a Bonus Action for later Dashes.',
+        );
+        return;
+      }
       if (shieldOfFaithTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
@@ -5529,19 +5548,33 @@ class _CharacterOverviewState extends State<CharacterOverview>
               '${companionWithoutConcentration ? 'No concentration · ${extendingSpell(spell) ? '2 minutes' : '1 minute'}' : 'Concentration · ${extendingSpell(spell) ? '2 hours' : '1 hour'}'}. Earlier spirits remain table-managed.',
         );
       }
-      if (freedomTarget == true) {
-        updateCharacterState(
-          characterState.copyWith(
-            activeConditions: {
-              ...characterState.activeConditions,
-              freedomOfMovementCondition,
-            },
-            conditionTurns: {
-              ...characterState.conditionTurns,
-              freedomOfMovementCondition: extendingSpell(spell) ? 1200 : 600,
-            },
-          ),
+      if (freedomTarget != null) {
+        if (freedomTarget) {
+          final previous =
+              characterState.conditionTurns[freedomOfMovementCondition] ?? 0;
+          updateCharacterState(
+            characterState.copyWith(
+              activeConditions: {
+                ...characterState.activeConditions,
+                freedomOfMovementCondition,
+              },
+              conditionTurns: {
+                ...characterState.conditionTurns,
+                freedomOfMovementCondition: previous > freedomTurns
+                    ? previous
+                    : freedomTurns,
+              },
+            ),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Freedom of Movement cast',
+          detail: freedomTarget
+              ? 'Your Swim Speed equals your Speed. Confirm difficult terrain and magical movement effects at the table.'
+              : 'Apply the protection to the confirmed targets at the table.',
         );
+        return;
       }
       if ((spell.isCircleGrant ||
               saveEffectFor(spell) != null ||
@@ -5864,12 +5897,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool isExpeditiousRetreat(Spell spell) =>
+      spell.level == 1 &&
+      spell.concentration &&
+      spell.damageFormula == null &&
+      Spell.normalizedName(spell.name) == 'expeditious retreat';
+
+  bool get hasExpeditiousRetreat => character.spells.any(
+    (spell) =>
+        spell.id == characterState.concentrationSpellId &&
+        isExpeditiousRetreat(spell),
+  );
+
   void startSpellConcentration(Spell spell, {int? slotLevel}) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
-        : spell.level == 1 &&
-              Spell.normalizedName(spell.name) == 'shield of faith'
+        : isExpeditiousRetreat(spell) ||
+              (spell.level == 1 &&
+                  Spell.normalizedName(spell.name) == 'shield of faith')
         ? 100
         : spell.id.startsWith(druidicWarriorSpellPrefix)
         ? originSpellConcentrationTurns(spell)
@@ -16149,14 +16195,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? preset,
     bool asBonusAction = false,
     bool fastHands = false,
+    bool retreatDash = false,
   }) async {
     bool canUse() =>
         characterState.canConcentrate &&
         (asBonusAction
-            ? (fastHands
+            ? (retreatDash
+                      ? hasExpeditiousRetreat && speedBlockingCondition == null
+                      : fastHands
                       ? hasFastHands
-                      : (character.levelInClass('Rogue') >= 2 ||
-                            hasNimbleEscape)) &&
+                      : character.levelInClass('Rogue') >= 2 ||
+                            hasNimbleEscape) &&
                   !usedCombatActions.contains(CombatActionCost.bonusAction)
             : !fastHands && canUseNonMagicAction);
     if (!canUse()) {
@@ -16165,7 +16214,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final bonusActionName = character.levelInClass('Rogue') >= 2
         ? 'Cunning Action'
         : 'Nimble Escape';
-    final prefix = fastHands
+    final prefix = retreatDash
+        ? 'Expeditious Retreat · '
+        : fastHands
         ? 'Fast Hands · '
         : asBonusAction
         ? '$bonusActionName · '
@@ -18122,6 +18173,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 canUseNonMagicAction
             ? () => chooseCombatAction(preset: 'Dash')
             : null,
+        onSpellDash: hasExpeditiousRetreat
+            ? () => chooseCombatAction(
+                preset: 'Dash',
+                asBonusAction: true,
+                retreatDash: true,
+              )
+            : null,
+        spellDashAvailable:
+            speedBlockingCondition == null &&
+            characterState.canConcentrate &&
+            !usedCombatActions.contains(CombatActionCost.bonusAction),
       ),
       actionSurge: actionSurge,
       onActionSurgeSpent: () {
@@ -19437,6 +19499,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Divine Strike',
                 icon: const Icon(Icons.auto_awesome),
                 onPressed: canUseDivineStrike ? useDivineStrike : null,
+              ),
+            if (character.levelInClass('Druid') < 2 &&
+                characterState.hasTimedCondition(freedomOfMovementCondition) &&
+                characterState.activeConditions.any(
+                  const {'Grappled', 'Restrained'}.contains,
+                ))
+              IconButton(
+                tooltip: 'Escape nonmagical restraints',
+                onPressed: escapeWithFreedomOfMovement,
+                icon: const Icon(Icons.link_off),
               ),
             if (character.levelInClass('Druid') >= 2)
               PopupMenuButton<String>(

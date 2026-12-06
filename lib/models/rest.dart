@@ -266,6 +266,7 @@ class RestPlan {
         poisonProtectionCondition,
         mageArmorCondition,
         barkskinCondition,
+        freedomOfMovementCondition,
       ])
         if (restConditions.contains(effect))
           effect: (currentState.conditionTurns[effect] ?? 0) - elapsedTurns,

@@ -389,7 +389,11 @@ class _CombatSummaryState extends State<CombatSummary> {
                       key: const ValueKey('walking-speed'),
                     ),
                     if (widget.matchingClimbAndSwim)
-                      Text('Climb and Swim Speeds: $speed ft.'),
+                      Text('Climb and Swim Speeds: $speed ft.')
+                    else if (characterState.hasTimedCondition(
+                      freedomOfMovementCondition,
+                    ))
+                      Text('Swim Speed: $speed ft.'),
                   ],
                 ),
               ),

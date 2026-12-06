@@ -8,6 +8,8 @@ class TurnMovementCard extends StatelessWidget {
   final String? blockedBy;
   final VoidCallback? onEdit;
   final VoidCallback? onDash;
+  final VoidCallback? onSpellDash;
+  final bool spellDashAvailable;
   const TurnMovementCard({
     super.key,
     required this.speed,
@@ -16,6 +18,8 @@ class TurnMovementCard extends StatelessWidget {
     this.blockedBy,
     required this.onEdit,
     this.onDash,
+    this.onSpellDash,
+    this.spellDashAvailable = false,
   });
 
   @override
@@ -48,6 +52,11 @@ class TurnMovementCard extends StatelessWidget {
                 onPressed: onDash,
                 child: Text('Dash +$speed ft.'),
               ),
+              if (onSpellDash != null)
+                OutlinedButton(
+                  onPressed: spellDashAvailable ? onSpellDash : null,
+                  child: const Text('Expeditious Retreat · Dash'),
+                ),
             ],
           ),
         ],

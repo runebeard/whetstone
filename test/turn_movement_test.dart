@@ -36,6 +36,128 @@ Future<void> dash(WidgetTester t, int speed) =>
 
 void main() {
   testWidgets(
+    'Expeditious Retreat grants a Dash now and later with concentration',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Expeditious Retreat',
+        id: 'expeditious-retreat',
+      ).withPrepared(true);
+      final c = tiger.druid().copyWith(
+        characterClass: 'Wizard',
+        subclasses: {},
+        resources: fullCasterSlots(1),
+        spells: [spell],
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(c, combat: true);
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (s) => session = s,
+      );
+      final speed = c.baseWalkingSpeed;
+      await dash(tester, speed);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 1 · 2 remaining'));
+      final spellDash = find.widgetWithText(
+        OutlinedButton,
+        'Expeditious Retreat · Dash',
+      );
+      allowance(speed * 3);
+      expect(session.turnMovement?.dashes, 2);
+      expect(session.usedCombatActions, {
+        CombatActionCost.action,
+        CombatActionCost.bonusAction,
+      });
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+      expect(tester.widget<OutlinedButton>(spellDash).onPressed, isNull);
+
+      await helpers.tap(tester, find.text('Next Turn'));
+      allowance(speed);
+      await helpers.tap(tester, spellDash);
+      allowance(speed * 2);
+      expect(session.turnMovement?.dashes, 1);
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.resourceValues[spellSlotId(1)], 1);
+
+      final paused = CharacterSession.fromJson(session.toJson());
+      final ended = CharacterSession(
+        characterState: paused.characterState.copyWith(
+          clearConcentration: true,
+        ),
+        inventory: paused.inventory,
+        archivedInventory: paused.archivedInventory,
+        turnMovement: paused.turnMovement,
+        isInCombat: true,
+      );
+      await lucky.show(tester, c, ended, RecordedDice([]), (s) => session = s);
+      expect(spellDash, findsNothing);
+      allowance(speed * 2);
+    },
+  );
+
+  testWidgets(
+    'ordinary Freedom of Movement enables its Swim Speed and escape',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Freedom of Movement',
+        id: 'ordinary-freedom',
+      ).withPrepared(true);
+      final c = tiger.druid().copyWith(
+        characterClass: 'Cleric',
+        subclasses: {},
+        level: 7,
+        resources: fullCasterSlots(7),
+        spells: [spell],
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = CharacterSession(
+        characterState: CharacterSession.fromCharacter(
+          c,
+        ).characterState.copyWith(activeConditions: {'Grappled'}),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (s) => session = s,
+      );
+      await helpers.tap(tester, find.text('Freedom of Movement').first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Yourself'));
+      await helpers.tap(tester, find.text('Level 4 · 1 remaining'));
+      expect(
+        session.characterState.conditionTurns[freedomOfMovementCondition],
+        600,
+      );
+      await helpers.tap(tester, find.byTooltip('Escape nonmagical restraints'));
+      await helpers.tap(tester, find.text('Escape Grappled'));
+      expect(session.characterState.activeConditions, {
+        freedomOfMovementCondition,
+      });
+      expect(
+        find.text('Swim Speed: ${c.baseWalkingSpeed} ft.'),
+        findsOneWidget,
+      );
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(4)], 0);
+      final rested = RestPlan.forCharacter(
+        character: c,
+        currentState: session.characterState,
+        type: RestType.shortRest,
+      ).updatedState;
+      expect(rested.hasTimedCondition(freedomOfMovementCondition), isFalse);
+    },
+  );
+
+  testWidgets(
     'Longstrider applies one walking bonus only when the caster is included',
     (t) async {
       final spell = beta5ReferenceSpell(
