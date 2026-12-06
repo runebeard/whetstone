@@ -663,11 +663,17 @@ class _CharacterVaultState extends State<CharacterVault> {
 
   Future<void> restoreVault() async {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    final document = await showDialog<PortableVaultDocument>(
+    final result = await showDialog<Object>(
       context: context,
       builder: (context) => const VaultBackupImportDialog(),
     );
-    if (!mounted || document == null) return;
+    if (!mounted || result == null) return;
+    if (result is PortableCharacterDocument) {
+      await saveImportedCharacter(result);
+      return;
+    }
+    if (result is! PortableVaultDocument) return;
+    final document = result;
 
     final replace = await showDialog<bool>(
       context: context,
@@ -782,7 +788,10 @@ class _CharacterVaultState extends State<CharacterVault> {
       builder: (context) => const CharacterImportDialog(),
     );
     if (!mounted || document == null) return;
+    await saveImportedCharacter(document);
+  }
 
+  Future<void> saveImportedCharacter(PortableCharacterDocument document) async {
     final existingIds = characters.map((character) => character.id).toSet();
     final hasCollision = existingIds.contains(document.character.id);
     final importedCharacter = hasCollision

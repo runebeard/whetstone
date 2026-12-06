@@ -90,6 +90,11 @@ void main() {
         },
         'sessions': {'rowan': rowan['session'], rangerId: ranger['session']},
       };
+      final review = PortableVaultDocument.reviewBackup(jsonEncode(backup));
+      expect(review.restorable.characters.keys, ['rowan']);
+      expect(review.restorable.sessions['rowan']!.characterState.currentHp, 41);
+      expect(review.unsupportedDetails.keys, [rangerId]);
+      expect(review.unsupportedDetails[rangerId], contains(rangerName));
       expect(
         () => PortableVaultDocument.fromJson(backup),
         throwsA(

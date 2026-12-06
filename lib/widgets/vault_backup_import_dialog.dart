@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../persistence/beta5_manual_character.dart';
+import '../persistence/portable_character_document.dart';
 import '../persistence/portable_vault_document.dart';
 
 class VaultBackupImportDialog extends StatefulWidget {
@@ -14,7 +15,7 @@ class VaultBackupImportDialog extends StatefulWidget {
 
 class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
   final packageController = TextEditingController();
-  PortableVaultDocument? preview;
+  PortableVaultReview? preview;
   String? error;
 
   @override
@@ -34,7 +35,8 @@ class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
 
   void review() {
     try {
-      final parsed = PortableVaultDocument.decode(packageController.text);
+      final parsed = PortableVaultDocument.reviewBackup(packageController.text);
+      if (parsed.restorable.characters.isEmpty) parsed.requireComplete();
       setState(() {
         preview = parsed;
         error = null;
@@ -120,7 +122,9 @@ class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
   }
 
   Widget buildPreview(BuildContext context) {
-    final document = preview!;
+    final review = preview!;
+    final document = review.restorable;
+    final mixed = review.unsupportedDetails.isNotEmpty;
     final characters = document.characters.values.toList()
       ..sort((left, right) => left.name.compareTo(right.name));
     final inventoryEntries = document.sessions.values.fold<int>(
@@ -142,7 +146,7 @@ class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
         ),
         const SizedBox(height: 12),
         Text(
-          '${characters.length} ${characters.length == 1 ? 'character' : 'characters'}',
+          '${characters.length} ${characters.length == 1 ? 'character' : 'characters'}${mixed ? ' available to import' : ''}',
           key: const ValueKey('vault-backup-preview-count'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall,
@@ -181,24 +185,50 @@ class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
               leading: const Icon(Icons.person_outline),
               title: Text(character.name),
               subtitle: Text(
-                'Level ${character.level} ${character.characterClass}',
+                'Level ${character.level} ${character.characterClass}'
+                '${mixed ? ' · HP ${document.sessions[character.id]!.characterState.currentHp}' : ''}',
               ),
+              trailing: mixed
+                  ? TextButton(
+                      key: ValueKey('recover-vault-character-${character.id}'),
+                      onPressed: () => Navigator.pop(
+                        context,
+                        PortableCharacterDocument(
+                          character: character,
+                          session: document.sessions[character.id]!,
+                        ),
+                      ),
+                      child: const Text('Import'),
+                    )
+                  : null,
             ),
         ],
         const SizedBox(height: 20),
-        Text(
-          'Restoring this backup will replace every character currently in '
-          'this Vault. Installed content packs will not be changed.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-        const SizedBox(height: 20),
-        FilledButton.icon(
-          key: const ValueKey('continue-vault-restore'),
-          onPressed: () => Navigator.pop(context, document),
-          icon: const Icon(Icons.restore),
-          label: const Text('Continue to Restore'),
-        ),
+        if (mixed) ...[
+          const Text(
+            'Import an available character to keep your current Vault. Keep the original backup for the characters that still need conversion.',
+          ),
+          const SizedBox(height: 12),
+          for (final reason in review.unsupportedDetails.values)
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: Text(reason),
+            ),
+        ] else ...[
+          Text(
+            'Restoring this backup will replace every character currently in '
+            'this Vault. Installed content packs will not be changed.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            key: const ValueKey('continue-vault-restore'),
+            onPressed: () => Navigator.pop(context, document),
+            icon: const Icon(Icons.restore),
+            label: const Text('Continue to Restore'),
+          ),
+        ],
         const SizedBox(height: 24),
       ],
     );

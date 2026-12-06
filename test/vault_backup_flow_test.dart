@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/sample_characters.dart';
@@ -26,6 +29,91 @@ void main() {
     await tester.tap(option);
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'mixed original backup imports one character without replacing the Vault',
+    (tester) async {
+      final existing = {for (final c in seedCharacters.take(2)) c.id: c};
+      final definitions = InMemoryCharacterDefinitionRepository();
+      final sessions = InMemoryCharacterSessionRepository();
+      await definitions.saveCatalog(
+        CharacterDefinitionCatalog(characters: existing),
+      );
+      await sessions.saveSessions({
+        for (final c in existing.values)
+          c.id: CharacterSession.fromCharacter(c.copyWith(currentHp: 13)),
+      });
+      final rows = {
+        for (final name in [
+          'rowan-original-beta5.character.json',
+          'original-quick-ranger5.character.json',
+        ])
+          name:
+              jsonDecode(
+                    File('recovery/beta5-reference/$name').readAsStringSync(),
+                  )
+                  as Map<String, Object?>,
+      };
+      String idOf(Map<String, Object?> row) =>
+          (row['character'] as Map<String, Object?>)['id'] as String;
+      final backup = jsonEncode({
+        'format': PortableVaultDocument.format,
+        'schemaVersion': PortableVaultDocument.currentSchemaVersion,
+        'createdAt': '2026-12-06T00:00:00Z',
+        'characters': {
+          for (final row in rows.values) idOf(row): row['character'],
+        },
+        'sessions': {for (final row in rows.values) idOf(row): row['session']},
+      });
+      await tester.pumpWidget(
+        WhetstoneApp(
+          settingsRepository: InMemoryAppSettingsRepository(
+            settings: const AppSettings(
+              onboardingComplete: true,
+              sampleCharactersEnabled: false,
+            ),
+          ),
+          repository: sessions,
+          definitionRepository: definitions,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openTransferOption(tester, 'transfer-restore-vault');
+      await tester.enterText(
+        find.byKey(const ValueKey('restore-vault-package-text')),
+        backup,
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('review-vault-backup')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 character available to import'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('continue-vault-restore')),
+        findsNothing,
+      );
+      final recover = find.byKey(
+        const ValueKey('recover-vault-character-rowan'),
+      );
+      await tester.scrollUntilVisible(
+        recover,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.tap(recover);
+      await tester.pumpAndSettle();
+      expect(find.text('Replace Current Vault?'), findsNothing);
+      final catalog = await definitions.loadCatalog();
+      expect(catalog.characters.keys, containsAll(existing.keys));
+      expect(catalog.characters.length, 3);
+      final copied = catalog.characters.values.singleWhere(
+        (c) => c.name == 'Rowan Copy',
+      );
+      final stored = await sessions.loadSessions();
+      expect(stored['rowan']!.characterState.currentHp, 13);
+      expect(stored[copied.id]!.characterState.currentHp, 41);
+      expect(find.text('Rowan Copy imported'), findsOneWidget);
+    },
+  );
 
   testWidgets('whole Vault backup includes current live play state', (
     tester,

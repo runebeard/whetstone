@@ -452,6 +452,12 @@ void main() {
         await tester.pumpAndSettle();
         await helpers.tap(tester, find.text(name).first);
         await helpers.tap(tester, find.text('Use Free Cast').last);
+        if (name == 'Shield') {
+          expect(session.characterState.resourceValues[pool.id], 1);
+          expect(session.usedCombatActions, isEmpty);
+          await helpers.tap(tester, find.text('Hit by an attack'));
+          expect(session.characterState.shieldSpellArmourBonus, 5);
+        }
         if (name == 'Find Familiar') {
           expect(
             find.text(

@@ -46,15 +46,21 @@ class PortableVaultDocument {
         : jsonEncode(toJson());
   }
 
-  factory PortableVaultDocument.decode(String source) {
+  factory PortableVaultDocument.decode(String source) =>
+      reviewBackup(source).requireComplete();
+
+  factory PortableVaultDocument.fromJson(Map<String, Object?> json) =>
+      _reviewJson(json).requireComplete();
+
+  static PortableVaultReview reviewBackup(String source) {
     final decoded = jsonDecode(source);
     if (decoded is! Map<String, Object?>) {
       throw const FormatException('The backup must contain a JSON object.');
     }
-    return PortableVaultDocument.fromJson(decoded);
+    return _reviewJson(decoded);
   }
 
-  factory PortableVaultDocument.fromJson(Map<String, Object?> json) {
+  static PortableVaultReview _reviewJson(Map<String, Object?> json) {
     if (json['format'] != format) {
       throw const FormatException('This is not a Soulsmith Vault backup.');
     }
@@ -74,6 +80,7 @@ class PortableVaultDocument {
     _validateMatchingIds(charactersJson, sessionsJson);
     final characters = <String, Character>{};
     final sessions = <String, CharacterSession>{};
+    final unsupportedDetails = <String, String>{};
     for (final entry in charactersJson.entries) {
       try {
         final (character, session) = PortableCharacterDocument.decodeRecords(
@@ -84,20 +91,27 @@ class PortableVaultDocument {
         sessions[entry.key] = session;
       } on UnsupportedBeta5CharacterData catch (failure) {
         final record = entry.value as Map<String, Object?>;
+        if (record['id'] != entry.key) {
+          throw const FormatException(
+            'A character backup identity is invalid.',
+          );
+        }
         final name = switch (record['name']) {
           final String value when value.trim().isNotEmpty => value,
           _ => entry.key,
         };
-        throw UnsupportedBeta5CharacterData(
-          'Cannot restore $name from this Vault backup. ${failure.message}',
-        );
+        unsupportedDetails[entry.key] =
+            'Cannot restore $name from this Vault backup. ${failure.message}';
       }
     }
     validate(characters, sessions);
-    return PortableVaultDocument(
-      createdAt: DateTime.parse(createdAtSource),
-      characters: characters,
-      sessions: sessions,
+    return PortableVaultReview(
+      restorable: PortableVaultDocument(
+        createdAt: DateTime.parse(createdAtSource),
+        characters: characters,
+        sessions: sessions,
+      ),
+      unsupportedDetails: Map.unmodifiable(unsupportedDetails),
     );
   }
 
@@ -124,5 +138,22 @@ class PortableVaultDocument {
         'Every backed-up character must have matching live session data.',
       );
     }
+  }
+}
+
+class PortableVaultReview {
+  final PortableVaultDocument restorable;
+  final Map<String, String> unsupportedDetails;
+
+  const PortableVaultReview({
+    required this.restorable,
+    required this.unsupportedDetails,
+  });
+
+  PortableVaultDocument requireComplete() {
+    if (unsupportedDetails.isNotEmpty) {
+      throw UnsupportedBeta5CharacterData(unsupportedDetails.values.first);
+    }
+    return restorable;
   }
 }
