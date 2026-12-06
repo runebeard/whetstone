@@ -46,10 +46,12 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onMetamagic;
   final VoidCallback? onEditWalkingSpeed;
   final VoidCallback? onEditBiography;
+  final int? giftOfTheDepthsSwimSpeed;
 
   const ProfileModeView({
     super.key,
     required this.character,
+    this.giftOfTheDepthsSwimSpeed,
     this.onAbilityLongPress,
     required this.onExitCharacter,
     required this.characterState,
@@ -420,6 +422,12 @@ class ProfileModeView extends StatelessWidget {
               subtitle: Text('${character.baseWalkingSpeed} ft.'),
               trailing: const Icon(Icons.edit_outlined),
               onTap: onEditWalkingSpeed,
+            ),
+          if (giftOfTheDepthsSwimSpeed case final speed?)
+            ListTile(
+              leading: const Icon(Icons.pool),
+              title: Text('Swim Speed · $speed ft.'),
+              subtitle: const Text('Gift of the Depths · Breathe underwater'),
             ),
           if (onEditBiography != null)
             ListTile(

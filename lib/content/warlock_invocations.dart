@@ -1,5 +1,6 @@
 import '../models/ability.dart';
 import '../models/character.dart';
+import '../models/character_resource.dart';
 import '../models/feature.dart';
 import '../models/spell.dart';
 import 'beta5_spell_reference.dart';
@@ -61,6 +62,13 @@ enum WarlockInvocation {
     spellName: 'Levitate',
     selfOnly: true,
   ),
+  giftOfTheDepths(
+    'Gift of the Depths',
+    5,
+    'Breathe underwater and gain a Swim Speed equal to your Speed. Cast Water Breathing once per Long Rest without a spell slot. Confirm the willing targets at the table.',
+    spellName: 'Water Breathing',
+    limitedSpell: true,
+  ),
   masterOfMyriadForms(
     'Master of Myriad Forms',
     5,
@@ -100,6 +108,7 @@ enum WarlockInvocation {
     this.spellName,
     this.selfOnly = false,
     this.selfCastConfirmation,
+    this.limitedSpell = false,
   });
   final String label;
   final int minimumLevel;
@@ -107,6 +116,7 @@ enum WarlockInvocation {
   final String? spellName;
   final bool selfOnly;
   final String? selfCastConfirmation;
+  final bool limitedSpell;
 
   String get featureId => 'whetstone:warlock-invocation:$name';
   String get spellId => '${Spell.invocationSpellPrefix}$name';
@@ -210,6 +220,27 @@ List<Spell> warlockInvocationSpells(Character character) => [
             ? 'Action'
             : null,
         castingGuidance: choice.guidance,
-        ritual: choice == WarlockInvocation.pactOfTheChain ? false : null,
+        ritual: false,
       ).withPrepared(true),
 ];
+
+Character withWarlockInvocationResources(Character character) {
+  final id = 'whetstone:free-cast:${WarlockInvocation.giftOfTheDepths.spellId}';
+  final hasGift = knownWarlockInvocations(
+    character,
+  ).contains(WarlockInvocation.giftOfTheDepths);
+  return character.copyWith(
+    resources: [
+      for (final resource in character.resources)
+        if (resource.id != id) resource,
+      if (hasGift)
+        CharacterResource(
+          id: id,
+          name: 'Gift of the Depths · Water Breathing',
+          maximum: 1,
+          initialValue: 1,
+          rechargePeriod: RechargePeriod.longRest,
+        ),
+    ],
+  );
+}

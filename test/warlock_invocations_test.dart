@@ -4,6 +4,7 @@ import 'package:whetstone/content/class_spells.dart';
 import 'package:whetstone/content/warlock_invocations.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/character_overview.dart';
 import 'package:whetstone/widgets/hp_box.dart';
@@ -139,6 +140,74 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'Gift of the Depths casts once per Long Rest independently of Pact Magic',
+    (tester) async {
+      const gift = WarlockInvocation.giftOfTheDepths;
+      final base = warlock.buildWarlock(5);
+      expect(
+        availableWarlockInvocations(warlock.buildWarlock(4)),
+        isNot(contains(gift)),
+      );
+      final character = withBuiltInSpellGrants(
+        base.copyWith(
+          features: [...base.features, gift.feature],
+          initiallyPinnedActionKeys: {'spell:${gift.spellId}'},
+        ),
+      );
+      final spell = character.spells.singleWhere((s) => s.id == gift.spellId);
+      expect(spell.ritual, isFalse);
+      final resource = spell.freeCastResourceId;
+      final initial = CharacterSession.fromCharacter(character);
+      var session = CharacterSession(
+        characterState: initial.characterState,
+        inventory: initial.inventory,
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Water Breathing').first);
+      expect(find.text('Cast at Will'), findsNothing);
+      await helpers.tap(tester, find.text('Use Free Cast'));
+      expect(session.characterState.resourceValues[resource], 0);
+      expect(session.characterState.resourceValues[spellSlotId(3)], 2);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, find.text('Water Breathing').first);
+      expect(find.text('Use Free Cast'), findsNothing);
+      expect(session.usedCombatActions, isEmpty);
+
+      final reloaded = CharacterSession.fromJson(session.toJson());
+      for (final rest in RestType.values) {
+        final rested = RestPlan.forCharacter(
+          character: Character.fromJson(character.toJson()),
+          currentState: reloaded.characterState,
+          type: rest,
+        ).updatedState;
+        expect(
+          rested.resourceValues[resource],
+          rest == RestType.longRest ? 1 : 0,
+        );
+      }
+      final withoutGift = withBuiltInSpellGrants(
+        character.copyWith(features: base.features),
+      );
+      expect(withoutGift.spells.any((s) => s.id == spell.id), isFalse);
+      expect(withoutGift.resources.any((r) => r.id == resource), isFalse);
+      expect(withoutGift.initiallyPinnedActionKeys, isEmpty);
+    },
+  );
 
   testWidgets(
     'Warlock advancement unlocks one invocation exchange without refilling spent slots',

@@ -2749,39 +2749,42 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final removedFreeCastIds = {
       for (final spell in character.spells)
         if (!spells.any((remaining) => remaining.id == spell.id))
-          freeCastId(spell),
+          spell.freeCastResourceId,
     };
-    final updatedCharacter = withWizardSignatureResources(
-      character.copyWith(
-        resources: [
-          for (final resource in character.resources)
-            if (!removedFreeCastIds.contains(resource.id)) resource,
-        ],
-        spells: spells,
-        sorcererSpellIds: {
-          for (final spell in spells)
-            if (character.sorcererSpellIds.contains(spell.id)) spell.id,
-        },
-        druidCantripIds: {
-          for (final spell in spells)
-            if (spell.isCantrip && character.druidCantripIds.contains(spell.id))
-              spell.id,
-        },
-        wizardMasteredSpellIds: {
-          for (final spell in spells)
-            if (character.isWizardMasteredSpell(spell)) spell.id,
-        },
-        wizardSignatureSpellIds: {
-          for (final spell in spells)
-            if (character.isWizardSignatureSpell(spell)) spell.id,
-        },
-        clericCantripIds: {
-          for (final spell in spells)
-            if (spell.isCantrip &&
-                character.clericCantripIds.contains(spell.id))
-              spell.id,
-        },
-        initiallyPinnedActionKeys: pinnedActionKeys,
+    final updatedCharacter = withWarlockInvocationResources(
+      withWizardSignatureResources(
+        character.copyWith(
+          resources: [
+            for (final resource in character.resources)
+              if (!removedFreeCastIds.contains(resource.id)) resource,
+          ],
+          spells: spells,
+          sorcererSpellIds: {
+            for (final spell in spells)
+              if (character.sorcererSpellIds.contains(spell.id)) spell.id,
+          },
+          druidCantripIds: {
+            for (final spell in spells)
+              if (spell.isCantrip &&
+                  character.druidCantripIds.contains(spell.id))
+                spell.id,
+          },
+          wizardMasteredSpellIds: {
+            for (final spell in spells)
+              if (character.isWizardMasteredSpell(spell)) spell.id,
+          },
+          wizardSignatureSpellIds: {
+            for (final spell in spells)
+              if (character.isWizardSignatureSpell(spell)) spell.id,
+          },
+          clericCantripIds: {
+            for (final spell in spells)
+              if (spell.isCantrip &&
+                  character.clericCantripIds.contains(spell.id))
+                spell.id,
+          },
+          initiallyPinnedActionKeys: pinnedActionKeys,
+        ),
       ),
     );
     final updatedState = characterState.copyWith(
@@ -4091,8 +4094,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (cost == null) publishSession();
   }
 
-  String freeCastId(Spell spell) => 'whetstone:free-cast:${spell.id}';
-
   static const circleFreeCast = CharacterResource(
     id: 'whetstone:class:natural-recovery-cast',
     name: 'Natural Recovery',
@@ -4125,7 +4126,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (companion != null && remainingUses(companion) > 0) return companion;
     CharacterResource? personal;
     for (final resource in character.resources) {
-      if (resource.id != freeCastId(spell)) continue;
+      if (resource.id != spell.freeCastResourceId) continue;
       if (remainingUses(resource) > 0) return resource;
       personal = resource;
     }
@@ -4149,7 +4150,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       resources: [
         ...character.resources,
         CharacterResource(
-          id: freeCastId(spell),
+          id: spell.freeCastResourceId,
           name: '${spell.name} Free Cast',
           maximum: 1,
           initialValue: 1,
@@ -4180,9 +4181,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool canCastAtWill(Spell spell) =>
       character.isWizardMasteredSpell(spell) ||
       (spell.isInvocationSpell &&
-          knownWarlockInvocations(
-            character,
-          ).any((invocation) => invocation.spellId == spell.id));
+          knownWarlockInvocations(character).any(
+            (invocation) =>
+                invocation.spellId == spell.id && !invocation.limitedSpell,
+          ));
 
   bool hasAvailableFreeCast(Spell spell) {
     if (canCastAtWill(spell)) return true;
@@ -18874,6 +18876,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       onEditWalkingSpeed: editBaseWalkingSpeed,
       onEditBiography: editBiography,
+      giftOfTheDepthsSwimSpeed:
+          activeWildShape == null &&
+              knownWarlockInvocations(
+                character,
+              ).contains(WarlockInvocation.giftOfTheDepths)
+          ? movementReferenceSpeed
+          : null,
       onBlessedWarrior: character.levelInClass('Paladin') >= 2
           ? chooseBlessedWarriorCantrips
           : null,

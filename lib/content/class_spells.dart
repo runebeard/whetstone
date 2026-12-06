@@ -70,11 +70,13 @@ Character withBuiltInSpellGrants(Character character) {
         spell.actionKey,
   };
   return withOriginGrants(
-    withWizardSignatureResources(
-      draconic.copyWith(
-        spells: spells,
-        initiallyPinnedActionKeys: draconic.initiallyPinnedActionKeys
-            .difference(removed),
+    withWarlockInvocationResources(
+      withWizardSignatureResources(
+        draconic.copyWith(
+          spells: spells,
+          initiallyPinnedActionKeys: draconic.initiallyPinnedActionKeys
+              .difference(removed),
+        ),
       ),
     ),
   );

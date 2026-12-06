@@ -27,6 +27,7 @@ class Spell extends CharacterAction {
   bool get isMysticArcanum => id.startsWith(mysticArcanumPrefix);
   static const invocationSpellPrefix = 'whetstone:invocation-spell:';
   bool get isInvocationSpell => id.startsWith(invocationSpellPrefix);
+  String get freeCastResourceId => 'whetstone:free-cast:$id';
   bool get isClassGrant =>
       isCircleGrant ||
       isDraconicGrant ||
