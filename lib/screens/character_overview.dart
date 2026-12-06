@@ -5238,18 +5238,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
         return;
       }
-      if (useFreeCast && spell.id == WarlockInvocation.fiendishVigor.spellId) {
-        const grant = 12;
-        final previous = characterState.temporaryHp;
-        if (previous < grant) {
-          updateCharacterState(characterState.copyWith(temporaryHp: grant));
-        }
-        recordSessionEvent(
-          SessionEventType.health,
-          'Fiendish Vigor',
-          detail: previous > grant
-              ? 'False Life grants 12 temporary HP. Kept existing $previous temporary HP.'
-              : 'False Life grants 12 temporary HP without spending a spell slot.',
+      if (Spell.normalizedName(spell.name) == 'false life' &&
+          spell.level == 1 &&
+          !spell.concentration &&
+          spell.damageFormula == null) {
+        applyFalseLife(
+          slotLevel: slotLevel ?? spell.level,
+          maximized:
+              useFreeCast &&
+              spell.id == WarlockInvocation.fiendishVigor.spellId,
         );
         return;
       }
@@ -5388,6 +5385,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       }
     }
+  }
+
+  void applyFalseLife({required int slotLevel, required bool maximized}) {
+    final modifier = 4 + (slotLevel - 1) * 5;
+    final first = maximized ? 4 : diceRoller.rollDie(4);
+    final second = maximized ? 4 : diceRoller.rollDie(4);
+    final grant = first + second + modifier;
+    final previous = characterState.temporaryHp;
+    if (previous < grant) {
+      updateCharacterState(characterState.copyWith(temporaryHp: grant));
+    }
+    final title = maximized ? 'Fiendish Vigor' : 'False Life';
+    final calculation = maximized
+        ? 'Maximum 2d4 + $modifier'
+        : '2d4 ($first + $second) + $modifier';
+    final result = 'Temporary HP $previous → ${characterState.temporaryHp}.';
+    recordSessionEvent(
+      SessionEventType.health,
+      title,
+      detail: '$calculation = $grant. $result',
+    );
+    addRollNotice(
+      title: '$title · Temporary HP',
+      calculation: calculation,
+      total: grant,
+      tone: RollNoticeTone.normal,
+      detail: result,
+    );
   }
 
   Future<void> castDivineSmite(Spell spell, {required bool useFreeCast}) async {
