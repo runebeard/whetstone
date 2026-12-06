@@ -113,6 +113,7 @@ class Character {
   final Map<Ability, int> saveModifierMinimums;
   // Derived live bonuses are not part of the saved character definition.
   final int savingThrowBonus;
+  final int dexteritySavingThrowBonus;
   // Keep recovered class rules intact until their format can be decoded.
   final Object? savedClassRules;
   final int level;
@@ -182,6 +183,7 @@ class Character {
     this.skillModifierMinimums = const {},
     this.saveModifierMinimums = const {},
     this.savingThrowBonus = 0,
+    this.dexteritySavingThrowBonus = 0,
     this.savedClassRules,
     required this.level,
     required this.currentHp,
@@ -241,6 +243,7 @@ class Character {
     Map<String, int>? skillModifierMinimums,
     Map<Ability, int>? saveModifierMinimums,
     int? savingThrowBonus,
+    int? dexteritySavingThrowBonus,
     int? level,
     int? currentHp,
     int? maxHp,
@@ -300,6 +303,8 @@ class Character {
           skillModifierMinimums ?? this.skillModifierMinimums,
       saveModifierMinimums: saveModifierMinimums ?? this.saveModifierMinimums,
       savingThrowBonus: savingThrowBonus ?? this.savingThrowBonus,
+      dexteritySavingThrowBonus:
+          dexteritySavingThrowBonus ?? this.dexteritySavingThrowBonus,
       savedClassRules: savedClassRules,
       level: level ?? this.level,
       currentHp: currentHp ?? this.currentHp,
@@ -1020,7 +1025,8 @@ class Character {
       ability: ability,
       modifier:
           (minimum != null && minimum > modifier ? minimum : modifier) +
-          savingThrowBonus,
+          savingThrowBonus +
+          (ability == Ability.dexterity ? dexteritySavingThrowBonus : 0),
       proficient: proficient || minimum != null,
     );
   }

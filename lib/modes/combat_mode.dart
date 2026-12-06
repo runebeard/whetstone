@@ -19,6 +19,7 @@ class CombatModeView extends StatelessWidget {
   final Character character;
   final CharacterState characterState;
   final int? formArmourClass;
+  final int armourClassBonus;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
   final Widget? formReferenceCard;
@@ -151,6 +152,7 @@ class CombatModeView extends StatelessWidget {
     required this.character,
     required this.characterState,
     this.formArmourClass,
+    this.armourClassBonus = 0,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
     this.formReferenceCard,
@@ -446,6 +448,9 @@ class CombatModeView extends StatelessWidget {
           CombatSummary(
             characterState: characterState,
             formArmourClass: formArmourClass,
+            armourClassBonus: armourClassBonus,
+            conditionProtections: (state) =>
+                state.paladinConditionAurasFor(character),
             walkingSpeed: walkingSpeed,
             matchingClimbAndSwim: matchingClimbAndSwim,
             additionalResistances: characterState.classResistancesFor(
@@ -470,6 +475,15 @@ class CombatModeView extends StatelessWidget {
           if (character.savingThrowBonus > 0)
             Text(
               'Aura of Protection +${character.savingThrowBonus} to saves · ${character.levelInClass('Paladin') >= 18 ? 30 : 10}-foot Emanation. Track allies at the table.',
+            ),
+          for (final MapEntry(key: condition, value: aura)
+              in characterState.paladinConditionAurasFor(character).entries)
+            Text(
+              '$aura · Suppresses $condition for you and allies in the aura.',
+            ),
+          if (armourClassBonus > 0)
+            const Text(
+              'Smite of Protection · Half Cover (+2 AC and Dexterity saves) until your next turn. Confirm allies in the aura at the table.',
             ),
           const SizedBox(height: 20),
           if (onNextTurn != null) ...[

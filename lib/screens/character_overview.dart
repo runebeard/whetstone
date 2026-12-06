@@ -398,7 +398,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     characterState = normalizeRangerEffects(character, characterState);
     characterState = normalizeSacredWeapon(characterState);
     if (!widget.initialSession.isInCombat) {
-      characterState = characterState.endSuperiorHunterDefense();
+      characterState = clearSmiteOfProtection(
+        characterState.endSuperiorHunterDefense(),
+      );
     }
     luckyAdvantageArmed =
         widget.initialSession.luckyAdvantageArmed && canUseLucky;
@@ -733,6 +735,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void updateCharacterState(CharacterState updatedState) {
+    final preventedConditions = updatedState
+        .paladinConditionAurasFor(character)
+        .keys
+        .where(
+          (condition) =>
+              updatedState.activeConditions.contains(condition) &&
+              !characterState.activeConditions.contains(condition),
+        );
+    if (preventedConditions.isNotEmpty) {
+      updatedState = updatedState.copyWith(
+        activeConditions: {...updatedState.activeConditions}
+          ..removeAll(preventedConditions),
+      );
+    }
     updatedState = updatedState.normalizeWildShape(character);
     if (updatedState.wildShapeForm != characterState.wildShapeForm ||
         !updatedState.canConcentrate ||
@@ -5150,6 +5166,29 @@ class _CharacterOverviewState extends State<CharacterOverview>
       dieSides: 8,
     ).roll(spell.name, diceRoller);
     trackSpellAction(spell);
+    if (hasSmiteOfProtection) {
+      if (currentMode == CharacterMode.combat) {
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {
+              ...characterState.activeConditions,
+              smiteOfProtectionCondition,
+            },
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              smiteOfProtectionCondition: 1,
+            },
+          ),
+        );
+      }
+      final range = character.levelInClass('Paladin') >= 18 ? 30 : 10;
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Smite of Protection',
+        detail:
+            'Half Cover for you and allies within your $range-foot Aura of Protection until your next turn. Confirm eligible allies at the table.',
+      );
+    }
     addRollNotice(
       title: 'Divine Smite damage',
       calculation: '${roll.expression.notation} (${roll.dice.join(' + ')})',
@@ -10873,6 +10912,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
       character.levelInClass('Paladin') >= 3 &&
       character.subclasses['Paladin'] == 'Oath of Devotion';
 
+  bool get hasSmiteOfProtection =>
+      hasSacredWeapon && character.levelInClass('Paladin') >= 15;
+
+  bool get hasSmiteOfProtectionCover =>
+      currentMode == CharacterMode.combat &&
+      hasSmiteOfProtection &&
+      characterState.canConcentrate &&
+      characterState.activeConditions.contains(smiteOfProtectionCondition);
+
+  CharacterState clearSmiteOfProtection(CharacterState state) =>
+      state.activeConditions.contains(smiteOfProtectionCondition)
+      ? state.copyWith(
+          activeConditions: {...state.activeConditions}
+            ..remove(smiteOfProtectionCondition),
+        )
+      : state;
+
   List<Weapon> get sacredWeaponChoices => [
     for (final weapon in character.weapons)
       if (weapon.isMelee &&
@@ -15925,6 +15981,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       disengagingCondition,
       naturesSanctuaryCondition,
       steadyAimCondition,
+      smiteOfProtectionCondition,
     };
     if (ended.activeConditions.any(turnEffects.contains)) {
       ended = ended.copyWith(
@@ -16144,6 +16201,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : 0;
     final base = character.copyWith(
       savingThrowBonus: aura,
+      dexteritySavingThrowBonus: hasSmiteOfProtectionCover ? 2 : 0,
       innateSorceryActive: innateSorceryActive,
     );
     if (form == null) return base;
@@ -16994,6 +17052,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               : 'spent'} · ${character.attacksPerAction} per action',
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
+      armourClassBonus: hasSmiteOfProtectionCover ? 2 : 0,
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
       formReferenceCard: buildWildShapeReferenceCard(),

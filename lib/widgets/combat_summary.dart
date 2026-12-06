@@ -19,6 +19,8 @@ class CombatSummary extends StatefulWidget {
   final IncomingDamageType? additionalResistance;
   final Set<IncomingDamageType> additionalResistances;
   final int? formArmourClass;
+  final int armourClassBonus;
+  final Map<String, String> Function(CharacterState)? conditionProtections;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
   final ValueChanged<CharacterState> onChanged;
@@ -42,6 +44,8 @@ class CombatSummary extends StatefulWidget {
     this.additionalResistance,
     this.additionalResistances = const {},
     this.formArmourClass,
+    this.armourClassBonus = 0,
+    this.conditionProtections,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
     required this.onChanged,
@@ -239,6 +243,11 @@ class _CombatSummaryState extends State<CombatSummary> {
       context: context,
       builder: (context) => ConditionsDialog(
         activeConditions: characterState.activeConditions,
+        protectedConditions: (conditions) =>
+            widget.conditionProtections?.call(
+              characterState.copyWith(activeConditions: conditions),
+            ) ??
+            const {},
         exhaustionLevel: characterState.exhaustionLevel,
         onExhaustionChanged: (level) {
           widget.onChanged(characterState.copyWith(exhaustionLevel: level));
@@ -258,6 +267,9 @@ class _CombatSummaryState extends State<CombatSummary> {
 
   @override
   Widget build(BuildContext context) {
+    final protections =
+        widget.conditionProtections?.call(characterState) ??
+        const <String, String>{};
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -298,7 +310,8 @@ class _CombatSummaryState extends State<CombatSummary> {
                 Expanded(
                   child: AcBox(
                     armourClass:
-                        widget.formArmourClass ?? characterState.armourClass,
+                        (widget.formArmourClass ?? characterState.armourClass) +
+                        widget.armourClassBonus,
                     onLongPress: widget.formArmourClass == null
                         ? () => editArmourClass(context)
                         : null,
@@ -354,7 +367,12 @@ class _CombatSummaryState extends State<CombatSummary> {
                   Expanded(
                     child: ConditionsBox(
                       exhaustionLevel: characterState.exhaustionLevel,
-                      activeConditions: characterState.activeConditions,
+                      activeConditions: {
+                        for (final condition in characterState.activeConditions)
+                          protections.containsKey(condition)
+                              ? '$condition (suppressed)'
+                              : condition,
+                      },
                       onTap: () => editConditions(context),
                     ),
                   ),

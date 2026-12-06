@@ -12,6 +12,7 @@ const naturesSanctuaryCondition = 'Nature’s Sanctuary';
 const freedomOfMovementCondition = 'Freedom of Movement';
 const divineSenseCondition = 'Divine Sense';
 const sacredWeaponCondition = 'Sacred Weapon';
+const smiteOfProtectionCondition = 'Smite of Protection';
 const deathWardCondition = 'Death Ward';
 const steadyAimCondition = 'Steady Aim';
 const superiorDefenseCondition = 'Superior Defense';
@@ -526,6 +527,16 @@ class CharacterState {
           'Unconscious',
         }.contains,
       );
+
+  Map<String, String> paladinConditionAurasFor(Character character) {
+    if (!canConcentrate) return const {};
+    final level = character.levelInClass('Paladin');
+    return {
+      if (level >= 7 && character.subclasses['Paladin'] == 'Oath of Devotion')
+        'Charmed': 'Aura of Devotion',
+      if (level >= 10) 'Frightened': 'Aura of Courage',
+    };
+  }
 
   bool get canRollDeathSave =>
       currentHp == 0 &&

@@ -23,6 +23,7 @@ class ConditionsDialog extends StatefulWidget {
   final Set<String> activeConditions;
   final String title;
   final String? guidance;
+  final Map<String, String> Function(Set<String>)? protectedConditions;
   final ValueChanged<Set<String>> onChanged;
   final Map<String, int> conditionTurns;
   final ValueChanged<Map<String, int>>? onTimersChanged;
@@ -34,6 +35,7 @@ class ConditionsDialog extends StatefulWidget {
     required this.activeConditions,
     this.title = 'Conditions',
     this.guidance,
+    this.protectedConditions,
     required this.onChanged,
     this.conditionTurns = const {},
     this.onTimersChanged,
@@ -94,6 +96,9 @@ class _ConditionsDialogState extends State<ConditionsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final protections =
+        widget.protectedConditions?.call(selectedConditions) ??
+        const <String, String>{};
     return AlertDialog(
       title: Text(widget.title, textAlign: TextAlign.center),
       content: SizedBox(
@@ -144,12 +149,23 @@ class _ConditionsDialogState extends State<ConditionsDialog> {
               })
                 CheckboxListTile(
                   value: selectedConditions.contains(condition),
-                  onChanged: (value) =>
-                      toggleCondition(condition, value ?? false),
+                  onChanged:
+                      protections.containsKey(condition) &&
+                          !selectedConditions.contains(condition)
+                      ? null
+                      : (value) => toggleCondition(condition, value ?? false),
                   title: Text(condition),
-                  subtitle: timers.containsKey(condition)
-                      ? Text('${timers[condition]} turns remaining')
-                      : null,
+                  subtitle: switch (protections[condition]) {
+                    final aura? => Text(
+                      selectedConditions.contains(condition)
+                          ? 'Suppressed by $aura'
+                          : 'Immune through $aura',
+                    ),
+                    null when timers.containsKey(condition) => Text(
+                      '${timers[condition]} turns remaining',
+                    ),
+                    _ => null,
+                  },
                   secondary:
                       widget.onTimersChanged != null &&
                           selectedConditions.contains(condition)

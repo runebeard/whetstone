@@ -7,9 +7,107 @@ import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/screens/character_overview.dart';
 
+import 'draconic_spell_grants_test.dart' show tap;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Devotion and Courage suppress existing conditions and prevent new ones',
+    (tester) async {
+      final paladin = seedCharacters.first.copyWith(
+        characterClass: 'Paladin',
+        level: 10,
+        subclasses: {'Paladin': 'Oath of Devotion'},
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(paladin).copyWith(
+          activeConditions: {'Charmed'},
+          conditionTurns: {'Charmed': 4},
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: paladin,
+            initialSession: session,
+            onSessionChanged: (value) => session = value,
+            onCharacterChanged: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('• Charmed (suppressed)'), findsOneWidget);
+      await tap(tester, find.text('Conditions'));
+      final frightened = find.widgetWithText(CheckboxListTile, 'Frightened');
+      expect(find.text('Suppressed by Aura of Devotion'), findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(frightened).onChanged, isNull);
+
+      final incapacitated = find.widgetWithText(
+        CheckboxListTile,
+        'Incapacitated',
+      );
+      final conditionList = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        incapacitated,
+        80,
+        scrollable: conditionList,
+      );
+      await tap(tester, incapacitated);
+      expect(session.characterState.conditionTurns['Charmed'], 4);
+      expect(session.characterState.canConcentrate, isFalse);
+      await tester.scrollUntilVisible(
+        frightened,
+        -80,
+        scrollable: conditionList,
+      );
+      expect(tester.widget<CheckboxListTile>(frightened).onChanged, isNotNull);
+      await tap(tester, frightened);
+      expect(session.characterState.activeConditions, contains('Frightened'));
+      await tester.scrollUntilVisible(
+        incapacitated,
+        80,
+        scrollable: conditionList,
+      );
+      await tap(tester, incapacitated);
+      await tester.scrollUntilVisible(
+        frightened,
+        -80,
+        scrollable: conditionList,
+      );
+      expect(find.text('Suppressed by Aura of Courage'), findsOneWidget);
+      expect(session.characterState.conditionTurns['Charmed'], 4);
+      await tap(tester, find.text('Close'));
+      expect(find.text('• Frightened (suppressed)'), findsOneWidget);
+    },
+  );
+
+  test('Courage applies to every Paladin and Devotion requires its oath', () {
+    final paladin = seedCharacters.first.copyWith(
+      characterClass: 'Paladin',
+      level: 10,
+      subclasses: {'Paladin': 'Oath of Devotion'},
+    );
+    final state = CharacterState.fromCharacter(paladin);
+    expect(state.paladinConditionAurasFor(paladin.copyWith(level: 7)), {
+      'Charmed': 'Aura of Devotion',
+    });
+    expect(state.paladinConditionAurasFor(paladin.copyWith(subclasses: {})), {
+      'Frightened': 'Aura of Courage',
+    });
+    expect(
+      state
+          .copyWith(activeConditions: {'Stunned'})
+          .paladinConditionAurasFor(paladin),
+      isEmpty,
+    );
+  });
+
   testWidgets(
     'Aura of Protection applies to concentration saves after damage',
     (tester) async {
