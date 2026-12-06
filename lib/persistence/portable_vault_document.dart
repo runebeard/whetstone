@@ -70,16 +70,17 @@ class PortableVaultDocument {
       throw const FormatException('The Vault backup is incomplete.');
     }
 
-    final characters = charactersJson.map(
-      (id, value) =>
-          MapEntry(id, Character.fromJson(value as Map<String, Object?>)),
-    );
-    final sessions = sessionsJson.map(
-      (id, value) => MapEntry(
-        id,
-        CharacterSession.fromJson(value as Map<String, Object?>),
-      ),
-    );
+    _validateMatchingIds(charactersJson, sessionsJson);
+    final characters = <String, Character>{};
+    final sessions = <String, CharacterSession>{};
+    for (final entry in charactersJson.entries) {
+      final (character, session) = PortableCharacterDocument.decodeRecords(
+        entry.value,
+        sessionsJson[entry.key],
+      );
+      characters[entry.key] = character;
+      sessions[entry.key] = session;
+    }
     validate(characters, sessions);
     return PortableVaultDocument(
       createdAt: DateTime.parse(createdAtSource),
@@ -92,17 +93,24 @@ class PortableVaultDocument {
     Map<String, Character> characters,
     Map<String, CharacterSession> sessions,
   ) {
-    if (characters.keys.toSet().difference(sessions.keys.toSet()).isNotEmpty ||
-        sessions.keys.toSet().difference(characters.keys.toSet()).isNotEmpty) {
-      throw const FormatException(
-        'Every backed-up character must have matching live session data.',
-      );
-    }
+    _validateMatchingIds(characters, sessions);
     for (final entry in characters.entries) {
       if (entry.key != entry.value.id) {
         throw const FormatException('A character backup identity is invalid.');
       }
       PortableCharacterDocument.validate(entry.value, sessions[entry.key]!);
+    }
+  }
+
+  static void _validateMatchingIds(
+    Map<String, Object?> characters,
+    Map<String, Object?> sessions,
+  ) {
+    if (characters.length != sessions.length ||
+        !characters.keys.every(sessions.containsKey)) {
+      throw const FormatException(
+        'Every backed-up character must have matching live session data.',
+      );
     }
   }
 }

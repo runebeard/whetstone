@@ -31,7 +31,7 @@ void main() {
     },
   );
   test(
-    'Vault restore rejects Beta 5 character data before accepting live-state records',
+    'Vault restore converts paired original manual records and retains live state',
     () {
       final fixture =
           jsonDecode(
@@ -47,13 +47,64 @@ void main() {
         'characters': {'rowan': fixture['character']},
         'sessions': {'rowan': fixture['session']},
       };
+      final converted = PortableVaultDocument.fromJson(backup);
+      final reopened = PortableVaultDocument.decode(converted.encode());
+      expect(reopened.characters.keys, ['rowan']);
+      expect(reopened.characters['rowan']?.characterClass, 'Ranger');
+      final session = reopened.sessions['rowan']!;
+      expect(session.characterState.currentHp, 41);
+      expect(session.characterState.resourceValues[spellSlotId(2)], 2);
+    },
+  );
+  test(
+    'Vault restore rejects the entire backup if a record cannot be converted',
+    () {
+      final rowan =
+          jsonDecode(
+                File(
+                  'recovery/beta5-reference/rowan-original-beta5.character.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, Object?>;
+      final ranger =
+          jsonDecode(
+                File(
+                  'recovery/beta5-reference/original-quick-ranger5.character.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, Object?>;
+      final rangerId =
+          (ranger['character'] as Map<String, Object?>)['id'] as String;
+      final backup = {
+        'format': PortableVaultDocument.format,
+        'schemaVersion': PortableVaultDocument.currentSchemaVersion,
+        'createdAt': '2026-12-06T00:00:00Z',
+        'characters': {
+          'rowan': rowan['character'],
+          rangerId: ranger['character'],
+        },
+        'sessions': {'rowan': rowan['session'], rangerId: ranger['session']},
+      };
       expect(
         () => PortableVaultDocument.fromJson(backup),
         throwsA(
           isA<FormatException>().having(
-            (e) => e.message,
+            (failure) => failure.message,
             'message',
             contains('Beta 5 character needs conversion'),
+          ),
+        ),
+      );
+      expect(
+        () => PortableVaultDocument.fromJson({
+          ...backup,
+          'sessions': {'rowan': rowan['session']},
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (failure) => failure.message,
+            'message',
+            contains('matching live session data'),
           ),
         ),
       );

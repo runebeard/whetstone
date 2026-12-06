@@ -57,21 +57,29 @@ class PortableCharacterDocument {
     if (version != currentSchemaVersion) {
       throw UnsupportedPortableCharacterVersion(version is int ? version : -1);
     }
-    final characterJson = json['character'];
-    final sessionJson = json['session'];
+    final (character, session) = decodeRecords(
+      json['character'],
+      json['session'],
+    );
+    validate(character, session);
+    return PortableCharacterDocument(character: character, session: session);
+  }
+
+  static (Character, CharacterSession) decodeRecords(
+    Object? characterJson,
+    Object? sessionJson,
+  ) {
     if (characterJson is! Map<String, Object?> ||
         sessionJson is! Map<String, Object?>) {
       throw const FormatException('Character or session data is missing.');
     }
 
-    final (character, session) = characterJson.containsKey('classLevels')
+    return characterJson.containsKey('classLevels')
         ? decodeBeta5ManualCharacter(characterJson, sessionJson)
         : (
             Character.fromJson(characterJson),
             CharacterSession.fromJson(sessionJson),
           );
-    validate(character, session);
-    return PortableCharacterDocument(character: character, session: session);
   }
 
   static void validate(Character character, CharacterSession session) {

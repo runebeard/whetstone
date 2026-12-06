@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../persistence/beta5_manual_character.dart';
 import '../persistence/portable_vault_document.dart';
 
 class VaultBackupImportDialog extends StatefulWidget {
@@ -42,6 +43,8 @@ class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
       setState(() {
         error = 'This backup was created by an unsupported Soulsmith version.';
       });
+    } on UnsupportedBeta5CharacterData catch (failure) {
+      setState(() => error = failure.message);
     } catch (_) {
       setState(() {
         error = 'This is not a valid Soulsmith Vault backup.';

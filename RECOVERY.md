@@ -39,7 +39,11 @@ reopened as a level-5 Ranger with 41/44 HP, a pinned Hunter’s Mark, the origin
 weapon numbers and the original spell slot and Hit Dice counts. The importer
 rejects unconverted data, including structured Quick Create choices, coin
 purses with a balance, controlled creatures and active combats, before it
-saves. Original full Vault restore still requires conversion.
+saves. The original APK’s full Vault preview confirmed the same version-1
+envelope and paired character/session IDs. Restore Vault now uses the same
+conversion for every compatible record, and rejects a mixed backup in full
+if any record requires further conversion. The original five-character
+backup contains structured and custom-class data that still needs work.
 
 ## Class progression — 5 December 2026
 
