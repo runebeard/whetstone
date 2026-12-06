@@ -162,7 +162,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return 0;
     }
     final base = activeWildShape == null
-        ? character.origin?.speed ?? 30
+        ? character.baseWalkingSpeed
         : (formCardStats ?? FormCardStats.fromReference(activeWildShape!))
               .walkingSpeed;
     final originBonus = characterState.wildShapeForm == null
@@ -184,6 +184,41 @@ class _CharacterOverviewState extends State<CharacterOverview>
   int get recordedWalkingSpeed => speedBlockingCondition != null
       ? 0
       : turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
+
+  Future<void> editBaseWalkingSpeed() async {
+    final reference = character.origin?.speed ?? 30;
+    final result = await showDialog<(bool, int)>(
+      context: context,
+      builder: (_) => TurnWalkingSpeedDialog(
+        initial: character.baseWalkingSpeed,
+        reference: reference,
+        actor: character.origin?.speciesName ?? 'Default',
+        title: 'Base walking Speed',
+        guidance:
+            'Set the character’s permanent walking Speed before class bonuses, conditions or combat movement adjustments.',
+        resetLabel: character.origin == null
+            ? 'Use default Speed'
+            : 'Use origin Speed',
+        saveLabel: 'Save Speed',
+        inputLabel: 'Base walking Speed (ft.)',
+      ),
+    );
+    if (!mounted || result == null) return;
+    final (reset, speed) = result;
+    final override = reset ? null : speed;
+    if (character.walkingSpeedOverride == override) return;
+    final updated = character.copyWith(
+      walkingSpeedOverride: override,
+      clearWalkingSpeedOverride: reset,
+    );
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Base walking Speed updated',
+      detail: '${updated.baseWalkingSpeed} ft.',
+    );
+  }
 
   void resetTurnMovement() {
     turnMovement = const TurnMovement();
@@ -18485,6 +18520,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return ProfileModeView(
       character: character,
       characterState: characterState,
+      onEditWalkingSpeed: editBaseWalkingSpeed,
       onHunterPrey: character.hasHunterSubclass ? chooseHunterPrey : null,
       onHunterDefense: character.hasDefensiveTactics
           ? chooseHunterDefense

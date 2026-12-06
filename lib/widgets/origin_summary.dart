@@ -5,10 +5,12 @@ import '../models/skill.dart';
 class OriginSummary extends StatelessWidget {
   final CharacterOrigin origin;
   final bool largeForm;
+  final int? baseWalkingSpeed;
   const OriginSummary({
     super.key,
     required this.origin,
     this.largeForm = false,
+    this.baseWalkingSpeed,
   });
   @override
   Widget build(BuildContext context) => Card(
@@ -27,7 +29,7 @@ class OriginSummary extends StatelessWidget {
               'Lineage cantrip: ${origin.highElfCantrip}. May be replaced after Long Rest.',
             ),
           Text(
-            '${largeForm ? 'Large (Large Form)' : origin.size} · Speed ${origin.speed + (largeForm ? 10 : 0)} feet · Darkvision ${origin.darkvision} feet',
+            '${largeForm ? 'Large (Large Form)' : origin.size} · Speed ${(baseWalkingSpeed ?? origin.speed) + (largeForm ? 10 : 0)} feet · Darkvision ${origin.darkvision} feet',
           ),
           Text('Languages: Common, ${origin.languages.join(', ')}'),
           Text(

@@ -915,7 +915,8 @@ Installed AC/movement milestone passed restart, large text, HP/condition preserv
 
 - [x] Inspect all twelve original Core Actions and the separate Dash control on synthetic Recovery-Ranger-Five. Record Grapple/Shove attack replacement, Escape skill/DC flow, Help/Dodge/Disengage/Hide/Utilize outcomes, Search roll, Study/Influence groups and free cancellation, plus Ready restart/expiry. See `recovery/UNIVERSAL-ACTIONS-ORIGINAL-COMPARISON.md`; this comparison does not close broad universal-action parity.
 
-- [ ] Complete remaining numeric movement behavior beyond the restored walking allowance: permanent owner Speed, flying/swimming modes, applicable class/condition/spell modifiers and original APK comparison. Current per-actor walking corrections and multiple Dash counts are restored; terrain and distance remain table-managed.
+- [ ] Complete remaining numeric movement behavior beyond the restored walking allowance and permanent base walking Speed: flying/swimming modes, applicable class/condition/spell modifiers and original APK comparison. Current per-actor walking corrections and multiple Dash counts are restored; terrain and distance remain table-managed.
+- [x] Restore permanent base walking Speed editing and a reset to origin Speed in Profile. Keep temporary modifiers, current-turn corrections and independent form speeds in their existing calculations. Preserve the owner value through detailed edits and import the numeric Speed from compatible original exports. Thirty-eight focused movement and import checks passed with clean analysis.
 
 Follow-up verification: all 1,914 tests passed, clean analysis and all seven protected evidence fixtures verified. Runtime source matches the installed companion-card-statistics APK; the two additional tests cover manual Ready and older pending plans.
 

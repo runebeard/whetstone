@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../models/character.dart';
 import '../models/built_in_class.dart';
 import '../models/character_session.dart';
+import '../models/turn_movement.dart';
 import 'beta5_manual_character.dart';
 
 class UnsupportedPortableCharacterVersion implements Exception {
@@ -90,6 +91,10 @@ class PortableCharacterDocument {
       throw const FormatException('The character identity is incomplete.');
     }
     final state = session.characterState;
+    final speed = character.walkingSpeedOverride;
+    if (speed != null && (speed < 0 || speed > TurnMovement.limit)) {
+      throw const FormatException('The base walking Speed is invalid.');
+    }
     final classes = character.additionalClassLevels;
     final primary = BuiltInClass.named(character.characterClass);
     if (character.subclasses.entries.any(

@@ -60,11 +60,22 @@ class TurnWalkingSpeedDialog extends StatefulWidget {
   final int initial;
   final int reference;
   final String actor;
+  final String title;
+  final String guidance;
+  final String resetLabel;
+  final String saveLabel;
+  final String inputLabel;
   const TurnWalkingSpeedDialog({
     super.key,
     required this.initial,
     required this.reference,
     required this.actor,
+    this.title = 'Current turn walking Speed',
+    this.guidance =
+        'Confirm current walking Speed, including any modifiers. This changes only this actor’s allowance for this turn. It does not edit character, form or companion statistics.',
+    this.resetLabel = 'Use reference Speed',
+    this.saveLabel = 'Save for turn',
+    this.inputLabel = 'Current walking Speed (ft.)',
   });
   @override
   State<TurnWalkingSpeedDialog> createState() => _TurnWalkingSpeedDialogState();
@@ -81,7 +92,7 @@ class _TurnWalkingSpeedDialogState extends State<TurnWalkingSpeedDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Current turn walking Speed'),
+    title: Text(widget.title),
     scrollable: true,
     content: Form(
       key: form,
@@ -91,16 +102,12 @@ class _TurnWalkingSpeedDialogState extends State<TurnWalkingSpeedDialog> {
           Text(
             '${widget.actor} · Reference walking Speed ${widget.reference} ft.',
           ),
-          const Text(
-            'Confirm current walking Speed, including any modifiers. This changes only this actor’s allowance for this turn. It does not edit character, form or companion statistics.',
-          ),
+          Text(widget.guidance),
           TextFormField(
             key: const ValueKey('turn-walking-speed'),
             controller: speed,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Current walking Speed (ft.)',
-            ),
+            decoration: InputDecoration(labelText: widget.inputLabel),
             validator: (text) {
               final value = int.tryParse(text?.trim() ?? '');
               return value == null || value < 0 || value > TurnMovement.limit
@@ -118,7 +125,7 @@ class _TurnWalkingSpeedDialogState extends State<TurnWalkingSpeedDialog> {
       ),
       TextButton(
         onPressed: () => Navigator.pop(context, (true, 0)),
-        child: const Text('Use reference Speed'),
+        child: Text(widget.resetLabel),
       ),
       FilledButton(
         onPressed: () {
@@ -126,7 +133,7 @@ class _TurnWalkingSpeedDialogState extends State<TurnWalkingSpeedDialog> {
             Navigator.pop(context, (false, int.parse(speed.text.trim())));
           }
         },
-        child: const Text('Save for turn'),
+        child: Text(widget.saveLabel),
       ),
     ],
   );

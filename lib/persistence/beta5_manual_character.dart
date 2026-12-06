@@ -58,6 +58,7 @@ class UnsupportedBeta5CharacterData extends FormatException {
   _requireNeutral(identity, 'structured identity and origin choices', {
     if (identity['abilityScoreMethod'] == 'manual') 'abilityScoreMethod',
     if (identity['hitPointMethod'] == 'manual') 'hitPointMethod',
+    if (identity['speed'] is int) 'speed',
   });
   _requireNeutral(definition, 'structured character features or feats', {
     'id',
@@ -188,6 +189,7 @@ class UnsupportedBeta5CharacterData extends FormatException {
       {
         ...definition,
         'characterClass': characterClass.label,
+        if (identity['speed'] is int) 'walkingSpeedOverride': identity['speed'],
         'weapons': _records(definition['weapons']).map(_weapon).toList(),
         'spells': _records(definition['spells']).map(_spell).toList(),
         'resources': resources,

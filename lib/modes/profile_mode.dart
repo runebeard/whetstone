@@ -41,6 +41,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onDruidicWarrior;
   final VoidCallback? onRangerArchery;
   final VoidCallback? onMetamagic;
+  final VoidCallback? onEditWalkingSpeed;
 
   const ProfileModeView({
     super.key,
@@ -75,6 +76,7 @@ class ProfileModeView extends StatelessWidget {
     this.onDruidicWarrior,
     this.onRangerArchery,
     this.onMetamagic,
+    this.onEditWalkingSpeed,
   });
 
   String get displayProficiencyBonus {
@@ -127,9 +129,19 @@ class ProfileModeView extends StatelessWidget {
           if (character.origin != null)
             OriginSummary(
               origin: character.origin!,
+              baseWalkingSpeed: character.baseWalkingSpeed,
               largeForm: characterState.activeConditions.contains(
                 largeFormCondition,
               ),
+            ),
+          if (onEditWalkingSpeed != null)
+            ListTile(
+              key: const ValueKey('base-walking-speed'),
+              leading: const Icon(Icons.directions_walk),
+              title: const Text('Base walking Speed'),
+              subtitle: Text('${character.baseWalkingSpeed} ft.'),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: onEditWalkingSpeed,
             ),
           if (character.levelInClass('Cleric') > 0 &&
               character.divineOrder != null)

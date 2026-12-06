@@ -121,6 +121,8 @@ class Character {
   final int maxHp;
   final int armourClass;
   final int initiativeModifier;
+  final int? walkingSpeedOverride;
+  int get baseWalkingSpeed => walkingSpeedOverride ?? origin?.speed ?? 30;
   final String status;
   final Map<Ability, int> abilityScores;
   final int proficiencyBonus;
@@ -190,6 +192,7 @@ class Character {
     required this.maxHp,
     required this.armourClass,
     required this.initiativeModifier,
+    this.walkingSpeedOverride,
     required this.status,
     this.abilityScores = const {},
     this.proficiencyBonus = 2,
@@ -249,6 +252,8 @@ class Character {
     int? maxHp,
     int? armourClass,
     int? initiativeModifier,
+    int? walkingSpeedOverride,
+    bool clearWalkingSpeedOverride = false,
     String? status,
     Map<Ability, int>? abilityScores,
     int? proficiencyBonus,
@@ -311,6 +316,9 @@ class Character {
       maxHp: maxHp ?? this.maxHp,
       armourClass: armourClass ?? this.armourClass,
       initiativeModifier: initiativeModifier ?? this.initiativeModifier,
+      walkingSpeedOverride: clearWalkingSpeedOverride
+          ? null
+          : walkingSpeedOverride ?? this.walkingSpeedOverride,
       status: status ?? this.status,
       abilityScores: abilityScores ?? this.abilityScores,
       proficiencyBonus: proficiencyBonus ?? this.proficiencyBonus,
@@ -388,6 +396,7 @@ class Character {
       'maxHp': maxHp,
       'armourClass': armourClass,
       'initiativeModifier': initiativeModifier,
+      'walkingSpeedOverride': ?walkingSpeedOverride,
       'status': status,
       'abilityScores': abilityScores.map(
         (ability, score) => MapEntry(ability.name, score),
@@ -589,6 +598,7 @@ class Character {
       maxHp: json['maxHp'] as int,
       armourClass: json['armourClass'] as int,
       initiativeModifier: json['initiativeModifier'] as int,
+      walkingSpeedOverride: json['walkingSpeedOverride'] as int?,
       status: json['status'] as String,
       abilityScores: abilityScoresJson.map(
         (ability, score) =>

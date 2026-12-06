@@ -217,6 +217,20 @@ void main() {
     expect(RestPlan.availableHitDiceBySize(converted.character, live), {10: 3});
   });
 
+  test('manual conversion preserves the recorded owner walking Speed', () {
+    final data = jsonDecode(source) as Map<String, Object?>;
+    final character = data['character'] as Map<String, Object?>;
+    final identity = character['identity'] as Map<String, Object?>;
+    identity['speed'] = 35;
+    final converted = PortableCharacterDocument.fromJson(data);
+    expect(converted.character.baseWalkingSpeed, 35);
+    identity['speed'] = -1;
+    expect(
+      () => PortableCharacterDocument.fromJson(data),
+      throwsFormatException,
+    );
+  });
+
   test('conversion preserves the original coin purse as tracked coins', () {
     final data = jsonDecode(source) as Map<String, Object?>;
     final session = data['session'] as Map<String, Object?>;

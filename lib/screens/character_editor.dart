@@ -388,6 +388,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       name: nameController.text.trim(),
       characterClass: className,
       origin: origin,
+      walkingSpeedOverride: previous?.walkingSpeedOverride,
       savedClassRules: authored?.snapshot ?? widget.character?.savedClassRules,
       additionalClassLevels: keepClassAllocation
           ? previous!.additionalClassLevels
