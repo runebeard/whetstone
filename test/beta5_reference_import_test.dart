@@ -78,6 +78,8 @@ void main() {
               as Map<String, Object?>;
       final rangerId =
           (ranger['character'] as Map<String, Object?>)['id'] as String;
+      final rangerName =
+          (ranger['character'] as Map<String, Object?>)['name'] as String;
       final backup = {
         'format': PortableVaultDocument.format,
         'schemaVersion': PortableVaultDocument.currentSchemaVersion,
@@ -94,7 +96,10 @@ void main() {
           isA<FormatException>().having(
             (failure) => failure.message,
             'message',
-            contains('Beta 5 character needs conversion'),
+            allOf(
+              contains('Cannot restore $rangerName'),
+              contains('Beta 5 character needs conversion'),
+            ),
           ),
         ),
       );

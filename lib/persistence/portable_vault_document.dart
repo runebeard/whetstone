@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/character.dart';
 import '../models/character_session.dart';
+import 'beta5_manual_character.dart';
 import 'portable_character_document.dart';
 
 class UnsupportedPortableVaultVersion implements Exception {
@@ -74,12 +75,23 @@ class PortableVaultDocument {
     final characters = <String, Character>{};
     final sessions = <String, CharacterSession>{};
     for (final entry in charactersJson.entries) {
-      final (character, session) = PortableCharacterDocument.decodeRecords(
-        entry.value,
-        sessionsJson[entry.key],
-      );
-      characters[entry.key] = character;
-      sessions[entry.key] = session;
+      try {
+        final (character, session) = PortableCharacterDocument.decodeRecords(
+          entry.value,
+          sessionsJson[entry.key],
+        );
+        characters[entry.key] = character;
+        sessions[entry.key] = session;
+      } on UnsupportedBeta5CharacterData catch (failure) {
+        final record = entry.value as Map<String, Object?>;
+        final name = switch (record['name']) {
+          final String value when value.trim().isNotEmpty => value,
+          _ => entry.key,
+        };
+        throw UnsupportedBeta5CharacterData(
+          'Cannot restore $name from this Vault backup. ${failure.message}',
+        );
+      }
     }
     validate(characters, sessions);
     return PortableVaultDocument(
