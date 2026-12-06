@@ -170,6 +170,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? originWalkingSpeedBonusFor(character, characterState)
         : 0;
     final rovingBonus = usesRovingSpeeds ? character.rovingSpeedBonus : 0;
+    final longstriderBonus =
+        characterState.activeConditions.contains(longstriderCondition) &&
+            (characterState.conditionTurns[longstriderCondition] ?? 0) > 0
+        ? 10
+        : 0;
     final monkBonus =
         activeWildShape == null && character.monkUnarmoredConfirmed
         ? character.monkUnarmoredMovement
@@ -177,6 +182,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return (base +
             originBonus +
             rovingBonus +
+            longstriderBonus +
             monkBonus -
             characterState.exhaustionSpeedReduction)
         .clamp(0, FormCardStats.limit);
@@ -5103,6 +5109,44 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    bool? longstriderSelf;
+    final longstriderTurns = extendingSpell(spell) ? 1200 : 600;
+    if (Spell.normalizedName(spell.name) == 'longstrider' &&
+        spell.level == 1 &&
+        !spell.concentration &&
+        spell.damageFormula == null &&
+        character.attackModifierFor(spell) == null) {
+      longstriderSelf = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Longstrider · Targets'),
+          content: const Text(
+            'Confirm the targets you touch. Track your own +10 ft. Speed here. '
+            'Resolve other targets at the table, including one additional '
+            'creature for each slot level above 1.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Other targets only'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Include yourself'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          longstriderSelf == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     if (character.attackModifierFor(spell) != null) {
       await rollAttack(
         spell,
@@ -5166,6 +5210,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (longstriderSelf != null) {
+        if (longstriderSelf) {
+          final previous =
+              characterState.conditionTurns[longstriderCondition] ?? 0;
+          updateCharacterState(
+            characterState.copyWith(
+              activeConditions: {
+                ...characterState.activeConditions,
+                longstriderCondition,
+              },
+              conditionTurns: {
+                ...characterState.conditionTurns,
+                longstriderCondition: previous > longstriderTurns
+                    ? previous
+                    : longstriderTurns,
+              },
+            ),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Longstrider cast',
+          detail: longstriderSelf
+              ? 'Your Speed increases by 10 ft. Resolve any other targets at the table.'
+              : 'Apply the Speed bonus to the other targets at the table.',
+        );
+        return;
+      }
       if (useFreeCast && spell.id == WarlockInvocation.fiendishVigor.spellId) {
         const grant = 12;
         final previous = characterState.temporaryHp;

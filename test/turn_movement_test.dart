@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/main.dart';
+import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/origin_grants.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/built_in_class.dart';
@@ -8,6 +9,7 @@ import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/form_condition_state.dart';
 import 'package:whetstone/models/rest.dart';
+import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/models/turn_movement.dart';
 import 'package:whetstone/persistence/portable_character_document.dart';
 import 'package:whetstone/persistence/character_session_repository.dart';
@@ -33,6 +35,84 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets(
+    'Longstrider applies one walking bonus only when the caster is included',
+    (t) async {
+      final spell = beta5ReferenceSpell(
+        'Longstrider',
+        id: 'longstrider',
+      ).withPrepared(true);
+      final c = tiger.druid().copyWith(
+        walkingSpeedOverride: 35,
+        resources: fullCasterSlots(3),
+        spells: [spell],
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(c, combat: true);
+      await lucky.show(
+        t,
+        c,
+        session,
+        RecordedDice([]),
+        (value) => session = value,
+      );
+      final slot = spellSlotId(1);
+      final initialSlots = session.characterState.resourceValues[slot]!;
+      final opening = find.text('Longstrider').first;
+      Future<void> openCast() async {
+        await helpers.tap(t, opening);
+        await helpers.tap(t, find.text('Cast'));
+      }
+
+      allowance(35);
+      await openCast();
+      await helpers.tap(t, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      expect(session.characterState.resourceValues[slot], initialSlots);
+
+      await openCast();
+      await helpers.tap(t, find.text('Other targets only'));
+      await helpers.tap(t, find.text('Level 1 · $initialSlots remaining'));
+      allowance(35);
+      expect(session.characterState.conditionTurns, isEmpty);
+      expect(session.characterState.resourceValues[slot], initialSlots - 1);
+
+      for (final previousCasts in [1, 2]) {
+        await helpers.tap(t, find.text('Next Turn'));
+        await openCast();
+        await helpers.tap(t, find.text('Include yourself'));
+        await helpers.tap(
+          t,
+          find.text('Level 1 · ${initialSlots - previousCasts} remaining'),
+        );
+        allowance(45);
+        expect(session.usedCombatActions, {CombatActionCost.action});
+        expect(
+          session.characterState.conditionTurns[longstriderCondition],
+          600,
+        );
+        expect(session.characterState.concentrationSpellId, isNull);
+      }
+      final restored = CharacterSession.fromJson(session.toJson());
+      expect(restored.characterState.conditionTurns[longstriderCondition], 600);
+      final shortRest = RestPlan.forCharacter(
+        character: c,
+        currentState: restored.characterState,
+        type: RestType.shortRest,
+      ).updatedState;
+      expect(shortRest.activeConditions, isNot(contains(longstriderCondition)));
+      expect(shortRest.conditionTurns, isNot(contains(longstriderCondition)));
+      final extendedRest = RestPlan.forCharacter(
+        character: c,
+        currentState: restored.characterState.copyWith(
+          conditionTurns: {longstriderCondition: 1200},
+        ),
+        type: RestType.shortRest,
+      ).updatedState;
+      expect(extendedRest.conditionTurns[longstriderCondition], 600);
+    },
+  );
+
   testWidgets(
     'Speed-blocking conditions take priority over a saved movement correction',
     (t) async {

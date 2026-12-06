@@ -258,6 +258,9 @@ class RestPlan {
         (wardTurns == null && type == RestType.longRest)) {
       restConditions.remove(deathWardCondition);
     }
+    final longstriderRemaining =
+        (currentState.conditionTurns[longstriderCondition] ?? 0) - elapsedTurns;
+    if (longstriderRemaining <= 0) restConditions.remove(longstriderCondition);
     final ended = currentState.activeConditions.difference(restConditions);
     if (ended.isNotEmpty) changes.add('Ended ${ended.join(', ')}');
 
@@ -368,6 +371,8 @@ class RestPlan {
           ...currentState.conditionTurns,
           if (wardRemaining != null && wardRemaining > 0)
             deathWardCondition: wardRemaining,
+          if (longstriderRemaining > 0)
+            longstriderCondition: longstriderRemaining,
         },
         currentHp: currentHp,
         hitDiceSpent: type == RestType.longRest

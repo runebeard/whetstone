@@ -10,6 +10,7 @@ const dashingCondition = 'Dashing';
 const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';
 const freedomOfMovementCondition = 'Freedom of Movement';
+const longstriderCondition = 'Longstrider';
 const divineSenseCondition = 'Divine Sense';
 const sacredWeaponCondition = 'Sacred Weapon';
 const smiteOfProtectionCondition = 'Smite of Protection';
