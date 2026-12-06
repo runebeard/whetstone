@@ -66,6 +66,17 @@ Biography fields in Profile preserve age, pronouns, alignment, appearance,
 backstory, personality traits, and motivations. Compatible original imports
 retain these descriptive fields, including multiline text.
 
+Paladins can choose Blessed Warrior in Profile. The two Cleric cantrips use
+Charisma, with one replacement per later Paladin level. A Long Rest also
+offers one replacement for an ordinary prepared Paladin spell and preserves
+oath, class, and origin grants. The replacement uses the same dialog as
+Ranger spell preparation.
+
+On Android, an exact export copied from the original Beta 5 app imported as
+`Rowan Copy` with 41/44 HP. Consolidating 12 silver preserved 1.20 GP and
+reduced coin weight from 0.24 lb to 0.06 lb. The HP and consolidation record
+were both present after a cold restart.
+
 The Sacred Weapon build was tested on the recovery emulator with a temporary
 level-3 Devotion Paladin. Imbuing the Longsword spent one Channel Divinity
 use and the Attack action. The one-handed damage roll was 10 Radiant and the

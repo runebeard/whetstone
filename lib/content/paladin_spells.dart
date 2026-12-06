@@ -13,6 +13,7 @@ const faithfulSteedSpellId = '${Spell.paladinGrantPrefix}find-steed';
 const faithfulSteedFreeCastId = 'whetstone:free-cast:$faithfulSteedSpellId';
 const holyNimbusResourceId = 'whetstone:class:holy-nimbus';
 const blessedWarriorSpellPrefix = '${Spell.paladinGrantPrefix}blessed-warrior:';
+const paladinAdvancementSpellPrefix = 'whetstone:advancement:paladin:';
 const _managedResourceIds = {
   divineSmiteFreeCastId,
   faithfulSteedFreeCastId,
@@ -140,7 +141,7 @@ List<String> paladinAdvancementSpellOptions(
 
 Spell paladinAdvancementSpell(String name) {
   final id =
-      'whetstone:advancement:paladin:${name.toLowerCase().replaceAll(' ', '-')}';
+      '$paladinAdvancementSpellPrefix${name.toLowerCase().replaceAll(' ', '-')}';
   return originSpellMetadata.containsKey(name)
       ? originSpell(
           'advancement',
@@ -156,6 +157,15 @@ Spell paladinAdvancementSpell(String name) {
           castingAbility: Ability.charisma,
         ).withPrepared(true);
 }
+
+List<Spell> paladinPreparedChoices(Character character) => [
+  for (final spell in character.spells)
+    if (spell.prepared &&
+        spell.level > 0 &&
+        (spell.id.startsWith('whetstone:quick:paladin:spell:') ||
+            spell.id.startsWith(paladinAdvancementSpellPrefix)))
+      spell,
+];
 
 Character withPaladinSpellGrants(Character character) {
   final level = character.levelInClass('Paladin');

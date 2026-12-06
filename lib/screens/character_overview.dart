@@ -13004,18 +13004,28 @@ class _CharacterOverviewState extends State<CharacterOverview>
           character.spells,
         );
 
-  Future<void> changeRangerSpellAfterRest() async {
-    final choices = rangerPreparedChoices(character);
-    final options = rangerRestSpellOptions;
+  List<String> get paladinRestSpellOptions =>
+      paladinPreparedChoices(character).isEmpty
+      ? const []
+      : paladinAdvancementSpellOptions(character, character.spells);
+
+  Future<void> changePreparedSpellAfterRest(
+    String className, {
+    required List<Spell> Function(Character) preparedChoices,
+    required List<String> Function() availableOptions,
+    required Spell Function(String) createSpell,
+  }) async {
+    final choices = preparedChoices(character);
+    final options = availableOptions();
     if (options.isEmpty) return;
     final removed = await showDialog<Spell>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Replace a prepared Ranger spell'),
+        title: Text('Replace a prepared $className spell'),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Keep current Ranger spells'),
+            child: Text('Keep current $className spells'),
           ),
           for (final spell in choices)
             SimpleDialogOption(
@@ -13045,13 +13055,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted ||
         selected == null ||
-        !rangerRestSpellOptions.contains(selected) ||
-        !rangerPreparedChoices(
-          character,
-        ).any((spell) => spell.id == removed.id)) {
+        !availableOptions().contains(selected) ||
+        !preparedChoices(character).any((spell) => spell.id == removed.id)) {
       return;
     }
-    final replacement = rangerAdvancementSpell(selected);
+    final replacement = createSpell(selected);
     final pins = {...characterState.pinnedActionKeys};
     if (pins.remove(removed.actionKey)) pins.add(replacement.actionKey);
     saveSpellChanges([
@@ -13060,7 +13068,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     ], pins);
     recordSessionEvent(
       SessionEventType.rest,
-      'Ranger spell replaced',
+      '$className spell replaced',
       detail: '${removed.name} → ${replacement.name}',
     );
   }
@@ -13112,6 +13120,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           if (restType == RestType.longRest &&
               rangerRestSpellOptions.isNotEmpty)
             'Offer one prepared Ranger spell replacement',
+          if (restType == RestType.longRest &&
+              paladinRestSpellOptions.isNotEmpty)
+            'Offer one prepared Paladin spell replacement',
         ],
         sorcerousRestorationAmount: preview.sorcerousRestorationAmount(
           character,
@@ -13174,7 +13185,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (canRecoverSlots && mounted) await useNaturalRecovery();
     if (restType == RestType.longRest && mounted) {
       await changeHighElfCantripAfterRest();
-      if (mounted) await changeRangerSpellAfterRest();
+      if (mounted) {
+        await changePreparedSpellAfterRest(
+          'Ranger',
+          preparedChoices: rangerPreparedChoices,
+          availableOptions: () => rangerRestSpellOptions,
+          createSpell: rangerAdvancementSpell,
+        );
+      }
+      if (mounted) {
+        await changePreparedSpellAfterRest(
+          'Paladin',
+          preparedChoices: paladinPreparedChoices,
+          availableOptions: () => paladinRestSpellOptions,
+          createSpell: paladinAdvancementSpell,
+        );
+      }
       if (mounted) await changeWizardMasteryAfterRest();
     }
   }
