@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../models/character.dart';
 import '../models/built_in_class.dart';
 import '../models/character_session.dart';
+import 'beta5_manual_character.dart';
 
 class UnsupportedPortableCharacterVersion implements Exception {
   final int version;
@@ -63,8 +64,12 @@ class PortableCharacterDocument {
       throw const FormatException('Character or session data is missing.');
     }
 
-    final character = Character.fromJson(characterJson);
-    final session = CharacterSession.fromJson(sessionJson);
+    final (character, session) = characterJson.containsKey('classLevels')
+        ? decodeBeta5ManualCharacter(characterJson, sessionJson)
+        : (
+            Character.fromJson(characterJson),
+            CharacterSession.fromJson(sessionJson),
+          );
     validate(character, session);
     return PortableCharacterDocument(character: character, session: session);
   }
@@ -105,7 +110,8 @@ class PortableCharacterDocument {
         state.currentHp > state.maxHp ||
         state.temporaryHp < 0 ||
         (state.wildShapeTurnsRemaining != null &&
-            (state.wildShapeForm == null || state.wildShapeTurnsRemaining! < 1)) ||
+            (state.wildShapeForm == null ||
+                state.wildShapeTurnsRemaining! < 1)) ||
         state.legacyHitDiceSpent < 0 ||
         state.hitDiceSpentBySize.entries.any(
           (entry) =>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../persistence/beta5_manual_character.dart';
 import '../persistence/portable_character_document.dart';
 
 class CharacterImportDialog extends StatefulWidget {
@@ -41,6 +42,8 @@ class _CharacterImportDialogState extends State<CharacterImportDialog> {
       setState(() {
         error = 'This package was created by an unsupported Soulsmith version.';
       });
+    } on UnsupportedBeta5CharacterData catch (failure) {
+      setState(() => error = failure.message);
     } catch (_) {
       setState(() {
         error = 'This is not a valid Soulsmith character package.';

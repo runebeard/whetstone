@@ -20,6 +20,27 @@ The GitHub recovery branch, application identifiers, saved data and transfer
 file formats retain their existing identifiers for compatibility with earlier
 recovery builds. Historical checkpoints below use the name at the time.
 
+## Paladin and original character imports — 6 December 2026
+
+Devotion Paladins can imbue one held melee weapon through Channel Divinity,
+apply the Charisma attack bonus, and choose its usual or Radiant damage on a
+hit. Aura of Devotion and Aura of Courage suppress their tracked conditions
+while Aura of Protection is active. Smite of Protection grants Half Cover
+until the Paladin’s next turn. Holy Nimbus tracks its own use, adds Holy Ward
+to confirmed Fiend or Undead saves, and records fixed Radiant damage on a
+confirmed enemy turn inside the aura. A level-5 slot can restore its use.
+Allied coverage, enemy position and out-of-combat elapsed time are handled at
+the table. Feature names were found in the Beta 5 APK and the mechanics were
+reconstructed from the [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/character-classes#OathofDevotion).
+
+Vault → Import Character converts original Beta 5 single-class manual
+exports matching the captured Rowan format. The original Rowan export
+reopened as a level-5 Ranger with 41/44 HP, a pinned Hunter’s Mark, the original
+weapon numbers and the original spell slot and Hit Dice counts. The importer
+rejects unconverted data, including structured Quick Create choices, coin
+purses with a balance, controlled creatures and active combats, before it
+saves. Original full Vault restore still requires conversion.
+
 ## Class progression — 5 December 2026
 
 Quick Create now reaches level 20 for all twelve classes. Choose one of the
