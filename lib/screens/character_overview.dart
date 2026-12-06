@@ -4696,7 +4696,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<(bool, String)?> chooseLifeRestorationTarget(Spell spell) async {
+  Future<(bool, String)?> chooseRestorationTarget(Spell spell) async {
     final greater = spell.name == 'Greater Restoration';
     final conditions = greater
         ? ['Charmed', 'Petrified']
@@ -4985,17 +4985,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
-    (bool, String)? lifeRestorationTarget;
-    if (scrollName == null &&
+    final lesserRestoration =
+        Spell.normalizedName(spell.name) == 'lesser restoration' &&
+        spell.level == 2 &&
+        !spell.concentration &&
+        spell.damageFormula == null &&
+        character.attackModifierFor(spell) == null;
+    final greaterRestoration =
+        scrollName == null &&
         spell.isLifeDomainGrant &&
-        (spell.name == 'Lesser Restoration' ||
-            spell.name == 'Greater Restoration') &&
+        spell.name == 'Greater Restoration' &&
         character.subclasses['Cleric'] == 'Life Domain' &&
-        character.levelInClass('Cleric') >= 3) {
-      lifeRestorationTarget = await chooseLifeRestorationTarget(spell);
+        character.levelInClass('Cleric') >= 3;
+    (bool, String)? restorationTarget;
+    if (lesserRestoration || greaterRestoration) {
+      restorationTarget = await chooseRestorationTarget(spell);
       if (!mounted ||
-          lifeRestorationTarget == null ||
-          !canSpendSpellAction(spell)) {
+          restorationTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
         return;
       }
     }
@@ -5274,8 +5281,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
         return;
       }
-      if (lifeRestorationTarget != null) {
-        final (self, condition) = lifeRestorationTarget;
+      if (restorationTarget != null) {
+        final (self, condition) = restorationTarget;
         final exhaustionRemoved = self && condition == '1 Exhaustion level';
         if (exhaustionRemoved) {
           updateCharacterState(

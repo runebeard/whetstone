@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/class_spells.dart';
+import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character_resource.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
+import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/metamagic.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/character_overview.dart';
@@ -13,6 +16,76 @@ import 'life_domain_spells_test.dart' as fixtures;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final useScroll in [false, true]) {
+    testWidgets(
+      'Ranger Lesser Restoration uses the correct source (scroll: $useScroll)',
+      (tester) async {
+        final spell = beta5ReferenceSpell(
+          'Lesser Restoration',
+          id: 'ranger-lesser-restoration',
+        ).withPrepared(true);
+        final ranger = seedCharacters
+            .firstWhere((character) => character.characterClass == 'Ranger')
+            .copyWith(
+              spells: [spell],
+              initiallyPinnedActionKeys: {spell.actionKey},
+              resources: fullCasterSlots(3),
+            );
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(ranger).copyWith(
+            activeConditions: {'Poisoned', 'Frightened'},
+            conditionTurns: {'Poisoned': 4, 'Frightened': 8},
+          ),
+          inventory: const [
+            InventoryItem(
+              name: 'Spell Scroll: Lesser Restoration',
+              quantity: 1,
+              weightPerItem: 0,
+              category: ItemCategory.consumable,
+            ),
+          ],
+          archivedInventory: [],
+          isInCombat: !useScroll,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CharacterOverview(
+              character: ranger,
+              initialSession: session,
+              onCharacterChanged: (_) {},
+              onSessionChanged: (value) => session = value,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (useScroll) {
+          await helpers.tap(tester, find.text('Spellbook'));
+          await tester.ensureVisible(find.text(spell.name));
+          await tester.longPress(find.text(spell.name));
+          await tester.pumpAndSettle();
+          await helpers.tap(tester, find.text('Cast from Scroll'));
+          await helpers.tap(tester, find.text('Cast from Scroll'));
+        } else {
+          await helpers.tap(tester, find.text(spell.name).first);
+          await helpers.tap(tester, find.text('Cast').last);
+        }
+        await helpers.tap(tester, find.text('Treat yourself'));
+        await helpers.tap(tester, find.text('End Poisoned'));
+        if (!useScroll) {
+          await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+          expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+        }
+        expect(session.inventory.single.quantity, useScroll ? 0 : 1);
+        expect(
+          session.characterState.resourceValues[spellSlotId(2)],
+          useScroll ? 2 : 1,
+        );
+        expect(session.characterState.activeConditions, {'Frightened'});
+        expect(session.characterState.conditionTurns, {'Frightened': 8});
+      },
+    );
+  }
+
   for (final condition in ['Blinded', 'Deafened', 'Poisoned']) {
     testWidgets(
       'Lesser Restoration ends only self $condition with its duration',
