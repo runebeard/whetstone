@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/class_spells.dart';
+import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character_resource.dart';
@@ -22,6 +24,62 @@ Future<void> targetCount(WidgetTester tester, int count) async {
 }
 
 void main() {
+  for (final (name, castingAbility, action, faces) in [
+    ('Cure Wounds', Ability.wisdom, CombatActionCost.action, 8),
+    ('Healing Word', Ability.charisma, CombatActionCost.bonusAction, 4),
+  ]) {
+    testWidgets('$name uses the selected tier and its own casting ability', (
+      tester,
+    ) async {
+      final spell = beta5ReferenceSpell(
+        name,
+        id: 'ordinary-healing',
+        castingAbility: castingAbility,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Bard',
+        level: 3,
+        spells: [spell],
+        resources: fullCasterSlots(3),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      const currentHp = 8;
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(
+          character,
+        ).copyWith(currentHp: currentHp, temporaryHp: 3),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([faces, 2, 1, 3]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            diceRoller: dice,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text(name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Heal yourself'));
+      await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+      final healing = faces + 6 + character.abilityModifierFor(castingAbility);
+      expect(dice.index, 4);
+      expect(session.characterState.currentHp, currentHp + healing);
+      expect(session.characterState.temporaryHp, 3);
+      expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+      expect(session.usedCombatActions, {action});
+      expect(session.timeline.first.title, '$name healing: $healing');
+      expect(session.timeline.first.detail, contains(castingAbility.label));
+    });
+  }
+
   for (final (
         name,
         cleric,

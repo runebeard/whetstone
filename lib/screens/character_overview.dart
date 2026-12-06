@@ -4329,18 +4329,39 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return spendCastResource(id);
   }
 
-  bool supportsLifeHealing(Spell spell) =>
-      spell.isLifeDomainGrant &&
-      character.subclasses['Cleric'] == 'Life Domain' &&
-      character.levelInClass('Cleric') >= 3 &&
-      {
-        'Cure Wounds',
-        'Mass Healing Word',
-        'Mass Cure Wounds',
-      }.contains(spell.name);
+  Ability? healingCastingAbility(Spell spell) {
+    if (spell.concentration ||
+        spell.damageFormula != null ||
+        character.attackModifierFor(spell) != null) {
+      return null;
+    }
+    if (spell.isLifeDomainGrant &&
+        character.subclasses['Cleric'] == 'Life Domain' &&
+        character.levelInClass('Cleric') >= 3 &&
+        {
+          'Cure Wounds',
+          'Mass Healing Word',
+          'Mass Cure Wounds',
+        }.contains(spell.name)) {
+      return Ability.wisdom;
+    }
+    if (spell.level != 1 ||
+        !{'Cure Wounds', 'Healing Word'}.contains(spell.name)) {
+      return null;
+    }
+    if (spell.castingAbility case final ability?) return ability;
+    if (character.additionalClassLevels.isNotEmpty) return null;
+    return switch (character.characterClass) {
+      'Bard' => Ability.charisma,
+      'Cleric' || 'Druid' => Ability.wisdom,
+      'Paladin' when spell.name == 'Cure Wounds' => Ability.charisma,
+      'Ranger' when spell.name == 'Cure Wounds' => Ability.wisdom,
+      _ => null,
+    };
+  }
 
-  Future<(bool, int)?> chooseLifeHealingTargets(Spell spell) async {
-    final mass = spell.name != 'Cure Wounds';
+  Future<(bool, int)?> chooseHealingTargets(Spell spell) async {
+    final mass = spell.name.startsWith('Mass ');
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -4645,12 +4666,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  void applyLifeSpellHealing(Spell spell, (bool, int) targets, int? slotLevel) {
+  void applySpellHealing(
+    Spell spell,
+    (bool, int) targets,
+    Ability ability,
+    int? slotLevel,
+  ) {
     final level = slotLevel ?? spell.level;
-    final clericLevel = character.levelInClass('Cleric');
+    final clericLevel = character.subclasses['Cleric'] == 'Life Domain'
+        ? character.levelInClass('Cleric')
+        : 0;
+    final life = clericLevel >= 3;
     final supreme = clericLevel >= 17;
     final (count, sides) = switch (spell.name) {
       'Cure Wounds' => (2 + 2 * (level - 1), 8),
+      'Healing Word' => (2 + 2 * (level - 1), 4),
       'Mass Healing Word' => (2 + level - 3, 4),
       _ => (5 + level - 5, 8),
     };
@@ -4658,12 +4688,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       for (var i = 0; i < count; i++)
         supreme ? sides : rollHealerHealingDie(sides),
     ];
-    final wisdom = character.abilityModifierFor(Ability.wisdom);
-    final baseHealing = (rolls.fold(0, (sum, die) => sum + die) + wisdom).clamp(
-      0,
-      999999,
-    );
-    final disciple = slotLevel != null && baseHealing > 0 ? 2 + slotLevel : 0;
+    final modifier = character.abilityModifierFor(ability);
+    final baseHealing = (rolls.fold(0, (sum, die) => sum + die) + modifier)
+        .clamp(0, 999999);
+    final disciple = life && slotLevel != null && baseHealing > 0
+        ? 2 + slotLevel
+        : 0;
     final healing = baseHealing + disciple;
     final (self, others) = targets;
     final selfGain = self
@@ -4686,13 +4716,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
       SessionEventType.combat,
       '${spell.name} healing: $healing',
       detail:
-          '${count}d$sides (${rolls.join(' + ')}) + Wisdom $wisdom'
+          '${count}d$sides (${rolls.join(' + ')}) + ${ability.label} $modifier'
           '${disciple > 0 ? ' + Disciple of Life $disciple' : ''} = $healing healing per target. '
           '${supreme ? 'Supreme Healing maximized the dice. ' : ''}'
           '$selfGain HP restored to you by the spell. '
           '${others > 0 ? 'Apply $healing HP to each of $others confirmed other targets at the table. ' : ''}'
           '${blessed > 0 ? 'Blessed Healer restored $blessedGain HP to you (up to $blessed). ' : ''}'
-          '${slotLevel == null ? 'No tracked slot spent; slot-based Life Domain bonuses were not applied.' : 'One level-$slotLevel slot spent.'}',
+          '${slotLevel != null
+              ? 'One level-$slotLevel slot spent.'
+              : life
+              ? 'No tracked slot spent; slot-based Life Domain bonuses were not applied.'
+              : 'No tracked slot spent.'}',
     );
   }
 
@@ -4976,12 +5010,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
-    (bool, int)? lifeHealingTargets;
-    if (scrollName == null && supportsLifeHealing(spell)) {
-      lifeHealingTargets = await chooseLifeHealingTargets(spell);
-      if (!mounted ||
-          lifeHealingTargets == null ||
-          !canSpendSpellAction(spell)) {
+    final healingAbility = healingCastingAbility(spell);
+    (bool, int)? healingTargets;
+    if (scrollName == null && healingAbility != null) {
+      healingTargets = await chooseHealingTargets(spell);
+      if (!mounted || healingTargets == null || !canSpendSpellAction(spell)) {
         return;
       }
     }
@@ -5342,8 +5375,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
         return;
       }
-      if (lifeHealingTargets != null) {
-        applyLifeSpellHealing(spell, lifeHealingTargets, slotLevel);
+      if (healingTargets != null && healingAbility != null) {
+        applySpellHealing(spell, healingTargets, healingAbility, slotLevel);
         return;
       }
       if (applyingMetamagic(spell, Metamagic.twinned)) {
