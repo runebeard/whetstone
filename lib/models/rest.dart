@@ -204,6 +204,7 @@ class RestPlan {
         divineSenseCondition,
         sacredWeaponCondition,
         smiteOfProtectionCondition,
+        holyNimbusCondition,
         ragingCondition,
         recklessAttackCondition,
         steadyAimCondition,

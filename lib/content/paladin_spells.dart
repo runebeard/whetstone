@@ -11,7 +11,12 @@ const divineSmiteSpellId = '${Spell.paladinGrantPrefix}divine-smite';
 const divineSmiteFreeCastId = 'whetstone:free-cast:$divineSmiteSpellId';
 const faithfulSteedSpellId = '${Spell.paladinGrantPrefix}find-steed';
 const faithfulSteedFreeCastId = 'whetstone:free-cast:$faithfulSteedSpellId';
-const _freeCastIds = {divineSmiteFreeCastId, faithfulSteedFreeCastId};
+const holyNimbusResourceId = 'whetstone:class:holy-nimbus';
+const _managedResourceIds = {
+  divineSmiteFreeCastId,
+  faithfulSteedFreeCastId,
+  holyNimbusResourceId,
+};
 const devotionSpellLevels = {
   'Protection from Evil and Good': 3,
   'Shield of Faith': 3,
@@ -113,14 +118,12 @@ Spell paladinAdvancementSpell(String name) {
 Character withPaladinSpellGrants(Character character) {
   final level = character.levelInClass('Paladin');
   final ownsSmite = level >= 2;
-  final grants = paladinGrantedSpellNames(
-    level,
-    devotion: character.subclasses['Paladin'] == 'Oath of Devotion',
-  );
+  final devotion = character.subclasses['Paladin'] == 'Oath of Devotion';
+  final grants = paladinGrantedSpellNames(level, devotion: devotion);
   if (grants.isEmpty &&
       !character.spells.any((spell) => spell.isPaladinGrant) &&
       !character.resources.any(
-        (resource) => _freeCastIds.contains(resource.id),
+        (resource) => _managedResourceIds.contains(resource.id),
       )) {
     return character;
   }
@@ -152,7 +155,7 @@ Character withPaladinSpellGrants(Character character) {
     ],
     resources: [
       for (final resource in character.resources)
-        if (!_freeCastIds.contains(resource.id)) resource,
+        if (!_managedResourceIds.contains(resource.id)) resource,
       if (ownsSmite)
         const CharacterResource(
           id: divineSmiteFreeCastId,
@@ -165,6 +168,14 @@ Character withPaladinSpellGrants(Character character) {
         const CharacterResource(
           id: faithfulSteedFreeCastId,
           name: 'Faithful Steed · Free Cast',
+          maximum: 1,
+          initialValue: 1,
+          rechargePeriod: RechargePeriod.longRest,
+        ),
+      if (level >= 20 && devotion)
+        const CharacterResource(
+          id: holyNimbusResourceId,
+          name: 'Holy Nimbus',
           maximum: 1,
           initialValue: 1,
           rechargePeriod: RechargePeriod.longRest,

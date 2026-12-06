@@ -397,6 +397,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     characterState = normalizeOriginTimedTraits(character, characterState);
     characterState = normalizeRangerEffects(character, characterState);
     characterState = normalizeSacredWeapon(characterState);
+    characterState = normalizeHolyNimbus(characterState);
     if (!widget.initialSession.isInCombat) {
       characterState = clearSmiteOfProtection(
         characterState.endSuperiorHunterDefense(),
@@ -805,6 +806,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     }
     updatedState = normalizeSacredWeapon(updatedState);
+    updatedState = normalizeHolyNimbus(updatedState);
     if (!updatedState.canConcentrate &&
         updatedState.activeConditions.contains(naturesSanctuaryCondition)) {
       updatedState = updatedState.copyWith(
@@ -2959,6 +2961,35 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> handleSavingThrowTap(SavingThrowCheck check) async {
+    var useHolyWard = false;
+    if (holyNimbusBenefitsActive) {
+      final ward = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Holy Ward'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Does a Fiend or an Undead force this saving throw?'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save against a Fiend or Undead'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Ordinary save source'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || ward == null) return;
+      useHolyWard = ward && holyNimbusBenefitsActive;
+    }
     final speciesBenefit = speciesSaveBenefit(character.origin?.speciesId);
     var useSpeciesBenefit = false;
     if (speciesBenefit != null) {
@@ -2994,7 +3025,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         character.levelInClass('Barbarian') >= 2 &&
         characterState.canConcentrate;
     final label = '${check.ability.label} Save';
+    useHolyWard = useHolyWard && holyNimbusBenefitsActive;
     final hasAdvantage =
+        useHolyWard ||
         useSpeciesBenefit ||
         hasDangerSense ||
         (character.origin?.speciesId == 'gnome' &&
@@ -3013,8 +3046,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       hasAdvantage: hasAdvantage,
       checkAbility: check.ability,
       darkLuckEligible: true,
-      describe: useSpeciesBenefit
-          ? (_) => '${speciesBenefit!.$1} · Avoid/end ${speciesBenefit.$2}'
+      describe: useHolyWard || useSpeciesBenefit
+          ? (_) => [
+              if (useHolyWard) 'Holy Ward · Fiend or Undead',
+              if (useSpeciesBenefit)
+                '${speciesBenefit!.$1} · Avoid/end ${speciesBenefit.$2}',
+            ].join(' · ')
           : null,
     );
     if (character.levelInClass('Monk') >= 14) {
@@ -9871,6 +9908,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await usePaladinChannelDivinity(resource);
       return;
     }
+    if (resource.id == holyNimbusResourceId) {
+      await manageHolyNimbus(resource);
+      return;
+    }
     if (resource.id == naturesVeilResourceId) {
       await useNaturesVeil();
       return;
@@ -10914,6 +10955,141 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get hasSmiteOfProtection =>
       hasSacredWeapon && character.levelInClass('Paladin') >= 15;
+
+  bool get hasHolyNimbus =>
+      hasSacredWeapon && character.levelInClass('Paladin') >= 20;
+
+  bool get holyNimbusBenefitsActive =>
+      hasHolyNimbus &&
+      characterState.canConcentrate &&
+      characterState.activeConditions.contains(holyNimbusCondition);
+
+  CharacterState normalizeHolyNimbus(CharacterState state) {
+    if (!state.activeConditions.contains(holyNimbusCondition) ||
+        (hasHolyNimbus &&
+            (state.conditionTurns[holyNimbusCondition] ?? 0) > 0)) {
+      return state;
+    }
+    return state.copyWith(
+      activeConditions: {...state.activeConditions}
+        ..remove(holyNimbusCondition),
+    );
+  }
+
+  Future<void> manageHolyNimbus(CharacterResource pool) async {
+    if (!hasHolyNimbus) return;
+    bool canStart() =>
+        characterState.canConcentrate &&
+        remainingUses(pool) > 0 &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.bonusAction));
+    bool isActive() =>
+        characterState.activeConditions.contains(holyNimbusCondition);
+    final slot = resourceWithId(spellSlotId(5));
+    bool canRestore() =>
+        remainingUses(pool) == 0 && slot != null && remainingUses(slot) > 0;
+    final damage =
+        (character.abilityModifierFor(Ability.charisma) +
+                character.proficiencyBonus)
+            .clamp(0, 999);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(isActive() ? 'Holy Nimbus Active' : 'Holy Nimbus'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Your 30-foot aura shines with sunlight. Holy Ward grants Advantage on saves forced by Fiends or Undead. An enemy starting its turn inside the aura takes $damage Radiant damage. The aura is inactive while you are Incapacitated. Outside combat, track elapsed time at the table.',
+            ),
+          ),
+          if (canStart())
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'start'),
+              child: const Text('Activate Holy Nimbus · Bonus Action'),
+            ),
+          if (holyNimbusBenefitsActive)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'damage'),
+              child: Text(
+                'Confirm enemy starts in aura · $damage Radiant damage',
+              ),
+            ),
+          if (canRestore())
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'restore'),
+              child: const Text('Spend a level 5 slot to restore use'),
+            ),
+          if (isActive())
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'end'),
+              child: const Text('End Holy Nimbus'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !hasHolyNimbus) return;
+    switch (choice) {
+      case 'start' when canStart():
+        if (currentMode == CharacterMode.combat) {
+          usedCombatActions.add(CombatActionCost.bonusAction);
+        }
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {
+              ...characterState.activeConditions,
+              holyNimbusCondition,
+            },
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              holyNimbusCondition: 100,
+            },
+            resourceValues: {...characterState.resourceValues, pool.id: 0},
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Holy Nimbus activated',
+          detail:
+              'One use spent · Bonus Action · 10 minutes of Holy Ward, Radiant damage and sunlight in your aura.',
+        );
+      case 'restore' when slot != null && canRestore():
+        updateCharacterState(
+          characterState.copyWith(
+            resourceValues: {
+              ...characterState.resourceValues,
+              slot.id: remainingUses(slot) - 1,
+              pool.id: 1,
+            },
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.resource,
+          'Holy Nimbus use restored',
+          detail: 'One level 5 spell slot spent · No action cost.',
+        );
+      case 'damage' when holyNimbusBenefitsActive:
+        addRollNotice(
+          title: 'Holy Nimbus damage',
+          calculation: '$damage Radiant damage',
+          total: damage,
+          detail: 'Enemy confirmed to have started its turn in your aura.',
+          tone: RollNoticeTone.damage,
+          fixedEffect: true,
+        );
+      case 'end' when isActive():
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {...characterState.activeConditions}
+              ..remove(holyNimbusCondition),
+          ),
+        );
+    }
+  }
 
   bool get hasSmiteOfProtectionCover =>
       currentMode == CharacterMode.combat &&
