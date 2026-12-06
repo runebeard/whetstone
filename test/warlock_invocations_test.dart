@@ -19,6 +19,8 @@ void main() {
       for (final (level, invocation, spellName) in [
         (5, WarlockInvocation.ascendantStep, 'Levitate'),
         (5, WarlockInvocation.masterOfMyriadForms, 'Alter Self'),
+        (5, WarlockInvocation.oneWithShadows, 'Invisibility'),
+        (2, WarlockInvocation.fiendishVigor, 'False Life'),
         (7, WarlockInvocation.whispersOfTheGrave, 'Speak with Dead'),
         (9, WarlockInvocation.visionsOfDistantRealms, 'Arcane Eye'),
       ]) {
@@ -59,7 +61,84 @@ void main() {
       WarlockInvocation.eldritchMind,
     });
     expect(availableWarlockInvocations(withSelections), isEmpty);
+    expect(
+      availableWarlockInvocations(warlock.buildWarlock(14)),
+      isNot(contains(WarlockInvocation.witchSight)),
+    );
+    expect(
+      availableWarlockInvocations(warlock.buildWarlock(15)),
+      contains(WarlockInvocation.witchSight),
+    );
   });
+
+  for (final (starting, expected) in [(3, 12), (14, 14)]) {
+    testWidgets(
+      'Fiendish Vigor takes an action, starting with $starting temporary HP',
+      (tester) async {
+        final base = warlock.buildWarlock(5);
+        const vigor = WarlockInvocation.fiendishVigor;
+        const shadows = WarlockInvocation.oneWithShadows;
+        final character = withBuiltInSpellGrants(
+          base.copyWith(
+            features: [...base.features, vigor.feature, shadows.feature],
+            initiallyPinnedActionKeys: {
+              'spell:${vigor.spellId}',
+              'spell:${shadows.spellId}',
+            },
+          ),
+        );
+        final initial = CharacterSession.fromCharacter(character);
+        var session = CharacterSession(
+          characterState: initial.characterState.copyWith(
+            temporaryHp: starting,
+          ),
+          inventory: initial.inventory,
+          archivedInventory: [],
+          isInCombat: true,
+        );
+        final dice = SequenceDiceRoller([]);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CharacterOverview(
+              character: character,
+              initialSession: session,
+              diceRoller: dice,
+              onCharacterChanged: (_) {},
+              onSessionChanged: (value) => session = value,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await helpers.tap(tester, find.text('False Life').first);
+        await helpers.tap(tester, find.text('Cast at Will'));
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(session.usedCombatActions, isEmpty);
+        expect(session.characterState.temporaryHp, starting);
+
+        await helpers.tap(tester, find.text('False Life').first);
+        await helpers.tap(tester, find.text('Cast at Will'));
+        await helpers.tap(tester, find.text('Cast on yourself'));
+        expect(session.usedCombatActions, {CombatActionCost.action});
+        expect(session.characterState.temporaryHp, expected);
+        expect(session.characterState.resourceValues[spellSlotId(3)], 2);
+        expect(dice.index, 0);
+
+        await helpers.tap(tester, find.text('Next Turn'));
+        await helpers.tap(tester, find.text('Invisibility').first);
+        await helpers.tap(tester, find.text('Cast at Will'));
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(session.usedCombatActions, isEmpty);
+        expect(session.characterState.concentrationSpellId, isNull);
+        await helpers.tap(tester, find.text('Invisibility').first);
+        await helpers.tap(tester, find.text('Cast at Will'));
+        await helpers.tap(tester, find.text('Confirm Dim Light or Darkness'));
+        expect(session.usedCombatActions, {CombatActionCost.action});
+        expect(session.characterState.concentrationSpellId, shadows.spellId);
+        expect(session.characterState.concentrationTurnsRemaining, 600);
+        expect(session.characterState.resourceValues[spellSlotId(3)], 2);
+      },
+    );
+  }
 
   testWidgets(
     'Warlock advancement unlocks one invocation exchange without refilling spent slots',

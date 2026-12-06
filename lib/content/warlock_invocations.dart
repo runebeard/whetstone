@@ -28,6 +28,13 @@ enum WarlockInvocation {
     2,
     'You see normally in Dim Light and magical or nonmagical Darkness within 120 feet.',
   ),
+  fiendishVigor(
+    'Fiendish Vigor',
+    2,
+    'Cast False Life on yourself without a spell slot. Gain 12 temporary HP from the maximum dice result, or keep a higher existing amount.',
+    spellName: 'False Life',
+    selfOnly: true,
+  ),
   maskOfManyFaces(
     'Mask of Many Faces',
     2,
@@ -60,6 +67,14 @@ enum WarlockInvocation {
     'Cast Alter Self without spending a spell slot. Resolve the chosen transformation at the table.',
     spellName: 'Alter Self',
   ),
+  oneWithShadows(
+    'One with Shadows',
+    5,
+    'Cast Invisibility on yourself without a spell slot while in Dim Light or Darkness. Resolve visibility and when the condition ends at the table.',
+    spellName: 'Invisibility',
+    selfOnly: true,
+    selfCastConfirmation: 'Confirm Dim Light or Darkness',
+  ),
   whispersOfTheGrave(
     'Whispers of the Grave',
     7,
@@ -71,6 +86,11 @@ enum WarlockInvocation {
     9,
     'Cast Arcane Eye without spending a spell slot. Resolve the eye’s movement and what it sees at the table.',
     spellName: 'Arcane Eye',
+  ),
+  witchSight(
+    'Witch Sight',
+    15,
+    'You have Truesight within 30 feet. Resolve what you can see at the table.',
   );
 
   const WarlockInvocation(
@@ -79,12 +99,14 @@ enum WarlockInvocation {
     this.guidance, {
     this.spellName,
     this.selfOnly = false,
+    this.selfCastConfirmation,
   });
   final String label;
   final int minimumLevel;
   final String guidance;
   final String? spellName;
   final bool selfOnly;
+  final String? selfCastConfirmation;
 
   String get featureId => 'whetstone:warlock-invocation:$name';
   String get spellId => '${Spell.invocationSpellPrefix}$name';
@@ -187,9 +209,7 @@ List<Spell> warlockInvocationSpells(Character character) => [
         castingTime: choice == WarlockInvocation.pactOfTheChain
             ? 'Action'
             : null,
-        castingGuidance: choice == WarlockInvocation.pactOfTheChain
-            ? choice.guidance
-            : null,
+        castingGuidance: choice.guidance,
         ritual: choice == WarlockInvocation.pactOfTheChain ? false : null,
       ).withPrepared(true),
 ];

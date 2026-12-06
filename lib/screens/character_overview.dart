@@ -4880,7 +4880,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Cast on yourself'),
+                child: Text(
+                  invocation.selfCastConfirmation ?? 'Cast on yourself',
+                ),
               ),
             ],
           ),
@@ -5162,6 +5164,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (useFreeCast && spell.id == WarlockInvocation.fiendishVigor.spellId) {
+        const grant = 12;
+        final previous = characterState.temporaryHp;
+        if (previous < grant) {
+          updateCharacterState(characterState.copyWith(temporaryHp: grant));
+        }
+        recordSessionEvent(
+          SessionEventType.health,
+          'Fiendish Vigor',
+          detail: previous > grant
+              ? 'False Life grants 12 temporary HP. Kept existing $previous temporary HP.'
+              : 'False Life grants 12 temporary HP without spending a spell slot.',
+        );
+        return;
+      }
       if (deathWardTarget != null) {
         if (deathWardTarget) {
           updateCharacterState(
@@ -5507,8 +5524,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Suggestion' => 4800,
             _ => null,
           }
-        : spell.isInvocationSpell && spell.name == 'Silent Image'
-        ? 100
+        : spell.isInvocationSpell
+        ? Metamagic.durationTurns(spell.duration)
         : spell.isCircleGrant
         ? switch (spell.name) {
             'Blur' ||
