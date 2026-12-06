@@ -59,6 +59,7 @@ import '../models/character_mode.dart';
 import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../models/inventory_item.dart';
+import '../models/currency_purse.dart';
 import '../models/journal_entry.dart';
 import '../models/library_content_copy.dart';
 import '../models/metamagic.dart';
@@ -1357,6 +1358,100 @@ class _CharacterOverviewState extends State<CharacterOverview>
       SessionEventType.inventory,
       '${item.name} added',
       detail: 'Added from the Content Library',
+    );
+  }
+
+  Future<void> managePurse() async {
+    final purse = CurrencyPurse.fromInventory(inventory);
+    final consolidated = purse.consolidate();
+    final selection = await showDialog<Object>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Purse'),
+        children: [
+          for (final coin in CoinDenomination.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, coin),
+              child: Text(
+                '${coin.label} · ${purse.count(coin)} ${coin.abbreviation}',
+              ),
+            ),
+          if (!purse.matches(consolidated))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'consolidate'),
+              child: const Text('Consolidate coins'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || selection == null) return;
+    if (selection is CoinDenomination) {
+      final previous = int.tryParse(purse.count(selection).toString());
+      if (previous == null) return;
+      final quantity = await showDialog<int>(
+        context: context,
+        builder: (context) => StatEditDialog(
+          title: selection.label,
+          initialValue: previous,
+          allowZero: true,
+        ),
+      );
+      if (mounted && quantity != null && quantity != previous) {
+        savePurse(
+          CurrencyPurse.fromInventory(inventory).withCount(selection, quantity),
+          '${selection.label}: $previous → $quantity',
+        );
+      }
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Consolidate coins'),
+        content: Text(
+          'Exchange coins for the largest denominations while keeping the same ${purse.goldValue} value.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Consolidate'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    final current = CurrencyPurse.fromInventory(inventory);
+    final next = current.consolidate();
+    if (!current.matches(next)) {
+      savePurse(next, 'Coins consolidated · ${next.goldValue}');
+    }
+  }
+
+  void savePurse(CurrencyPurse purse, String detail) {
+    final updated = purse.replaceCoins(inventory);
+    if (updated == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'This balance exceeds the supported quantity for a coin stack.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(() => inventory = updated);
+    recordSessionEvent(
+      SessionEventType.inventory,
+      'Purse updated',
+      detail: detail,
     );
   }
 
@@ -16419,6 +16514,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       adjustIncomingDamage: adjustIncomingDamage,
       resolveDamage: resolveDamageSurvival,
       inventory: inventory,
+      onManagePurse: managePurse,
       onBeginCombat: showBeginCombatPrompt,
       onTireless: tireless == null ? null : () => useTireless(tireless),
       tirelessAvailable:

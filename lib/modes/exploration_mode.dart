@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/character.dart';
 import '../models/character_state.dart';
+import '../models/currency_purse.dart';
 import '../models/inventory_item.dart';
 import '../models/journal_entry.dart';
 import '../models/skill.dart';
@@ -28,6 +29,7 @@ class ExplorationModeView extends StatelessWidget {
   final Future<int?> Function(int)? adjustIncomingDamage;
   final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
   final List<InventoryItem> inventory;
+  final VoidCallback? onManagePurse;
   final VoidCallback onBeginCombat;
   final VoidCallback? onWholenessOfBody;
   final VoidCallback? onTireless;
@@ -87,6 +89,7 @@ class ExplorationModeView extends StatelessWidget {
     this.adjustIncomingDamage,
     this.resolveDamage,
     required this.inventory,
+    this.onManagePurse,
     required this.onBeginCombat,
     this.onWholenessOfBody,
     this.onTireless,
@@ -142,11 +145,18 @@ class ExplorationModeView extends StatelessWidget {
   }
 
   List<InventoryItem> itemsIn(ItemCategory category) {
-    return inventory.where((item) => item.category == category).toList();
+    return inventory
+        .where(
+          (item) =>
+              item.category == category &&
+              (onManagePurse == null || CoinDenomination.forItem(item) == null),
+        )
+        .toList();
   }
 
   @override
   Widget build(BuildContext context) {
+    final purse = CurrencyPurse.fromInventory(inventory);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -344,6 +354,18 @@ class ExplorationModeView extends StatelessWidget {
           Text('${inventory.length} unique items'),
           Text('$totalItemCount items carried'),
           Text('${totalCarryWeight.toStringAsFixed(1)} lb total'),
+          if (onManagePurse != null)
+            ListTile(
+              key: const ValueKey('currency-purse-card'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.paid_outlined),
+              title: const Text('Purse'),
+              subtitle: Text(
+                '${purse.goldValue} · ${purse.weight.toStringAsFixed(2)} lb of coins',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: onManagePurse,
+            ),
           const SizedBox(height: 12),
           ContentAddButtons(
             libraryKey: 'inventory-library-item',

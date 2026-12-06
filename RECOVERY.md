@@ -37,13 +37,19 @@ Vault → Import Character converts original Beta 5 single-class manual
 exports matching the captured Rowan format. The original Rowan export
 reopened as a level-5 Ranger with 41/44 HP, a pinned Hunter’s Mark, the original
 weapon numbers and the original spell slot and Hit Dice counts. The importer
-rejects unconverted data, including structured Quick Create choices, coin
-purses with a balance, controlled creatures and active combats, before it
+rejects unconverted data, including structured Quick Create choices,
+controlled creatures and active combats, before it
 saves. The original APK’s full Vault preview confirmed the same version-1
 envelope and paired character/session IDs. Restore Vault now uses the same
 conversion for every compatible record, and rejects a mixed backup in full
 if any record requires further conversion. The original five-character
 backup contains structured and custom-class data that still needs work.
+
+The Purse under Inventory tracks platinum, gold, electrum, silver and copper
+and shows their equivalent value and carried weight. It uses the same coin
+entries as starting equipment. Consolidation requires confirmation and
+preserves copper value. Compatible original character and Vault imports now
+carry over their recorded coin balances.
 
 ## Class progression — 5 December 2026
 

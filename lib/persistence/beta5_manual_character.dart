@@ -1,6 +1,7 @@
 import '../models/built_in_class.dart';
 import '../models/character.dart';
 import '../models/character_session.dart';
+import '../models/currency_purse.dart';
 import '../models/spell_slots.dart';
 import '../models/weapon.dart';
 
@@ -90,7 +91,15 @@ class UnsupportedBeta5CharacterData extends FormatException {
     'purse',
   });
   final purse = session['purse'] as Map<String, Object?>? ?? const {};
-  _requireNeutral(purse, 'a nonempty coin purse', {});
+  _requireNeutral(purse, 'an unknown coin denomination', {
+    for (final coin in CoinDenomination.values) coin.name,
+  });
+  final coins = [
+    for (final coin in CoinDenomination.values)
+      if (purse.containsKey(coin.name))
+        for (final amount in [purse[coin.name] as int])
+          if (amount != 0) coin.item(amount).toJson(),
+  ];
   final state = session['characterState'] as Map<String, Object?>;
   _requireNeutral(state, 'active turn effects or unsupported live state', {
     'currentHp',
@@ -194,7 +203,10 @@ class UnsupportedBeta5CharacterData extends FormatException {
         'resourceValues': values,
         'hitDiceSpentBySize': {hitDieKey: level - available},
       },
-      'inventory': _records(session['inventory']).map(_inventory).toList(),
+      'inventory': [
+        ..._records(session['inventory']).map(_inventory),
+        ...coins,
+      ],
       'archivedInventory': _records(
         session['archivedInventory'],
       ).map(_inventory).toList(),

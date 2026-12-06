@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/currency_purse.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/persistence/portable_character_document.dart';
@@ -140,13 +141,13 @@ void main() {
     final review = find.byKey(const ValueKey('review-character-package'));
     final data = jsonDecode(source) as Map<String, Object?>;
     final session = data['session'] as Map<String, Object?>;
-    session['purse'] = {'gold': 1};
+    session['isInCombat'] = true;
     await tester.enterText(input, jsonEncode(data));
     await tester.pump();
     await tester.tap(review);
     await tester.pumpAndSettle();
     expect(
-      find.textContaining('needs conversion for a nonempty coin purse'),
+      find.textContaining('needs conversion for active combat'),
       findsOneWidget,
     );
     expect(imported, isNull);
@@ -215,17 +216,29 @@ void main() {
     expect(RestPlan.availableHitDiceBySize(converted.character, live), {10: 3});
   });
 
+  test('conversion preserves the original coin purse as tracked coins', () {
+    final data = jsonDecode(source) as Map<String, Object?>;
+    final session = data['session'] as Map<String, Object?>;
+    session['purse'] = {'gold': 3, 'electrum': 2, 'copper': 2};
+    final converted = PortableCharacterDocument.fromJson(data);
+    final reopened = PortableCharacterDocument.decode(converted.encode());
+    final purse = CurrencyPurse.fromInventory(reopened.session.inventory);
+    expect(purse.goldValue, '4.02 GP');
+    expect(purse.count(CoinDenomination.electrum), BigInt.two);
+    expect(purse.weight, closeTo(.14, .001));
+  });
+
   test('conversion stops when an unsupported value would be lost', () {
     final data = jsonDecode(source) as Map<String, Object?>;
     final session = data['session'] as Map<String, Object?>;
-    session['purse'] = {'gold': 3};
+    session['purse'] = {'unknownCoin': 3};
     expect(
       () => PortableCharacterDocument.fromJson(data),
       throwsA(
         isA<FormatException>().having(
           (error) => error.message,
           'message',
-          contains('coin purse'),
+          contains('unknown coin denomination'),
         ),
       ),
     );
