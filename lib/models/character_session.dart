@@ -23,6 +23,8 @@ enum CombatActionCost {
 
 enum ActionSurgeState { available, spent }
 
+enum BrutalStrikeState { available, armed, spent }
+
 class CharacterSession {
   final CharacterState characterState;
   final List<InventoryItem> inventory;
@@ -52,6 +54,7 @@ class CharacterSession {
   final bool stepOfWindUsedThisTurn;
   final bool attackRollMadeThisTurn;
   final bool recklessAttackArmed;
+  final BrutalStrikeState brutalStrike;
   final bool frenzyUsedThisTurn;
   final bool colossusSlayerUsedThisTurn;
   final bool superiorHunterPreyUsedThisTurn;
@@ -108,6 +111,7 @@ class CharacterSession {
     this.stepOfWindUsedThisTurn = false,
     this.attackRollMadeThisTurn = false,
     this.recklessAttackArmed = false,
+    this.brutalStrike = BrutalStrikeState.available,
     this.frenzyUsedThisTurn = false,
     this.colossusSlayerUsedThisTurn = false,
     this.superiorHunterPreyUsedThisTurn = false,
@@ -318,6 +322,8 @@ class CharacterSession {
       if (isInCombat && stepOfWindUsedThisTurn) 'stepOfWindUsedThisTurn': true,
       if (isInCombat && attackRollMadeThisTurn) 'attackRollMadeThisTurn': true,
       if (isInCombat && recklessAttackArmed) 'recklessAttackArmed': true,
+      if (isInCombat && brutalStrike != BrutalStrikeState.available)
+        'brutalStrike': brutalStrike.name,
       if (isInCombat && frenzyUsedThisTurn) 'frenzyUsedThisTurn': true,
       if (isInCombat && colossusSlayerUsedThisTurn)
         'colossusSlayerUsedThisTurn': true,
@@ -431,6 +437,11 @@ class CharacterSession {
       stepOfWindUsedThisTurn: json['stepOfWindUsedThisTurn'] as bool? ?? false,
       attackRollMadeThisTurn: json['attackRollMadeThisTurn'] as bool? ?? false,
       recklessAttackArmed: json['recklessAttackArmed'] as bool? ?? false,
+      brutalStrike:
+          BrutalStrikeState.values
+              .where((state) => state.name == json['brutalStrike'])
+              .firstOrNull ??
+          BrutalStrikeState.available,
       frenzyUsedThisTurn: json['frenzyUsedThisTurn'] as bool? ?? false,
       colossusSlayerUsedThisTurn:
           json['colossusSlayerUsedThisTurn'] as bool? ?? false,

@@ -390,6 +390,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool stepOfWindUsedThisTurn = false;
   bool attackRollMadeThisTurn = false;
   bool recklessAttackArmed = false;
+  BrutalStrikeState brutalStrike = BrutalStrikeState.available;
   bool frenzyUsedThisTurn = false;
   bool colossusSlayerUsedThisTurn = false;
   bool superiorHunterPreyUsedThisTurn = false;
@@ -577,6 +578,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       quickenedSpellUsedThisTurn =
           widget.initialSession.quickenedSpellUsedThisTurn;
       frenzyUsedThisTurn = widget.initialSession.frenzyUsedThisTurn;
+      if (character.levelInClass('Barbarian') >= 9) {
+        brutalStrike = widget.initialSession.brutalStrike;
+      }
       colossusSlayerUsedThisTurn =
           widget.initialSession.colossusSlayerUsedThisTurn;
       superiorHunterPreyUsedThisTurn =
@@ -833,6 +837,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         stepOfWindUsedThisTurn: stepOfWindUsedThisTurn,
         attackRollMadeThisTurn: attackRollMadeThisTurn,
         recklessAttackArmed: recklessAttackArmed,
+        brutalStrike: brutalStrike,
         frenzyUsedThisTurn: frenzyUsedThisTurn,
         colossusSlayerUsedThisTurn: colossusSlayerUsedThisTurn,
         superiorHunterPreyUsedThisTurn: superiorHunterPreyUsedThisTurn,
@@ -7665,6 +7670,141 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get canPrepareBrutalStrike =>
+      currentMode == CharacterMode.combat &&
+      character.levelInClass('Barbarian') >= 9 &&
+      characterState.canConcentrate &&
+      brutalStrike != BrutalStrikeState.spent &&
+      (brutalStrike == BrutalStrikeState.armed ||
+          recklessAttackArmed ||
+          characterState.activeConditions.contains(recklessAttackCondition));
+
+  void toggleBrutalStrike() {
+    if (!canPrepareBrutalStrike) return;
+    final arm = brutalStrike == BrutalStrikeState.available;
+    setState(() {
+      brutalStrike = arm
+          ? BrutalStrikeState.armed
+          : BrutalStrikeState.available;
+    });
+    recordSessionEvent(
+      SessionEventType.combat,
+      arm ? 'Brutal Strike prepared' : 'Brutal Strike preparation cancelled',
+      detail: arm
+          ? 'The next Strength weapon attack or damaging Unarmed Strike on your turn gives up Advantage. Set Disadvantage before rolling when it applies.'
+          : null,
+    );
+  }
+
+  bool spendBrutalStrike() {
+    if (brutalStrike != BrutalStrikeState.armed ||
+        !canPrepareBrutalStrike ||
+        nextRollMode == D20Mode.disadvantage ||
+        !(recklessAttackArmed ||
+            characterState.activeConditions.contains(
+              recklessAttackCondition,
+            ))) {
+      return false;
+    }
+    brutalStrike = BrutalStrikeState.spent;
+    return true;
+  }
+
+  Future<void> resolveBrutalStrike(
+    CheckRoll attack, {
+    required bool critical,
+    required String? damageType,
+    bool hitConfirmed = false,
+  }) async {
+    final level = character.levelInClass('Barbarian');
+    final diceCount = (level >= 17 ? 2 : 1) * (critical ? 2 : 1);
+    final maximumEffects = level >= 17 ? 2 : 1;
+    final round = combatRound;
+    final effects = {
+      'Forceful Blow':
+          'Push the target 15 ft. straight away. You can follow directly up to half your Speed without provoking Opportunity Attacks.',
+      'Hamstring Blow':
+          'Reduce its Speed by 15 ft. until your next turn starts. Only the latest Hamstring Blow applies.',
+      if (level >= 13) ...{
+        'Staggering Blow':
+            'Give the target Disadvantage on its next saving throw and prevent its Opportunity Attacks until your next turn starts.',
+        'Sundering Blow':
+            'The next attack against it by another creature gains +5 before your next turn starts. Only one Sundering bonus applies to that attack.',
+      },
+    };
+    final selected = <String>{};
+    final hit = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Brutal Strike'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${hitConfirmed ? 'Your Unarmed Strike hit.' : 'Attack total ${attack.total}. Confirm the hit at the table.'} '
+                'Roll ${diceCount}d10 extra damage of the same type. Select up to $maximumEffects effects.',
+              ),
+              for (final effect in effects.entries)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(effect.key),
+                  subtitle: Text(effect.value),
+                  value: selected.contains(effect.key),
+                  onChanged:
+                      selected.contains(effect.key) ||
+                          selected.length < maximumEffects
+                      ? (enabled) => update(() {
+                          if (enabled == true) {
+                            selected.add(effect.key);
+                          } else {
+                            selected.remove(effect.key);
+                          }
+                        })
+                      : null,
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(
+                hitConfirmed ? 'Resolve at table' : 'Miss or resolve at table',
+              ),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Apply Brutal Strike'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted ||
+        hit != true ||
+        combatRound != round ||
+        currentMode != CharacterMode.combat ||
+        brutalStrike != BrutalStrikeState.spent) {
+      return;
+    }
+    final roll = DiceExpression(
+      diceCount: diceCount,
+      dieSides: 10,
+    ).roll('Brutal Strike', diceRoller);
+    addRollNotice(
+      title: 'Brutal Strike Damage',
+      calculation: '${diceCount}d10 · ${roll.dice.join(' + ')} = ${roll.total}',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail: [
+        damageType ?? 'Same type as the attack',
+        for (final effect in selected) '$effect: ${effects[effect]}',
+      ].join(' · '),
+    );
+  }
+
   bool get canDeclareRecklessAttack =>
       currentMode == CharacterMode.combat &&
       character.levelInClass('Barbarian') >= 2 &&
@@ -8004,9 +8144,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final modifier = useDexterity ? dexterity : strength;
     final abilityLabel = useDexterity ? 'Dexterity' : 'Strength';
     if (choice == 'Damage') {
+      final brutal = !useDexterity && !asReaction && spendBrutalStrike();
       final attack = rollCheck(
         'Unarmed Strike Attack',
         modifier + character.proficiencyBonus,
+        modeOverride: brutal ? D20Mode.normal : null,
+        allowLucky: !brutal,
+        describe: brutal ? (_) => 'Brutal Strike · Advantage forgone' : null,
         strengthAttack: !useDexterity,
         reactionAttack: asReaction,
         peerlessEligible: true,
@@ -8090,6 +8234,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       rollRadiantStrikes(
         critical: attack.naturalRoll >= character.weaponCriticalThreshold,
       );
+      if (brutal) {
+        await resolveBrutalStrike(
+          attack,
+          critical: critical,
+          damageType: hit,
+          hitConfirmed: true,
+        );
+      }
+      if (!mounted) return;
       await resolveFrenzy(
         usesStrength: !useDexterity,
         critical: critical,
@@ -8281,11 +8434,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final threshold = action is Weapon ? character.weaponCriticalThreshold : 20;
     final aimed = consumeSteadyAimAdvantage();
     if (retaliation) spendRetaliationReaction();
+    final brutal =
+        ownWeaponAttack &&
+        !beastAttack &&
+        action.usesStrength &&
+        spendBrutalStrike();
     var attackMode = D20Mode.normal;
     var attackDice = <int>[];
     var roll = rollCheck(
       '${action.name} Attack',
       modifier + sacredWeaponAttackBonus(action),
+      modeOverride: brutal ? D20Mode.normal : null,
+      allowLucky: !brutal,
+      describe: brutal ? (_) => 'Brutal Strike · Advantage forgone' : null,
       strengthAttack: action is Weapon
           ? action.usesStrength
           : action is Spell && action.castingAbility == Ability.strength,
@@ -8332,6 +8493,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         detail:
             'You can move up to half your Speed without provoking opportunity attacks.',
       );
+    }
+    if (brutal && !roll.isNaturalOne) {
+      await resolveBrutalStrike(
+        roll,
+        critical: critical,
+        damageType: action.damageType,
+      );
+      if (!mounted) return;
     }
     if (action case Weapon(mastery: final mastery?)) {
       await resolveWeaponMastery(action, mastery, roll);
@@ -13941,6 +14110,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
     if (useSorcerousRestoration) plan = plan.recoverSorceryPoints(character);
     resetTurnMovement();
+    brutalStrike = BrutalStrikeState.available;
     if (restType == RestType.longRest) usedBeastDailyAbilities = {};
     expendedBeastAttacks = {};
     beastMultiattackRemaining = {};
@@ -15532,6 +15702,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     colossusSlayerUsedThisTurn = false;
     superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
+    brutalStrike = BrutalStrikeState.available;
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -17043,6 +17214,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     colossusSlayerUsedThisTurn = false;
     superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
+    brutalStrike = BrutalStrikeState.available;
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -17134,6 +17306,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     colossusSlayerUsedThisTurn = false;
     superiorHunterPreyUsedThisTurn = false;
     frenzyUsedThisTurn = false;
+    brutalStrike = BrutalStrikeState.available;
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
@@ -18433,6 +18606,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : null,
       recklessAttackAvailable: canDeclareRecklessAttack,
       recklessAttackArmed: recklessAttackArmed,
+      onBrutalStrike: character.levelInClass('Barbarian') >= 9
+          ? toggleBrutalStrike
+          : null,
+      brutalStrikeAvailable: canPrepareBrutalStrike,
+      brutalStrike: brutalStrike,
       onRetaliation: hasRetaliation ? useRetaliation : null,
       retaliationAvailable: canRetaliate,
       onIntimidatingPresence: hasIntimidatingPresence

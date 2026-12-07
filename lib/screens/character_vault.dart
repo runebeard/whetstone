@@ -467,6 +467,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       stepOfWindUsedThisTurn: session.stepOfWindUsedThisTurn,
       attackRollMadeThisTurn: session.attackRollMadeThisTurn,
       recklessAttackArmed: session.recklessAttackArmed,
+      brutalStrike: session.brutalStrike,
       frenzyUsedThisTurn: session.frenzyUsedThisTurn,
       colossusSlayerUsedThisTurn: session.colossusSlayerUsedThisTurn,
       superiorHunterPreyUsedThisTurn: session.superiorHunterPreyUsedThisTurn,

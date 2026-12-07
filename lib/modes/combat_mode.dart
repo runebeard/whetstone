@@ -128,6 +128,9 @@ class CombatModeView extends StatelessWidget {
   final bool darkOnesBlessingAvailable;
   final bool recklessAttackAvailable;
   final bool recklessAttackArmed;
+  final VoidCallback? onBrutalStrike;
+  final bool brutalStrikeAvailable;
+  final BrutalStrikeState brutalStrike;
   final bool retaliationAvailable;
   final bool intimidatingPresenceAvailable;
   final VoidCallback? onSuperiorDefense;
@@ -262,6 +265,9 @@ class CombatModeView extends StatelessWidget {
     this.darkOnesBlessingAvailable = false,
     this.recklessAttackAvailable = false,
     this.recklessAttackArmed = false,
+    this.onBrutalStrike,
+    this.brutalStrikeAvailable = false,
+    this.brutalStrike = BrutalStrikeState.available,
     this.retaliationAvailable = false,
     this.intimidatingPresenceAvailable = false,
     this.onSuperiorDefense,
@@ -834,6 +840,15 @@ class CombatModeView extends StatelessWidget {
                     ? 'Reckless Attack prepared · Cancel'
                     : 'Reckless Attack · First attack',
               ),
+            ),
+          if (onBrutalStrike != null)
+            OutlinedButton(
+              onPressed: brutalStrikeAvailable ? onBrutalStrike : null,
+              child: Text(switch (brutalStrike) {
+                BrutalStrikeState.available => 'Brutal Strike · Prepare',
+                BrutalStrikeState.armed => 'Brutal Strike prepared · Cancel',
+                BrutalStrikeState.spent => 'Brutal Strike used this turn',
+              }),
             ),
           if (onPeerlessSkill != null)
             OutlinedButton(
