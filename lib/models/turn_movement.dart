@@ -1,26 +1,45 @@
-/// Manually confirmed walking Speeds and Dash count for one combat turn.
+/// Speed corrections, Dash count and movement spent on one combat turn.
 class TurnMovement {
   static const limit = 10000;
+  static const maximumSpentFeet = limit * (limit + 1);
   final int dashes;
+  final int spentFeet;
   final Map<String, int> walkingSpeeds;
-  const TurnMovement({this.dashes = 0, this.walkingSpeeds = const {}});
+  const TurnMovement({
+    this.dashes = 0,
+    this.spentFeet = 0,
+    this.walkingSpeeds = const {},
+  });
 
-  bool get isEmpty => dashes == 0 && walkingSpeeds.isEmpty;
+  bool get isEmpty => dashes == 0 && spentFeet == 0 && walkingSpeeds.isEmpty;
+
+  int allowanceFor(int speed) => speed * (1 + dashes);
+
+  int remainingFor(int speed) {
+    final allowance = allowanceFor(speed);
+    return (allowance - spentFeet).clamp(0, allowance);
+  }
 
   TurnMovement addDash() => TurnMovement(
     dashes: (dashes + 1).clamp(0, limit),
+    spentFeet: spentFeet,
     walkingSpeeds: walkingSpeeds,
   );
 
   TurnMovement withSpeed(String actor, int? speed) => TurnMovement.fromJson({
     'dashes': dashes,
+    'spentFeet': spentFeet,
     'walkingSpeeds': {...walkingSpeeds}
       ..remove(actor)
       ..addAll(speed == null ? <String, int>{} : {actor: speed}),
   });
 
+  TurnMovement withSpentFeet(int feet) =>
+      TurnMovement.fromJson({...toJson(), 'spentFeet': feet});
+
   Map<String, Object?> toJson() => {
     'dashes': dashes,
+    if (spentFeet != 0) 'spentFeet': spentFeet,
     if (walkingSpeeds.isNotEmpty) 'walkingSpeeds': walkingSpeeds,
   };
 
@@ -30,6 +49,10 @@ class TurnMovement {
         (raw['dashes'] as int) < 0 ||
         (raw['dashes'] as int) > limit) {
       throw const FormatException('Invalid turn movement');
+    }
+    final spentFeet = raw.containsKey('spentFeet') ? raw['spentFeet'] : 0;
+    if (spentFeet is! int || spentFeet < 0 || spentFeet > maximumSpentFeet) {
+      throw const FormatException('Invalid movement spent');
     }
     final speeds = raw.containsKey('walkingSpeeds')
         ? raw['walkingSpeeds']
@@ -57,6 +80,7 @@ class TurnMovement {
     }
     return TurnMovement(
       dashes: raw['dashes'] as int,
+      spentFeet: spentFeet,
       walkingSpeeds: Map.unmodifiable(parsed),
     );
   }

@@ -36,6 +36,111 @@ Future<void> dash(WidgetTester t, int speed) =>
 
 void main() {
   testWidgets(
+    'tracking Fly on yourself grants flight only during concentration',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Fly',
+        id: 'test-fly',
+      ).withPrepared(true);
+      final c = seedCharacters.first.copyWith(
+        spells: [spell],
+        initiallyPinnedActionKeys: {spell.actionKey},
+        resources: fullCasterSlots(5),
+      );
+      var session = lucky.sessionFor(c, combat: true);
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (s) => session = s,
+      );
+      await helpers.tap(tester, find.text('Fly').first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+      expect(find.textContaining('Flying remaining:'), findsNothing);
+      final concentration = find.byTooltip('Concentration: Fly');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Track Fly on yourself'));
+      expect(
+        find.text('Flying remaining: 60 ft. (60 ft. Speed)'),
+        findsOneWidget,
+      );
+
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, c, saved, RecordedDice([]), (s) => session = s);
+      expect(
+        find.text('Flying remaining: 60 ft. (60 ft. Speed)'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('End Concentration'));
+      expect(find.textContaining('Flying remaining:'), findsNothing);
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+    },
+  );
+
+  testWidgets('walking and swimming share the turn movement expenditure', (
+    tester,
+  ) async {
+    final c = tiger.druid(8);
+    var session = beasts.formSession(c, 'Giant Octopus');
+    await lucky.show(tester, c, session, RecordedDice([]), (s) => session = s);
+    allowance(10);
+    expect(
+      find.text('Swimming remaining: 60 ft. (60 ft. Speed)'),
+      findsOneWidget,
+    );
+    await helpers.tap(tester, find.text('Edit movement spent'));
+    await tester.enterText(find.byType(TextField), '15');
+    await helpers.tap(tester, find.text('Save'));
+    expect(
+      find.text('Swimming remaining: 45 ft. (60 ft. Speed)'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Spent 15 ft. · Walking remaining: 0 ft.'),
+      findsOneWidget,
+    );
+    await dash(tester, 10);
+    expect(
+      find.text('Swimming remaining: 105 ft. (60 ft. Speed)'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Spent 15 ft. · Walking remaining: 5 ft.'),
+      findsOneWidget,
+    );
+    final saved = CharacterSession.fromJson(session.toJson());
+    expect(saved.turnMovement!.spentFeet, 15);
+    await lucky.show(tester, c, saved, RecordedDice([]), (s) => session = s);
+    expect(
+      find.text('Swimming remaining: 105 ft. (60 ft. Speed)'),
+      findsOneWidget,
+    );
+    await helpers.tap(tester, find.text('Next Turn'));
+    expect(
+      find.text('Swimming remaining: 60 ft. (60 ft. Speed)'),
+      findsOneWidget,
+    );
+    expect(session.turnMovement?.spentFeet ?? 0, 0);
+  });
+
+  test('movement spent is validated independently of the Dash allowance', () {
+    final movement = const TurnMovement().withSpentFeet(45).addDash();
+    expect(movement.remainingFor(10), 0);
+    expect(movement.remainingFor(60), 75);
+    expect(movement.withSpeed('owner', 28).spentFeet, 45);
+    for (final value in [-1, 1.5, null, TurnMovement.maximumSpentFeet + 1]) {
+      expect(
+        () => TurnMovement.fromJson({'dashes': 0, 'spentFeet': value}),
+        throwsFormatException,
+      );
+    }
+  });
+
+  testWidgets(
     'Expeditious Retreat grants a Dash now and later with concentration',
     (tester) async {
       final spell = beta5ReferenceSpell(

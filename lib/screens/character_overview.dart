@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import '../models/turn_movement.dart';
 import '../widgets/turn_movement_card.dart';
 
@@ -141,6 +142,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ? 'Character'
       : 'Wild Shape: ${activeWildShape!.name}';
   bool get usesRovingSpeeds => activeWildShape == null && character.hasRoving;
+  bool get hasGiftOfTheDepths => knownWarlockInvocations(
+    character,
+  ).contains(WarlockInvocation.giftOfTheDepths);
   String? get speedBlockingCondition {
     final conditions = activeWildShape == null
         ? characterState.activeConditions
@@ -158,14 +162,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .firstOrNull;
   }
 
-  int get movementReferenceSpeed {
-    if (characterState.exhaustionLevel >= 6 || speedBlockingCondition != null) {
-      return 0;
-    }
-    final base = activeWildShape == null
-        ? character.baseWalkingSpeed
-        : (formCardStats ?? FormCardStats.fromReference(activeWildShape!))
-              .walkingSpeed;
+  bool get movementBlocked =>
+      characterState.exhaustionLevel >= 6 || speedBlockingCondition != null;
+
+  int get movementSpeedAdjustment {
     final originBonus = characterState.wildShapeForm == null
         ? originWalkingSpeedBonusFor(character, characterState)
         : 0;
@@ -179,19 +179,75 @@ class _CharacterOverviewState extends State<CharacterOverview>
         activeWildShape == null && character.monkUnarmoredConfirmed
         ? character.monkUnarmoredMovement
         : 0;
-    return (base +
-            originBonus +
-            rovingBonus +
-            fastMovementBonus +
-            longstriderBonus +
-            monkBonus -
-            characterState.exhaustionSpeedReduction)
-        .clamp(0, FormCardStats.limit);
+    return originBonus +
+        rovingBonus +
+        fastMovementBonus +
+        longstriderBonus +
+        monkBonus -
+        characterState.exhaustionSpeedReduction;
   }
 
-  int get recordedWalkingSpeed => speedBlockingCondition != null
+  FormCardStats? get movementFormStats {
+    final form = activeWildShape;
+    if (form == null) return null;
+    final reference = FormCardStats.fromReference(form);
+    return formCardStats?.withReferenceMovement(reference) ?? reference;
+  }
+
+  int adjustedMovementSpeed(int base) => movementBlocked
+      ? 0
+      : (base + movementSpeedAdjustment).clamp(0, FormCardStats.limit);
+
+  int get movementReferenceSpeed => adjustedMovementSpeed(
+    movementFormStats?.walkingSpeed ?? character.baseWalkingSpeed,
+  );
+
+  int get recordedWalkingSpeed => movementBlocked
       ? 0
       : turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
+
+  Map<String, int> get alternateMovementSpeeds {
+    final form = movementFormStats;
+    final walking = recordedWalkingSpeed;
+    final spell = activeConcentrationSpell;
+    final spellFlight =
+        characterState.concentrationTarget == 'Self' &&
+        characterState.canConcentrate &&
+        spell != null &&
+        isFlySpell(spell);
+    final swimmingMatchesWalking = characterState.hasTimedCondition(
+      freedomOfMovementCondition,
+    );
+    if (form != null) {
+      final fly = form.flyingSpeed;
+      final swim = form.swimmingSpeed;
+      return {
+        if (spellFlight || fly != null)
+          'Flying': math.max(
+            spellFlight ? adjustedMovementSpeed(60) : 0,
+            fly == null ? 0 : adjustedMovementSpeed(fly),
+          ),
+        if (swimmingMatchesWalking || swim != null)
+          'Swimming': math.max(
+            swimmingMatchesWalking ? walking : 0,
+            swim == null ? 0 : adjustedMovementSpeed(swim),
+          ),
+      };
+    }
+    final originFlight = characterState.hasTimedCondition(
+      draconicFlightCondition,
+    );
+    final wingsSpeed = dragonWingsActive || spellFlight
+        ? adjustedMovementSpeed(60)
+        : null;
+    return {
+      if (originFlight || wingsSpeed != null)
+        'Flying': math.max(originFlight ? walking : 0, wingsSpeed ?? 0),
+      if (usesRovingSpeeds) 'Climbing': walking,
+      if (usesRovingSpeeds || hasGiftOfTheDepths || swimmingMatchesWalking)
+        'Swimming': walking,
+    };
+  }
 
   Future<void> editBaseWalkingSpeed() async {
     final reference = character.origin?.speed ?? 30;
@@ -231,6 +287,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void resetTurnMovement() {
     turnMovement = const TurnMovement();
     movementEpoch++;
+  }
+
+  Future<void> editMovementSpent() async {
+    final epoch = movementEpoch;
+    final before = turnMovement;
+    final feet = await showDialog<int>(
+      context: context,
+      builder: (_) => StatEditDialog(
+        title: 'Total feet of movement spent this turn',
+        initialValue: before.spentFeet,
+        allowZero: true,
+      ),
+    );
+    if (!mounted ||
+        feet == null ||
+        currentMode != CharacterMode.combat ||
+        movementEpoch != epoch ||
+        turnMovement != before ||
+        feet == before.spentFeet ||
+        feet > TurnMovement.maximumSpentFeet) {
+      return;
+    }
+    setState(() => turnMovement = before.withSpentFeet(feet));
+    publishSession();
   }
 
   Future<void> editTurnWalkingSpeed() async {
@@ -1565,6 +1645,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> showConcentration(Spell spell) async {
+    final trackingOwnFlight = characterState.concentrationTarget == 'Self';
     final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1593,6 +1674,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context, 'duration'),
             child: const Text('Set Turn Limit'),
           ),
+          if (isFlySpell(spell))
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'self-flight'),
+              child: Text(
+                trackingOwnFlight
+                    ? 'Remove your Fly Speed'
+                    : 'Track Fly on yourself',
+              ),
+            ),
           if (characterState.concentrationTarget == null ||
               spell.canMoveConcentrationTarget)
             TextButton(
@@ -1639,6 +1729,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'target') {
       await setConcentrationTarget(spell);
+      return;
+    }
+    if (action == 'self-flight') {
+      updateCharacterState(
+        characterState.copyWith(
+          concentrationTarget: trackingOwnFlight ? '' : 'Self',
+        ),
+      );
       return;
     }
     if (action == 'mark-damage') {
@@ -5903,6 +6001,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       spell.damageFormula == null &&
       Spell.normalizedName(spell.name) == 'expeditious retreat';
 
+  bool isFlySpell(Spell spell) =>
+      spell.level == 3 &&
+      spell.concentration &&
+      Spell.normalizedName(spell.name) == 'fly';
+
   bool get hasExpeditiousRetreat => character.spells.any(
     (spell) =>
         spell.id == characterState.concentrationSpellId &&
@@ -5913,7 +6016,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!characterState.canConcentrate || characterState.isRaging) return;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
-        : isExpeditiousRetreat(spell) ||
+        : isFlySpell(spell) ||
+              isExpeditiousRetreat(spell) ||
               (spell.level == 1 &&
                   Spell.normalizedName(spell.name) == 'shield of faith')
         ? 100
@@ -5931,7 +6035,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? switch (spell.name) {
             'Alter Self' || 'Arcane Eye' || 'Summon Dragon' => 600,
             "Dragon's Breath" || 'Fear' => 10,
-            'Fly' => 100,
             _ => null,
           }
         : spell.isPaladinGrant
@@ -18163,9 +18266,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       usedCombatActions: usedCombatActions,
       movementCard: TurnMovementCard(
         speed: recordedWalkingSpeed,
-        dashes: turnMovement.dashes,
+        movement: turnMovement,
+        alternateSpeeds: alternateMovementSpeeds,
         actor: movementActorLabel,
         blockedBy: speedBlockingCondition,
+        onEditSpent: editMovementSpent,
         onEdit: speedBlockingCondition == null ? editTurnWalkingSpeed : null,
         onDash:
             speedBlockingCondition == null &&
@@ -19315,11 +19420,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       onEditWalkingSpeed: editBaseWalkingSpeed,
       onEditBiography: editBiography,
-      giftOfTheDepthsSwimSpeed:
-          activeWildShape == null &&
-              knownWarlockInvocations(
-                character,
-              ).contains(WarlockInvocation.giftOfTheDepths)
+      giftOfTheDepthsSwimSpeed: activeWildShape == null && hasGiftOfTheDepths
           ? movementReferenceSpeed
           : null,
       onBlessedWarrior: character.levelInClass('Paladin') >= 2

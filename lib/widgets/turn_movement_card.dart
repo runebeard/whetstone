@@ -3,20 +3,24 @@ import '../models/turn_movement.dart';
 
 class TurnMovementCard extends StatelessWidget {
   final int speed;
-  final int dashes;
+  final TurnMovement movement;
+  final Map<String, int> alternateSpeeds;
   final String actor;
   final String? blockedBy;
   final VoidCallback? onEdit;
+  final VoidCallback onEditSpent;
   final VoidCallback? onDash;
   final VoidCallback? onSpellDash;
   final bool spellDashAvailable;
   const TurnMovementCard({
     super.key,
     required this.speed,
-    required this.dashes,
+    required this.movement,
+    required this.alternateSpeeds,
     required this.actor,
     this.blockedBy,
     required this.onEdit,
+    required this.onEditSpent,
     this.onDash,
     this.onSpellDash,
     this.spellDashAvailable = false,
@@ -31,15 +35,26 @@ class TurnMovementCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Walking allowance this turn: ${speed * (1 + dashes)} ft.',
+            'Walking allowance this turn: ${movement.allowanceFor(speed)} ft.',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          Text('$actor · Recorded walking Speed $speed ft. · Dashes $dashes'),
+          Text(
+            '$actor · Recorded walking Speed $speed ft. · Dashes ${movement.dashes}',
+          ),
+          if (movement.spentFeet > 0)
+            Text(
+              'Spent ${movement.spentFeet} ft. · Walking remaining: ${movement.remainingFor(speed)} ft.',
+            ),
+          for (final entry in alternateSpeeds.entries)
+            Text(
+              '${entry.key} remaining: ${movement.remainingFor(entry.value)} ft. '
+              '(${entry.value} ft. Speed)',
+            ),
           if (blockedBy case final condition?)
             Text('$condition sets Speed to 0.')
           else
             const Text(
-              'Confirm current Speed after class, equipment, condition or spell changes. Resolve terrain, distance moved and other movement modes at the table.',
+              'Record total movement spent across modes. Include any extra cost from terrain.',
             ),
           Wrap(
             spacing: 8,
@@ -51,6 +66,10 @@ class TurnMovementCard extends StatelessWidget {
               OutlinedButton(
                 onPressed: onDash,
                 child: Text('Dash +$speed ft.'),
+              ),
+              TextButton(
+                onPressed: onEditSpent,
+                child: const Text('Edit movement spent'),
               ),
               if (onSpellDash != null)
                 OutlinedButton(
