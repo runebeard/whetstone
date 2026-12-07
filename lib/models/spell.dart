@@ -2,6 +2,12 @@ import 'ability.dart';
 import 'character_action.dart';
 
 class Spell extends CharacterAction {
+  bool get isTreeStride =>
+      level == 5 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'tree stride';
+
   bool get isNearDetection =>
       level == 1 &&
       concentration &&

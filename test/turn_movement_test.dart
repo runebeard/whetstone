@@ -35,6 +35,58 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets('Tree Stride spends shared movement with a once-per-turn exit', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Tree Stride',
+      id: 'tree-stride',
+    ).withPrepared(true);
+    final c = tiger
+        .druid(9)
+        .copyWith(
+          spells: [spell],
+          walkingSpeedOverride: 30,
+          initiallyPinnedActionKeys: {spell.actionKey},
+          resources: fullCasterSlots(9),
+        );
+    var session = lucky.sessionFor(c, combat: true);
+    await lucky.show(tester, c, session, RecordedDice([]), (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Level 5 · 1 remaining'));
+    expect(session.characterState.concentrationTurnsRemaining, 10);
+    final enter = find.text('Tree Stride · Enter a tree');
+    await helpers.tap(tester, enter);
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.turnMovement?.spentFeet ?? 0, 0);
+    await helpers.tap(tester, enter);
+    await helpers.tap(
+      tester,
+      find.text('Travel to the destination tree · Spend 10 ft.'),
+    );
+    expect(session.turnMovement!.spentFeet, 10);
+    expect(session.turnMovement!.treeStrideUsed, isTrue);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, c, saved, RecordedDice([]), (s) => session = s);
+    expect(find.text('Tree Stride used this turn'), findsOneWidget);
+
+    await helpers.tap(tester, find.text('Next Turn'));
+    await helpers.tap(tester, find.text('Edit movement spent'));
+    await tester.enterText(find.byType(TextField), '25');
+    await helpers.tap(tester, find.text('Save'));
+    await helpers.tap(tester, enter);
+    expect(find.textContaining('Travel to the destination'), findsNothing);
+    await helpers.tap(
+      tester,
+      find.text('Emerge by the entry tree · Spend 5 ft.'),
+    );
+    expect(session.turnMovement!.spentFeet, 30);
+    expect(session.usedCombatActions, isEmpty);
+    expect(session.characterState.concentrationTurnsRemaining, 9);
+  });
+
   testWidgets(
     'Giant Spider uses its original Climb Speed and shared movement',
     (tester) async {

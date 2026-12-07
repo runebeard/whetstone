@@ -320,14 +320,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
     publishSession();
   }
 
+  int get maximumRemainingMovement => [
+    recordedWalkingSpeed,
+    ...alternateMovementSpeeds.values,
+  ].map(turnMovement.remainingFor).reduce(math.max);
+
   bool get canUseSpellJump =>
       currentMode == CharacterMode.combat &&
       characterState.hasTimedCondition(jumpSpellCondition) &&
       !turnMovement.spellJumpUsed &&
-      [
-        recordedWalkingSpeed,
-        ...alternateMovementSpeeds.values,
-      ].any((speed) => turnMovement.remainingFor(speed) >= 10);
+      maximumRemainingMovement >= 10;
 
   void useSpellJump() {
     if (!canUseSpellJump) return;
@@ -337,6 +339,70 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Jump · Up to 30 ft.',
       detail:
           'Spent 10 ft. of movement. Confirm distance and landing at the table.',
+    );
+  }
+
+  bool get treeStrideActive =>
+      activeConcentrationSpell?.isTreeStride == true &&
+      characterState.canConcentrate;
+
+  bool get canUseTreeStride =>
+      currentMode == CharacterMode.combat &&
+      treeStrideActive &&
+      !turnMovement.treeStrideUsed &&
+      maximumRemainingMovement >= 5;
+
+  Future<void> useTreeStride() async {
+    if (!canUseTreeStride) return;
+    final before = turnMovement;
+    final spellId = characterState.concentrationSpellId;
+    final canExit = maximumRemainingMovement >= 10;
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Tree Stride · Choose an exit'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm living trees of the same kind, at least your size and within 500 ft. An exit is within 5 ft. of the chosen tree. Resolve exact positions at the table.',
+            ),
+          ),
+          if (canExit)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text(
+                'Travel to the destination tree · Spend 10 ft.',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(
+              canExit
+                  ? 'Step back out of the entry tree · Spend 10 ft.'
+                  : 'Emerge by the entry tree · Spend 5 ft.',
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        !canUseTreeStride ||
+        turnMovement != before ||
+        characterState.concentrationSpellId != spellId) {
+      return;
+    }
+    setState(() => turnMovement = before.useTreeStride(spendToExit: canExit));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Tree Stride · ${choice ? 'Destination tree' : 'Entry tree'}',
+      detail:
+          'Spent ${canExit ? 10 : 5} ft. of movement. Confirm your position outside the tree at the table.',
     );
   }
 
@@ -6482,6 +6548,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isSpiderClimb ||
               spell.isInvisibility
         ? 600
+        : spell.isTreeStride
+        ? 10
         : spell.isProtectionFromEvilAndGood ||
               spell.isNearDetection ||
               isFlySpell(spell) ||
@@ -6525,8 +6593,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Hold Person' ||
             'Sleep' ||
             'Sleet Storm' ||
-            'Stinking Cloud' ||
-            'Tree Stride' => 10,
+            'Stinking Cloud' => 10,
             'Fog Cloud' || 'Web' || 'Polymorph' => 600,
             'Insect Plague' || 'Wall of Stone' => 100,
             _ => null,
@@ -18971,6 +19038,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onEditSpent: editMovementSpent,
         jumpActive: characterState.hasTimedCondition(jumpSpellCondition),
         onSpellJump: canUseSpellJump ? useSpellJump : null,
+        treeStrideActive: treeStrideActive,
+        onTreeStride: canUseTreeStride ? useTreeStride : null,
         waterWalkActive: characterState.hasTimedCondition(waterWalkCondition),
         onWaterWalkCrossing: canCrossWaterWalkSurface
             ? crossWaterWalkSurface

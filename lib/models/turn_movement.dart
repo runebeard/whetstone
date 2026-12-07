@@ -5,16 +5,22 @@ class TurnMovement {
   final int dashes;
   final int spentFeet;
   final bool spellJumpUsed;
+  final bool treeStrideUsed;
   final Map<String, int> walkingSpeeds;
   const TurnMovement({
     this.dashes = 0,
     this.spentFeet = 0,
     this.spellJumpUsed = false,
+    this.treeStrideUsed = false,
     this.walkingSpeeds = const {},
   });
 
   bool get isEmpty =>
-      dashes == 0 && spentFeet == 0 && !spellJumpUsed && walkingSpeeds.isEmpty;
+      dashes == 0 &&
+      spentFeet == 0 &&
+      !spellJumpUsed &&
+      !treeStrideUsed &&
+      walkingSpeeds.isEmpty;
 
   int allowanceFor(int speed) => speed * (1 + dashes);
 
@@ -27,6 +33,7 @@ class TurnMovement {
     dashes: (dashes + 1).clamp(0, limit),
     spentFeet: spentFeet,
     spellJumpUsed: spellJumpUsed,
+    treeStrideUsed: treeStrideUsed,
     walkingSpeeds: walkingSpeeds,
   );
 
@@ -48,10 +55,19 @@ class TurnMovement {
           'spellJumpUsed': true,
         });
 
+  TurnMovement useTreeStride({required bool spendToExit}) => treeStrideUsed
+      ? this
+      : TurnMovement.fromJson({
+          ...toJson(),
+          'spentFeet': spentFeet + (spendToExit ? 10 : 5),
+          'treeStrideUsed': true,
+        });
+
   Map<String, Object?> toJson() => {
     'dashes': dashes,
     if (spentFeet != 0) 'spentFeet': spentFeet,
     if (spellJumpUsed) 'spellJumpUsed': true,
+    if (treeStrideUsed) 'treeStrideUsed': true,
     if (walkingSpeeds.isNotEmpty) 'walkingSpeeds': walkingSpeeds,
   };
 
@@ -71,6 +87,12 @@ class TurnMovement {
         : false;
     if (spellJumpUsed is! bool) {
       throw const FormatException('Invalid Jump spell use');
+    }
+    final treeStrideUsed = raw.containsKey('treeStrideUsed')
+        ? raw['treeStrideUsed']
+        : false;
+    if (treeStrideUsed is! bool) {
+      throw const FormatException('Invalid Tree Stride use');
     }
     final speeds = raw.containsKey('walkingSpeeds')
         ? raw['walkingSpeeds']
@@ -100,6 +122,7 @@ class TurnMovement {
       dashes: raw['dashes'] as int,
       spentFeet: spentFeet,
       spellJumpUsed: spellJumpUsed,
+      treeStrideUsed: treeStrideUsed,
       walkingSpeeds: Map.unmodifiable(parsed),
     );
   }
