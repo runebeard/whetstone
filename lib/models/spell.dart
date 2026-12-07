@@ -2,6 +2,16 @@ import 'ability.dart';
 import 'character_action.dart';
 
 class Spell extends CharacterAction {
+  bool get isNearDetection =>
+      level == 1 &&
+      concentration &&
+      damageFormula == null &&
+      const {
+        'detect magic',
+        'detect evil and good',
+        'detect poison and disease',
+      }.contains(normalizedName(name));
+
   bool get isInvisibility =>
       level == 2 &&
       concentration &&

@@ -1737,6 +1737,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> showConcentration(Spell spell) async {
+    final detection = spell.isNearDetection
+        ? Spell.normalizedName(spell.name)
+        : null;
+    final detectionNotes = switch (detection) {
+      'detect magic' =>
+        'Sense magic within 30 ft. Use a Magic action to inspect the aura of a visible creature or object in that range.',
+      'detect evil and good' =>
+        'Sense Aberrations, Celestials, Elementals, Fey, Fiends, and Undead within 30 ft., plus areas affected by Hallow.',
+      'detect poison and disease' =>
+        'Sense and identify poisons, poisonous or venomous creatures, and magical contagions within 30 ft.',
+      _ => null,
+    };
     final trackingSelf =
         characterState.concentrationTarget == 'Self' ||
         (spell.isInvisibility &&
@@ -1754,6 +1766,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Slot level $level',
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
+            ?detectionNotes,
+            if (detectionNotes != null)
+              'Stone, dirt, or wood 1 ft. thick, metal 1 in. thick, or a thin sheet of lead blocks detection.',
           ].join('\n'),
         ),
         actions: [
@@ -1769,6 +1784,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context, 'duration'),
             child: const Text('Set Turn Limit'),
           ),
+          if (detection == 'detect magic')
+            TextButton(
+              onPressed: canInspectMagicAura(spell)
+                  ? () => Navigator.pop(context, 'magic-aura')
+                  : null,
+              child: const Text('Inspect visible aura'),
+            ),
           if (isFlySpell(spell))
             TextButton(
               onPressed: () => Navigator.pop(context, 'self-flight'),
@@ -1847,6 +1869,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await setConcentrationTarget(spell);
       return;
     }
+    if (action == 'magic-aura') {
+      await inspectMagicAura(spell);
+      return;
+    }
     if (action == 'self-and-others-invisible') {
       updateCharacterState(
         characterState.copyWith(concentrationTarget: 'Self and others'),
@@ -1912,6 +1938,52 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     resolveConcentrationSave(dc);
+  }
+
+  bool canInspectMagicAura(Spell spell) =>
+      characterState.concentrationSpellId == spell.id &&
+      characterState.canConcentrate &&
+      (currentMode != CharacterMode.combat ||
+          !usedCombatActions.contains(CombatActionCost.action));
+
+  Future<void> inspectMagicAura(Spell spell) async {
+    if (!canInspectMagicAura(spell)) return;
+    final round = combatRound;
+    final mode = currentMode;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Detect Magic · Inspect aura'),
+        content: const Text(
+          'Confirm that you sense magic on a visible creature or object within 30 ft. Identify an originating spell’s school at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm Magic action'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        combatRound != round ||
+        currentMode != mode ||
+        !canInspectMagicAura(spell)) {
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Detect Magic · Aura inspected',
+      detail: 'Resolve the aura and any spell school at the table.',
+    );
   }
 
   Future<void> setConcentrationTarget(Spell spell) async {
@@ -6406,6 +6478,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isInvisibility
         ? 600
         : spell.isProtectionFromEvilAndGood ||
+              spell.isNearDetection ||
               isFlySpell(spell) ||
               isExpeditiousRetreat(spell) ||
               (spell.level == 1 &&
