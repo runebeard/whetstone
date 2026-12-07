@@ -264,6 +264,8 @@ class RestPlan {
       for (final effect in [
         longstriderCondition,
         jumpSpellCondition,
+        waterBreathingCondition,
+        waterWalkCondition,
         poisonProtectionCondition,
         mageArmorCondition,
         barkskinCondition,

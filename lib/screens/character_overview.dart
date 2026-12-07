@@ -335,6 +335,48 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get canCrossWaterWalkSurface =>
+      currentMode == CharacterMode.combat &&
+      characterState.hasTimedCondition(waterWalkCondition) &&
+      characterState.canConcentrate &&
+      !movementBlocked &&
+      !usedCombatActions.contains(CombatActionCost.bonusAction);
+
+  Future<void> crossWaterWalkSurface() async {
+    if (!canCrossWaterWalkSurface) return;
+    final round = combatRound;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Water Walk · Cross the surface'),
+        children: [
+          for (final direction in ['Enter the liquid', 'Rise to the surface'])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, direction),
+              child: Text(direction),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        combatRound != round ||
+        !canCrossWaterWalkSurface) {
+      return;
+    }
+    setState(() => usedCombatActions.add(CombatActionCost.bonusAction));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Water Walk · $choice',
+      detail:
+          'Bonus Action spent. Resolve the movement and any local hazards at the table.',
+    );
+  }
+
   Future<void> editTurnWalkingSpeed() async {
     if (currentMode != CharacterMode.combat || speedBlockingCondition != null) {
       return;
@@ -5466,7 +5508,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
-    final touchEffects = switch ((
+    final timedSpellEffects = switch ((
       Spell.normalizedName(spell.name),
       spell.level,
     )) {
@@ -5504,6 +5546,28 @@ class _CharacterOverviewState extends State<CharacterOverview>
         otherEffect:
             'Resolve removal, Poison resistance and Poisoned saves for the other creature at the table.',
       ),
+      ('water breathing', 3) => (
+        condition: waterBreathingCondition,
+        baseTurns: 14400,
+        prompt:
+            'Choose up to ten willing creatures within range. They can breathe underwater for 24 hours and retain their normal breathing.',
+        self: 'Include yourself',
+        others: 'Other targets only',
+        ownEffect:
+            'You can breathe underwater for 24 hours. Track other targets at the table.',
+        otherEffect: 'Apply Water Breathing to confirmed targets at the table.',
+      ),
+      ('water walk', 3) => (
+        condition: waterWalkCondition,
+        baseTurns: 600,
+        prompt:
+            'Choose up to ten willing creatures within range. They can walk on liquid surfaces for one hour. Heat and other hazards still apply.',
+        self: 'Include yourself',
+        others: 'Other targets only',
+        ownEffect:
+            'You can walk on liquid surfaces. Use Water Walk from the Movement card to cross the surface as a Bonus Action.',
+        otherEffect: 'Apply Water Walk to confirmed targets at the table.',
+      ),
       ('barkskin', 2) => (
         condition: barkskinCondition,
         baseTurns: 600,
@@ -5516,14 +5580,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
       _ => null,
     };
-    bool? timedTouchSelf;
-    final timedTouchTurns =
-        (touchEffects?.baseTurns ?? 0) * (extendingSpell(spell) ? 2 : 1);
-    if (touchEffects != null &&
+    bool? timedSpellSelf;
+    final timedSpellTurns =
+        ((timedSpellEffects?.baseTurns ?? 0) * (extendingSpell(spell) ? 2 : 1))
+            .clamp(0, 14400);
+    if (timedSpellEffects != null &&
         !spell.concentration &&
         spell.damageFormula == null &&
         character.attackModifierFor(spell) == null) {
-      timedTouchSelf =
+      timedSpellSelf =
           spell.id == WarlockInvocation.otherworldlyLeap.spellId &&
               useFreeCast &&
               scrollName == null
@@ -5531,8 +5596,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : await showDialog<bool>(
               context: context,
               builder: (context) => AlertDialog(
-                title: Text('${touchEffects.condition} · Targets'),
-                content: Text(touchEffects.prompt),
+                title: Text('${timedSpellEffects.condition} · Targets'),
+                content: Text(timedSpellEffects.prompt),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -5540,17 +5605,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ),
                   TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: Text(touchEffects.others),
+                    child: Text(timedSpellEffects.others),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: Text(touchEffects.self),
+                    child: Text(timedSpellEffects.self),
                   ),
                 ],
               ),
             );
       if (!mounted ||
-          timedTouchSelf == null ||
+          timedSpellSelf == null ||
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
         return;
       }
@@ -5757,33 +5822,33 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
         return;
       }
-      if (touchEffects != null && timedTouchSelf != null) {
-        final timedTouch = touchEffects.condition;
-        final protectsFromPoison = timedTouch == poisonProtectionCondition;
-        if (timedTouchSelf) {
-          final previous = characterState.conditionTurns[timedTouch] ?? 0;
+      if (timedSpellEffects != null && timedSpellSelf != null) {
+        final timedEffect = timedSpellEffects.condition;
+        final protectsFromPoison = timedEffect == poisonProtectionCondition;
+        if (timedSpellSelf) {
+          final previous = characterState.conditionTurns[timedEffect] ?? 0;
           updateCharacterState(
             characterState.copyWith(
               activeConditions: {
                 for (final condition in characterState.activeConditions)
                   if (!protectsFromPoison || condition != 'Poisoned') condition,
-                timedTouch,
+                timedEffect,
               },
               conditionTurns: {
                 ...characterState.conditionTurns,
-                timedTouch: previous > timedTouchTurns
+                timedEffect: previous > timedSpellTurns
                     ? previous
-                    : timedTouchTurns,
+                    : timedSpellTurns,
               },
             ),
           );
         }
         recordSessionEvent(
           SessionEventType.combat,
-          '$timedTouch cast',
-          detail: timedTouchSelf
-              ? touchEffects.ownEffect
-              : touchEffects.otherEffect,
+          '$timedEffect cast',
+          detail: timedSpellSelf
+              ? timedSpellEffects.ownEffect
+              : timedSpellEffects.otherEffect,
         );
         return;
       }
@@ -18765,6 +18830,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onEditSpent: editMovementSpent,
         jumpActive: characterState.hasTimedCondition(jumpSpellCondition),
         onSpellJump: canUseSpellJump ? useSpellJump : null,
+        waterWalkActive: characterState.hasTimedCondition(waterWalkCondition),
+        onWaterWalkCrossing: canCrossWaterWalkSurface
+            ? crossWaterWalkSurface
+            : null,
         onEdit: speedBlockingCondition == null ? editTurnWalkingSpeed : null,
         onDash:
             speedBlockingCondition == null &&

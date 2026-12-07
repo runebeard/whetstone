@@ -35,6 +35,86 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets('Water Breathing ritual persists through a rest without a slot', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Water Breathing',
+      id: 'water-breathing-ritual',
+    ).withPrepared(true);
+    final c = tiger
+        .druid(5)
+        .copyWith(spells: [spell], resources: fullCasterSlots(5));
+    var session = lucky.sessionFor(c, combat: false);
+    await lucky.show(tester, c, session, RecordedDice([]), (s) => session = s);
+    await helpers.tap(tester, find.text('Spellbook'));
+    await helpers.tap(tester, find.text(spell.name));
+    await helpers.tap(tester, find.text('Cast as Ritual'));
+    await helpers.tap(tester, find.text('Include yourself'));
+    expect(session.characterState.resourceValues[spellSlotId(3)], 2);
+    expect(
+      session.characterState.conditionTurns[waterBreathingCondition],
+      14400,
+    );
+    expect(session.characterState.concentrationSpellId, isNull);
+    final saved = CharacterSession.fromJson(session.toJson());
+    final rested = RestPlan.forCharacter(
+      character: c,
+      currentState: saved.characterState,
+      type: RestType.shortRest,
+    ).updatedState;
+    expect(rested.conditionTurns[waterBreathingCondition], 13800);
+  });
+
+  testWidgets('Water Walk surface crossing consumes one Bonus Action', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Water Walk',
+      id: 'water-walk',
+    ).withPrepared(true);
+    final c = tiger
+        .druid(5)
+        .copyWith(
+          spells: [spell],
+          resources: fullCasterSlots(5),
+          initiallyPinnedActionKeys: {spell.actionKey},
+        );
+    var session = lucky.sessionFor(c, combat: true);
+    await lucky.show(tester, c, session, RecordedDice([]), (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Include yourself'));
+    await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+    expect(session.characterState.conditionTurns[waterWalkCondition], 600);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    final crossing = find.text('Water Walk · Cross surface');
+    await helpers.tap(tester, crossing);
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    await helpers.tap(tester, crossing);
+    await helpers.tap(tester, find.text('Enter the liquid'));
+    expect(session.usedCombatActions, {
+      CombatActionCost.action,
+      CombatActionCost.bonusAction,
+    });
+    expect(session.timeline.first.title, 'Water Walk · Enter the liquid');
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.ancestor(of: crossing, matching: find.byType(OutlinedButton)),
+          )
+          .onPressed,
+      isNull,
+    );
+    final rested = RestPlan.forCharacter(
+      character: c,
+      currentState: session.characterState,
+      type: RestType.shortRest,
+    ).updatedState;
+    expect(rested.hasTimedCondition(waterWalkCondition), isFalse);
+  });
+
   testWidgets('Spider Climb shares movement and ends with concentration', (
     tester,
   ) async {

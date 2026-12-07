@@ -14,6 +14,8 @@ class TurnMovementCard extends StatelessWidget {
   final bool spellDashAvailable;
   final VoidCallback? onSpellJump;
   final bool jumpActive;
+  final bool waterWalkActive;
+  final VoidCallback? onWaterWalkCrossing;
   const TurnMovementCard({
     super.key,
     required this.speed,
@@ -28,6 +30,8 @@ class TurnMovementCard extends StatelessWidget {
     this.spellDashAvailable = false,
     this.onSpellJump,
     this.jumpActive = false,
+    this.waterWalkActive = false,
+    this.onWaterWalkCrossing,
   });
 
   @override
@@ -83,6 +87,11 @@ class TurnMovementCard extends StatelessWidget {
                         ? 'Jump used this turn'
                         : 'Jump · Spend 10 ft.',
                   ),
+                ),
+              if (waterWalkActive)
+                OutlinedButton(
+                  onPressed: onWaterWalkCrossing,
+                  child: const Text('Water Walk · Cross surface'),
                 ),
               if (onSpellDash != null)
                 OutlinedButton(
