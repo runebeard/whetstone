@@ -482,6 +482,7 @@ class CombatModeView extends StatelessWidget {
             initiativeMode:
                 character.levelInClass('Barbarian') >= 7 ||
                     character.championLevel >= 3 ||
+                    characterState.hasSelfInvisibilityFor(character) ||
                     characterState.enhancedAbilityFor(character) ==
                         Ability.dexterity
                 ? D20Mode.advantage

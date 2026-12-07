@@ -78,7 +78,7 @@ enum WarlockInvocation {
   oneWithShadows(
     'One with Shadows',
     5,
-    'Cast Invisibility on yourself without a spell slot while in Dim Light or Darkness. Resolve visibility and when the condition ends at the table.',
+    'Cast Invisibility on yourself without a spell slot while in Dim Light or Darkness. Confirm target sight and roll adjustments at the table.',
     spellName: 'Invisibility',
     selfOnly: true,
     selfCastConfirmation: 'Confirm Dim Light or Darkness',

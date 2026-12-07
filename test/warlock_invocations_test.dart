@@ -136,6 +136,10 @@ void main() {
         await helpers.tap(tester, find.text('Confirm Dim Light or Darkness'));
         expect(session.usedCombatActions, {CombatActionCost.action});
         expect(session.characterState.concentrationSpellId, shadows.spellId);
+        expect(
+          session.characterState.hasSelfInvisibilityFor(character),
+          isTrue,
+        );
         expect(session.characterState.concentrationTurnsRemaining, 600);
         expect(session.characterState.resourceValues[spellSlotId(3)], 2);
       },
@@ -181,6 +185,11 @@ void main() {
       await helpers.tap(tester, find.text('Water Breathing').first);
       expect(find.text('Cast at Will'), findsNothing);
       await helpers.tap(tester, find.text('Use Free Cast'));
+      await helpers.tap(tester, find.text('Include yourself'));
+      expect(
+        session.characterState.conditionTurns[waterBreathingCondition],
+        14400,
+      );
       expect(session.characterState.resourceValues[resource], 0);
       expect(session.characterState.resourceValues[spellSlotId(3)], 2);
       expect(session.usedCombatActions, {CombatActionCost.action});

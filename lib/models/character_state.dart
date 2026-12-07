@@ -481,6 +481,14 @@ class CharacterState {
     Ability.charisma,
   };
 
+  bool hasSelfInvisibilityFor(Character character) =>
+      canConcentrate &&
+      (concentrationTarget == 'Self' ||
+          concentrationTarget == 'Self and others') &&
+      character.spells.any(
+        (spell) => spell.id == concentrationSpellId && spell.isInvisibility,
+      );
+
   Ability? enhancedAbilityFor(Character character) {
     if (!canConcentrate ||
         isRaging ||

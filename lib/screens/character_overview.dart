@@ -1717,8 +1717,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return null;
   }
 
+  void endSelfInvisibility(String reason) {
+    if (!characterState.hasSelfInvisibilityFor(character)) return;
+    final extraTargets =
+        characterState.concentrationTarget == 'Self and others';
+    updateCharacterState(
+      characterState.copyWith(
+        clearConcentration: !extraTargets,
+        concentrationTarget: extraTargets ? 'Other targets · Self ended' : null,
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Your Invisibility ended',
+      detail: extraTargets
+          ? '$reason Confirm any remaining targets at the table.'
+          : reason,
+    );
+  }
+
   Future<void> showConcentration(Spell spell) async {
-    final trackingOwnFlight = characterState.concentrationTarget == 'Self';
+    final trackingSelf =
+        characterState.concentrationTarget == 'Self' ||
+        (spell.isInvisibility &&
+            characterState.concentrationTarget == 'Self and others');
     final action = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1751,10 +1773,31 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'self-flight'),
               child: Text(
-                trackingOwnFlight
+                trackingSelf
                     ? 'Remove your Fly Speed'
                     : 'Track Fly on yourself',
               ),
+            ),
+          if (spell.isInvisibility &&
+              characterState.concentrationTarget !=
+                  'Other targets · Self ended')
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'self-invisible'),
+              child: Text(
+                trackingSelf
+                    ? 'Stop tracking self Invisibility'
+                    : 'Track Invisibility on yourself',
+              ),
+            ),
+          if (spell.isInvisibility &&
+              !trackingSelf &&
+              characterState.concentrationTarget !=
+                  'Other targets · Self ended' &&
+              (characterState.concentrationSlotLevel ?? 2) > 2)
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(context, 'self-and-others-invisible'),
+              child: const Text('Track yourself and other targets'),
             ),
           if (characterState.concentrationTarget == null ||
               spell.canMoveConcentrationTarget)
@@ -1804,10 +1847,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await setConcentrationTarget(spell);
       return;
     }
-    if (action == 'self-flight') {
+    if (action == 'self-and-others-invisible') {
+      updateCharacterState(
+        characterState.copyWith(concentrationTarget: 'Self and others'),
+      );
+      return;
+    }
+    if (action == 'self-flight' || action == 'self-invisible') {
       updateCharacterState(
         characterState.copyWith(
-          concentrationTarget: trackingOwnFlight ? '' : 'Self',
+          concentrationTarget: trackingSelf ? '' : 'Self',
         ),
       );
       return;
@@ -4266,6 +4315,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void trackSpellAction(Spell spell, {bool newCast = true}) {
+    if (newCast && characterState.concentrationSpellId != spell.id) {
+      endSelfInvisibility('You cast ${spell.name}.');
+    }
     if (newCast) pendingClericVitalitySpellId = null;
     if (newCast) elementalAffinityUsedSpellIds.remove(spell.id);
     final cost = spellActionCost(spell);
@@ -5708,7 +5760,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       } else if (spell.concentration) {
         startSpellConcentration(spell, slotLevel: slotLevel);
-        final concentrationTarget = shieldOfFaithTarget == true
+        final selfShadowCast =
+            spell.id == WarlockInvocation.oneWithShadows.spellId &&
+            useFreeCast &&
+            scrollName == null;
+        final concentrationTarget =
+            shieldOfFaithTarget == true || selfShadowCast
             ? 'Self'
             : climbTarget ??
                   enhancementTarget ??
@@ -6345,7 +6402,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : spell.isProtectionFromEnergy ||
               spell.isStoneskin ||
               spell.isEnhanceAbility ||
-              spell.isSpiderClimb
+              spell.isSpiderClimb ||
+              spell.isInvisibility
         ? 600
         : spell.isProtectionFromEvilAndGood ||
               isFlySpell(spell) ||
@@ -9781,6 +9839,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final bludgeoningDamage = halfDamage ? roll.total ~/ 2 : roll.total;
       final coldTotal = cold.total.clamp(0, 999999);
       final coldDamage = halfDamage ? coldTotal ~/ 2 : coldTotal;
+      if (bludgeoningDamage + coldDamage > 0) {
+        endSelfInvisibility('You dealt damage.');
+      }
       addRollNotice(
         title: 'Ice Storm Damage',
         calculation: '$bludgeoningDamage bludgeoning + $coldDamage cold',
@@ -9796,6 +9857,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final total = halfDamage
         ? (adjustedTotal < 0 ? 0 : adjustedTotal ~/ 2)
         : adjustedTotal;
+    if (total > 0) endSelfInvisibility('You dealt damage.');
     final dice = roll.dice.join(' + ');
     final modifier = expression.modifier;
     final modifierText = modifier == 0
@@ -10241,6 +10303,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final first = diceRoller.rollD20();
     final second = mode == D20Mode.normal ? null : diceRoller.rollD20();
     onD20Rolled?.call(mode, [first, ?second]);
+    if (attackRoll) endSelfInvisibility('You made an attack roll.');
     final roll = CheckRoll(
       label: label,
       naturalRoll: mode.select(first, second),

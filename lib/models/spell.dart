@@ -2,6 +2,12 @@ import 'ability.dart';
 import 'character_action.dart';
 
 class Spell extends CharacterAction {
+  bool get isInvisibility =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'invisibility';
+
   bool get isSpiderClimb =>
       level == 2 &&
       concentration &&
