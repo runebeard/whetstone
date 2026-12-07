@@ -4892,8 +4892,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<(bool, String)?> chooseRestorationTarget(Spell spell) async {
-    final greater = spell.name == 'Greater Restoration';
+  Future<(bool, String)?> chooseRestorationTarget(
+    Spell spell, {
+    required bool greater,
+    required bool fromScroll,
+  }) async {
     final conditions = greater
         ? ['Charmed', 'Petrified']
         : ['Blinded', 'Deafened', 'Paralyzed', 'Poisoned'];
@@ -4973,7 +4976,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !characterState.activeConditions.contains(condition)) {
       return null;
     }
-    if (greater && interveningSpellId != spell.id) {
+    if (greater && !fromScroll && interveningSpellId != spell.id) {
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -5194,14 +5197,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell.damageFormula == null &&
         character.attackModifierFor(spell) == null;
     final greaterRestoration =
-        scrollName == null &&
-        spell.isLifeDomainGrant &&
-        spell.name == 'Greater Restoration' &&
-        character.subclasses['Cleric'] == 'Life Domain' &&
-        character.levelInClass('Cleric') >= 3;
+        Spell.normalizedName(spell.name) == 'greater restoration' &&
+        spell.level == 5 &&
+        !spell.concentration &&
+        spell.damageFormula == null &&
+        character.attackModifierFor(spell) == null;
     (bool, String)? restorationTarget;
     if (lesserRestoration || greaterRestoration) {
-      restorationTarget = await chooseRestorationTarget(spell);
+      restorationTarget = await chooseRestorationTarget(
+        spell,
+        greater: greaterRestoration,
+        fromScroll: scrollName != null,
+      );
       if (!mounted ||
           restorationTarget == null ||
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
@@ -5731,8 +5738,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   : self && trackedCondition
                   ? 'Removed $condition from you; other conditions, HP and concentration are unchanged.'
                   : 'End $condition on the confirmed ${self ? 'self' : 'other'} target at the table. Your tracked conditions, scores and HP are unchanged.') +
-              (spell.name == 'Greater Restoration'
-                  ? interveningSpellId == spell.id
+              (greaterRestoration
+                  ? scrollName != null
+                        ? ' The spell scroll supplies this casting without separate components.'
+                        : interveningSpellId == spell.id
                         ? ' Divine Intervention waives Material components for this casting.'
                         : ' Consume the confirmed diamond dust worth at least 100 GP at the table.'
                   : ''),

@@ -18,6 +18,99 @@ import 'support/sequence_dice_roller.dart';
 void main() {
   for (final useScroll in [false, true]) {
     testWidgets(
+      'Druid Greater Restoration resolves one effect (scroll: $useScroll)',
+      (tester) async {
+        final spell = beta5ReferenceSpell(
+          'Greater Restoration',
+          id: 'druid-greater-restoration',
+        ).withPrepared(true);
+        final druid = seedCharacters.first.copyWith(
+          characterClass: 'Druid',
+          level: 9,
+          spells: [spell],
+          initiallyPinnedActionKeys: {spell.actionKey},
+          resources: fullCasterSlots(9),
+        );
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(druid).copyWith(
+            exhaustionLevel: 2,
+            activeConditions: {'Charmed', 'Frightened'},
+            conditionTurns: {'Charmed': 4, 'Frightened': 8},
+          ),
+          inventory: const [
+            InventoryItem(
+              name: 'Spell Scroll: Greater Restoration',
+              quantity: 1,
+              weightPerItem: 0,
+              category: ItemCategory.consumable,
+            ),
+          ],
+          archivedInventory: [],
+          isInCombat: !useScroll,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CharacterOverview(
+              character: druid,
+              initialSession: session,
+              onCharacterChanged: (_) {},
+              onSessionChanged: (value) => session = value,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        if (useScroll) {
+          await helpers.tap(tester, find.text('Spellbook'));
+          await tester.ensureVisible(find.text(spell.name));
+          await tester.longPress(find.text(spell.name));
+          await tester.pumpAndSettle();
+          await helpers.tap(tester, find.text('Cast from Scroll'));
+          await helpers.tap(tester, find.text('Cast from Scroll'));
+        } else {
+          await helpers.tap(tester, find.text(spell.name).first);
+          await helpers.tap(tester, find.text('Cast').last);
+          await helpers.tap(tester, find.text('Treat yourself'));
+          await helpers.tap(tester, find.text('Remove 1 Exhaustion level'));
+          await helpers.tap(tester, find.text('Cancel'));
+          expect(session.characterState.exhaustionLevel, 2);
+          expect(session.characterState.resourceValues[spellSlotId(5)], 1);
+          expect(session.usedCombatActions, isEmpty);
+          await helpers.tap(tester, find.text(spell.name).first);
+          await helpers.tap(tester, find.text('Cast').last);
+        }
+        await helpers.tap(tester, find.text('Treat yourself'));
+        await helpers.tap(tester, find.text('Remove 1 Exhaustion level'));
+        if (!useScroll) {
+          await helpers.tap(tester, find.text('Confirm components'));
+          await helpers.tap(tester, find.text('Level 5 · 1 remaining'));
+          expect(session.usedCombatActions, {CombatActionCost.action});
+        }
+        expect(session.inventory.single.quantity, useScroll ? 0 : 1);
+        expect(
+          session.characterState.resourceValues[spellSlotId(5)],
+          useScroll ? 1 : 0,
+        );
+        expect(session.characterState.exhaustionLevel, 1);
+        expect(session.characterState.activeConditions, {
+          'Charmed',
+          'Frightened',
+        });
+        expect(session.characterState.conditionTurns, {
+          'Charmed': 4,
+          'Frightened': 8,
+        });
+        expect(
+          session.timeline
+              .firstWhere((event) => event.title.startsWith(spell.name))
+              .detail,
+          contains(useScroll ? 'without separate components' : '100 GP'),
+        );
+      },
+    );
+  }
+
+  for (final useScroll in [false, true]) {
+    testWidgets(
       'Ranger Lesser Restoration uses the correct source (scroll: $useScroll)',
       (tester) async {
         final spell = beta5ReferenceSpell(
