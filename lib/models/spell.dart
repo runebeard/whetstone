@@ -2,6 +2,12 @@ import 'ability.dart';
 import 'character_action.dart';
 
 class Spell extends CharacterAction {
+  bool get isPassWithoutTrace =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'pass without trace';
+
   bool get isTreeStride =>
       level == 5 &&
       concentration &&

@@ -1282,9 +1282,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : check.skill;
     final enhanced =
         characterState.enhancedAbilityFor(character) == effectiveSkill.ability;
-    final modifier = primal
-        ? characterForPhysicalChecks.modifierFor(effectiveSkill)
-        : check.modifier;
+    final concealingAura =
+        effectiveSkill.id == 'stealth' &&
+        effectiveSkill.ability == Ability.dexterity &&
+        characterState.canConcentrate &&
+        activeConcentrationSpell?.isPassWithoutTrace == true;
+    final modifier =
+        (primal
+            ? characterForPhysicalChecks.modifierFor(effectiveSkill)
+            : check.modifier) +
+        (concealingAura ? 10 : 0);
     final reliable =
         character.levelInClass('Rogue') >= 7 &&
         (check.proficiency != SkillProficiency.none ||
@@ -1302,11 +1309,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       darkLuckEligible: true,
       minimumRoll: reliable ? 10 : null,
       minimumRollReason: reliable ? 'Reliable Talent' : null,
-      describe: jackBonus > 0 || primal || enhanced
+      describe: jackBonus > 0 || primal || enhanced || concealingAura
           ? (roll) => [
               if (describe != null) describe(roll),
               if (primal) 'Primal Knowledge · Strength',
               if (enhanced) 'Enhance Ability · ${effectiveSkill.ability.label}',
+              if (concealingAura) 'Pass without Trace +10',
               if (jackBonus > 0) 'Jack of All Trades +$jackBonus',
             ].join(' · ')
           : describe,
@@ -1838,6 +1846,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isPassWithoutTrace)
+              'Your Dexterity (Stealth) checks gain +10. Confirm other chosen creatures within 30 ft. and any tracks at the table.',
             if (detectionNotes != null)
               'Stone, dirt, or wood 1 ft. thick, metal 1 in. thick, or a thin sheet of lead blocks detection.',
           ].join('\n'),
@@ -6546,7 +6556,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isStoneskin ||
               spell.isEnhanceAbility ||
               spell.isSpiderClimb ||
-              spell.isInvisibility
+              spell.isInvisibility ||
+              spell.isPassWithoutTrace
         ? 600
         : spell.isTreeStride
         ? 10
