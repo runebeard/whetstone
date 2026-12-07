@@ -35,6 +35,49 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets(
+    'Giant Spider uses its original Climb Speed and shared movement',
+    (tester) async {
+      final c = tiger.druid(8);
+      var session = beasts.formSession(c, 'Giant Spider');
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (s) => session = s,
+      );
+      expect(
+        find.text('Climbing remaining: 30 ft. (30 ft. Speed)'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Edit movement spent'));
+      await tester.enterText(find.byType(TextField), '12');
+      await helpers.tap(tester, find.text('Save'));
+      expect(
+        find.text('Climbing remaining: 18 ft. (30 ft. Speed)'),
+        findsOneWidget,
+      );
+      await dash(tester, 30);
+      expect(
+        find.text('Climbing remaining: 48 ft. (30 ft. Speed)'),
+        findsOneWidget,
+      );
+      final reloaded = CharacterSession.fromJson(session.toJson());
+      await lucky.show(
+        tester,
+        c,
+        reloaded,
+        RecordedDice([]),
+        (s) => session = s,
+      );
+      expect(
+        find.text('Climbing remaining: 48 ft. (30 ft. Speed)'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('Water Breathing ritual persists through a rest without a slot', (
     tester,
   ) async {

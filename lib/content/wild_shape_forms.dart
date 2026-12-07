@@ -116,6 +116,9 @@ class WildShapeForm {
     this.swallow,
   });
 
+  int? get climbingSpeed =>
+      int.tryParse(RegExp(r'climb (\d+) ft').firstMatch(speed)?.group(1) ?? '');
+
   List<Weapon> get combatAttacks => [?combatAttack, ...additionalCombatAttacks];
 
   bool hasAttack(String id) => combatAttacks.any((attack) => attack.id == id);

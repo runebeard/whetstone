@@ -222,13 +222,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (form != null) {
       final fly = form.flyingSpeed;
       final swim = form.swimmingSpeed;
+      final climb = activeWildShape?.climbingSpeed;
       return {
         if (spellFlight || fly != null)
           'Flying': math.max(
             spellFlight ? adjustedMovementSpeed(60) : 0,
             fly == null ? 0 : adjustedMovementSpeed(fly),
           ),
-        if (spellClimb) 'Climbing': walking,
+        if (spellClimb || climb != null)
+          'Climbing': math.max(
+            spellClimb ? walking : 0,
+            climb == null ? 0 : adjustedMovementSpeed(climb),
+          ),
         if (swimmingMatchesWalking || swim != null)
           'Swimming': math.max(
             swimmingMatchesWalking ? walking : 0,
