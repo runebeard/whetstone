@@ -2,6 +2,22 @@ import 'ability.dart';
 import 'character_action.dart';
 
 class Spell extends CharacterAction {
+  static Ability? areaControlSaveFor(String name) =>
+      switch (normalizedName(name)) {
+        'entangle' => Ability.strength,
+        'faerie fire' => Ability.dexterity,
+        _ => null,
+      };
+
+  Ability? get areaControlSave =>
+      level == 1 &&
+          concentration &&
+          damageFormula == null &&
+          (savingThrowAbility == null ||
+              savingThrowAbility == areaControlSaveFor(name))
+      ? areaControlSaveFor(name)
+      : null;
+
   bool get isPassWithoutTrace =>
       level == 2 &&
       concentration &&

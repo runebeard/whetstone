@@ -6203,10 +6203,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
       if ((spell.isCircleGrant ||
+              spell.areaControlSave != null ||
               saveEffectFor(spell) != null ||
               (spell.isDraconicGrant &&
                   {'Command', 'Fear', 'Charm Monster'}.contains(spell.name))) &&
-          spell.savingThrowAbility != null) {
+          (spell.savingThrowAbility != null || spell.areaControlSave != null)) {
         await resolveCircleControlSave(
           spell,
           scrollName == null
@@ -6481,12 +6482,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> resolveCircleControlSave(Spell spell, int? dc) async {
-    final ability = spell.savingThrowAbility;
+    final ability = spell.savingThrowAbility ?? spell.areaControlSave;
     if (ability == null) return;
     final outcome = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('${spell.name} target save'),
+        scrollable: true,
         content: Text(
           '${dc == null ? '' : 'DC $dc '}${ability.label} saving throw.\n\n'
           '${spell.summary}\n${saveEffectFor(spell)?.guidance ?? ''}',
@@ -6559,7 +6561,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isInvisibility ||
               spell.isPassWithoutTrace
         ? 600
-        : spell.isTreeStride
+        : spell.isTreeStride || spell.areaControlSave != null
         ? 10
         : spell.isProtectionFromEvilAndGood ||
               spell.isNearDetection ||
