@@ -12,6 +12,8 @@ class TurnMovementCard extends StatelessWidget {
   final VoidCallback? onDash;
   final VoidCallback? onSpellDash;
   final bool spellDashAvailable;
+  final VoidCallback? onSpellJump;
+  final bool jumpActive;
   const TurnMovementCard({
     super.key,
     required this.speed,
@@ -24,6 +26,8 @@ class TurnMovementCard extends StatelessWidget {
     this.onDash,
     this.onSpellDash,
     this.spellDashAvailable = false,
+    this.onSpellJump,
+    this.jumpActive = false,
   });
 
   @override
@@ -71,6 +75,15 @@ class TurnMovementCard extends StatelessWidget {
                 onPressed: onEditSpent,
                 child: const Text('Edit movement spent'),
               ),
+              if (jumpActive)
+                OutlinedButton(
+                  onPressed: onSpellJump,
+                  child: Text(
+                    movement.spellJumpUsed
+                        ? 'Jump used this turn'
+                        : 'Jump · Spend 10 ft.',
+                  ),
+                ),
               if (onSpellDash != null)
                 OutlinedButton(
                   onPressed: spellDashAvailable ? onSpellDash : null,

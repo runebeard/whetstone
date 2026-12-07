@@ -4,14 +4,17 @@ class TurnMovement {
   static const maximumSpentFeet = limit * (limit + 1);
   final int dashes;
   final int spentFeet;
+  final bool spellJumpUsed;
   final Map<String, int> walkingSpeeds;
   const TurnMovement({
     this.dashes = 0,
     this.spentFeet = 0,
+    this.spellJumpUsed = false,
     this.walkingSpeeds = const {},
   });
 
-  bool get isEmpty => dashes == 0 && spentFeet == 0 && walkingSpeeds.isEmpty;
+  bool get isEmpty =>
+      dashes == 0 && spentFeet == 0 && !spellJumpUsed && walkingSpeeds.isEmpty;
 
   int allowanceFor(int speed) => speed * (1 + dashes);
 
@@ -23,12 +26,12 @@ class TurnMovement {
   TurnMovement addDash() => TurnMovement(
     dashes: (dashes + 1).clamp(0, limit),
     spentFeet: spentFeet,
+    spellJumpUsed: spellJumpUsed,
     walkingSpeeds: walkingSpeeds,
   );
 
   TurnMovement withSpeed(String actor, int? speed) => TurnMovement.fromJson({
-    'dashes': dashes,
-    'spentFeet': spentFeet,
+    ...toJson(),
     'walkingSpeeds': {...walkingSpeeds}
       ..remove(actor)
       ..addAll(speed == null ? <String, int>{} : {actor: speed}),
@@ -37,9 +40,18 @@ class TurnMovement {
   TurnMovement withSpentFeet(int feet) =>
       TurnMovement.fromJson({...toJson(), 'spentFeet': feet});
 
+  TurnMovement useSpellJump() => spellJumpUsed
+      ? this
+      : TurnMovement.fromJson({
+          ...toJson(),
+          'spentFeet': spentFeet + 10,
+          'spellJumpUsed': true,
+        });
+
   Map<String, Object?> toJson() => {
     'dashes': dashes,
     if (spentFeet != 0) 'spentFeet': spentFeet,
+    if (spellJumpUsed) 'spellJumpUsed': true,
     if (walkingSpeeds.isNotEmpty) 'walkingSpeeds': walkingSpeeds,
   };
 
@@ -53,6 +65,12 @@ class TurnMovement {
     final spentFeet = raw.containsKey('spentFeet') ? raw['spentFeet'] : 0;
     if (spentFeet is! int || spentFeet < 0 || spentFeet > maximumSpentFeet) {
       throw const FormatException('Invalid movement spent');
+    }
+    final spellJumpUsed = raw.containsKey('spellJumpUsed')
+        ? raw['spellJumpUsed']
+        : false;
+    if (spellJumpUsed is! bool) {
+      throw const FormatException('Invalid Jump spell use');
     }
     final speeds = raw.containsKey('walkingSpeeds')
         ? raw['walkingSpeeds']
@@ -81,6 +99,7 @@ class TurnMovement {
     return TurnMovement(
       dashes: raw['dashes'] as int,
       spentFeet: spentFeet,
+      spellJumpUsed: spellJumpUsed,
       walkingSpeeds: Map.unmodifiable(parsed),
     );
   }

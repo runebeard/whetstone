@@ -13,6 +13,7 @@ const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';
 const freedomOfMovementCondition = 'Freedom of Movement';
 const longstriderCondition = 'Longstrider';
+const jumpSpellCondition = 'Jump';
 const poisonProtectionCondition = 'Protection from Poison';
 const mageArmorCondition = 'Mage Armor';
 const shieldSpellCondition = 'Shield spell';

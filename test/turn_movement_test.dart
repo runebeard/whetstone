@@ -35,6 +35,78 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets('Jump spends movement once per turn and expires', (tester) async {
+    final spell = beta5ReferenceSpell(
+      'Jump',
+      id: 'test-jump',
+    ).withPrepared(true);
+    final c = tiger
+        .druid(3)
+        .copyWith(
+          spells: [spell],
+          initiallyPinnedActionKeys: {spell.actionKey},
+          resources: fullCasterSlots(3),
+        );
+    var session = lucky.sessionFor(c, combat: true);
+    await lucky.show(tester, c, session, RecordedDice([]), (s) => session = s);
+
+    await helpers.tap(tester, find.text('Jump').first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Include yourself'));
+    await helpers.tap(tester, find.text('Level 1 · 4 remaining'));
+    expect(session.characterState.conditionTurns[jumpSpellCondition], 10);
+    expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+    expect(session.characterState.resourceValues[spellSlotId(1)], 3);
+    expect(session.characterState.concentrationSpellId, isNull);
+
+    await helpers.tap(tester, find.text('Jump · Spend 10 ft.'));
+    expect(session.turnMovement!.spentFeet, 10);
+    expect(session.turnMovement!.spellJumpUsed, isTrue);
+    expect(session.timeline.first.title, 'Jump · Up to 30 ft.');
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, c, saved, RecordedDice([]), (s) => session = s);
+    final used = find.ancestor(
+      of: find.text('Jump used this turn'),
+      matching: find.byType(OutlinedButton),
+    );
+    expect(tester.widget<OutlinedButton>(used).onPressed, isNull);
+
+    await helpers.tap(tester, find.text('Next Turn'));
+    expect(session.turnMovement?.spellJumpUsed ?? false, isFalse);
+    expect(session.characterState.conditionTurns[jumpSpellCondition], 9);
+    await helpers.tap(tester, find.text('Edit movement spent'));
+    await tester.enterText(find.byType(TextField), '10000');
+    await helpers.tap(tester, find.text('Save'));
+    final unavailable = find.ancestor(
+      of: find.text('Jump · Spend 10 ft.'),
+      matching: find.byType(OutlinedButton),
+    );
+    expect(tester.widget<OutlinedButton>(unavailable).onPressed, isNull);
+
+    for (var i = 0; i < 9; i++) {
+      await helpers.tap(tester, find.text('Next Turn'));
+    }
+    expect(
+      session.characterState.hasTimedCondition(jumpSpellCondition),
+      isFalse,
+    );
+    expect(find.text('Jump · Spend 10 ft.'), findsNothing);
+  });
+
+  test('Jump use survives corrections and Dash in the same turn', () {
+    final blank = TurnMovement.fromJson({'dashes': 0});
+    expect(blank.spellJumpUsed, isFalse);
+    final used = blank.useSpellJump().withSpeed('owner', 36).addDash();
+    expect(used.spentFeet, 10);
+    expect(used.useSpellJump().spentFeet, 10);
+    expect(used.withSpentFeet(15).spellJumpUsed, isTrue);
+    expect(TurnMovement.fromJson(used.toJson()).spellJumpUsed, isTrue);
+    expect(
+      () => TurnMovement.fromJson({'dashes': 0, 'spellJumpUsed': 1}),
+      throwsFormatException,
+    );
+  });
+
   testWidgets(
     'tracking Fly on yourself grants flight only during concentration',
     (tester) async {

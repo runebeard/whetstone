@@ -51,7 +51,7 @@ enum WarlockInvocation {
   otherworldlyLeap(
     'Otherworldly Leap',
     2,
-    'Cast Jump on yourself at will. Resolve jumps and distance at the table.',
+    'Cast Jump on yourself at will. Track its movement cost and resolve the jump distance at the table.',
     spellName: 'Jump',
     selfOnly: true,
   ),

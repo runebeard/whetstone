@@ -313,6 +313,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
     publishSession();
   }
 
+  bool get canUseSpellJump =>
+      currentMode == CharacterMode.combat &&
+      characterState.hasTimedCondition(jumpSpellCondition) &&
+      !turnMovement.spellJumpUsed &&
+      [
+        recordedWalkingSpeed,
+        ...alternateMovementSpeeds.values,
+      ].any((speed) => turnMovement.remainingFor(speed) >= 10);
+
+  void useSpellJump() {
+    if (!canUseSpellJump) return;
+    setState(() => turnMovement = turnMovement.useSpellJump());
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Jump · Up to 30 ft.',
+      detail:
+          'Spent 10 ft. of movement. Confirm distance and landing at the table.',
+    );
+  }
+
   Future<void> editTurnWalkingSpeed() async {
     if (currentMode != CharacterMode.combat || speedBlockingCondition != null) {
       return;
@@ -5388,6 +5408,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     )) {
       ('longstrider', 1) => (
         condition: longstriderCondition,
+        baseTurns: 600,
         prompt:
             'Confirm the targets you touch. Track your own +10 ft. Speed here. Resolve other targets at the table, including one additional creature for each slot level above 1.',
         self: 'Include yourself',
@@ -5396,8 +5417,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Your Speed increases by 10 ft. Resolve any other targets at the table.',
         otherEffect: 'Apply the Speed bonus to the other targets at the table.',
       ),
+      ('jump', 1) => (
+        condition: jumpSpellCondition,
+        baseTurns: 10,
+        prompt:
+            'Confirm the willing creatures you touch. Each can jump up to 30 ft. once each turn for 10 ft. of movement. Higher-level slots add one target per level above 1.',
+        self: 'Include yourself',
+        others: 'Other targets only',
+        ownEffect:
+            'Use Jump from the Movement card. Resolve the distance, landing and any other targets at the table.',
+        otherEffect: 'Apply Jump to the confirmed other targets at the table.',
+      ),
       ('protection from poison', 2) => (
         condition: poisonProtectionCondition,
+        baseTurns: 600,
         prompt:
             'Confirm one creature you touch. End Poisoned and grant Poison resistance for one hour. Select Avoid/end Poisoned when rolling an eligible saving throw. Resolve other creatures at the table.',
         self: 'Yourself',
@@ -5409,6 +5442,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
       ('barkskin', 2) => (
         condition: barkskinCondition,
+        baseTurns: 600,
         prompt:
             'Confirm a willing creature you touch. Its Armor Class is at least 17 for one hour. Resolve other creatures at the table.',
         self: 'Yourself',
@@ -5419,32 +5453,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
       _ => null,
     };
     bool? timedTouchSelf;
-    final timedTouchTurns = extendingSpell(spell) ? 1200 : 600;
+    final timedTouchTurns =
+        (touchEffects?.baseTurns ?? 0) * (extendingSpell(spell) ? 2 : 1);
     if (touchEffects != null &&
         !spell.concentration &&
         spell.damageFormula == null &&
         character.attackModifierFor(spell) == null) {
-      timedTouchSelf = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('${touchEffects.condition} · Targets'),
-          content: Text(touchEffects.prompt),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(touchEffects.others),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(touchEffects.self),
-            ),
-          ],
-        ),
-      );
+      timedTouchSelf =
+          spell.id == WarlockInvocation.otherworldlyLeap.spellId &&
+              useFreeCast &&
+              scrollName == null
+          ? true
+          : await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text('${touchEffects.condition} · Targets'),
+                content: Text(touchEffects.prompt),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(touchEffects.others),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(touchEffects.self),
+                  ),
+                ],
+              ),
+            );
       if (!mounted ||
           timedTouchSelf == null ||
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
@@ -18407,6 +18447,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         actor: movementActorLabel,
         blockedBy: speedBlockingCondition,
         onEditSpent: editMovementSpent,
+        jumpActive: characterState.hasTimedCondition(jumpSpellCondition),
+        onSpellJump: canUseSpellJump ? useSpellJump : null,
         onEdit: speedBlockingCondition == null ? editTurnWalkingSpeed : null,
         onDash:
             speedBlockingCondition == null &&

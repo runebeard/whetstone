@@ -263,6 +263,7 @@ class RestPlan {
     final timedSpellTurns = {
       for (final effect in [
         longstriderCondition,
+        jumpSpellCondition,
         poisonProtectionCondition,
         mageArmorCondition,
         barkskinCondition,
