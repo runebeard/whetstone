@@ -210,11 +210,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final form = movementFormStats;
     final walking = recordedWalkingSpeed;
     final spell = activeConcentrationSpell;
-    final spellFlight =
+    final selfConcentration =
         characterState.concentrationTarget == 'Self' &&
         characterState.canConcentrate &&
-        spell != null &&
-        isFlySpell(spell);
+        spell != null;
+    final spellFlight = selfConcentration && isFlySpell(spell);
+    final spellClimb = selfConcentration && spell.isSpiderClimb;
     final swimmingMatchesWalking = characterState.hasTimedCondition(
       freedomOfMovementCondition,
     );
@@ -227,6 +228,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             spellFlight ? adjustedMovementSpeed(60) : 0,
             fly == null ? 0 : adjustedMovementSpeed(fly),
           ),
+        if (spellClimb) 'Climbing': walking,
         if (swimmingMatchesWalking || swim != null)
           'Swimming': math.max(
             swimmingMatchesWalking ? walking : 0,
@@ -243,7 +245,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return {
       if (originFlight || wingsSpeed != null)
         'Flying': math.max(originFlight ? walking : 0, wingsSpeed ?? 0),
-      if (usesRovingSpeeds) 'Climbing': walking,
+      if (usesRovingSpeeds || spellClimb) 'Climbing': walking,
       if (usesRovingSpeeds || hasGiftOfTheDepths || swimmingMatchesWalking)
         'Swimming': walking,
     };
@@ -5344,6 +5346,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? climbTarget;
+    if (spell.isSpiderClimb && character.attackModifierFor(spell) == null) {
+      final self = await chooseSpellSelfTarget(
+        'Spider Climb · Target',
+        'Confirm a willing creature you touch. It can climb walls and ceilings hands-free. Higher-level slots add one target per level above 2.',
+      );
+      if (!mounted ||
+          self == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      climbTarget = self ? 'Self' : 'Other creature';
+    }
     String? enhancementTarget;
     if (spell.isEnhanceAbility && character.attackModifierFor(spell) == null) {
       final self = await chooseSpellSelfTarget(
@@ -5630,7 +5645,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         startSpellConcentration(spell, slotLevel: slotLevel);
         final concentrationTarget = shieldOfFaithTarget == true
             ? 'Self'
-            : enhancementTarget ?? protectionTarget ?? markTarget;
+            : climbTarget ??
+                  enhancementTarget ??
+                  protectionTarget ??
+                  markTarget;
         if (concentrationTarget != null &&
             characterState.concentrationSpellId == spell.id) {
           updateCharacterState(
@@ -5639,6 +5657,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (climbTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Spider Climb cast',
+          detail: climbTarget == 'Self'
+              ? 'Your Climb Speed equals your Speed while you concentrate. Confirm walls, ceilings, and any other targets at the table.'
+              : 'Apply hands-free climbing and a matching Climb Speed to the confirmed targets at the table.',
+        );
+      }
       if (enhancementTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
@@ -5913,7 +5940,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       } else if (spell.isClassGrant &&
           protectionTarget == null &&
-          enhancementTarget == null) {
+          enhancementTarget == null &&
+          climbTarget == null) {
         recordSessionEvent(
           SessionEventType.combat,
           '${spell.name} cast',
@@ -6251,7 +6279,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? huntersMarkTurns(slotLevel)
         : spell.isProtectionFromEnergy ||
               spell.isStoneskin ||
-              spell.isEnhanceAbility
+              spell.isEnhanceAbility ||
+              spell.isSpiderClimb
         ? 600
         : spell.isProtectionFromEvilAndGood ||
               isFlySpell(spell) ||

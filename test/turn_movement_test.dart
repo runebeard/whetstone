@@ -35,6 +35,58 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets('Spider Climb shares movement and ends with concentration', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Spider Climb',
+      id: 'test-spider-climb',
+    ).withPrepared(true);
+    final c = seedCharacters.first.copyWith(
+      characterClass: 'Wizard',
+      level: 3,
+      walkingSpeedOverride: 30,
+      spells: [spell],
+      initiallyPinnedActionKeys: {spell.actionKey},
+      resources: fullCasterSlots(3),
+    );
+    var session = lucky.sessionFor(c, combat: true);
+    await lucky.show(tester, c, session, RecordedDice([]), (s) => session = s);
+    Future<void> openCast() async {
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+    }
+
+    await openCast();
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.characterState.resourceValues[spellSlotId(2)], 2);
+    expect(session.characterState.concentrationSpellId, isNull);
+
+    await openCast();
+    await helpers.tap(tester, find.text('Yourself'));
+    await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+    expect(session.characterState.concentrationTurnsRemaining, 600);
+    expect(
+      find.text('Climbing remaining: 30 ft. (30 ft. Speed)'),
+      findsOneWidget,
+    );
+    await helpers.tap(tester, find.text('Edit movement spent'));
+    await tester.enterText(find.byType(TextField), '12');
+    await helpers.tap(tester, find.text('Save'));
+
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, c, saved, RecordedDice([]), (s) => session = s);
+    expect(
+      find.text('Climbing remaining: 18 ft. (30 ft. Speed)'),
+      findsOneWidget,
+    );
+    await helpers.tap(tester, find.byTooltip('Concentration: Spider Climb'));
+    await helpers.tap(tester, find.text('End Concentration'));
+    expect(find.textContaining('Climbing remaining:'), findsNothing);
+    expect(session.turnMovement!.spentFeet, 12);
+    expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+  });
+
   testWidgets('Jump spends movement once per turn and expires', (tester) async {
     final spell = beta5ReferenceSpell(
       'Jump',
