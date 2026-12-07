@@ -2,6 +2,12 @@ import 'ability.dart';
 import 'character_action.dart';
 
 class Spell extends CharacterAction {
+  bool get isEnhanceAbility =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'enhance ability';
+
   bool get isProtectionFromEnergy =>
       level == 3 &&
       concentration &&

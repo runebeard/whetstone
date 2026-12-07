@@ -105,6 +105,7 @@ enum Metamagic {
   static const twinnedSpells = {
     'command': (1, 1),
     'fly': (3, 1),
+    'enhance ability': (2, 1),
     'charm monster': (4, 1),
     'charm person': (1, 1),
     'hold person': (2, 1),

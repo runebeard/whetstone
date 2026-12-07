@@ -1160,6 +1160,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ability: Ability.strength,
           )
         : check.skill;
+    final enhanced =
+        characterState.enhancedAbilityFor(character) == effectiveSkill.ability;
     final modifier = primal
         ? characterForPhysicalChecks.modifierFor(effectiveSkill)
         : check.modifier;
@@ -1180,15 +1182,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
       darkLuckEligible: true,
       minimumRoll: reliable ? 10 : null,
       minimumRollReason: reliable ? 'Reliable Talent' : null,
-      describe: jackBonus > 0 || primal
+      describe: jackBonus > 0 || primal || enhanced
           ? (roll) => [
               if (describe != null) describe(roll),
               if (primal) 'Primal Knowledge · Strength',
+              if (enhanced) 'Enhance Ability · ${effectiveSkill.ability.label}',
               if (jackBonus > 0) 'Jack of All Trades +$jackBonus',
             ].join(' · ')
           : describe,
       hasAdvantage:
           hasAdvantage ||
+          enhanced ||
           ((characterState.isRaging ||
                   characterState.activeConditions.contains(
                     largeFormCondition,
@@ -5333,6 +5337,44 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? enhancementTarget;
+    if (spell.isEnhanceAbility && character.attackModifierFor(spell) == null) {
+      final self = await chooseSpellSelfTarget(
+        'Enhance Ability · Target',
+        'Confirm the creatures you touch. Choose one ability per target. Higher-level slots add one target per level above 2.',
+      );
+      if (!mounted ||
+          self == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      enhancementTarget = 'Other creatures';
+      if (self) {
+        final ability = await showDialog<Ability>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('Enhance Ability · Your ability'),
+            children: [
+              for (final ability in CharacterState.enhanceableAbilities)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, ability),
+                  child: Text(ability.label),
+                ),
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted ||
+            ability == null ||
+            !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+          return;
+        }
+        enhancementTarget = 'Self · ${ability.label}';
+      }
+    }
     bool? shieldOfFaithTarget;
     String? protectionTarget;
     if ((spell.isProtectionFromEnergy ||
@@ -5581,7 +5623,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         startSpellConcentration(spell, slotLevel: slotLevel);
         final concentrationTarget = shieldOfFaithTarget == true
             ? 'Self'
-            : protectionTarget ?? markTarget;
+            : enhancementTarget ?? protectionTarget ?? markTarget;
         if (concentrationTarget != null &&
             characterState.concentrationSpellId == spell.id) {
           updateCharacterState(
@@ -5590,6 +5632,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (enhancementTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Enhance Ability cast',
+          detail:
+              '$enhancementTarget · Advantage applies to ability checks until concentration ends. Confirm each other creature’s chosen ability at the table.',
+        );
+      }
       if (protectionTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
@@ -5854,7 +5904,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ? characterForPhysicalChecks.spellSaveDc(spell)
               : spell.scrollSaveDc,
         );
-      } else if (spell.isClassGrant && protectionTarget == null) {
+      } else if (spell.isClassGrant &&
+          protectionTarget == null &&
+          enhancementTarget == null) {
         recordSessionEvent(
           SessionEventType.combat,
           '${spell.name} cast',
@@ -6190,7 +6242,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!characterState.canConcentrate || characterState.isRaging) return;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
-        : spell.isProtectionFromEnergy || spell.isStoneskin
+        : spell.isProtectionFromEnergy ||
+              spell.isStoneskin ||
+              spell.isEnhanceAbility
         ? 600
         : spell.isProtectionFromEvilAndGood ||
               isFlySpell(spell) ||

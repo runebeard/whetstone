@@ -475,7 +475,9 @@ class CombatModeView extends StatelessWidget {
             onInitiativeRollStarted: onInitiativeRollStarted,
             initiativeMode:
                 character.levelInClass('Barbarian') >= 7 ||
-                    character.championLevel >= 3
+                    character.championLevel >= 3 ||
+                    characterState.enhancedAbilityFor(character) ==
+                        Ability.dexterity
                 ? D20Mode.advantage
                 : D20Mode.normal,
           ),

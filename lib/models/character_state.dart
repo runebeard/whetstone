@@ -471,6 +471,27 @@ class CharacterState {
     IncomingDamageType.thunder,
   };
 
+  static const enhanceableAbilities = {
+    Ability.strength,
+    Ability.dexterity,
+    Ability.intelligence,
+    Ability.wisdom,
+    Ability.charisma,
+  };
+
+  Ability? enhancedAbilityFor(Character character) {
+    if (!canConcentrate ||
+        isRaging ||
+        !character.spells.any(
+          (spell) => spell.id == concentrationSpellId && spell.isEnhanceAbility,
+        )) {
+      return null;
+    }
+    return enhanceableAbilities
+        .where((ability) => concentrationTarget == 'Self · ${ability.label}')
+        .firstOrNull;
+  }
+
   Set<IncomingDamageType> concentrationResistancesFor(Character character) {
     if (!canConcentrate || isRaging || concentrationTarget == null) return {};
     final spell = character.spells
