@@ -24,6 +24,134 @@ Future<void> targetCount(WidgetTester tester, int count) async {
 }
 
 void main() {
+  for (final (name, slot, action, sides, rolls) in [
+    ('Mass Healing Word', 3, CombatActionCost.bonusAction, 4, 2),
+    ('Mass Cure Wounds', 5, CombatActionCost.action, 8, 5),
+  ]) {
+    testWidgets('$name works without a Life Domain grant', (tester) async {
+      final spell = beta5ReferenceSpell(
+        name,
+        id: 'ordinary-mass',
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Bard',
+        level: 9,
+        spells: [spell],
+        resources: fullCasterSlots(9),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(
+          character,
+        ).copyWith(currentHp: 4, maxHp: 80),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller(List.filled(rolls, sides));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            diceRoller: dice,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text(name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(
+        tester,
+        find.text('Heal yourself and other injured targets'),
+      );
+      await targetCount(tester, 5);
+      final initialSlots = fullCasterSlots(
+        9,
+      ).singleWhere((resource) => resource.id == spellSlotId(slot)).maximum;
+      await helpers.tap(
+        tester,
+        find.text('Level $slot · $initialSlots remaining'),
+      );
+      final perTarget =
+          (rolls * sides) + character.abilityModifierFor(Ability.charisma);
+      expect(dice.index, rolls);
+      expect(session.characterState.currentHp, 4 + perTarget);
+      expect(
+        session.characterState.resourceValues[spellSlotId(slot)],
+        initialSlots - 1,
+      );
+      expect(session.usedCombatActions, {action});
+      expect(
+        session.timeline.first.detail,
+        contains('each of 5 confirmed other targets'),
+      );
+    });
+  }
+
+  testWidgets(
+    'Heal upcasts without dice and clears only the matching conditions',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Heal',
+        id: 'ordinary-heal',
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 13,
+        spells: [spell],
+        resources: fullCasterSlots(13),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(character).copyWith(
+          currentHp: 10,
+          maxHp: 85,
+          temporaryHp: 3,
+          activeConditions: {'Blinded', 'Deafened', 'Poisoned', 'Charmed'},
+          conditionTurns: {
+            'Blinded': 2,
+            'Deafened': 3,
+            'Poisoned': 4,
+            'Charmed': 5,
+          },
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([1]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            diceRoller: dice,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Heal').first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Heal yourself'));
+      await helpers.tap(tester, find.text('Level 7 · 1 remaining'));
+      expect(dice.index, 0);
+      expect(session.characterState.currentHp, 85);
+      expect(session.characterState.temporaryHp, 3);
+      expect(session.characterState.activeConditions, {'Charmed'});
+      expect(session.characterState.conditionTurns, {'Charmed': 5});
+      expect(session.characterState.resourceValues[spellSlotId(7)], 0);
+      expect(session.characterState.resourceValues[spellSlotId(6)], 1);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.timeline.first.title, 'Heal healing: 80');
+      expect(session.timeline.first.detail, contains('75 HP restored'));
+    },
+  );
+
   for (final (name, castingAbility, action, faces) in [
     ('Cure Wounds', Ability.wisdom, CombatActionCost.action, 8),
     ('Healing Word', Ability.charisma, CombatActionCost.bonusAction, 4),

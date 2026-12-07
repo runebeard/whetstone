@@ -4488,15 +4488,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }.contains(spell.name)) {
       return Ability.wisdom;
     }
-    if (spell.level != 1 ||
-        !{'Cure Wounds', 'Healing Word'}.contains(spell.name)) {
-      return null;
-    }
+    final expectedLevel = switch (spell.name) {
+      'Cure Wounds' || 'Healing Word' => 1,
+      'Mass Healing Word' => 3,
+      'Mass Cure Wounds' => 5,
+      _ => null,
+    };
+    if (spell.level != expectedLevel) return null;
     if (spell.castingAbility case final ability?) return ability;
     if (character.additionalClassLevels.isNotEmpty) return null;
     return switch (character.characterClass) {
       'Bard' => Ability.charisma,
-      'Cleric' || 'Druid' => Ability.wisdom,
+      'Cleric' => Ability.wisdom,
+      'Druid' when spell.name != 'Mass Healing Word' => Ability.wisdom,
       'Paladin' when spell.name == 'Cure Wounds' => Ability.charisma,
       'Ranger' when spell.name == 'Cure Wounds' => Ability.wisdom,
       _ => null,
@@ -4812,7 +4816,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void applySpellHealing(
     Spell spell,
     (bool, int) targets,
-    Ability ability,
+    Ability? ability,
     int? slotLevel,
   ) {
     final level = slotLevel ?? spell.level;
@@ -4825,15 +4829,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Cure Wounds' => (2 + 2 * (level - 1), 8),
       'Healing Word' => (2 + 2 * (level - 1), 4),
       'Mass Healing Word' => (2 + level - 3, 4),
-      _ => (5 + level - 5, 8),
+      'Mass Cure Wounds' => (5 + level - 5, 8),
+      _ => (0, 0),
     };
     final rolls = [
       for (var i = 0; i < count; i++)
         supreme ? sides : rollHealerHealingDie(sides),
     ];
-    final modifier = character.abilityModifierFor(ability);
-    final baseHealing = (rolls.fold(0, (sum, die) => sum + die) + modifier)
-        .clamp(0, 999999);
+    final modifier = ability == null
+        ? 0
+        : character.abilityModifierFor(ability);
+    final fixedHealing = spell.name == 'Heal';
+    final baseHealing = fixedHealing
+        ? 70 + 10 * (level - 6)
+        : (rolls.fold(0, (sum, die) => sum + die) + modifier).clamp(0, 999999);
+    final calculation = fixedHealing
+        ? '$baseHealing base healing'
+        : '${count}d$sides (${rolls.join(' + ')}) + ${ability!.label} $modifier';
     final disciple = life && slotLevel != null && baseHealing > 0
         ? 2 + slotLevel
         : 0;
@@ -4850,20 +4862,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
       0,
       characterState.maxHp - characterState.currentHp - selfGain,
     );
+    const healConditions = {'Blinded', 'Deafened', 'Poisoned'};
+    final cleared = fixedHealing && self
+        ? characterState.activeConditions.intersection(healConditions)
+        : const <String>{};
     updateCharacterState(
       characterState.copyWith(
         currentHp: characterState.currentHp + selfGain + blessedGain,
+        activeConditions: characterState.activeConditions.difference(cleared),
       ),
     );
     recordSessionEvent(
       SessionEventType.combat,
       '${spell.name} healing: $healing',
       detail:
-          '${count}d$sides (${rolls.join(' + ')}) + ${ability.label} $modifier'
+          '$calculation'
           '${disciple > 0 ? ' + Disciple of Life $disciple' : ''} = $healing healing per target. '
-          '${supreme ? 'Supreme Healing maximized the dice. ' : ''}'
+          '${supreme && count > 0 ? 'Supreme Healing maximized the dice. ' : ''}'
           '$selfGain HP restored to you by the spell. '
+          '${cleared.isNotEmpty ? 'Ended on you: ${cleared.join(', ')}. ' : ''}'
           '${others > 0 ? 'Apply $healing HP to each of $others confirmed other targets at the table. ' : ''}'
+          '${others > 0 && fixedHealing ? 'End Blinded, Deafened, and Poisoned on that target and confirm any other effects Heal ends at the table. ' : ''}'
           '${blessed > 0 ? 'Blessed Healer restored $blessedGain HP to you (up to $blessed). ' : ''}'
           '${slotLevel != null
               ? 'One level-$slotLevel slot spent.'
@@ -5155,8 +5174,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     final healingAbility = healingCastingAbility(spell);
+    final fixedHealing =
+        spell.name == 'Heal' &&
+        spell.level == 6 &&
+        !spell.concentration &&
+        spell.damageFormula == null &&
+        character.attackModifierFor(spell) == null;
     (bool, int)? healingTargets;
-    if (scrollName == null && healingAbility != null) {
+    if (scrollName == null && (healingAbility != null || fixedHealing)) {
       healingTargets = await chooseHealingTargets(spell);
       if (!mounted || healingTargets == null || !canSpendSpellAction(spell)) {
         return;
@@ -5714,7 +5739,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
         return;
       }
-      if (healingTargets != null && healingAbility != null) {
+      if (healingTargets != null) {
         applySpellHealing(spell, healingTargets, healingAbility, slotLevel);
         return;
       }
