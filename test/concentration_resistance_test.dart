@@ -1,0 +1,146 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/beta5_spell_reference.dart';
+import 'package:whetstone/content/sample_characters.dart';
+import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/rest.dart';
+import 'package:whetstone/models/spell_slots.dart';
+
+import 'draconic_spell_grants_test.dart' as helpers;
+import 'hunter_superior_defense_test.dart' as hp;
+import 'lucky_feat_test.dart' as lucky;
+import 'support/sequence_dice_roller.dart';
+
+void main() {
+  testWidgets('the creature ward gives Advantage on a confirmed repeat save', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Protection from Evil and Good',
+      id: 'creature-ward',
+    ).withPrepared(true);
+    final character = seedCharacters.first.copyWith(
+      spells: [spell],
+      resources: fullCasterSlots(1),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    final fresh = lucky.sessionFor(character, combat: true);
+    var session = CharacterSession(
+      characterState: fresh.characterState.copyWith(
+        activeConditions: {'Charmed'},
+      ),
+      inventory: [],
+      archivedInventory: [],
+      isInCombat: true,
+    );
+    final dice = SequenceDiceRoller([9, 2, 18]);
+    await lucky.show(tester, character, session, dice, (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    expect(
+      find.textContaining('Holy Water worth at least 25 GP'),
+      findsOneWidget,
+    );
+    await helpers.tap(tester, find.text('Yourself'));
+    await helpers.tap(tester, find.text('Level 1 · 2 remaining'));
+    expect(session.characterState.activeConditions, {'Charmed'});
+    expect(session.characterState.concentrationTurnsRemaining, 100);
+    final wisdom = find.byTooltip('Wisdom saving throw');
+    await helpers.tap(tester, wisdom);
+    await helpers.tap(tester, find.text('Ordinary save source'));
+    expect(dice.index, 1);
+    await helpers.tap(tester, wisdom);
+    await helpers.tap(tester, find.text('Save against an existing effect'));
+    expect(dice.index, 3);
+    expect(
+      session.timeline.first.detail,
+      contains('Protection from Evil and Good'),
+    );
+    expect(session.characterState.resourceValues[spellSlotId(1)], 1);
+    final concentration = find.byTooltip('Concentration: ${spell.name}');
+    await helpers.tap(tester, concentration);
+    await helpers.tap(tester, find.text('End Concentration'));
+    expect(session.characterState.concentrationTarget, isNull);
+  });
+
+  for (final (name, level, reduced, unaffected) in [
+    ('Protection from Energy', 3, 'Fire', 'Cold'),
+    ('Stoneskin', 4, 'Slashing', 'Fire'),
+  ]) {
+    testWidgets('$name applies only the selected self resistance', (
+      tester,
+    ) async {
+      final spell = beta5ReferenceSpell(
+        name,
+        id: 'resistance-spell',
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        spells: [spell],
+        resources: fullCasterSlots(8),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      await lucky.show(
+        tester,
+        character,
+        session,
+        SequenceDiceRoller([20, 20]),
+        (s) {
+          session = s;
+        },
+      );
+      Future<void> open() async {
+        await helpers.tap(tester, find.text(name).first);
+        await helpers.tap(tester, find.text('Cast'));
+      }
+
+      await open();
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      expect(session.characterState.concentrationSpellId, isNull);
+      await open();
+      await helpers.tap(tester, find.text('Another creature'));
+      if (spell.isProtectionFromEnergy) {
+        await helpers.tap(tester, find.text('Fire'));
+      }
+      final slot = spellSlotId(level);
+      final before = session.characterState.resourceValues[slot]!;
+      await helpers.tap(tester, find.text('Level $level · $before remaining'));
+      expect(
+        session.characterState.concentrationResistancesFor(character),
+        isEmpty,
+      );
+      await helpers.tap(tester, find.text('Next Turn'));
+      await open();
+      await helpers.tap(tester, find.text('Yourself'));
+      if (spell.isProtectionFromEnergy) {
+        await helpers.tap(tester, find.text('Fire'));
+      }
+      await helpers.tap(
+        tester,
+        find.text('Level $level · ${before - 1} remaining'),
+      );
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.concentrationTurnsRemaining, 600);
+      expect(session.characterState.resourceValues[slot], before - 2);
+
+      final initialHp = session.characterState.currentHp;
+      await hp.damage(tester, reduced, 9);
+      await helpers.tap(tester, find.text('Roll Save'));
+      await hp.damage(tester, unaffected, 5);
+      await helpers.tap(tester, find.text('Roll Save'));
+      expect(session.characterState.currentHp, initialHp - 9);
+
+      final saved = CharacterSession.fromJson(session.toJson()).characterState;
+      expect(
+        saved.concentrationResistancesFor(character).map((t) => t.label),
+        contains(reduced),
+      );
+      final rested = RestPlan.forCharacter(
+        character: character,
+        currentState: saved,
+        type: RestType.shortRest,
+      ).updatedState;
+      expect(rested.concentrationResistancesFor(character), isEmpty);
+    });
+  }
+}

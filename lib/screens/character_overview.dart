@@ -3240,6 +3240,36 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || ward == null) return;
       useHolyWard = ward && holyNimbusBenefitsActive;
     }
+    var useCreatureWard = false;
+    if (hasProtectionFromEvilAndGood) {
+      final ward = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Protection from Evil and Good · Save'),
+          content: const Text(
+            'Is this a new save against existing possession, Charmed, or '
+            'Frightened caused by an Aberration, Celestial, Elemental, Fey, '
+            'Fiend, or Undead?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Ordinary save source'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save against an existing effect'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || ward == null) return;
+      useCreatureWard = ward && hasProtectionFromEvilAndGood;
+    }
     final speciesBenefit = speciesSaveBenefit(character.origin?.speciesId);
     final conditionBenefits = <String, List<String>>{
       if (speciesBenefit != null) speciesBenefit.$2: [speciesBenefit.$1],
@@ -3289,6 +3319,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     useHolyWard = useHolyWard && holyNimbusBenefitsActive;
     final hasAdvantage =
         useHolyWard ||
+        useCreatureWard ||
         conditionSources != null ||
         hasDangerSense ||
         (character.origin?.speciesId == 'gnome' &&
@@ -3307,9 +3338,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       hasAdvantage: hasAdvantage,
       checkAbility: check.ability,
       darkLuckEligible: true,
-      describe: useHolyWard || conditionSources != null
+      describe: useHolyWard || useCreatureWard || conditionSources != null
           ? (_) => [
               if (useHolyWard) 'Holy Ward · Fiend or Undead',
+              if (useCreatureWard)
+                'Protection from Evil and Good · Existing effect',
               if (conditionSources != null)
                 '${conditionSources.join(' and ')} · Avoid/end $chosenBenefit',
             ].join(' · ')
@@ -5249,6 +5282,59 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     bool? shieldOfFaithTarget;
+    String? protectionTarget;
+    if ((spell.isProtectionFromEnergy ||
+            spell.isStoneskin ||
+            spell.isProtectionFromEvilAndGood) &&
+        character.attackModifierFor(spell) == null) {
+      final usesComponents =
+          scrollName == null && interveningSpellId != spell.id;
+      final components = usesComponents
+          ? switch (Spell.normalizedName(spell.name)) {
+              'stoneskin' =>
+                ' Confirm consumption of diamond dust worth at least 100 GP at the table.',
+              'protection from evil and good' =>
+                ' Confirm consumption of Holy Water worth at least 25 GP at the table.',
+              _ => '',
+            }
+          : '';
+      final self = await chooseSpellSelfTarget(
+        '${spell.name} · Target',
+        'Confirm a willing creature you touch.$components',
+      );
+      if (!mounted ||
+          self == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      final target = self ? 'Self' : 'Other creature';
+      protectionTarget = target;
+      if (spell.isProtectionFromEnergy) {
+        final type = await showDialog<IncomingDamageType>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('Protection from Energy · Damage type'),
+            children: [
+              for (final type in CharacterState.protectedEnergyTypes)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, type),
+                  child: Text(type.label),
+                ),
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted ||
+            type == null ||
+            !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+          return;
+        }
+        protectionTarget = '$target · ${type.label}';
+      }
+    }
     if (Spell.normalizedName(spell.name) == 'shield of faith' &&
         spell.level == 1 &&
         spell.concentration &&
@@ -5423,7 +5509,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         startSpellConcentration(spell, slotLevel: slotLevel);
         final concentrationTarget = shieldOfFaithTarget == true
             ? 'Self'
-            : markTarget;
+            : protectionTarget ?? markTarget;
         if (concentrationTarget != null &&
             characterState.concentrationSpellId == spell.id) {
           updateCharacterState(
@@ -5432,6 +5518,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (protectionTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${spell.name} cast',
+          detail: spell.isProtectionFromEvilAndGood
+              ? '$protectionTarget · For eligible creatures, resolve attack Disadvantage and prevention of new effects at the table.'
+              : '$protectionTarget · Resistance lasts while you concentrate.',
+        );
+      }
       if (isExpeditiousRetreat(spell)) {
         if (currentMode == CharacterMode.combat) {
           setState(() => turnMovement = turnMovement.addDash());
@@ -5685,7 +5780,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ? characterForPhysicalChecks.spellSaveDc(spell)
               : spell.scrollSaveDc,
         );
-      } else if (spell.isClassGrant) {
+      } else if (spell.isClassGrant && protectionTarget == null) {
         recordSessionEvent(
           SessionEventType.combat,
           '${spell.name} cast',
@@ -6006,6 +6101,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       spell.concentration &&
       Spell.normalizedName(spell.name) == 'fly';
 
+  bool get hasProtectionFromEvilAndGood =>
+      characterState.canConcentrate &&
+      characterState.concentrationTarget == 'Self' &&
+      (activeConcentrationSpell?.isProtectionFromEvilAndGood ?? false);
+
   bool get hasExpeditiousRetreat => character.spells.any(
     (spell) =>
         spell.id == characterState.concentrationSpellId &&
@@ -6016,7 +6116,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!characterState.canConcentrate || characterState.isRaging) return;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
-        : isFlySpell(spell) ||
+        : spell.isProtectionFromEnergy || spell.isStoneskin
+        ? 600
+        : spell.isProtectionFromEvilAndGood ||
+              isFlySpell(spell) ||
               isExpeditiousRetreat(spell) ||
               (spell.level == 1 &&
                   Spell.normalizedName(spell.name) == 'shield of faith')
@@ -6039,7 +6142,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }
         : spell.isPaladinGrant
         ? switch (spell.name) {
-            'Protection from Evil and Good' => 100,
             'Beacon of Hope' => 10,
             _ => null,
           }

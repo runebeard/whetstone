@@ -2,6 +2,23 @@ import 'ability.dart';
 import 'character_action.dart';
 
 class Spell extends CharacterAction {
+  bool get isProtectionFromEnergy =>
+      level == 3 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'protection from energy';
+
+  bool get isStoneskin =>
+      level == 4 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'stoneskin';
+
+  bool get isProtectionFromEvilAndGood =>
+      level == 1 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'protection from evil and good';
   static const originGrantPrefix = 'whetstone:origin:';
   bool get isOriginGrant => id.startsWith(originGrantPrefix);
   static const circleGrantPrefix = 'whetstone:circle-spell:';

@@ -462,8 +462,36 @@ class CharacterState {
     };
   }
 
+  static const protectedEnergyTypes = {
+    IncomingDamageType.acid,
+    IncomingDamageType.cold,
+    IncomingDamageType.fire,
+    IncomingDamageType.lightning,
+    IncomingDamageType.thunder,
+  };
+
+  Set<IncomingDamageType> concentrationResistancesFor(Character character) {
+    if (!canConcentrate || isRaging || concentrationTarget == null) return {};
+    final spell = character.spells
+        .where((spell) => spell.id == concentrationSpellId)
+        .firstOrNull;
+    if (spell?.isStoneskin == true && concentrationTarget == 'Self') {
+      return const {
+        IncomingDamageType.bludgeoning,
+        IncomingDamageType.piercing,
+        IncomingDamageType.slashing,
+      };
+    }
+    return {
+      if (spell?.isProtectionFromEnergy == true)
+        for (final type in protectedEnergyTypes)
+          if (concentrationTarget == 'Self · ${type.label}') type,
+    };
+  }
+
   Set<IncomingDamageType> classResistancesFor(Character character) => {
     ...beastResistancesFor(character),
+    ...concentrationResistancesFor(character),
     for (final type in IncomingDamageType.values)
       if (character.origin?.resistances.contains(type.name) ?? false) type,
     ?landResistanceFor(character),
