@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/sample_characters.dart';
+import 'package:whetstone/models/built_in_class.dart';
+import 'package:whetstone/models/character_resource.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
+import 'package:whetstone/models/turn_movement.dart';
 import 'package:whetstone/screens/character_overview.dart';
 
 import 'barbarian_frenzy_test.dart' show blade, tap;
@@ -160,4 +163,75 @@ void main() {
       expect(dice.index, 3);
     },
   );
+
+  for (final (level, restrained) in [(6, false), (7, true), (7, false)]) {
+    testWidgets('Instinctive Pounce at level $level, restrained=$restrained', (
+      tester,
+    ) async {
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Barbarian',
+        level: level,
+        resources: const [
+          CharacterResource(
+            id: rageResourceId,
+            name: 'Rage',
+            maximum: 2,
+            initialValue: 2,
+            rechargePeriod: RechargePeriod.longRest,
+          ),
+        ],
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(
+          character,
+        ).copyWith(activeConditions: {if (restrained) 'Restrained'}),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+        turnMovement: const TurnMovement(spentFeet: 12),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final allowance = tester
+          .widget<Text>(
+            find.textContaining('Walking allowance this turn:').first,
+          )
+          .data!;
+      final speed = int.parse(RegExp(r'\d+').firstMatch(allowance)!.group(0)!);
+      await tap(
+        tester,
+        find.byKey(const ValueKey('resource-whetstone:class:rage-2')),
+      );
+      expect(session.characterState.isRaging, isTrue);
+      expect(session.characterState.resourceValues[rageResourceId], 1);
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      if (level < 7 || restrained) {
+        expect(find.text('Record move'), findsNothing);
+        return;
+      }
+      expect(
+        find.text(
+          'Instinctive Pounce · Move up to ${speed ~/ 2} ft. as you enter Rage.',
+        ),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('Record move'));
+      await tap(tester, find.text('Save'));
+      expect(
+        session.timeline.first.title,
+        'Instinctive Pounce · ${speed ~/ 2} ft.',
+      );
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.turnMovement!.spentFeet, 12);
+    });
+  }
 }

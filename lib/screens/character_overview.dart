@@ -13667,6 +13667,59 @@ class _CharacterOverviewState extends State<CharacterOverview>
         clearConcentration: true,
       ),
     );
+    showInstinctivePounce();
+  }
+
+  void showInstinctivePounce() {
+    if (character.levelInClass('Barbarian') < 7) return;
+    final maximum = recordedWalkingSpeed ~/ 2;
+    if (maximum == 0) return;
+    final round = combatRound;
+    final movement = turnMovement;
+    final rageState = characterState;
+    bool currentRageEntry() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        combatRound == round &&
+        identical(turnMovement, movement) &&
+        identical(characterState, rageState) &&
+        characterState.isRaging;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Instinctive Pounce · Move up to $maximum ft. as you enter Rage.',
+        ),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: 'Record move',
+          onPressed: () async {
+            if (!currentRageEntry()) return;
+            final feet = await showDialog<int>(
+              context: context,
+              builder: (_) => StatEditDialog(
+                title: 'Instinctive Pounce · Feet moved (1 to $maximum)',
+                initialValue: maximum,
+              ),
+            );
+            if (!mounted || !currentRageEntry() || feet == null) return;
+            if (feet > maximum) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Instinctive Pounce allows up to $maximum ft.'),
+                ),
+              );
+              return;
+            }
+            recordSessionEvent(
+              SessionEventType.combat,
+              'Instinctive Pounce · $feet ft.',
+              detail:
+                  'Movement taken as part of the same Bonus Action that started Rage.',
+            );
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> recordRageEnemySave() async {
