@@ -8,6 +8,7 @@ import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character_resource.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
+import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/metamagic.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/character_overview.dart';
@@ -24,6 +25,74 @@ Future<void> targetCount(WidgetTester tester, int count) async {
 }
 
 void main() {
+  testWidgets('Heal scroll cures self and spends neither a slot nor material', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Heal',
+      id: 'heal-scroll',
+    ).withPrepared(true);
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Druid',
+      level: 11,
+      spells: [spell],
+      resources: fullCasterSlots(11),
+    );
+    var session = CharacterSession(
+      characterState: CharacterState.fromCharacter(character).copyWith(
+        currentHp: 10,
+        maxHp: 92,
+        activeConditions: {'Poisoned', 'Frightened'},
+        conditionTurns: {'Poisoned': 3, 'Frightened': 8},
+      ),
+      inventory: const [
+        InventoryItem(
+          name: 'Spell Scroll: Heal',
+          quantity: 1,
+          weightPerItem: 0,
+          category: ItemCategory.consumable,
+        ),
+      ],
+      archivedInventory: [],
+    );
+    final dice = SequenceDiceRoller([1]);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          character: character,
+          initialSession: session,
+          diceRoller: dice,
+          onCharacterChanged: (_) {},
+          onSessionChanged: (value) => session = value,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await helpers.tap(tester, find.text('Spellbook'));
+    Future<void> openScrollCast() async {
+      await tester.ensureVisible(find.text(spell.name));
+      await tester.longPress(find.text(spell.name));
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Cast from Scroll'));
+      await helpers.tap(tester, find.text('Cast from Scroll'));
+    }
+
+    await openScrollCast();
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.inventory.single.quantity, 1);
+    expect(session.characterState.currentHp, 10);
+
+    await openScrollCast();
+    await helpers.tap(tester, find.text('Heal yourself'));
+    expect(session.inventory.single.quantity, 0);
+    expect(dice.index, 0);
+    expect(session.characterState.currentHp, 80);
+    expect(session.characterState.activeConditions, {'Frightened'});
+    expect(session.characterState.conditionTurns, {'Frightened': 8});
+    expect(session.characterState.resourceValues[spellSlotId(6)], 1);
+    expect(session.timeline.first.title, 'Heal healing: 70');
+  });
+
   for (final (name, slot, action, sides, rolls) in [
     ('Mass Healing Word', 3, CombatActionCost.bonusAction, 4, 2),
     ('Mass Cure Wounds', 5, CombatActionCost.action, 8, 5),

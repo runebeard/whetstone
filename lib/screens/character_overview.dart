@@ -5213,9 +5213,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell.damageFormula == null &&
         character.attackModifierFor(spell) == null;
     (bool, int)? healingTargets;
-    if (scrollName == null && (healingAbility != null || fixedHealing)) {
+    if (fixedHealing || (scrollName == null && healingAbility != null)) {
       healingTargets = await chooseHealingTargets(spell);
-      if (!mounted || healingTargets == null || !canSpendSpellAction(spell)) {
+      if (!mounted ||
+          healingTargets == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
         return;
       }
     }
