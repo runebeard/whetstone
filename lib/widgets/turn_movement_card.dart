@@ -223,10 +223,14 @@ class RecordTurnMovementDialog extends StatefulWidget {
     super.key,
     required this.modes,
     required this.ignoresDifficultTerrain,
+    required this.jumpStrength,
+    required this.jumpStrengthModifier,
   });
 
   final Map<MovementMode, MovementAllowance> modes;
   final bool ignoresDifficultTerrain;
+  final int jumpStrength;
+  final int jumpStrengthModifier;
 
   @override
   State<RecordTurnMovementDialog> createState() =>
@@ -237,15 +241,24 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
   late MovementMode mode = widget.modes.keys.first;
   int feet = 0;
   bool difficult = false;
+  bool runningStart = false;
 
   @override
   Widget build(BuildContext context) {
     final allowance = widget.modes[mode]!;
     final multiplier = mode.costPerFoot(
       hasMatchingSpeed: allowance.hasMatchingSpeed,
-      difficult: difficult,
+      difficult: !mode.isJump && difficult,
     );
     final cost = feet * multiplier;
+    final jumpLimit = mode.isJump
+        ? mode.jumpLimit(
+            strength: widget.jumpStrength,
+            modifier: widget.jumpStrengthModifier,
+            running: runningStart,
+          )
+        : null;
+    final withinJumpLimit = jumpLimit == null || feet <= jumpLimit;
     return AlertDialog(
       title: const Text('Record movement'),
       scrollable: true,
@@ -264,7 +277,11 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
           ),
           TextField(
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Feet traveled'),
+            decoration: InputDecoration(
+              labelText: mode == MovementMode.highJump
+                  ? 'Height (ft.)'
+                  : 'Feet traveled',
+            ),
             onChanged: (value) {
               final parsed = int.tryParse(value.trim());
               setState(
@@ -275,7 +292,21 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
               );
             },
           ),
-          if (widget.ignoresDifficultTerrain)
+          if (mode.isJump) ...[
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: runningStart,
+              title: const Text(
+                'At least 10 ft. on foot immediately before jumping',
+              ),
+              onChanged: (value) =>
+                  setState(() => runningStart = value ?? false),
+            ),
+            Text('Maximum standard jump: $jumpLimit ft.'),
+            const Text(
+              'Record the approach separately. Resolve obstacles, landing and feature bonuses at the table.',
+            ),
+          ] else if (widget.ignoresDifficultTerrain)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(
@@ -292,7 +323,9 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
           Text(
             'Costs $multiplier ft. per foot · ${allowance.remaining} ft. available',
           ),
-          if (feet > 0)
+          if (!withinJumpLimit)
+            const Text('This exceeds the standard jump distance.')
+          else if (feet > 0)
             Text(
               cost <= allowance.remaining
                   ? 'Spend $cost ft.'
@@ -306,8 +339,13 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: feet > 0 && cost <= allowance.remaining
-              ? () => Navigator.pop(context, (mode, feet, difficult))
+          onPressed: feet > 0 && cost <= allowance.remaining && withinJumpLimit
+              ? () => Navigator.pop(context, (
+                  mode,
+                  feet,
+                  !mode.isJump && difficult,
+                  runningStart,
+                ))
               : null,
           child: const Text('Save movement'),
         ),

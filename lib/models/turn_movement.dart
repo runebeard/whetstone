@@ -3,10 +3,25 @@ enum MovementMode {
   flying('Flying'),
   swimming('Swimming'),
   climbing('Climbing'),
-  crawling('Crawling');
+  crawling('Crawling'),
+  longJump('Long Jump'),
+  highJump('High Jump');
 
   const MovementMode(this.label);
   final String label;
+
+  bool get isJump => this == longJump || this == highJump;
+
+  int jumpLimit({
+    required int strength,
+    required int modifier,
+    required bool running,
+  }) {
+    final distance = this == longJump
+        ? strength
+        : (3 + modifier).clamp(0, TurnMovement.limit);
+    return running ? distance : distance ~/ 2;
+  }
 
   int costPerFoot({required bool hasMatchingSpeed, required bool difficult}) =>
       1 +

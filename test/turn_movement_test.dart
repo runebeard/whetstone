@@ -5,6 +5,7 @@ import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/origin_grants.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/built_in_class.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/form_condition_state.dart';
@@ -36,6 +37,59 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets(
+    'jump limits use Strength and charge distance to the shared budget',
+    (tester) async {
+      final base = seedCharacters.first;
+      final c = base.copyWith(
+        abilityScores: {...base.abilityScores, Ability.strength: 15},
+        walkingSpeedOverride: 30,
+      );
+      var session = lucky.sessionFor(c, combat: true);
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (value) => session = value,
+      );
+      Future<void> mode(String name) async {
+        await helpers.tap(
+          tester,
+          find.widgetWithText(OutlinedButton, 'Record movement'),
+        );
+        await helpers.tap(
+          tester,
+          find.byType(DropdownButtonFormField<MovementMode>),
+        );
+        await helpers.tap(tester, find.text(name).last);
+      }
+
+      final save = find.widgetWithText(FilledButton, 'Save movement');
+      await mode('High Jump');
+      expect(find.text('Maximum standard jump: 2 ft.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '3');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await helpers.tap(tester, find.text('Cancel'));
+      await mode('Walking');
+      await tester.enterText(find.byType(TextField), '10');
+      await helpers.tap(tester, save);
+      await mode('Long Jump');
+      expect(find.text('Maximum standard jump: 7 ft.'), findsOneWidget);
+      await helpers.tap(
+        tester,
+        find.text('At least 10 ft. on foot immediately before jumping'),
+      );
+      expect(find.text('Maximum standard jump: 15 ft.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '15');
+      await helpers.tap(tester, save);
+      expect(session.turnMovement!.spentFeet, 25);
+      expect(session.usedCombatActions, isEmpty);
+      expect(session.timeline.first.title, 'Long Jump · 15 ft.');
+    },
+  );
+
   testWidgets(
     'standing in Wild Shape spends form movement and only clears form Prone',
     (tester) async {

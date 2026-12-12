@@ -321,6 +321,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return {
       for (final mode in MovementMode.values)
         if ((!prone || mode == MovementMode.crawling) &&
+            (!mode.isJump || activeWildShape == null) &&
             (mode != MovementMode.flying || (alternate[mode.label] ?? 0) > 0))
           mode: allowanceFor(alternate[mode.label]),
     };
@@ -370,10 +371,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final epoch = movementEpoch;
     final before = turnMovement;
     final actor = movementActorKey;
-    final selection = await showDialog<(MovementMode, int, bool)>(
+    final selection = await showDialog<(MovementMode, int, bool, bool)>(
       context: context,
       builder: (_) => RecordTurnMovementDialog(
         modes: modes,
+        jumpStrength: character.scoreFor(Ability.strength),
+        jumpStrengthModifier: character.abilityModifierFor(Ability.strength),
         ignoresDifficultTerrain: characterState.hasTimedCondition(
           freedomOfMovementCondition,
         ),
@@ -387,7 +390,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
         turnMovement != before) {
       return;
     }
-    final (mode, feet, difficult) = selection;
+    final (mode, feet, difficult, running) = selection;
+    if (mode.isJump &&
+        feet >
+            mode.jumpLimit(
+              strength: character.scoreFor(Ability.strength),
+              modifier: character.abilityModifierFor(Ability.strength),
+              running: running,
+            )) {
+      return;
+    }
     final allowance = movementSegmentAllowances[mode];
     if (allowance == null) return;
     final terrainCost =
