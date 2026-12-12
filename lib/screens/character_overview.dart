@@ -531,6 +531,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   SpellSaveEffect? pendingSaveEffect;
   int flurryAttacksRemaining = 0;
   int attackActionAttacksRemaining = 0;
+  int pactWeaponAttacksRemaining = 0;
   Map<String, int> beastMultiattackRemaining = {};
   bool beastMultiattackSaveUsed = false;
   Set<String> expendedBeastAttacks = {};
@@ -780,6 +781,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           .initialSession
           .attackActionAttacksRemaining
           .clamp(0, character.attacksPerAction - 1);
+      if (characterState.pactWeaponBond != null &&
+          activeWildShape == null &&
+          (widget.initialSession.usedCombatActions.contains(
+                CombatActionCost.action,
+              ) ||
+              widget.initialSession.actionSurge == ActionSurgeState.spent)) {
+        pactWeaponAttacksRemaining = widget
+            .initialSession
+            .pactWeaponAttacksRemaining
+            .clamp(0, additionalPactWeaponAttacks);
+      }
     }
     usedCombatActions = widget.initialSession.isInCombat
         ? {...widget.initialSession.usedCombatActions}
@@ -988,6 +1000,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         apotheosisArmed: apotheosisArmed,
         flurryAttacksRemaining: flurryAttacksRemaining,
         attackActionAttacksRemaining: attackActionAttacksRemaining,
+        pactWeaponAttacksRemaining: pactWeaponAttacksRemaining,
         beastMultiattackRemaining: {...beastMultiattackRemaining},
         beastMultiattackSaveUsed: beastMultiattackSaveUsed,
         expendedBeastAttacks: {...expendedBeastAttacks},
@@ -1052,6 +1065,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       updatedState = updatedState.endGazeOfTwoMinds();
     }
     updatedState = normalizePactWeapon(updatedState);
+    pactWeaponAttacksRemaining =
+        updatedState.pactWeaponBond == null ||
+            updatedState.wildShapeForm != null
+        ? 0
+        : pactWeaponAttacksRemaining.clamp(0, additionalPactWeaponAttacks);
     updatedState = normalizeGiftOfTheProtectors(updatedState);
     updatedState = normalizeOriginTimedTraits(character, updatedState);
     updatedState = normalizeRangerEffects(character, updatedState);
@@ -3961,6 +3979,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (currentMode == CharacterMode.combat) {
       usedCombatActions.add(CombatActionCost.bonusAction);
     }
+    pactWeaponAttacksRemaining = 0;
     updateCharacterState(characterState.copyWith(pactWeaponBond: next));
     recordSessionEvent(
       SessionEventType.combat,
@@ -7785,9 +7804,40 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  void spendAttackActionAttack() {
+  int get additionalPactWeaponAttacks {
+    final known = knownWarlockInvocations(character);
+    final pactLimit = known.contains(WarlockInvocation.devouringBlade)
+        ? 3
+        : known.contains(WarlockInvocation.thirstingBlade)
+        ? 2
+        : 1;
+    return math.max(0, pactLimit - character.attacksPerAction);
+  }
+
+  bool matchesPactWeapon(CharacterAction? action) {
+    final bond = characterState.pactWeaponBond;
+    if (action is! Weapon || bond == null || activeWildShape != null) {
+      return false;
+    }
+    return resolvePactWeapon(character, bond)?.id == action.id;
+  }
+
+  bool hasPactWeaponAttack(CharacterAction? action) =>
+      pactWeaponAttacksRemaining > 0 &&
+      characterState.canConcentrate &&
+      pendingBeastMultiattack.isEmpty &&
+      matchesPactWeapon(action);
+
+  void spendAttackActionAttack({Weapon? weapon}) {
     setState(() {
+      if (attackActionAttacksRemaining == 0 && hasPactWeaponAttack(weapon)) {
+        pactWeaponAttacksRemaining--;
+        return;
+      }
       if (attackActionAttacksRemaining == 0) {
+        pactWeaponAttacksRemaining = matchesPactWeapon(weapon)
+            ? additionalPactWeaponAttacks
+            : 0;
         if (actionSurge == ActionSurgeState.available) {
           actionSurge = ActionSurgeState.spent;
         } else {
@@ -8011,6 +8061,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void beginAnotherCreatureTurn() {
+    pactWeaponAttacksRemaining = 0;
     beastMultiattackRemaining = {};
     pendingPreciseHunterTarget = null;
     colossusSlayerUsedThisTurn = false;
@@ -9525,7 +9576,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !ownWeaponAttack ||
         (beastAttack && pendingBeastMultiattack.isNotEmpty
             ? (pendingBeastMultiattack[action.id] ?? 0) > 0
-            : canUseAttackAction);
+            : canUseAttackAction || hasPactWeaponAttack(action));
     if (!canMakeWeaponAttack()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -9616,7 +9667,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         });
         publishSession();
       } else {
-        spendAttackActionAttack();
+        spendAttackActionAttack(weapon: action);
       }
     }
     if (beastAttack &&
@@ -17199,6 +17250,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
       attackActionAttacksRemaining = 0;
+      pactWeaponAttacksRemaining = 0;
       beastMultiattackRemaining = {};
       selfRestorationUsedThisTurn = false;
       fleetStepUsedThisTurn = false;
@@ -18716,6 +18768,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
       attackActionAttacksRemaining = 0;
+      pactWeaponAttacksRemaining = 0;
       beastMultiattackRemaining = {};
       selfRestorationUsedThisTurn = false;
       fleetStepUsedThisTurn = false;
@@ -18761,6 +18814,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       } else {
         if (cost == CombatActionCost.action) {
           attackActionAttacksRemaining = 0;
+          pactWeaponAttacksRemaining = 0;
           beastMultiattackRemaining = {};
         }
         usedCombatActions.remove(cost);
@@ -18828,6 +18882,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
       attackActionAttacksRemaining = 0;
+      pactWeaponAttacksRemaining = 0;
       beastMultiattackRemaining = {};
       selfRestorationUsedThisTurn = false;
       fleetStepUsedThisTurn = false;
@@ -20218,7 +20273,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ? '$attackActionAttacksRemaining attacks remaining'
               : canUseNonMagicAction
               ? 'available'
-              : 'spent'} · ${character.attacksPerAction} per action',
+              : 'spent'} · ${character.attacksPerAction} per action'
+          '${pactWeaponAttacksRemaining == 0 ? '' : ' · $pactWeaponAttacksRemaining pact-only remaining'}',
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       armourClassBonus: hasSmiteOfProtectionCover ? 2 : 0,

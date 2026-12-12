@@ -74,6 +74,12 @@ enum WarlockInvocation {
     spellName: 'Levitate',
     selfOnly: true,
   ),
+  thirstingBlade(
+    'Thirsting Blade',
+    5,
+    'Your Attack action can make two attacks with the pact weapon. Ordinary Extra Attack and this feature do not stack.',
+    prerequisite: pactOfTheBlade,
+  ),
   eldritchSmite(
     'Eldritch Smite',
     5,
@@ -129,6 +135,12 @@ enum WarlockInvocation {
     9,
     'Cast Arcane Eye without spending a spell slot. Resolve the eye’s movement and what it sees at the table.',
     spellName: 'Arcane Eye',
+  ),
+  devouringBlade(
+    'Devouring Blade',
+    12,
+    'Thirsting Blade allows three pact weapon attacks with your Attack action.',
+    prerequisite: thirstingBlade,
   ),
   witchSight(
     'Witch Sight',
@@ -194,21 +206,20 @@ Set<WarlockInvocation> knownWarlockInvocations(Character character) {
       .map((feature) => eligible[feature.id])
       .nonNulls
       .toSet();
+  bool meetsRequirements(
+    WarlockInvocation choice,
+    Set<WarlockInvocation> selected,
+  ) {
+    final required = choice.prerequisite;
+    return required == null ||
+        (selected.contains(required) && meetsRequirements(required, selected));
+  }
+
   final limited = choices
-      .where(
-        (choice) =>
-            choice.prerequisite == null ||
-            choices.contains(choice.prerequisite),
-      )
+      .where((choice) => meetsRequirements(choice, choices))
       .take(warlockInvocationLimit(level))
       .toSet();
-  return limited
-      .where(
-        (choice) =>
-            choice.prerequisite == null ||
-            limited.contains(choice.prerequisite),
-      )
-      .toSet();
+  return limited.where((choice) => meetsRequirements(choice, limited)).toSet();
 }
 
 List<WarlockInvocation> availableWarlockInvocations(Character character) {

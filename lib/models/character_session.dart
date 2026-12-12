@@ -71,6 +71,7 @@ class CharacterSession {
   final bool apotheosisArmed;
   final int flurryAttacksRemaining;
   final int attackActionAttacksRemaining;
+  final int pactWeaponAttacksRemaining;
   final Map<String, int> beastMultiattackRemaining;
   final bool beastMultiattackSaveUsed;
   // Retain the session key while supporting weapon and save-action recharge.
@@ -131,6 +132,7 @@ class CharacterSession {
     this.apotheosisArmed = false,
     this.flurryAttacksRemaining = 0,
     this.attackActionAttacksRemaining = 0,
+    this.pactWeaponAttacksRemaining = 0,
     this.beastMultiattackRemaining = const {},
     this.beastMultiattackSaveUsed = false,
     this.expendedBeastAttacks = const {},
@@ -362,6 +364,8 @@ class CharacterSession {
         'flurryAttacksRemaining': flurryAttacksRemaining,
       if (isInCombat && attackActionAttacksRemaining > 0)
         'attackActionAttacksRemaining': attackActionAttacksRemaining,
+      if (isInCombat && pactWeaponAttacksRemaining > 0)
+        'pactWeaponAttacksRemaining': pactWeaponAttacksRemaining,
       if (isInCombat && beastMultiattackRemaining.isNotEmpty)
         'beastMultiattackRemaining': beastMultiattackRemaining,
       if (isInCombat &&
@@ -498,6 +502,8 @@ class CharacterSession {
           .clamp(0, 3),
       attackActionAttacksRemaining:
           ((json['attackActionAttacksRemaining'] as int?) ?? 0).clamp(0, 3),
+      pactWeaponAttacksRemaining:
+          ((json['pactWeaponAttacksRemaining'] as int?) ?? 0).clamp(0, 2),
       beastMultiattackRemaining: beastAttacks(),
       beastMultiattackSaveUsed: json['beastMultiattackSaveUsed'] == true,
       expendedBeastAttacks: beastUses('expendedBeastAttacks'),

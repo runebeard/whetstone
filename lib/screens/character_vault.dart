@@ -483,6 +483,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       apotheosisArmed: session.apotheosisArmed,
       flurryAttacksRemaining: session.flurryAttacksRemaining,
       attackActionAttacksRemaining: session.attackActionAttacksRemaining,
+      pactWeaponAttacksRemaining: session.pactWeaponAttacksRemaining,
       beastMultiattackRemaining: session.validBeastMultiattackFor(character),
       beastMultiattackSaveUsed: session.validBeastMultiattackSaveUsedFor(
         character,
