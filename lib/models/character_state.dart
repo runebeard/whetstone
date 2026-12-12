@@ -158,6 +158,7 @@ class CharacterState {
   final int deathSaveFailures;
   final Set<String> activeConditions;
   final String? sacredWeaponId;
+  final Set<String> giftOfTheProtectorsNames;
   final Map<String, int> conditionTurns;
   final Set<String> pinnedActionKeys;
   final Map<String, int> resourceValues;
@@ -203,6 +204,7 @@ class CharacterState {
     required this.deathSaveFailures,
     required this.activeConditions,
     this.sacredWeaponId,
+    this.giftOfTheProtectorsNames = const {},
     this.conditionTurns = const {},
     required this.pinnedActionKeys,
     required this.resourceValues,
@@ -296,6 +298,8 @@ class CharacterState {
       'deathSaveFailures': deathSaveFailures,
       'activeConditions': activeConditions.toList()..sort(),
       'sacredWeaponId': ?sacredWeaponId,
+      if (giftOfTheProtectorsNames.isNotEmpty)
+        'giftOfTheProtectorsNames': giftOfTheProtectorsNames.toList(),
       if (conditionTurns.isNotEmpty) 'conditionTurns': conditionTurns,
       'pinnedActionKeys': pinnedActionKeys.toList()..sort(),
       'resourceValues': resourceValues,
@@ -387,6 +391,10 @@ class CharacterState {
       deathSaveFailures: json['deathSaveFailures'] as int,
       activeConditions: stringSet('activeConditions'),
       sacredWeaponId: json['sacredWeaponId'] as String?,
+      giftOfTheProtectorsNames: switch (json['giftOfTheProtectorsNames']) {
+        final List<Object?> entries => entries.whereType<String>().toSet(),
+        _ => const {},
+      },
       conditionTurns:
           ((json['conditionTurns'] as Map<String, Object?>?) ??
                   const <String, Object?>{})
@@ -817,6 +825,7 @@ class CharacterState {
     int? deathSaveFailures,
     Set<String>? activeConditions,
     String? sacredWeaponId,
+    Set<String>? giftOfTheProtectorsNames,
     Map<String, int>? conditionTurns,
     Set<String>? pinnedActionKeys,
     Map<String, int>? resourceValues,
@@ -934,6 +943,8 @@ class CharacterState {
       deathSaveSuccesses: deathSaveSuccesses ?? this.deathSaveSuccesses,
       deathSaveFailures: deathSaveFailures ?? this.deathSaveFailures,
       activeConditions: activeConditions ?? this.activeConditions,
+      giftOfTheProtectorsNames:
+          giftOfTheProtectorsNames ?? this.giftOfTheProtectorsNames,
       sacredWeaponId:
           (activeConditions ?? this.activeConditions).contains(
             sacredWeaponCondition,

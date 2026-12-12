@@ -571,8 +571,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void initState() {
     super.initState();
     final originCharacter = withOriginGrants(widget.character);
-    character = withWizardSignatureResources(
-      withPaladinSpellGrants(originCharacter),
+    character = withWarlockInvocationResources(
+      withWizardSignatureResources(withPaladinSpellGrants(originCharacter)),
     );
     if (widget.character.origin != null ||
         character.resources.length != originCharacter.resources.length ||
@@ -660,6 +660,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .normalizeDragonCompanion(character)
         .normalizeSpellDamageTypes(character)
         .normalizeWildShape(character);
+    characterState = normalizeGiftOfTheProtectors(characterState);
     characterState = normalizeOriginTimedTraits(character, characterState);
     characterState = normalizeRangerEffects(character, characterState);
     characterState = normalizeSacredWeapon(characterState);
@@ -1037,6 +1038,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (updatedState.currentHp == 0 && updatedState.deathSaveFailures >= 3)) {
       updatedState = updatedState.endGazeOfTwoMinds();
     }
+    updatedState = normalizeGiftOfTheProtectors(updatedState);
     updatedState = normalizeOriginTimedTraits(character, updatedState);
     updatedState = normalizeRangerEffects(character, updatedState);
     if (!updatedState.canConcentrate) pendingClericVitalitySpellId = null;
@@ -3222,6 +3224,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     List<Spell> requested,
     Set<String> requestedPins, {
     DruidLand? land,
+    Set<String>? giftOfTheProtectorsNames,
   }) {
     pendingClericVitalitySpellId = null;
     final spells = withClassSpells(
@@ -3283,6 +3286,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             spell.id: ?characterState.spellDamageTypes[spell.id],
       },
       druidLand: land,
+      giftOfTheProtectorsNames: giftOfTheProtectorsNames,
       clearConcentration: !spells.any(
         (spell) => spell.id == characterState.concentrationSpellId,
       ),
@@ -3400,6 +3404,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> removeFeature(Feature feature) async {
+    final known = knownWarlockInvocations(character);
+    if (known.any(
+      (invocation) => invocation.prerequisite?.featureId == feature.id,
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Replace the invocation that requires this feature first.',
+          ),
+        ),
+      );
+      return;
+    }
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -3422,10 +3439,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
     final pinnedActionKeys = {...characterState.pinnedActionKeys}
       ..remove(feature.actionKey);
-    saveFeatureChanges(
-      character.features.where((current) => current.id != feature.id).toList(),
-      pinnedActionKeys,
-    );
+    final remaining = character.features
+        .where((current) => current.id != feature.id)
+        .toList();
+    if (known.any((invocation) => invocation.featureId == feature.id)) {
+      character = character.copyWith(features: remaining);
+      saveSpellChanges(character.spells, pinnedActionKeys);
+    } else {
+      saveFeatureChanges(remaining, pinnedActionKeys);
+    }
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text('${feature.name} removed')));
@@ -3776,6 +3798,273 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get giftPageAvailable =>
+      hasGiftOfTheProtectors(character) && hasBookOfShadows(character);
+
+  CharacterState normalizeGiftOfTheProtectors(CharacterState state) {
+    if (state.giftOfTheProtectorsNames.isEmpty) return state;
+    if (!giftPageAvailable ||
+        (state.currentHp == 0 && state.deathSaveFailures >= 3)) {
+      return state.copyWith(giftOfTheProtectorsNames: const {});
+    }
+    final capacity = giftOfTheProtectorsCapacity(character);
+    if (state.giftOfTheProtectorsNames.length <= capacity) return state;
+    return state.copyWith(
+      giftOfTheProtectorsNames: state.giftOfTheProtectorsNames
+          .take(capacity)
+          .toSet(),
+    );
+  }
+
+  String giftName(String entry) =>
+      entry == giftOfTheProtectorsSelf ? '${character.name} (you)' : entry;
+
+  bool canChangeGiftPage({required bool magicAction}) =>
+      giftPageAvailable &&
+      characterState.canConcentrate &&
+      (currentMode != CharacterMode.combat ||
+          (magicAction
+              ? !usedCombatActions.contains(CombatActionCost.action)
+              : canUseNonMagicAction));
+
+  void spendGiftPageAction({required bool magicAction}) {
+    if (currentMode != CharacterMode.combat) return;
+    if (!magicAction && usedCombatActions.contains(CombatActionCost.action)) {
+      actionSurge = ActionSurgeState.spent;
+    } else {
+      usedCombatActions.add(CombatActionCost.action);
+    }
+  }
+
+  Future<void> manageGiftOfTheProtectors() async {
+    final pool = resourceWithId(giftOfTheProtectorsId);
+    if (!giftPageAvailable || pool == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Conjure a Book of Shadows after a rest to use this gift.',
+          ),
+        ),
+      );
+      return;
+    }
+    final names = characterState.giftOfTheProtectorsNames;
+    final capacity = giftOfTheProtectorsCapacity(character);
+    final canAdd = names.length < capacity && characterState.canConcentrate;
+    final decision = await showDialog<(String, String?)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Gift of the Protectors'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Text(
+              '${names.length} of $capacity names signed · '
+              '${remainingUses(pool) > 0 ? 'Protection ready' : 'Recovers on a Long Rest'}'
+              '${names.isEmpty ? '' : '\nSigned: ${names.map(giftName).join(', ')}'}',
+            ),
+          ),
+          if (canAdd &&
+              !names.contains(giftOfTheProtectorsSelf) &&
+              canChangeGiftPage(magicAction: false))
+            SimpleDialogOption(
+              onPressed: () =>
+                  Navigator.pop(context, ('sign', giftOfTheProtectorsSelf)),
+              child: const Text('Sign my name'),
+            ),
+          if (canAdd)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, ('ally', null)),
+              child: const Text('Record another creature’s signature'),
+            ),
+          for (final name in names) ...[
+            if (canChangeGiftPage(magicAction: true))
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, ('erase', name)),
+                child: Text('Erase ${giftName(name)}'),
+              ),
+            if (name != giftOfTheProtectorsSelf && remainingUses(pool) > 0)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, ('protect', name)),
+                child: Text('Record protection for ${giftName(name)}'),
+              ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || decision == null || !giftPageAvailable) return;
+    final (action, entry) = decision;
+    if (action == 'protect') {
+      if (entry != null &&
+          characterState.giftOfTheProtectorsNames.contains(entry)) {
+        await confirmGiftProtectionForAlly(entry, pool);
+      }
+      return;
+    }
+    if (action == 'erase') {
+      if (!canChangeGiftPage(magicAction: true) ||
+          !characterState.giftOfTheProtectorsNames.contains(entry)) {
+        return;
+      }
+      spendGiftPageAction(magicAction: true);
+      updateCharacterState(
+        characterState.copyWith(
+          giftOfTheProtectorsNames: {...characterState.giftOfTheProtectorsNames}
+            ..remove(entry),
+        ),
+      );
+      return;
+    }
+    final signature = action == 'ally' ? await enterGiftSignature() : entry;
+    if (!mounted ||
+        !giftPageAvailable ||
+        !characterState.canConcentrate ||
+        signature == null ||
+        signature.isEmpty ||
+        signature.contains(RegExp(r'[\r\n]')) ||
+        (action == 'ally' &&
+            signature.toLowerCase() == giftOfTheProtectorsSelf.toLowerCase())) {
+      return;
+    }
+    final current = characterState.giftOfTheProtectorsNames;
+    if (current.length >= giftOfTheProtectorsCapacity(character) ||
+        current.any((name) => name.toLowerCase() == signature.toLowerCase())) {
+      return;
+    }
+    if (action == 'sign') {
+      if (!canChangeGiftPage(magicAction: false)) return;
+      spendGiftPageAction(magicAction: false);
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        giftOfTheProtectorsNames: {...current, signature},
+      ),
+    );
+  }
+
+  Future<String?> enterGiftSignature() {
+    var name = '';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Record a signature'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Confirm this willing creature used its own action to sign the book.',
+            ),
+            TextField(
+              maxLength: 60,
+              decoration: const InputDecoration(labelText: 'Creature name'),
+              onChanged: (value) => name = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, name),
+            child: const Text('Confirm signature'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> confirmGiftProtectionForAlly(
+    String name,
+    CharacterResource pool,
+  ) async {
+    final confirmed = await confirmGiftProtection(name);
+    if (!mounted ||
+        !confirmed ||
+        !giftPageAvailable ||
+        remainingUses(pool) < 1 ||
+        !characterState.giftOfTheProtectorsNames.contains(name)) {
+      return;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        resourceValues: {...characterState.resourceValues, pool.id: 0},
+      ),
+    );
+    recordGiftProtection(name);
+  }
+
+  Future<bool> confirmGiftProtection(String name) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Gift of the Protectors'),
+          content: Text(
+            'Confirm ${giftName(name)} would drop to 0 HP without being killed outright. '
+            'The signer drops to 1 HP instead. This uses the shared protection until your next Long Rest.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirm protection · 1 HP'),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
+  void recordGiftProtection(String name) {
+    recordSessionEvent(
+      SessionEventType.health,
+      'Gift of the Protectors',
+      detail:
+          '${giftName(name)} dropped to 1 HP instead of 0. Long Rest restores the protection.',
+    );
+  }
+
+  Future<CharacterState> resolveGiftOfTheProtectors(
+    CharacterState before,
+    CharacterState damaged,
+    int damage,
+  ) async {
+    final pool = resourceWithId(giftOfTheProtectorsId);
+    if (!mounted ||
+        !giftPageAvailable ||
+        pool == null ||
+        remainingUses(pool) < 1 ||
+        !before.giftOfTheProtectorsNames.contains(giftOfTheProtectorsSelf) ||
+        before.currentHp <= 0 ||
+        before.exhaustionLevel >= 6 ||
+        damaged.currentHp != 0 ||
+        damage >= before.temporaryHp + before.currentHp + before.maxHp) {
+      return damaged;
+    }
+    final confirmed = await confirmGiftProtection(giftOfTheProtectorsSelf);
+    if (!mounted ||
+        !confirmed ||
+        !giftPageAvailable ||
+        remainingUses(pool) < 1) {
+      return damaged;
+    }
+    recordGiftProtection(giftOfTheProtectorsSelf);
+    return before.copyWith(
+      currentHp: 1,
+      temporaryHp: damaged.temporaryHp,
+      relentlessRageAttempts: damaged.relentlessRageAttempts,
+      resourceValues: {...damaged.resourceValues, pool.id: 0},
+    );
+  }
+
   bool get hasGazeOfTwoMinds => knownWarlockInvocations(
     character,
   ).contains(WarlockInvocation.gazeOfTwoMinds);
@@ -3872,6 +4161,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void handleActionTap(CharacterAction action) {
+    if (action.id == WarlockInvocation.giftOfTheProtectors.featureId &&
+        hasGiftOfTheProtectors(character)) {
+      manageGiftOfTheProtectors();
+      return;
+    }
     if (action.id == WarlockInvocation.gazeOfTwoMinds.featureId &&
         hasGazeOfTwoMinds) {
       useGazeOfTwoMinds();
@@ -11634,6 +11928,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> spendResource(CharacterResource resource) async {
+    if (resource.id == giftOfTheProtectorsId) {
+      await manageGiftOfTheProtectors();
+      return;
+    }
     if (resource.id == boonOfFateResource.id) {
       await useBoonOfFate();
       return;
@@ -14224,7 +14522,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     // Keep those committed expenditures when applying its damage snapshot.
     damaged = damaged.copyWith(resourceValues: characterState.resourceValues);
     final before = characterState;
-    final resolved = await resolveRelentlessRage(damaged, damage);
+    var resolved = await resolveRelentlessRage(damaged, damage);
+    resolved = await resolveGiftOfTheProtectors(before, resolved, damage);
     final pool = resourceWithId('${originGrantPrefix}endurance');
     if (!mounted ||
         character.origin?.speciesId != 'orc' ||
@@ -15013,11 +15312,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         )) {
       return;
     }
-    saveSpellChanges([
-      for (final spell in character.spells)
-        if (!spell.isPactTomeSpell) spell,
-      for (final name in selected) pactTomeSpell(name),
-    ], characterState.pinnedActionKeys);
+    saveSpellChanges(
+      [
+        for (final spell in character.spells)
+          if (!spell.isPactTomeSpell) spell,
+        for (final name in selected) pactTomeSpell(name),
+      ],
+      characterState.pinnedActionKeys,
+      giftOfTheProtectorsNames: const {},
+    );
     recordSessionEvent(
       SessionEventType.resource,
       'Book of Shadows conjured',
@@ -15050,18 +15353,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (warlockInvocationReplacements(character) == 0) return;
     final old = await pickWarlockInvocation(
       'Replace an Eldritch Invocation',
-      knownWarlockInvocations(character),
+      replaceableWarlockInvocations(character),
     );
     if (!mounted || old == null) return;
     final replacement = await pickWarlockInvocation(
       'Replace ${old.label}',
-      warlockInvocationAlternatives(character),
+      warlockInvocationAlternatives(character, replacing: old),
     );
     if (!mounted ||
         replacement == null ||
         warlockInvocationReplacements(character) == 0 ||
-        !knownWarlockInvocations(character).contains(old) ||
-        !warlockInvocationAlternatives(character).contains(replacement)) {
+        !replaceableWarlockInvocations(character).contains(old) ||
+        !warlockInvocationAlternatives(
+          character,
+          replacing: old,
+        ).contains(replacement)) {
       return;
     }
     character = replaceWarlockInvocation(character, old, replacement);

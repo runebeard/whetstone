@@ -101,6 +101,12 @@ enum WarlockInvocation {
     'Cast Speak with Dead without spending a spell slot. Confirm a suitable corpse and resolve the questions at the table.',
     spellName: 'Speak with Dead',
   ),
+  giftOfTheProtectors(
+    'Gift of the Protectors',
+    9,
+    'A willing creature can use its action to sign the Book of Shadows. The shared protection lets one signer drop to 1 HP instead of 0 once per Long Rest, unless killed outright. Erase a name with a Magic action.',
+    prerequisite: pactOfTheTome,
+  ),
   visionsOfDistantRealms(
     'Visions of Distant Realms',
     9,
@@ -121,6 +127,7 @@ enum WarlockInvocation {
     this.selfOnly = false,
     this.selfCastConfirmation,
     this.limitedSpell = false,
+    this.prerequisite,
   });
   final String label;
   final int minimumLevel;
@@ -129,6 +136,7 @@ enum WarlockInvocation {
   final bool selfOnly;
   final String? selfCastConfirmation;
   final bool limitedSpell;
+  final WarlockInvocation? prerequisite;
 
   String get featureId => 'whetstone:warlock-invocation:$name';
   String get spellId => '${Spell.invocationSpellPrefix}$name';
@@ -165,11 +173,24 @@ Set<WarlockInvocation> knownWarlockInvocations(Character character) {
     for (final choice in WarlockInvocation.values)
       if (level >= choice.minimumLevel) choice.featureId: choice,
   };
-  return character.features
+  final choices = character.features
       .map((feature) => eligible[feature.id])
       .nonNulls
-      .toSet()
+      .toSet();
+  final limited = choices
+      .where(
+        (choice) =>
+            choice.prerequisite == null ||
+            choices.contains(choice.prerequisite),
+      )
       .take(warlockInvocationLimit(level))
+      .toSet();
+  return limited
+      .where(
+        (choice) =>
+            choice.prerequisite == null ||
+            limited.contains(choice.prerequisite),
+      )
       .toSet();
 }
 
@@ -182,13 +203,28 @@ List<WarlockInvocation> availableWarlockInvocations(Character character) {
   return warlockInvocationAlternatives(character);
 }
 
-List<WarlockInvocation> warlockInvocationAlternatives(Character character) {
+List<WarlockInvocation> warlockInvocationAlternatives(
+  Character character, {
+  WarlockInvocation? replacing,
+}) {
   final level = character.levelInClass('Warlock');
   final known = knownWarlockInvocations(character);
   return [
     for (final choice in WarlockInvocation.values)
-      if (level >= choice.minimumLevel && !known.contains(choice)) choice,
+      if (level >= choice.minimumLevel &&
+          !known.contains(choice) &&
+          (choice.prerequisite == null ||
+              (choice.prerequisite != replacing &&
+                  known.contains(choice.prerequisite))))
+        choice,
   ];
+}
+
+Set<WarlockInvocation> replaceableWarlockInvocations(Character character) {
+  final known = knownWarlockInvocations(character);
+  return known.difference(
+    known.map((choice) => choice.prerequisite).nonNulls.toSet(),
+  );
 }
 
 int warlockInvocationReplacements(Character character) {
@@ -205,8 +241,11 @@ Character replaceWarlockInvocation(
 ) {
   final replacements = warlockInvocationReplacements(character);
   if (replacements == 0 ||
-      !knownWarlockInvocations(character).contains(before) ||
-      !warlockInvocationAlternatives(character).contains(after)) {
+      !replaceableWarlockInvocations(character).contains(before) ||
+      !warlockInvocationAlternatives(
+        character,
+        replacing: before,
+      ).contains(after)) {
     throw ArgumentError(
       'Choose an eligible new invocation after gaining a Warlock level.',
     );
@@ -302,6 +341,20 @@ List<Spell> pactTomeSpells(Character character) {
   return [for (final name in names) pactTomeSpell(name)];
 }
 
+const giftOfTheProtectorsId = 'whetstone:warlock:gift-protectors';
+const giftOfTheProtectorsSelf = 'whetstone:gift-protectors:self';
+
+bool hasGiftOfTheProtectors(Character character) => knownWarlockInvocations(
+  character,
+).contains(WarlockInvocation.giftOfTheProtectors);
+
+bool hasBookOfShadows(Character character) =>
+    hasPactOfTheTome(character) &&
+    character.spells.where((spell) => spell.isPactTomeSpell).length == 5;
+
+int giftOfTheProtectorsCapacity(Character character) =>
+    character.abilityModifierFor(Ability.charisma).clamp(1, 10);
+
 Character withWarlockInvocationResources(Character character) {
   final id = 'whetstone:free-cast:${WarlockInvocation.giftOfTheDepths.spellId}';
   final hasGift = knownWarlockInvocations(
@@ -310,7 +363,15 @@ Character withWarlockInvocationResources(Character character) {
   return character.copyWith(
     resources: [
       for (final resource in character.resources)
-        if (resource.id != id) resource,
+        if (resource.id != id && resource.id != giftOfTheProtectorsId) resource,
+      if (hasGiftOfTheProtectors(character))
+        const CharacterResource(
+          id: giftOfTheProtectorsId,
+          name: 'Gift of the Protectors',
+          maximum: 1,
+          initialValue: 1,
+          rechargePeriod: RechargePeriod.longRest,
+        ),
       if (hasGift)
         CharacterResource(
           id: id,
