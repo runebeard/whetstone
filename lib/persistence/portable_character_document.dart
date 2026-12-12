@@ -76,7 +76,7 @@ class PortableCharacterDocument {
     }
 
     return characterJson.containsKey('classLevels')
-        ? decodeBeta5ManualCharacter(characterJson, sessionJson)
+        ? decodeBeta5Character(characterJson, sessionJson)
         : (
             Character.fromJson(characterJson),
             CharacterSession.fromJson(sessionJson),

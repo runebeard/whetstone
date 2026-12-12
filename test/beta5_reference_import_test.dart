@@ -15,24 +15,32 @@ import 'package:whetstone/persistence/portable_vault_document.dart';
 import 'package:whetstone/widgets/character_import_dialog.dart';
 
 void main() {
-  test(
-    'original Quick Create export with structured feats and choices still requires conversion',
-    () {
-      final text = File(
-        'recovery/beta5-reference/original-quick-ranger5.character.json',
-      ).readAsStringSync();
-      expect(
-        () => PortableCharacterDocument.decode(text),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            contains('Beta 5 character needs conversion'),
-          ),
-        ),
-      );
-    },
-  );
+  test('original Quick Create Hunter converts and retains its build', () {
+    final source = File(
+      'recovery/beta5-reference/original-quick-ranger5.character.json',
+    ).readAsStringSync();
+    final doc = PortableCharacterDocument.decode(source);
+    final converted = PortableCharacterDocument.decode(doc.encode());
+    final hunter = converted.character;
+    expect(hunter.subclasses['Ranger'], 'Hunter');
+    expect(hunter.origin?.speciesId, 'orc');
+    expect(hunter.origin?.backgroundId, 'criminal');
+    expect(hunter.hasRangerArchery, isTrue);
+    expect(hunter.hunterPrey?.name, 'colossusSlayer');
+    expect(hunter.maxHp, 44);
+    expect(hunter.armourClass, 16);
+    expect(hunter.initiativeModifier, 7);
+    expect(hunter.spells, hasLength(7));
+    final longbow = hunter.weapons.singleWhere(
+      (weapon) => weapon.name == 'Longbow',
+    );
+    expect(hunter.attackModifierFor(longbow), 9);
+    expect(longbow.damageFormula, '1d8+4');
+    expect(longbow.mastery?.name, 'slow');
+    expect(longbow.ammunitionName, 'Arrow');
+    expect(converted.session.characterState.currentHp, 44);
+    expect(converted.session.characterState.resourceValues[spellSlotId(2)], 2);
+  });
   test(
     'Vault restore converts paired original manual records and retains live state',
     () {
@@ -76,6 +84,9 @@ void main() {
                 ).readAsStringSync(),
               )
               as Map<String, Object?>;
+      ((ranger['character'] as Map<String, Object?>)['identity']
+              as Map<String, Object?>)['ancestry'] =
+          'Unsupported ancestry';
       final rangerId =
           (ranger['character'] as Map<String, Object?>)['id'] as String;
       final rangerName =

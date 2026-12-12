@@ -33,7 +33,11 @@ class-choice snapshots, resources, equipment, spells and live state. The
 original review screenshot is preserved in the parent workspace as
 `outputs/beta5-emulator-ranger5-review.png`.
 
-The recovery importer still rejects this original format with a conversion
-message. Retaining the fixture does not establish migration compatibility or
-complete higher-level Quick Create in the recovery app. It provides a concrete
-source for the next work. The test emulator was shut down after export.
+The recovery importer now accepts this recorded level-five Orc Criminal Hunter
+layout. It preserves the final scores, Hit Points, proficiency, Initiative,
+prepared spells, weapon and equipment references, and live resources. The
+rebuild grants Hunter’s Mark from the mapped Favored Enemy resource. The original
+class choices and recorded feats remain visible on the sheet. Structured Druid,
+custom class, and other unconverted layouts still require conversion.
+
+The test emulator was shut down after the original export.

@@ -54,6 +54,11 @@ void main() {
                   )
                   as Map<String, Object?>,
       };
+      final hunter =
+          rows['original-quick-ranger5.character.json']!['character']
+              as Map<String, Object?>;
+      (hunter['identity'] as Map<String, Object?>)['ancestry'] =
+          'Unsupported ancestry';
       String idOf(Map<String, Object?> row) =>
           (row['character'] as Map<String, Object?>)['id'] as String;
       final backup = jsonEncode({

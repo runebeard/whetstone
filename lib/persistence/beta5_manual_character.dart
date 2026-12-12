@@ -1,4 +1,6 @@
 import '../models/built_in_class.dart';
+import '../content/origin_grants.dart';
+import '../content/ranger_spells.dart';
 import '../models/character.dart';
 import '../models/character_biography.dart';
 import '../models/character_session.dart';
@@ -10,9 +12,9 @@ class UnsupportedBeta5CharacterData extends FormatException {
   const UnsupportedBeta5CharacterData(super.message);
 }
 
-/// Converts the manual, single-class export shape captured from the Beta 5 APK.
+/// Converts supported single-class exports captured from the Beta 5 APK.
 /// Unsupported data must be detected before a converted character can be saved.
-(Character, CharacterSession) decodeBeta5ManualCharacter(
+(Character, CharacterSession) decodeBeta5Character(
   Map<String, Object?> definition,
   Map<String, Object?> session,
 ) {
@@ -49,20 +51,31 @@ class UnsupportedBeta5CharacterData extends FormatException {
       classLevel['hitDieSize'] != characterClass.hitDie) {
     _needsConversion('a class or Hit Die allocation');
   }
-  _requireNeutral(classLevel, 'class choices', {
-    'classId',
-    'className',
-    'level',
-    'hitDieSize',
-  });
+  final hunter =
+      characterClass == BuiltInClass.ranger &&
+      level == 5 &&
+      classLevel['subclass'] == 'Hunter';
+  if (!hunter) {
+    _requireNeutral(classLevel, 'class choices', {
+      'classId',
+      'className',
+      'level',
+      'hitDieSize',
+    });
+  }
   final identity = definition['identity'] as Map<String, Object?>;
-  _requireNeutral(identity, 'structured identity and origin choices', {
-    if (identity['abilityScoreMethod'] == 'manual') 'abilityScoreMethod',
-    if (identity['hitPointMethod'] == 'manual') 'hitPointMethod',
-    if (identity['speed'] is int) 'speed',
-    for (final field in BiographyField.values)
-      if (identity[field.name] is String) field.name,
-  });
+  final hunterFields = hunter
+      ? _rangerChoices(definition, classLevel, identity)
+      : const <String, Object?>{};
+  if (!hunter) {
+    _requireNeutral(identity, 'structured identity and origin choices', {
+      if (identity['abilityScoreMethod'] == 'manual') 'abilityScoreMethod',
+      if (identity['hitPointMethod'] == 'manual') 'hitPointMethod',
+      if (identity['speed'] is int) 'speed',
+      for (final field in BiographyField.values)
+        if (identity[field.name] is String) field.name,
+    });
+  }
   _requireNeutral(definition, 'structured character features or feats', {
     'id',
     'name',
@@ -85,6 +98,15 @@ class UnsupportedBeta5CharacterData extends FormatException {
     'initialInventory',
     'journalEntries',
     'identity',
+    if (hunter) ...{
+      'features',
+      'feats',
+      'ruleset',
+      'automation',
+      'hitDieSize',
+      'spellcastingAbility',
+      'unequippedArmourClass',
+    },
   });
 
   _requireNeutral(session, 'active combat or companion data', {
@@ -158,7 +180,18 @@ class UnsupportedBeta5CharacterData extends FormatException {
         (tier < 1 || tier > 9 || characterClass == BuiltInClass.warlock)) {
       _needsConversion('a spell slot or Pact Magic pool');
     }
-    final newId = tier == null ? oldId : spellSlotId(tier);
+    final newId = tier != null
+        ? spellSlotId(tier)
+        : hunter
+        ? switch (oldId) {
+            'dnd-2024-class-ranger-favored-enemy' => favoredEnemyResourceId,
+            'dnd-2024-species-adrenaline-rush' =>
+              '${originGrantPrefix}adrenaline',
+            'dnd-2024-species-relentless-endurance' =>
+              '${originGrantPrefix}endurance',
+            _ => oldId,
+          }
+        : oldId;
     final maximum = resource['maximum'] as int;
     final initial = resource['initialValue'] as int;
     if (oldId.trim().isEmpty ||
@@ -187,21 +220,39 @@ class UnsupportedBeta5CharacterData extends FormatException {
     }
     values[id] = remaining;
   }
+  final inventory = hunter ? _rangerInventory : _inventory;
+  final mastered = hunter
+      ? {
+          for (final entry
+              in (classLevel['choices'] as Map<String, Object?>).entries)
+            if (entry.key.startsWith('weapon-mastery-')) entry.value,
+        }
+      : const <Object?>{};
+  final character = Character.fromJson(
+    {
+      ...definition,
+      ...hunterFields,
+      'characterClass': characterClass.label,
+      if (identity['speed'] is int) 'walkingSpeedOverride': identity['speed'],
+      'biography': CharacterBiography.fromJson(identity).toJson(),
+      'weapons': _records(definition['weapons'])
+          .map(
+            (weapon) => hunter
+                ? _rangerWeapon(weapon, definition, mastered)
+                : _weapon(weapon),
+          )
+          .toList(),
+      'spells': _records(
+        definition['spells'],
+      ).map(hunter ? _rangerSpell : _spell).toList(),
+      'resources': resources,
+      'initialInventory': _records(
+        definition['initialInventory'],
+      ).map(inventory).toList(),
+    }..remove('classLevels'),
+  );
   return (
-    Character.fromJson(
-      {
-        ...definition,
-        'characterClass': characterClass.label,
-        if (identity['speed'] is int) 'walkingSpeedOverride': identity['speed'],
-        'biography': CharacterBiography.fromJson(identity).toJson(),
-        'weapons': _records(definition['weapons']).map(_weapon).toList(),
-        'spells': _records(definition['spells']).map(_spell).toList(),
-        'resources': resources,
-        'initialInventory': _records(
-          definition['initialInventory'],
-        ).map(_inventory).toList(),
-      }..remove('classLevels'),
-    ),
+    hunter ? withRangerSpellGrants(character) : character,
     CharacterSession.fromJson({
       ...session,
       'characterState': {
@@ -209,14 +260,320 @@ class UnsupportedBeta5CharacterData extends FormatException {
         'resourceValues': values,
         'hitDiceSpentBySize': {hitDieKey: level - available},
       },
-      'inventory': [
-        ..._records(session['inventory']).map(_inventory),
-        ...coins,
-      ],
+      'inventory': [..._records(session['inventory']).map(inventory), ...coins],
       'archivedInventory': _records(
         session['archivedInventory'],
-      ).map(_inventory).toList(),
+      ).map(inventory).toList(),
     }),
+  );
+}
+
+Map<String, Object?> _rangerChoices(
+  Map<String, Object?> definition,
+  Map<String, Object?> allocation,
+  Map<String, Object?> identity,
+) {
+  final choices = allocation['choices'] as Map<String, Object?>;
+  _requireNeutral(allocation, 'Hunter class data', {
+    'classId',
+    'className',
+    'level',
+    'hitDieSize',
+    'subclass',
+    'choices',
+    'skillIds',
+  });
+  _requireNeutral(choices, 'Hunter class choices', {
+    'starting-druidic-focus',
+    'weapon-mastery-1',
+    'weapon-mastery-2',
+    'fighting-style',
+    'deft-explorer-expertise',
+    'deft-explorer-language-1',
+    'deft-explorer-language-2',
+    'hunters-prey',
+  });
+  if (identity['ancestry'] != 'Orc' ||
+      identity['background'] != 'Criminal' ||
+      identity['subclass'] != 'Hunter' ||
+      identity['creatureType'] != 'Humanoid' ||
+      identity['size'] != 'Medium' ||
+      definition['spellcastingAbility'] != 'wisdom' ||
+      definition['hitDieSize'] != 10 ||
+      !const {'Archery', null}.contains(choices['fighting-style'])) {
+    _needsConversion('an unsupported Hunter origin or Fighting Style');
+  }
+  _requireNeutral(identity, 'additional origin choices', {
+    'ancestry',
+    'background',
+    'subclass',
+    'classSkillIds',
+    'classChoices',
+    'abilityScoreMethod',
+    'hitPointMethod',
+    'backgroundAbilityBonuses',
+    'creatureType',
+    'size',
+    'speed',
+    'languages',
+    'senses',
+    'toolProficiencies',
+    'weaponTraining',
+    'armourTraining',
+    for (final field in BiographyField.values) field.name,
+  });
+  final identityChoices = identity['classChoices'] as Map<String, Object?>;
+  if (identityChoices.length != choices.length ||
+      choices.entries.any(
+        (entry) =>
+            entry.value is! String || identityChoices[entry.key] != entry.value,
+      )) {
+    _needsConversion('inconsistent Hunter class choices');
+  }
+  final skills = (allocation['skillIds'] as List<Object?>).cast<String>();
+  final originSkills = (identity['classSkillIds'] as List<Object?>)
+      .cast<String>();
+  final proficiencies =
+      definition['skillProficiencies'] as Map<String, Object?>;
+  if (skills.length != originSkills.length ||
+      !skills.toSet().containsAll(originSkills) ||
+      skills.any(
+        (skill) =>
+            !const {'proficient', 'expertise'}.contains(proficiencies[skill]),
+      )) {
+    _needsConversion('inconsistent Hunter skill training');
+  }
+  final bonuses = (identity['backgroundAbilityBonuses'] as Map<String, Object?>)
+      .cast<String, int>();
+  final languages = (identity['languages'] as List<Object?>).cast<String>();
+  final trainingLanguages = [
+    for (final option in [
+      'deft-explorer-language-1',
+      'deft-explorer-language-2',
+    ])
+      if (choices[option] case final String language) language,
+  ];
+  if (!languages.contains('Common') ||
+      !languages.toSet().containsAll(trainingLanguages) ||
+      !const {
+        'Colossus Slayer',
+        'Horde Breaker',
+      }.contains(choices['hunters-prey'])) {
+    _needsConversion('inconsistent Hunter languages or prey choice');
+  }
+  final rules = definition['ruleset'] as Map<String, Object?>;
+  final automation = definition['automation'] as Map<String, Object?>;
+  if (rules['rulesetId'] != 'dnd-2024-srd-5.2.1' ||
+      rules['packId'] != 'whetstone-dnd-2024-srd' ||
+      automation['moduleId'] != 'whetstone.dnd-2024-srd-5.2.1') {
+    _needsConversion('an unknown Hunter ruleset');
+  }
+
+  final features = [
+    for (final feature in _records(definition['features']))
+      _rangerFeature(feature),
+    for (final feat in _records(definition['feats'])) _rangerFeat(feat),
+    {
+      'id': 'beta5:class-choices',
+      'name': 'Beta 5 class choices',
+      'summary': choices.values.join(' · '),
+    },
+  ];
+  return {
+    'subclasses': {'Ranger': 'Hunter'},
+    'rangerArchery': choices['fighting-style'] == 'Archery',
+    'hunterPrey': choices['hunters-prey'] == 'Colossus Slayer'
+        ? 'colossusSlayer'
+        : 'hordeBreaker',
+    'additionalLanguages': trainingLanguages,
+    'origin': {
+      'speciesId': 'orc',
+      'backgroundId': 'criminal',
+      'abilityBonuses': bonuses,
+      'choices': <String, String>{},
+      'languages': languages
+          .where(
+            (language) =>
+                language != 'Common' && !trainingLanguages.contains(language),
+          )
+          .toList(),
+      'equipmentClass': 'Ranger',
+      'classEquipment': 'A',
+      'backgroundEquipment': 'A',
+      'recordedOnly': true,
+    },
+    'features': features,
+  };
+}
+
+Map<String, Object?> _rangerFeature(Map<String, Object?> feature) {
+  _requireNeutral(feature, 'extended feature effects', {
+    'id',
+    'name',
+    'summary',
+    'rollModifier',
+  });
+  return feature;
+}
+
+Map<String, Object?> _rangerFeat(Map<String, Object?> feat) {
+  final id = feat['definitionId'];
+  if (!const {
+    'dnd-2024-feat-ability-score-improvement',
+    'dnd-2024-feat-alert',
+    'dnd-2024-feat-archery',
+  }.contains(id)) {
+    _needsConversion('an unsupported Hunter feat');
+  }
+  final choices = (feat['choices'] as Map<String, Object?>).values
+      .cast<String>();
+  return {
+    'id': feat['id'],
+    'name': feat['name'],
+    'summary': [feat['summary'], ...choices].join(' · '),
+  };
+}
+
+Map<String, Object?> _rangerWeapon(
+  Map<String, Object?> weapon,
+  Map<String, Object?> definition,
+  Set<Object?> mastered,
+) {
+  final ability = weapon['attackAbility'];
+  if (!const {'strength', 'dexterity'}.contains(ability)) {
+    _needsConversion('an unsupported weapon attack ability');
+  }
+  _requireNeutral(weapon, 'extended weapon effects', {
+    'id',
+    'name',
+    'attackModifier',
+    'damage',
+    'damageFormula',
+    'damageType',
+    'range',
+    'attackAbility',
+    'finesse',
+    'addProficiencyBonus',
+    'addAbilityToDamage',
+    'damageDice',
+    'attackBonus',
+    'damageBonus',
+    'masteryProperty',
+    'category',
+    'properties',
+    'normalRange',
+    'longRange',
+    'ammunitionType',
+    'versatileDamageDice',
+  });
+  final scores = definition['abilityScores'] as Map<String, Object?>;
+  int modifier(Object? key) =>
+      ((scores[key] as int) - 10) ~/ 2 -
+      ((scores[key] as int) < 10 && (scores[key] as int).isOdd ? 1 : 0);
+  final strength = modifier('strength');
+  final dexterity = modifier('dexterity');
+  final usesDexterity =
+      ability == 'dexterity' ||
+      weapon['finesse'] == true && dexterity > strength;
+  final bonus = usesDexterity ? dexterity : strength;
+  final damageBonus =
+      (weapon['damageBonus'] as int? ?? 0) +
+      (weapon['addAbilityToDamage'] == true ? bonus : 0);
+  String damage(String dice) =>
+      dice +
+      (damageBonus == 0
+          ? ''
+          : damageBonus > 0
+          ? '+$damageBonus'
+          : '$damageBonus');
+  return {
+    ...weapon,
+    'attackModifier':
+        bonus +
+        (weapon['attackBonus'] as int? ?? 0) +
+        (weapon['addProficiencyBonus'] == true
+            ? definition['proficiencyBonus'] as int
+            : 0),
+    'damageFormula': damage(weapon['damageDice'] as String),
+    if (weapon['versatileDamageDice'] case final String versatile)
+      'versatileDamageFormula': damage(versatile),
+    'usesStrength': !usesDexterity,
+    'ammunitionName': weapon['ammunitionType'],
+    if (mastered.contains(weapon['name'])) 'mastery': weapon['masteryProperty'],
+  };
+}
+
+Map<String, Object?> _rangerSpell(Map<String, Object?> spell) {
+  _requireNeutral(spell, 'extended Hunter spell effects', {
+    'id',
+    'name',
+    'level',
+    'prepared',
+    'summary',
+    'classIds',
+    if (spell['castingClassId'] == 'ranger') 'castingClassId',
+    if (spell['castingAbility'] == 'wisdom') 'castingAbility',
+    'rollModifier',
+    'damageFormula',
+    'damageType',
+    'rollEffectOnCast',
+    'repeatableEffect',
+    'castingTime',
+    'range',
+    'duration',
+    'components',
+    'concentration',
+    'ritual',
+    'savingThrowAbility',
+    'halfDamageOnSuccessfulSave',
+    'additionalDicePerSlotLevel',
+    if (spell['material'] is String) 'material',
+    'school',
+    'description',
+    'higherLevelDescription',
+    'cantripUpgradeDescription',
+    if (spell['baseProjectiles'] == 1) 'baseProjectiles',
+    if (spell['name'] == 'Cure Wounds' && spell['healingFormula'] == '2d8') ...{
+      'healingFormula',
+      'addSpellcastingModifierToEffect',
+    },
+  });
+  final components = (spell['components'] as List<Object?>? ?? const [])
+      .cast<String>();
+  return {
+    ...spell,
+    'castingAbility': 'wisdom',
+    'summary': [
+      spell['summary'],
+      if (spell['material'] case final String component) 'Material: $component',
+      if (spell['description'] case final String description) description,
+      if (spell['higherLevelDescription'] case final String higher) higher,
+      if (spell['cantripUpgradeDescription'] case final String upgrade) upgrade,
+    ].join('\n\n'),
+    'components': components.isEmpty ? null : components.join(', '),
+    'halfDamageOnSave': spell['halfDamageOnSuccessfulSave'],
+  };
+}
+
+Map<String, Object?> _rangerInventory(Map<String, Object?> item) {
+  final category = item['category'];
+  if (category != 'armour' && category != 'weapon') return _inventory(item);
+  if (category == 'armour') {
+    final details = item['armourDetails'] as Map<String, Object?>;
+    if (item['name'] != 'Studded Leather Armor' ||
+        details['slot'] != 'body' ||
+        details['category'] != 'light' ||
+        details['baseArmourClass'] != 12) {
+      _needsConversion('unsupported armour');
+    }
+    _requireNeutral(details, 'extra armour effects', {
+      'slot',
+      'category',
+      'baseArmourClass',
+    });
+  }
+  return _inventory(
+    {...item, 'category': 'equipment'}..remove('armourDetails'),
   );
 }
 
