@@ -9,6 +9,9 @@ class TurnMovementCard extends StatelessWidget {
   final String? blockedBy;
   final VoidCallback? onEdit;
   final VoidCallback onEditSpent;
+  final VoidCallback? onRecordMovement;
+  final int? standCost;
+  final VoidCallback? onStand;
   final VoidCallback? onDash;
   final VoidCallback? onSpellDash;
   final bool spellDashAvailable;
@@ -27,6 +30,9 @@ class TurnMovementCard extends StatelessWidget {
     this.blockedBy,
     required this.onEdit,
     required this.onEditSpent,
+    this.onRecordMovement,
+    this.standCost,
+    this.onStand,
     this.onDash,
     this.onSpellDash,
     this.spellDashAvailable = false,
@@ -66,7 +72,7 @@ class TurnMovementCard extends StatelessWidget {
             Text('$condition sets Speed to 0.')
           else
             const Text(
-              'Record total movement spent across modes. Include any extra cost from terrain.',
+              'Record each movement segment or correct the total spent across modes.',
             ),
           Wrap(
             spacing: 8,
@@ -79,6 +85,16 @@ class TurnMovementCard extends StatelessWidget {
                 onPressed: onDash,
                 child: Text('Dash +$speed ft.'),
               ),
+              if (standCost case final cost?)
+                OutlinedButton(
+                  onPressed: onStand,
+                  child: Text('Stand Up · Spend $cost ft.'),
+                ),
+              if (onRecordMovement != null)
+                OutlinedButton(
+                  onPressed: onRecordMovement,
+                  child: const Text('Record movement'),
+                ),
               TextButton(
                 onPressed: onEditSpent,
                 child: const Text('Edit movement spent'),
@@ -200,4 +216,102 @@ class _TurnWalkingSpeedDialogState extends State<TurnWalkingSpeedDialog> {
       ),
     ],
   );
+}
+
+class RecordTurnMovementDialog extends StatefulWidget {
+  const RecordTurnMovementDialog({
+    super.key,
+    required this.modes,
+    required this.ignoresDifficultTerrain,
+  });
+
+  final Map<MovementMode, MovementAllowance> modes;
+  final bool ignoresDifficultTerrain;
+
+  @override
+  State<RecordTurnMovementDialog> createState() =>
+      _RecordTurnMovementDialogState();
+}
+
+class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
+  late MovementMode mode = widget.modes.keys.first;
+  int feet = 0;
+  bool difficult = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final allowance = widget.modes[mode]!;
+    final multiplier = mode.costPerFoot(
+      hasMatchingSpeed: allowance.hasMatchingSpeed,
+      difficult: difficult,
+    );
+    final cost = feet * multiplier;
+    return AlertDialog(
+      title: const Text('Record movement'),
+      scrollable: true,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<MovementMode>(
+            initialValue: mode,
+            decoration: const InputDecoration(labelText: 'Movement mode'),
+            items: [
+              for (final entry in widget.modes.keys)
+                DropdownMenuItem(value: entry, child: Text(entry.label)),
+            ],
+            onChanged: (value) => setState(() => mode = value ?? mode),
+          ),
+          TextField(
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(labelText: 'Feet traveled'),
+            onChanged: (value) {
+              final parsed = int.tryParse(value.trim());
+              setState(
+                () => feet =
+                    parsed != null && parsed > 0 && parsed <= TurnMovement.limit
+                    ? parsed
+                    : 0,
+              );
+            },
+          ),
+          if (widget.ignoresDifficultTerrain)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'Freedom of Movement waives the Difficult Terrain cost.',
+              ),
+            )
+          else
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: difficult,
+              title: const Text('Difficult Terrain'),
+              onChanged: (value) => setState(() => difficult = value ?? false),
+            ),
+          Text(
+            'Costs $multiplier ft. per foot · ${allowance.remaining} ft. available',
+          ),
+          if (feet > 0)
+            Text(
+              cost <= allowance.remaining
+                  ? 'Spend $cost ft.'
+                  : '$cost ft. exceeds the available movement.',
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: feet > 0 && cost <= allowance.remaining
+              ? () => Navigator.pop(context, (mode, feet, difficult))
+              : null,
+          child: const Text('Save movement'),
+        ),
+      ],
+    );
+  }
 }

@@ -1,3 +1,24 @@
+enum MovementMode {
+  walking('Walking'),
+  flying('Flying'),
+  swimming('Swimming'),
+  climbing('Climbing'),
+  crawling('Crawling');
+
+  const MovementMode(this.label);
+  final String label;
+
+  int costPerFoot({required bool hasMatchingSpeed, required bool difficult}) =>
+      1 +
+      (this == crawling ||
+              ((this == swimming || this == climbing) && !hasMatchingSpeed)
+          ? 1
+          : 0) +
+      (difficult ? 1 : 0);
+}
+
+typedef MovementAllowance = ({int remaining, bool hasMatchingSpeed});
+
 /// Speed corrections, Dash count and movement spent on one combat turn.
 class TurnMovement {
   static const limit = 10000;

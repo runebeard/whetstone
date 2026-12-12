@@ -15,6 +15,7 @@ import 'package:whetstone/persistence/portable_character_document.dart';
 import 'package:whetstone/persistence/character_session_repository.dart';
 import 'package:whetstone/persistence/character_definition_repository.dart';
 import 'package:whetstone/screens/character_overview.dart';
+import 'package:whetstone/widgets/turn_movement_card.dart';
 import 'character_origins_test.dart' as origins;
 import 'companion_hp_maximum_test.dart' as companions;
 import 'tiger_wild_shape_test.dart' as tiger;
@@ -35,6 +36,145 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets(
+    'standing in Wild Shape spends form movement and only clears form Prone',
+    (tester) async {
+      final c = tiger.druid(8);
+      final initial = beasts.formSession(c, 'Giant Spider');
+      var session = CharacterSession.fromJson({
+        ...initial.toJson(),
+        'turnMovement': const TurnMovement(spentFeet: 16).toJson(),
+        'characterState': initial.characterState
+            .copyWith(activeConditions: {'Prone'})
+            .toJson(),
+        'formConditions': FormConditionState(
+          formName: 'Giant Spider',
+          conditions: {'Prone', 'Poisoned'},
+        ).toJson(),
+      });
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (value) => session = value,
+      );
+      final stand = find.widgetWithText(
+        OutlinedButton,
+        'Stand Up · Spend 15 ft.',
+      );
+      expect(tester.widget<OutlinedButton>(stand).onPressed, isNull);
+      await helpers.tap(tester, find.text('Edit movement spent'));
+      await tester.enterText(find.byType(TextField), '10');
+      await helpers.tap(tester, find.text('Save'));
+      await helpers.tap(tester, stand);
+      expect(session.turnMovement!.spentFeet, 25);
+      expect(session.formConditions!.conditions, {'Poisoned'});
+      expect(session.characterState.activeConditions, contains('Prone'));
+      expect(session.usedCombatActions, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'movement segments share terrain costs, block over-budget moves and save',
+    (tester) async {
+      final c = seedCharacters.first.copyWith(walkingSpeedOverride: 30);
+      var session = lucky.sessionFor(c, combat: true);
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (value) => session = value,
+      );
+
+      final record = find.widgetWithText(OutlinedButton, 'Record movement');
+      final save = find.widgetWithText(FilledButton, 'Save movement');
+      await helpers.tap(tester, record);
+      await helpers.tap(
+        tester,
+        find.byType(DropdownButtonFormField<MovementMode>),
+      );
+      await helpers.tap(tester, find.text('Climbing').last);
+      await helpers.tap(tester, find.text('Difficult Terrain'));
+      await tester.enterText(find.byType(TextField), '11');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('33 ft. exceeds the available movement.'),
+        findsOneWidget,
+      );
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await tester.enterText(find.byType(TextField), '5');
+      await tester.pumpAndSettle();
+      expect(find.text('Spend 15 ft.'), findsOneWidget);
+      await helpers.tap(tester, save);
+      expect(session.turnMovement!.spentFeet, 15);
+      expect(session.usedCombatActions, isEmpty);
+
+      await helpers.tap(tester, record);
+      await tester.enterText(find.byType(TextField), '6');
+      await helpers.tap(tester, find.text('Difficult Terrain'));
+      await helpers.tap(tester, save);
+      expect(
+        CharacterSession.fromJson(session.toJson()).turnMovement!.spentFeet,
+        27,
+      );
+      await helpers.tap(tester, record);
+      await tester.enterText(find.byType(TextField), '2');
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.turnMovement!.spentFeet, 27);
+      await helpers.tap(tester, find.text('Next Turn'));
+      expect(session.turnMovement?.spentFeet ?? 0, 0);
+    },
+  );
+
+  testWidgets(
+    'prone movement crawls and Freedom of Movement waives terrain only',
+    (tester) async {
+      final c = seedCharacters.first.copyWith(walkingSpeedOverride: 30);
+      final initial = CharacterSession.fromCharacter(c);
+      var session = CharacterSession(
+        characterState: initial.characterState.copyWith(
+          activeConditions: {'Prone', freedomOfMovementCondition},
+          conditionTurns: {freedomOfMovementCondition: 25},
+        ),
+        inventory: initial.inventory,
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (value) => session = value,
+      );
+      await helpers.tap(
+        tester,
+        find.widgetWithText(OutlinedButton, 'Record movement'),
+      );
+      final dialog = find.byType(RecordTurnMovementDialog);
+      expect(
+        find.descendant(of: dialog, matching: find.text('Crawling')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('waives the Difficult Terrain cost'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField), '7');
+      await helpers.tap(tester, find.text('Save movement'));
+      expect(session.turnMovement!.spentFeet, 14);
+      expect(session.characterState.activeConditions, contains('Prone'));
+      await helpers.tap(tester, find.text('Stand Up · Spend 15 ft.'));
+      expect(session.turnMovement!.spentFeet, 29);
+      expect(session.characterState.activeConditions, {
+        freedomOfMovementCondition,
+      });
+      expect(session.usedCombatActions, isEmpty);
+    },
+  );
+
   testWidgets('Tree Stride spends shared movement with a once-per-turn exit', (
     tester,
   ) async {

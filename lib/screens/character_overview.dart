@@ -150,11 +150,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool get hasGiftOfTheDepths => knownWarlockInvocations(
     character,
   ).contains(WarlockInvocation.giftOfTheDepths);
+  Set<String> get movementActorConditions => activeWildShape == null
+      ? characterState.activeConditions
+      : formConditionsState?.conditions ?? const <String>{};
+
   String? get speedBlockingCondition {
-    final conditions = activeWildShape == null
-        ? characterState.activeConditions
-        : formConditionsState?.conditions ?? const <String>{};
-    return conditions
+    return movementActorConditions
         .where(
           const {
             'Grappled',
@@ -299,6 +300,122 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void resetTurnMovement() {
     turnMovement = const TurnMovement();
     movementEpoch++;
+  }
+
+  Map<MovementMode, MovementAllowance> get movementSegmentAllowances {
+    if (movementBlocked) return {};
+    final alternate = alternateMovementSpeeds;
+    MovementAllowance allowanceFor(int? matchingSpeed) {
+      final hasMatchingSpeed = matchingSpeed != null && matchingSpeed > 0;
+      return (
+        remaining: turnMovement.remainingFor(
+          hasMatchingSpeed ? matchingSpeed : recordedWalkingSpeed,
+        ),
+        hasMatchingSpeed: hasMatchingSpeed,
+      );
+    }
+
+    final prone = movementActorConditions.contains('Prone');
+    return {
+      for (final mode in MovementMode.values)
+        if ((!prone || mode == MovementMode.crawling) &&
+            (mode != MovementMode.flying || (alternate[mode.label] ?? 0) > 0))
+          mode: allowanceFor(alternate[mode.label]),
+    };
+  }
+
+  int get standUpMovementCost => recordedWalkingSpeed ~/ 2;
+
+  bool get canStandUp =>
+      currentMode == CharacterMode.combat &&
+      recordedWalkingSpeed > 0 &&
+      movementActorConditions.contains('Prone') &&
+      turnMovement.remainingFor(recordedWalkingSpeed) >= standUpMovementCost;
+
+  void standUp() {
+    if (!canStandUp) return;
+    final cost = standUpMovementCost;
+    final activeForm = activeWildShape;
+    final remainingConditions = {...movementActorConditions}..remove('Prone');
+    setState(() {
+      turnMovement = turnMovement.withSpentFeet(turnMovement.spentFeet + cost);
+      if (activeForm != null) {
+        formConditionsState = remainingConditions.isEmpty
+            ? null
+            : FormConditionState(
+                formName: activeForm.name,
+                conditions: remainingConditions,
+              );
+      }
+    });
+    if (activeForm == null) {
+      updateCharacterState(
+        characterState.copyWith(activeConditions: remainingConditions),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Stood up',
+      detail:
+          '$cost ft. of movement spent · Prone ended for $movementActorLabel.',
+    );
+  }
+
+  Future<void> recordMovementSegment() async {
+    if (currentMode != CharacterMode.combat || movementBlocked) return;
+    final modes = movementSegmentAllowances;
+    if (modes.values.every((allowance) => allowance.remaining == 0)) return;
+    final epoch = movementEpoch;
+    final before = turnMovement;
+    final actor = movementActorKey;
+    final selection = await showDialog<(MovementMode, int, bool)>(
+      context: context,
+      builder: (_) => RecordTurnMovementDialog(
+        modes: modes,
+        ignoresDifficultTerrain: characterState.hasTimedCondition(
+          freedomOfMovementCondition,
+        ),
+      ),
+    );
+    if (!mounted ||
+        selection == null ||
+        currentMode != CharacterMode.combat ||
+        movementEpoch != epoch ||
+        actor != movementActorKey ||
+        turnMovement != before) {
+      return;
+    }
+    final (mode, feet, difficult) = selection;
+    final allowance = movementSegmentAllowances[mode];
+    if (allowance == null) return;
+    final terrainCost =
+        difficult &&
+        !characterState.hasTimedCondition(freedomOfMovementCondition);
+    final cost =
+        mode.costPerFoot(
+          hasMatchingSpeed: allowance.hasMatchingSpeed,
+          difficult: terrainCost,
+        ) *
+        feet;
+    if (cost > allowance.remaining) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The remaining movement changed. Review your current allowance.',
+          ),
+        ),
+      );
+      return;
+    }
+    setState(
+      () => turnMovement = before.withSpentFeet(before.spentFeet + cost),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${mode.label} · $feet ft.',
+      detail:
+          '$cost ft. of movement spent${terrainCost ? ' through Difficult Terrain' : ''}.',
+    );
   }
 
   Future<void> editMovementSpent() async {
@@ -20576,6 +20693,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
         actor: movementActorLabel,
         blockedBy: speedBlockingCondition,
         onEditSpent: editMovementSpent,
+        standCost: movementActorConditions.contains('Prone')
+            ? standUpMovementCost
+            : null,
+        onStand: canStandUp ? standUp : null,
+        onRecordMovement:
+            movementSegmentAllowances.values.any(
+              (allowance) => allowance.remaining > 0,
+            )
+            ? recordMovementSegment
+            : null,
         jumpActive: characterState.hasTimedCondition(jumpSpellCondition),
         onSpellJump: canUseSpellJump ? useSpellJump : null,
         treeStrideActive: treeStrideActive,
