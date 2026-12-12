@@ -69,6 +69,11 @@ enum WarlockInvocation {
     spellName: 'Levitate',
     selfOnly: true,
   ),
+  gazeOfTwoMinds(
+    'Gaze of Two Minds',
+    5,
+    'Touch a willing creature as a Bonus Action to perceive through its senses until the end of your next turn. Maintain the connection on later turns with a Bonus Action while on the same plane. Confirm special senses and the spell’s origin at the table. Choose either space for spellcasting while within 60 feet.',
+  ),
   giftOfTheDepths(
     'Gift of the Depths',
     5,

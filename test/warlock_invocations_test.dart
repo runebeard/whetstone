@@ -15,6 +15,70 @@ import 'quick_warlock_progression_test.dart' as warlock;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Gaze uses a Bonus Action and must be maintained through later turns',
+    (tester) async {
+      const gaze = WarlockInvocation.gazeOfTwoMinds;
+      final base = warlock.buildWarlock(5);
+      expect(
+        availableWarlockInvocations(warlock.buildWarlock(4)),
+        isNot(contains(gaze)),
+      );
+      final character = base.copyWith(
+        features: [...base.features, gaze.feature],
+        initiallyPinnedActionKeys: {gaze.feature.actionKey},
+      );
+      final initial = CharacterSession.fromCharacter(character);
+      var session = CharacterSession(
+        characterState: initial.characterState,
+        inventory: initial.inventory,
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await helpers.tap(tester, find.text('Gaze of Two Minds'));
+      await helpers.tap(tester, find.text('Close'));
+      expect(session.usedCombatActions, isEmpty);
+      await helpers.tap(tester, find.text('Gaze of Two Minds'));
+      await tester.enterText(find.byType(TextField), 'Owl');
+      await helpers.tap(tester, find.text('Confirm Touch'));
+      const connection = '${gazeOfTwoMindsConditionPrefix}Owl';
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.conditionTurns[connection], 2);
+      final restored = CharacterSession.fromJson(session.toJson());
+      expect(restored.characterState.gazeOfTwoMindsConnection, connection);
+      expect(restored.characterState.conditionTurns[connection], 2);
+
+      await helpers.tap(tester, find.text('Gaze of Two Minds'));
+      expect(find.text('Maintain Gaze'), findsNothing);
+      await helpers.tap(tester, find.text('Close'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      expect(session.characterState.conditionTurns[connection], 1);
+      await helpers.tap(tester, find.text('Gaze of Two Minds'));
+      await helpers.tap(tester, find.text('Maintain Gaze'));
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.conditionTurns[connection], 2);
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      expect(session.characterState.gazeOfTwoMindsConnection, isNull);
+      expect(
+        session.characterState.activeConditions,
+        isNot(contains(connection)),
+      );
+    },
+  );
+
   test(
     'higher-level at-will invocations use their own class thresholds and spells',
     () {

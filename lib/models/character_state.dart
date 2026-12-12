@@ -5,6 +5,7 @@ import 'built_in_class.dart';
 import 'metamagic.dart';
 import 'spell.dart';
 
+const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
 const ragingCondition = 'Raging';
 const recklessAttackCondition = 'Reckless Attack';
 const dodgingCondition = 'Dodging';
@@ -730,6 +731,19 @@ class CharacterState {
 
   CharacterState endNaturesVeilAfterOwnTurn() =>
       conditionTurns[naturesVeilCondition] == 1 ? endNaturesVeil() : this;
+
+  String? get gazeOfTwoMindsConnection => conditionTurns.keys
+      .where((condition) => condition.startsWith(gazeOfTwoMindsConditionPrefix))
+      .firstOrNull;
+
+  CharacterState endGazeOfTwoMinds() {
+    final connection = gazeOfTwoMindsConnection;
+    if (connection == null) return this;
+    return copyWith(
+      activeConditions: {...activeConditions}..remove(connection),
+      conditionTurns: {...conditionTurns}..remove(connection),
+    );
+  }
 
   CharacterState advanceConditionTurn() {
     if (conditionTurns.isEmpty && !isRaging) return this;

@@ -1033,6 +1033,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         updatedState.wildShapeTurnsRemaining == 0) {
       clearBeastFormInstance();
     }
+    if (!hasGazeOfTwoMinds ||
+        (updatedState.currentHp == 0 && updatedState.deathSaveFailures >= 3)) {
+      updatedState = updatedState.endGazeOfTwoMinds();
+    }
     updatedState = normalizeOriginTimedTraits(character, updatedState);
     updatedState = normalizeRangerEffects(character, updatedState);
     if (!updatedState.canConcentrate) pendingClericVitalitySpellId = null;
@@ -3772,7 +3776,107 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get hasGazeOfTwoMinds => knownWarlockInvocations(
+    character,
+  ).contains(WarlockInvocation.gazeOfTwoMinds);
+
+  Future<void> useGazeOfTwoMinds() async {
+    bool canUse() =>
+        hasGazeOfTwoMinds &&
+        characterState.canConcentrate &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.bonusAction));
+
+    final connection = characterState.gazeOfTwoMindsConnection;
+    final target = connection?.substring(gazeOfTwoMindsConditionPrefix.length);
+    final round = combatRound;
+    final available = canUse();
+    var entered = '';
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Gaze of Two Minds'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                target == null
+                    ? WarlockInvocation.gazeOfTwoMinds.guidance
+                    : 'Connected to $target. Confirm you share a plane to maintain '
+                          'this connection. You can use either space for casting '
+                          'while within 60 feet. Resolve senses and position at the table.',
+              ),
+              if (available && target == null)
+                TextField(
+                  decoration: const InputDecoration(
+                    labelText: 'Willing creature',
+                  ),
+                  maxLength: 60,
+                  onChanged: (value) => entered = value.trim(),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          if (target != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'end'),
+              child: const Text('End Connection'),
+            ),
+          if (available)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'use'),
+              child: Text(target == null ? 'Confirm Touch' : 'Maintain Gaze'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        characterState.gazeOfTwoMindsConnection != connection) {
+      return;
+    }
+    final cleared = characterState.endGazeOfTwoMinds();
+    if (choice == 'end') {
+      updateCharacterState(cleared);
+      return;
+    }
+    final selected = target ?? entered;
+    if (!canUse() ||
+        combatRound != round ||
+        selected.isEmpty ||
+        selected.contains(RegExp(r'[\r\n]'))) {
+      return;
+    }
+    final active = '$gazeOfTwoMindsConditionPrefix$selected';
+    if (currentMode == CharacterMode.combat) {
+      usedCombatActions.add(CombatActionCost.bonusAction);
+    }
+    updateCharacterState(
+      cleared.copyWith(
+        activeConditions: {...cleared.activeConditions, active},
+        conditionTurns: {...cleared.conditionTurns, active: 2},
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Gaze of Two Minds',
+      detail:
+          '${target == null ? 'Connected to' : 'Maintained connection to'} $selected.',
+    );
+  }
+
   void handleActionTap(CharacterAction action) {
+    if (action.id == WarlockInvocation.gazeOfTwoMinds.featureId &&
+        hasGazeOfTwoMinds) {
+      useGazeOfTwoMinds();
+      return;
+    }
     HapticFeedback.selectionClick();
     final modifier = character.attackModifierFor(action);
     if (modifier == null || (action is Spell && !action.isAvailableInCombat)) {
@@ -14666,6 +14770,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Offer Musician performance for up to ${character.proficiencyBonus} listening allies',
           if (bookOfShadowsOptions.isNotEmpty)
             'Offer to conjure a Book of Shadows',
+          if (characterState.gazeOfTwoMindsConnection != null)
+            'End the Gaze of Two Minds connection',
           if (luckyAdvantageArmed)
             'Cancel pending Lucky without spending a Luck Point',
           if (restType == RestType.longRest &&
@@ -14718,7 +14824,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     peerlessSkillRoll = null;
     darkLuckRoll = null;
     pendingClericVitalitySpellId = null;
-    updateCharacterState(plan.updatedState);
+    updateCharacterState(plan.updatedState.endGazeOfTwoMinds());
     recordSessionEvent(
       SessionEventType.rest,
       '${restType.label} completed',
