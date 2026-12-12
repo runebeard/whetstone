@@ -81,6 +81,12 @@ enum WarlockInvocation {
     spellName: 'Water Breathing',
     limitedSpell: true,
   ),
+  investmentOfTheChainMaster(
+    'Investment of the Chain Master',
+    5,
+    'When summoned, choose a 40-foot Fly or Swim Speed for your Pact familiar. Command its Attack action with a Bonus Action. Its saves use your spell save DC, and it can substitute Necrotic or Radiant damage for physical damage. You can use a Reaction to give it Resistance to an instance of damage.',
+    prerequisite: pactOfTheChain,
+  ),
   masterOfMyriadForms(
     'Master of Myriad Forms',
     5,

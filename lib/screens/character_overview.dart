@@ -797,7 +797,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     formHitPoints = widget.initialSession.validFormHitPointsFor(character);
     formProfile = widget.initialSession.validFormProfileFor(character);
     formCardStats = widget.initialSession.validFormCardStatsFor(character);
-    srdFamiliars = [...widget.initialSession.srdFamiliars];
+    srdFamiliars = [
+      for (final familiar in widget.initialSession.srdFamiliars)
+        if (!hasPactInvestment && familiar.pactMovement != null)
+          familiar.withPactMovement(null)
+        else
+          familiar,
+    ];
     otherworldlySteeds = [...widget.initialSession.otherworldlySteeds];
     formConditionsState = widget.initialSession.validFormConditionsFor(
       character,
@@ -3305,6 +3311,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       pendingCriticalActionKey = null;
     }
     character = updatedCharacter;
+    if (!hasPactInvestment) {
+      srdFamiliars = [
+        for (final familiar in srdFamiliars)
+          if (familiar.pactMovement != null)
+            familiar.withPactMovement(null)
+          else
+            familiar,
+      ];
+    }
     widget.onCharacterChanged(updatedCharacter);
     updateCharacterState(updatedState);
   }
@@ -18948,7 +18963,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  static const pactFamiliarId = 'pact-of-the-chain';
+  static const pactFamiliarId = SrdFamiliar.pactId;
+
+  bool get hasPactInvestment => knownWarlockInvocations(
+    character,
+  ).contains(WarlockInvocation.investmentOfTheChainMaster);
+
+  Future<PactFamiliarMovement?> choosePactFamiliarMovement() =>
+      showDialog<PactFamiliarMovement>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Invest your Pact familiar'),
+          children: [
+            for (final movement in PactFamiliarMovement.values)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, movement),
+                child: Text('${movement.label} 40 ft.'),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
 
   SrdFamiliar? get pactFamiliar => srdFamiliars
       .where((familiar) => familiar.id == pactFamiliarId)
@@ -18994,6 +19032,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !canSpendSpellAction(spell)) {
       return;
     }
+    final needsInvestment = hasPactInvestment;
+    final movement = needsInvestment
+        ? await choosePactFamiliarMovement()
+        : null;
+    if (!mounted ||
+        !canSummon() ||
+        needsInvestment != hasPactInvestment ||
+        (needsInvestment && movement == null) ||
+        !canSpendSpellAction(spell)) {
+      return;
+    }
     final existing = pactFamiliar;
     final familiar =
         existing != null &&
@@ -19005,14 +19054,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       srdFamiliars = [
         for (final old in srdFamiliars)
           if (old.id != pactFamiliarId) old,
-        familiar,
+        familiar.withPactMovement(movement),
       ];
     });
     trackSpellAction(spell);
     recordSessionEvent(
       SessionEventType.combat,
       'Pact of the Chain · $form summoned',
-      detail: 'Magic action · No spell slot spent · Components confirmed.',
+      detail:
+          'Magic action · No spell slot spent · Components confirmed.'
+          '${movement == null ? '' : ' Investment: ${movement.label} 40 ft.'}',
     );
   }
 
@@ -19513,11 +19564,185 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool isInvestedFamiliar(SrdFamiliar familiar) =>
+      hasPactInvestment &&
+      familiar == pactFamiliar &&
+      familiar.pactMovement != null &&
+      familiar.hitPoints.current > 0;
+
+  bool canCommandPactFamiliar(SrdFamiliar familiar) =>
+      isInvestedFamiliar(familiar) &&
+      currentMode == CharacterMode.combat &&
+      characterState.canConcentrate &&
+      !usedCombatActions.contains(CombatActionCost.bonusAction) &&
+      !familiar.conditions.any(
+        const {
+          'Incapacitated',
+          'Paralyzed',
+          'Petrified',
+          'Stunned',
+          'Unconscious',
+        }.contains,
+      );
+
+  bool canProtectPactFamiliar(SrdFamiliar familiar) =>
+      isInvestedFamiliar(familiar) &&
+      currentMode == CharacterMode.combat &&
+      characterState.canConcentrate &&
+      !usedCombatActions.contains(CombatActionCost.reaction);
+
+  int get pactFamiliarSaveDc =>
+      8 +
+      character.proficiencyBonus +
+      character.abilityModifierFor(Ability.charisma);
+
+  Widget? buildPactInvestment(SrdFamiliar familiar) {
+    final movement = familiar.pactMovement;
+    if (!hasPactInvestment || familiar != pactFamiliar || movement == null) {
+      return null;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Investment · ${movement.label} 40 ft. · Familiar save DC $pactFamiliarSaveDc',
+        ),
+        const Text(
+          'Use your Warlock spell save DC. Bludgeoning, Piercing or Slashing damage can become Necrotic or Radiant.',
+        ),
+        if (currentMode == CharacterMode.combat)
+          Wrap(
+            children: [
+              TextButton(
+                onPressed: canCommandPactFamiliar(familiar)
+                    ? () => commandPactFamiliar(familiar)
+                    : null,
+                child: const Text('Command familiar · Bonus Action'),
+              ),
+              TextButton(
+                onPressed: isInvestedFamiliar(familiar)
+                    ? () => resolvePactFamiliarDamage(familiar)
+                    : null,
+                child: const Text('Resolve familiar damage'),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Future<void> commandPactFamiliar(SrdFamiliar familiar) async {
+    if (!canCommandPactFamiliar(familiar)) return;
+    final round = combatRound;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Command familiar'),
+        content: Text(
+          'Spend a Bonus Action to command ${familiar.displayName} to take its Attack action. '
+          'Resolve attack rolls, target and damage at the table. If a saving throw is required, use DC $pactFamiliarSaveDc. '
+          'You can replace its Bludgeoning, Piercing or Slashing damage with Necrotic or Radiant.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm command'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        round != combatRound ||
+        !canCommandPactFamiliar(familiar)) {
+      return;
+    }
+    setState(() => usedCombatActions.add(CombatActionCost.bonusAction));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Investment · Familiar commanded',
+      detail:
+          '${familiar.displayName} takes its Attack action. Owner Bonus Action spent.',
+    );
+  }
+
+  Future<void> resolvePactFamiliarDamage(SrdFamiliar familiar) async {
+    if (!isInvestedFamiliar(familiar) || currentMode != CharacterMode.combat) {
+      return;
+    }
+    final round = combatRound;
+    final damage = await showDialog<int>(
+      context: context,
+      builder: (_) => const StatEditDialog(
+        title: 'Familiar damage before Investment Resistance',
+        initialValue: 1,
+      ),
+    );
+    if (!mounted ||
+        damage == null ||
+        round != combatRound ||
+        !isInvestedFamiliar(familiar) ||
+        currentMode != CharacterMode.combat) {
+      return;
+    }
+    final protect = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${familiar.displayName} · $damage damage'),
+        content: const Text(
+          'Apply the entered damage or spend your Reaction to halve it, rounded down. '
+          'Confirm this damage is eligible for a reduction and Resistance has not already been applied.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Apply damage'),
+          ),
+          if (canProtectPactFamiliar(familiar))
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text('Use Reaction · ${damage ~/ 2} damage'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        protect == null ||
+        round != combatRound ||
+        !isInvestedFamiliar(familiar) ||
+        currentMode != CharacterMode.combat ||
+        (protect && !canProtectPactFamiliar(familiar))) {
+      return;
+    }
+    final applied = protect ? damage ~/ 2 : damage;
+    if (protect) {
+      setState(() => usedCombatActions.add(CombatActionCost.reaction));
+    }
+    adjustFamiliarHp(familiar, -applied);
+    if (protect) {
+      recordSessionEvent(
+        SessionEventType.health,
+        'Investment · Familiar protected',
+        detail:
+            '${familiar.displayName} took $applied of $damage damage. Owner Reaction spent.',
+      );
+    }
+  }
+
   Widget buildCompanionCards() => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       SrdFamiliarsSection(
         familiars: srdFamiliars,
+        pactInvestment: buildPactInvestment,
         onAdd: addSrdFamiliar,
         onAdjustHp: adjustFamiliarHp,
         onConditions: showFamiliarConditions,

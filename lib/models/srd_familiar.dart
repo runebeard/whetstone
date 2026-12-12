@@ -5,21 +5,32 @@ import 'form_hit_points.dart';
 import 'form_condition_state.dart';
 import 'form_profile.dart';
 
-/// A manual familiar card, independent from character and Wild Shape state.
+enum PactFamiliarMovement {
+  flying('Fly'),
+  swimming('Swim');
+
+  const PactFamiliarMovement(this.label);
+  final String label;
+}
+
+/// A familiar card, independent from the owner’s HP and Wild Shape state.
 class SrdFamiliar {
   static const maximumCards = 64;
+  static const pactId = 'pact-of-the-chain';
   final String id;
   final String formName;
   final FormHitPoints hitPoints;
   final Set<String> conditions;
   final FormProfile? profile;
   final FormCardStats? cardStats;
+  final PactFamiliarMovement? pactMovement;
   SrdFamiliar({
     required this.id,
     required this.formName,
     required this.hitPoints,
     this.profile,
     this.cardStats,
+    this.pactMovement,
     Iterable<String> conditions = const [],
   }) : conditions = Set.unmodifiable(conditions);
 
@@ -40,6 +51,7 @@ class SrdFamiliar {
     conditions: conditions,
     profile: profile,
     cardStats: cardStats,
+    pactMovement: pactMovement,
   );
   SrdFamiliar withConditions(Set<String> value) => SrdFamiliar(
     id: id,
@@ -48,6 +60,7 @@ class SrdFamiliar {
     conditions: value,
     profile: profile,
     cardStats: cardStats,
+    pactMovement: pactMovement,
   );
   FormProfile get defaultProfile => FormProfile(
     formName: formName,
@@ -66,6 +79,7 @@ class SrdFamiliar {
     conditions: conditions,
     profile: value,
     cardStats: cardStats,
+    pactMovement: pactMovement,
   );
   FormCardStats get defaultCardStats => FormCardStats.fromMovement(
     formName: formName,
@@ -81,6 +95,16 @@ class SrdFamiliar {
     conditions: conditions,
     profile: profile,
     cardStats: value,
+    pactMovement: pactMovement,
+  );
+  SrdFamiliar withPactMovement(PactFamiliarMovement? value) => SrdFamiliar(
+    id: id,
+    formName: formName,
+    hitPoints: hitPoints,
+    conditions: conditions,
+    profile: profile,
+    cardStats: cardStats,
+    pactMovement: value,
   );
   Map<String, Object> toJson() => {
     'id': id,
@@ -89,6 +113,8 @@ class SrdFamiliar {
     'conditions': conditions.toList()..sort(),
     if (profile != null) 'profile': profile!.toJson(),
     if (cardStats != null) 'cardStats': cardStats!.toJson(),
+    if (id == pactId && pactMovement != null)
+      'pactMovement': pactMovement!.name,
   };
   factory SrdFamiliar.fromJson(Object? raw) {
     if (raw is! Map<String, Object?> ||
@@ -129,6 +155,11 @@ class SrdFamiliar {
       conditions: conditions.conditions,
       profile: profile,
       cardStats: cardStats,
+      pactMovement: raw['id'] == pactId
+          ? PactFamiliarMovement.values
+                .where((movement) => movement.name == raw['pactMovement'])
+                .firstOrNull
+          : null,
     );
   }
   static List<SrdFamiliar> decodeList(Object? raw) {

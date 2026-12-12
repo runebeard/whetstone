@@ -10,6 +10,7 @@ class SrdFamiliarsSection extends StatelessWidget {
   final ValueChanged<SrdFamiliar> onEditMaximum;
   final ValueChanged<SrdFamiliar> onEditProfile;
   final ValueChanged<SrdFamiliar> onEditCardStats;
+  final Widget? Function(SrdFamiliar)? pactInvestment;
   const SrdFamiliarsSection({
     super.key,
     required this.familiars,
@@ -20,6 +21,7 @@ class SrdFamiliarsSection extends StatelessWidget {
     required this.onEditMaximum,
     required this.onEditProfile,
     required this.onEditCardStats,
+    this.pactInvestment,
   });
   @override
   Widget build(BuildContext context) => Column(
@@ -49,6 +51,7 @@ class SrdFamiliarsSection extends StatelessWidget {
                 '${familiar.effectiveProfile.size} ${familiar.effectiveProfile.creatureType}',
               ),
               Text('Speed ${familiar.reference.speed}'),
+              ?pactInvestment?.call(familiar),
               if (familiar.effectiveProfile.senses.isNotEmpty)
                 Text('Senses: ${familiar.effectiveProfile.senses}'),
               Text('Languages: ${familiar.effectiveProfile.languages}'),
