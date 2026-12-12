@@ -114,6 +114,7 @@ void main() {
       WarlockInvocation.eldritchMind,
       WarlockInvocation.armorOfShadows,
       WarlockInvocation.pactOfTheChain,
+      WarlockInvocation.pactOfTheBlade,
       WarlockInvocation.pactOfTheTome,
     ]);
     final withSelections = first.copyWith(

@@ -3,6 +3,7 @@ import 'character.dart';
 import '../content/wild_shape_forms.dart';
 import 'built_in_class.dart';
 import 'metamagic.dart';
+import 'pact_weapon_bond.dart';
 import 'spell.dart';
 
 const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
@@ -159,6 +160,7 @@ class CharacterState {
   final Set<String> activeConditions;
   final String? sacredWeaponId;
   final Set<String> giftOfTheProtectorsNames;
+  final PactWeaponBond? pactWeaponBond;
   final Map<String, int> conditionTurns;
   final Set<String> pinnedActionKeys;
   final Map<String, int> resourceValues;
@@ -205,6 +207,7 @@ class CharacterState {
     required this.activeConditions,
     this.sacredWeaponId,
     this.giftOfTheProtectorsNames = const {},
+    this.pactWeaponBond,
     this.conditionTurns = const {},
     required this.pinnedActionKeys,
     required this.resourceValues,
@@ -298,6 +301,7 @@ class CharacterState {
       'deathSaveFailures': deathSaveFailures,
       'activeConditions': activeConditions.toList()..sort(),
       'sacredWeaponId': ?sacredWeaponId,
+      'pactWeaponBond': ?pactWeaponBond?.toJson(),
       if (giftOfTheProtectorsNames.isNotEmpty)
         'giftOfTheProtectorsNames': giftOfTheProtectorsNames.toList(),
       if (conditionTurns.isNotEmpty) 'conditionTurns': conditionTurns,
@@ -391,6 +395,7 @@ class CharacterState {
       deathSaveFailures: json['deathSaveFailures'] as int,
       activeConditions: stringSet('activeConditions'),
       sacredWeaponId: json['sacredWeaponId'] as String?,
+      pactWeaponBond: PactWeaponBond.tryFromJson(json['pactWeaponBond']),
       giftOfTheProtectorsNames: switch (json['giftOfTheProtectorsNames']) {
         final List<Object?> entries => entries.whereType<String>().toSet(),
         _ => const {},
@@ -826,6 +831,8 @@ class CharacterState {
     Set<String>? activeConditions,
     String? sacredWeaponId,
     Set<String>? giftOfTheProtectorsNames,
+    PactWeaponBond? pactWeaponBond,
+    bool clearPactWeaponBond = false,
     Map<String, int>? conditionTurns,
     Set<String>? pinnedActionKeys,
     Map<String, int>? resourceValues,
@@ -943,6 +950,9 @@ class CharacterState {
       deathSaveSuccesses: deathSaveSuccesses ?? this.deathSaveSuccesses,
       deathSaveFailures: deathSaveFailures ?? this.deathSaveFailures,
       activeConditions: activeConditions ?? this.activeConditions,
+      pactWeaponBond: clearPactWeaponBond
+          ? null
+          : pactWeaponBond ?? this.pactWeaponBond,
       giftOfTheProtectorsNames:
           giftOfTheProtectorsNames ?? this.giftOfTheProtectorsNames,
       sacredWeaponId:

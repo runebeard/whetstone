@@ -26,6 +26,11 @@ enum WarlockInvocation {
     'Cast Find Familiar as a Magic action without a spell slot. Choose a normal or Pact familiar. You can replace one attack on your turn with an attack using the familiar’s Reaction.',
     spellName: 'Find Familiar',
   ),
+  pactOfTheBlade(
+    'Pact of the Blade',
+    1,
+    'Conjure a Simple or Martial Melee weapon, or bond with an eligible magic weapon, as a Bonus Action. You are proficient and can use it as your Spellcasting Focus. You may use Charisma and choose its normal, Necrotic, Psychic or Radiant damage. The bond ends when replaced, after separation for one minute, or on death.',
+  ),
   pactOfTheTome(
     'Pact of the Tome',
     1,

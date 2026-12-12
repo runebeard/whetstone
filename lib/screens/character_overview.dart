@@ -18,6 +18,8 @@ import '../content/ranger_spells.dart';
 import '../content/paladin_spells.dart';
 import '../content/warlock_spells.dart';
 import '../content/warlock_invocations.dart';
+import '../content/pact_weapon.dart';
+import '../models/pact_weapon_bond.dart';
 import '../widgets/book_of_shadows_picker.dart';
 import '../content/wizard_signature_spells.dart';
 import '../content/ranger_training.dart';
@@ -660,6 +662,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .normalizeDragonCompanion(character)
         .normalizeSpellDamageTypes(character)
         .normalizeWildShape(character);
+    characterState = normalizePactWeapon(characterState);
     characterState = normalizeGiftOfTheProtectors(characterState);
     characterState = normalizeOriginTimedTraits(character, characterState);
     characterState = normalizeRangerEffects(character, characterState);
@@ -1044,6 +1047,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (updatedState.currentHp == 0 && updatedState.deathSaveFailures >= 3)) {
       updatedState = updatedState.endGazeOfTwoMinds();
     }
+    updatedState = normalizePactWeapon(updatedState);
     updatedState = normalizeGiftOfTheProtectors(updatedState);
     updatedState = normalizeOriginTimedTraits(character, updatedState);
     updatedState = normalizeRangerEffects(character, updatedState);
@@ -3813,6 +3817,256 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  CharacterState normalizePactWeapon(CharacterState state) {
+    final bond = state.pactWeaponBond;
+    if (bond == null) return state;
+    if ((state.currentHp == 0 && state.deathSaveFailures >= 3) ||
+        resolvePactWeapon(character, bond) == null) {
+      return state.copyWith(clearPactWeaponBond: true);
+    }
+    return state;
+  }
+
+  bool get canConjurePactWeapon =>
+      hasPactOfTheBlade(character) &&
+      activeWildShape == null &&
+      characterState.canConcentrate &&
+      (currentMode != CharacterMode.combat ||
+          !usedCombatActions.contains(CombatActionCost.bonusAction));
+
+  Future<void> managePactBlade() async {
+    final original = characterState.pactWeaponBond;
+    final weapon = original == null
+        ? null
+        : resolvePactWeapon(character, original);
+    final round = combatRound;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Pact of the Blade'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Text(
+              weapon == null
+                  ? WarlockInvocation.pactOfTheBlade.guidance
+                  : '${weapon.name} · ${weapon.summary}\nSpellcasting Focus',
+            ),
+          ),
+          if (canConjurePactWeapon)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'conjure'),
+              child: const Text('Conjure a melee weapon'),
+            ),
+          if (canConjurePactWeapon && character.weapons.isNotEmpty)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'owned'),
+              child: const Text('Bond with a magic weapon'),
+            ),
+          if (weapon != null) ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'settings'),
+              child: const Text('Choose attack ability and damage type'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'end'),
+              child: const Text('Record bond ended'),
+            ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        !hasPactOfTheBlade(character) ||
+        characterState.pactWeaponBond != original) {
+      return;
+    }
+    if (choice == 'settings' && original != null) {
+      final next = await choosePactWeaponRollChoices(original);
+      if (!mounted || next == null || characterState.pactWeaponBond != original) {
+        return;
+      }
+      updateCharacterState(characterState.copyWith(pactWeaponBond: next));
+      return;
+    }
+    if (choice == 'end') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Record ended bond'),
+          content: const Text(
+            'Confirm the bond ended at the table, such as after the weapon was more than 5 feet away for a minute. A conjured weapon disappears.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Clear bond'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          confirmed != true ||
+          characterState.pactWeaponBond != original) {
+        return;
+      }
+      updateCharacterState(characterState.copyWith(clearPactWeaponBond: true));
+      return;
+    }
+    final next = choice == 'conjure'
+        ? await chooseConjuredPactWeapon()
+        : await chooseOwnedPactWeapon();
+    if (!mounted ||
+        next == null ||
+        round != combatRound ||
+        !canConjurePactWeapon ||
+        characterState.pactWeaponBond != original ||
+        resolvePactWeapon(character, next) == null) {
+      return;
+    }
+    if (currentMode == CharacterMode.combat) {
+      usedCombatActions.add(CombatActionCost.bonusAction);
+    }
+    updateCharacterState(characterState.copyWith(pactWeaponBond: next));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Pact weapon bonded',
+      detail:
+          '${next.weaponName} · ${next.ownedWeaponId == null ? 'Conjured' : 'Magic weapon confirmed'} · Bonus Action.',
+    );
+  }
+
+  Future<PactWeaponBond?> chooseConjuredPactWeapon() =>
+      showDialog<PactWeaponBond>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Conjure a melee weapon'),
+          children: [
+            for (final name in pactConjurableWeaponNames)
+              SimpleDialogOption(
+                onPressed: () =>
+                    Navigator.pop(context, PactWeaponBond(weaponName: name)),
+                child: Text(name),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+
+  Future<PactWeaponBond?> chooseOwnedPactWeapon() async {
+    final weapon = await showDialog<Weapon>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose the magic weapon you touch'),
+        children: [
+          for (final weapon in character.weapons)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, weapon),
+              child: Text(weapon.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || weapon == null || !character.weapons.contains(weapon)) {
+      return null;
+    }
+    final addProficiency = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Bond with ${weapon.name}'),
+        scrollable: true,
+        content: Text(
+          'Confirm this weapon is magical and is neither attuned to someone else nor bonded to another Warlock. '
+          'The saved attack and damage use ${weapon.usesStrength ? 'Strength' : 'Dexterity'}. '
+          'Does its saved attack already include your Proficiency Bonus?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Already proficient · Bond'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Add proficiency · Bond'),
+          ),
+        ],
+      ),
+    );
+    return addProficiency == null
+        ? null
+        : PactWeaponBond(
+            weaponName: weapon.name,
+            ownedWeaponId: weapon.id,
+            addProficiency: addProficiency,
+          );
+  }
+
+  Future<PactWeaponBond?> choosePactWeaponRollChoices(PactWeaponBond bond) {
+    var charisma = bond.useCharisma;
+    var type = bond.damageType;
+    return showDialog<PactWeaponBond>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Pact weapon rolls'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CheckboxListTile(
+                value: charisma,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Use Charisma for attack and damage'),
+                onChanged: (value) =>
+                    setDialogState(() => charisma = value ?? false),
+              ),
+              DropdownButtonFormField<PactWeaponDamage>(
+                initialValue: type,
+                decoration: const InputDecoration(labelText: 'Damage type'),
+                items: [
+                  for (final option in PactWeaponDamage.values)
+                    DropdownMenuItem(value: option, child: Text(option.label)),
+                ],
+                onChanged: (value) => type = value ?? PactWeaponDamage.normal,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(context, bond.withRollChoices(charisma, type)),
+              child: const Text('Apply roll choices'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   bool get giftPageAvailable =>
       hasGiftOfTheProtectors(character) && hasBookOfShadows(character);
 
@@ -4176,6 +4430,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void handleActionTap(CharacterAction action) {
+    if (action.id == WarlockInvocation.pactOfTheBlade.featureId &&
+        hasPactOfTheBlade(character)) {
+      managePactBlade();
+      return;
+    }
     if (action.id == WarlockInvocation.giftOfTheProtectors.featureId &&
         hasGiftOfTheProtectors(character)) {
       manageGiftOfTheProtectors();
@@ -9705,7 +9964,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !characterState.canConcentrate) {
       return;
     }
-    final eligible = character.weapons
+    final eligible = characterInCombat.weapons
         .where(
           (weapon) =>
               weapon.id != original.id &&
@@ -18663,9 +18922,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Character get characterInCombat {
     final form = activeWildShape;
     final physical = characterForPhysicalChecks;
-    return form == null
-        ? physical
-        : physical.copyWith(weapons: form.combatAttacks);
+    if (form != null) return physical.copyWith(weapons: form.combatAttacks);
+    final bond = characterState.pactWeaponBond;
+    final weapon = bond == null ? null : resolvePactWeapon(character, bond);
+    if (weapon == null) return physical;
+    return physical.copyWith(
+      weapons: [
+        for (final carried in physical.weapons)
+          if (carried.id == weapon.id) weapon else carried,
+        if (bond!.ownedWeaponId == null) weapon,
+      ],
+    );
   }
 
   Widget buildExplorationMode() {
@@ -19831,6 +20098,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Widget buildCombatMode() {
     return CombatModeView(
       character: characterInCombat,
+      onPactBlade: hasPactOfTheBlade(character) ? managePactBlade : null,
       beastRechargeStatus: activeBeastRechargeStatus,
       attackActionStatus:
           'Attack action: ${attackActionAttacksRemaining > 0

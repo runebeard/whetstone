@@ -27,6 +27,7 @@ class CombatModeView extends StatelessWidget {
   final int? formFixedDamage;
   final String? formDamageFormula;
   final String? attackActionStatus;
+  final VoidCallback? onPactBlade;
   final String? beastRechargeStatus;
   final VoidCallback? onBeastInkCloud;
   final bool beastInkCloudAvailable;
@@ -164,6 +165,7 @@ class CombatModeView extends StatelessWidget {
     this.formFixedDamage,
     this.formDamageFormula,
     this.attackActionStatus,
+    this.onPactBlade,
     this.beastRechargeStatus,
     this.onBeastInkCloud,
     this.beastInkCloudAvailable = false,
@@ -380,6 +382,11 @@ class CombatModeView extends StatelessWidget {
                 ? null
                 : onMonkMovement,
             child: const Text('Monk’s Focus · Movement and defense'),
+          ),
+        if (title == 'Attacks' && onPactBlade != null)
+          OutlinedButton(
+            onPressed: onPactBlade,
+            child: const Text('Pact weapon'),
           ),
         if (title == 'Attacks' && attackActionStatus != null)
           Text(attackActionStatus!),
