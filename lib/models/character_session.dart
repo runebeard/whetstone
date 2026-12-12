@@ -31,6 +31,9 @@ class CharacterSession {
   final List<InventoryItem> archivedInventory;
   final bool isInCombat;
   final bool luckyAdvantageArmed;
+  static const maximumVexTargets = 24;
+  final Map<String, int> vexTargets;
+  final String? armedVexTarget;
   final int combatRound;
   final int? combatInitiative;
   final String? readiedAction;
@@ -88,6 +91,8 @@ class CharacterSession {
     required this.archivedInventory,
     this.isInCombat = false,
     this.luckyAdvantageArmed = false,
+    this.vexTargets = const {},
+    this.armedVexTarget,
     this.combatRound = 1,
     this.combatInitiative,
     this.readiedAction,
@@ -303,6 +308,9 @@ class CharacterSession {
       if (luckyAdvantageArmed) 'luckyAdvantageArmed': true,
       'pendingClericVitalitySpellId': ?pendingClericVitalitySpellId,
       if (isInCombat) 'combatRound': combatRound,
+      if (isInCombat && vexTargets.isNotEmpty) 'vexTargets': vexTargets,
+      if (isInCombat && vexTargets.containsKey(armedVexTarget))
+        'armedVexTarget': ?armedVexTarget,
       if (isInCombat) 'actionSurge': ?actionSurge?.name,
       if (isInCombat && wildResurgenceUsedThisTurn)
         'wildResurgenceUsedThisTurn': true,
@@ -371,7 +379,26 @@ class CharacterSession {
     };
   }
 
+  static bool validVexTarget(Object? label) =>
+      label is String &&
+      label.isNotEmpty &&
+      label.length <= 60 &&
+      label.trim() == label &&
+      !RegExp(r'[\x00-\x1f\x7f]').hasMatch(label);
+
   factory CharacterSession.fromJson(Map<String, Object?> json) {
+    final combatRound = ((json['combatRound'] as int?) ?? 1).clamp(1, 999999);
+    final rawVex = json['vexTargets'];
+    final vex = <String, int>{
+      if (json['isInCombat'] == true &&
+          rawVex is Map &&
+          rawVex.length <= maximumVexTargets)
+        for (final entry in rawVex.entries)
+          if (validVexTarget(entry.key) &&
+              entry.value is int &&
+              (entry.value == combatRound || entry.value == combatRound + 1))
+            entry.key as String: entry.value as int,
+    };
     Set<String> beastUses(String key) {
       final raw = json[key];
       if (raw is! List || raw.length > 16 || raw.any((id) => id is! String)) {
@@ -414,7 +441,11 @@ class CharacterSession {
       archivedInventory: items('archivedInventory'),
       isInCombat: json['isInCombat'] as bool? ?? false,
       luckyAdvantageArmed: json['luckyAdvantageArmed'] as bool? ?? false,
-      combatRound: ((json['combatRound'] as int?) ?? 1).clamp(1, 999999),
+      combatRound: combatRound,
+      vexTargets: vex,
+      armedVexTarget: vex.containsKey(json['armedVexTarget'])
+          ? json['armedVexTarget'] as String
+          : null,
       combatInitiative: json['combatInitiative'] as int?,
       wildResurgenceUsedThisTurn:
           json['wildResurgenceUsedThisTurn'] as bool? ?? false,

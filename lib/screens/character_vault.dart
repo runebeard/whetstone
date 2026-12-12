@@ -446,6 +446,8 @@ class _CharacterVaultState extends State<CharacterVault> {
       isInCombat: session.isInCombat,
       luckyAdvantageArmed: session.luckyAdvantageArmed,
       combatRound: session.combatRound,
+      vexTargets: session.vexTargets,
+      armedVexTarget: session.armedVexTarget,
       combatInitiative: session.combatInitiative,
       readiedAction: session.readiedAction,
       readiedEffect: session.readiedEffect,
