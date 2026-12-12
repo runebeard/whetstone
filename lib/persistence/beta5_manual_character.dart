@@ -1,12 +1,15 @@
 import '../models/built_in_class.dart';
 import '../content/origin_grants.dart';
 import '../content/ranger_spells.dart';
+import '../content/wild_shape_forms.dart';
 import '../models/character.dart';
 import '../models/character_biography.dart';
 import '../models/character_session.dart';
 import '../models/currency_purse.dart';
 import '../models/spell_slots.dart';
 import '../models/weapon.dart';
+
+part 'beta5_druid_character.dart';
 
 class UnsupportedBeta5CharacterData extends FormatException {
   const UnsupportedBeta5CharacterData(super.message);
@@ -55,7 +58,12 @@ class UnsupportedBeta5CharacterData extends FormatException {
       characterClass == BuiltInClass.ranger &&
       level == 5 &&
       classLevel['subclass'] == 'Hunter';
-  if (!hunter) {
+  final druid =
+      characterClass == BuiltInClass.druid &&
+      level == 8 &&
+      classLevel['subclass'] == 'Circle of the Land';
+  final structured = hunter || druid;
+  if (!structured) {
     _requireNeutral(classLevel, 'class choices', {
       'classId',
       'className',
@@ -64,10 +72,12 @@ class UnsupportedBeta5CharacterData extends FormatException {
     });
   }
   final identity = definition['identity'] as Map<String, Object?>;
-  final hunterFields = hunter
+  final structuredFields = hunter
       ? _rangerChoices(definition, classLevel, identity)
+      : druid
+      ? _druidChoices(definition, classLevel, identity, session)
       : const <String, Object?>{};
-  if (!hunter) {
+  if (!structured) {
     _requireNeutral(identity, 'structured identity and origin choices', {
       if (identity['abilityScoreMethod'] == 'manual') 'abilityScoreMethod',
       if (identity['hitPointMethod'] == 'manual') 'hitPointMethod',
@@ -98,7 +108,7 @@ class UnsupportedBeta5CharacterData extends FormatException {
     'initialInventory',
     'journalEntries',
     'identity',
-    if (hunter) ...{
+    if (structured) ...{
       'features',
       'feats',
       'ruleset',
@@ -115,6 +125,11 @@ class UnsupportedBeta5CharacterData extends FormatException {
     'archivedInventory',
     'timeline',
     'purse',
+    if (druid) ...{
+      'controlledCreatures',
+      'activeWildShapeId',
+      'knownWildShapeFormIds',
+    },
   });
   final purse = session['purse'] as Map<String, Object?>? ?? const {};
   _requireNeutral(purse, 'an unknown coin denomination', {
@@ -170,6 +185,10 @@ class UnsupportedBeta5CharacterData extends FormatException {
       'rechargePeriod',
       'spellSlotLevel',
       if (resource['useKind'] == 'counter') 'useKind',
+      if (druid &&
+          resource['id'] == _oldWildShape &&
+          resource['shortRestRecovery'] == 1)
+        'shortRestRecovery',
     });
     final oldId = resource['id'] as String;
     final slotId = RegExp(r'^level_([1-9])_slots$').firstMatch(oldId);
@@ -189,6 +208,13 @@ class UnsupportedBeta5CharacterData extends FormatException {
               '${originGrantPrefix}adrenaline',
             'dnd-2024-species-relentless-endurance' =>
               '${originGrantPrefix}endurance',
+            _ => oldId,
+          }
+        : druid
+        ? switch (oldId) {
+            _oldWildShape => wildShapeResourceId,
+            'dnd-2024-species-stonecunning' =>
+              '${originGrantPrefix}stonecunning',
             _ => oldId,
           }
         : oldId;
@@ -220,7 +246,10 @@ class UnsupportedBeta5CharacterData extends FormatException {
     }
     values[id] = remaining;
   }
-  final inventory = hunter ? _rangerInventory : _inventory;
+  if (druid && values[_oldWildResurgence] == 0) {
+    _needsConversion('an already used Wild Resurgence slot');
+  }
+  final inventory = structured ? _structuredInventory : _inventory;
   final mastered = hunter
       ? {
           for (final entry
@@ -231,33 +260,56 @@ class UnsupportedBeta5CharacterData extends FormatException {
   final character = Character.fromJson(
     {
       ...definition,
-      ...hunterFields,
+      ...structuredFields,
+      if (druid)
+        'initiallyPinnedActionKeys': _druidPins(
+          definition['initiallyPinnedActionKeys'],
+        ),
       'characterClass': characterClass.label,
       if (identity['speed'] is int) 'walkingSpeedOverride': identity['speed'],
       'biography': CharacterBiography.fromJson(identity).toJson(),
       'weapons': _records(definition['weapons'])
           .map(
-            (weapon) => hunter
-                ? _rangerWeapon(weapon, definition, mastered)
+            (weapon) => structured
+                ? _structuredWeapon(weapon, definition, mastered)
                 : _weapon(weapon),
           )
           .toList(),
-      'spells': _records(
-        definition['spells'],
-      ).map(hunter ? _rangerSpell : _spell).toList(),
-      'resources': resources,
+      'spells': _records(definition['spells'])
+          .map(
+            druid
+                ? _druidSpell
+                : hunter
+                ? _rangerSpell
+                : _spell,
+          )
+          .toList(),
+      'resources': resources
+          .where((r) => !druid || !_druidCounters.contains(r['id']))
+          .toList(),
       'initialInventory': _records(
         definition['initialInventory'],
       ).map(inventory).toList(),
     }..remove('classLevels'),
   );
   return (
-    hunter ? withRangerSpellGrants(character) : character,
+    hunter
+        ? withRangerSpellGrants(character)
+        : druid
+        ? withOriginGrants(character)
+        : character,
     CharacterSession.fromJson({
       ...session,
+      if (druid) ..._druidForm(session),
       'characterState': {
         ...state,
-        'resourceValues': values,
+        if (druid) 'pinnedActionKeys': _druidPins(state['pinnedActionKeys']),
+        if (druid && session['activeWildShapeId'] != null)
+          'wildShapeForm': _activeDruidForm(session)['name'],
+        if (druid && values[_oldNaturalRecovery] == 0)
+          'naturalRecoveryCastUsed': true,
+        'resourceValues': values
+          ..removeWhere((id, _) => druid && _druidCounters.contains(id)),
         'hitDiceSpentBySize': {hitDieKey: level - available},
       },
       'inventory': [..._records(session['inventory']).map(inventory), ...coins],
@@ -371,8 +423,8 @@ Map<String, Object?> _rangerChoices(
 
   final features = [
     for (final feature in _records(definition['features']))
-      _rangerFeature(feature),
-    for (final feat in _records(definition['feats'])) _rangerFeat(feat),
+      _legacyFeature(feature),
+    for (final feat in _records(definition['feats'])) _legacyFeat(feat),
     {
       'id': 'beta5:class-choices',
       'name': 'Beta 5 class choices',
@@ -406,7 +458,7 @@ Map<String, Object?> _rangerChoices(
   };
 }
 
-Map<String, Object?> _rangerFeature(Map<String, Object?> feature) {
+Map<String, Object?> _legacyFeature(Map<String, Object?> feature) {
   _requireNeutral(feature, 'extended feature effects', {
     'id',
     'name',
@@ -416,14 +468,14 @@ Map<String, Object?> _rangerFeature(Map<String, Object?> feature) {
   return feature;
 }
 
-Map<String, Object?> _rangerFeat(Map<String, Object?> feat) {
+Map<String, Object?> _legacyFeat(Map<String, Object?> feat) {
   final id = feat['definitionId'];
   if (!const {
     'dnd-2024-feat-ability-score-improvement',
     'dnd-2024-feat-alert',
     'dnd-2024-feat-archery',
   }.contains(id)) {
-    _needsConversion('an unsupported Hunter feat');
+    _needsConversion('an unsupported recorded feat');
   }
   final choices = (feat['choices'] as Map<String, Object?>).values
       .cast<String>();
@@ -434,7 +486,7 @@ Map<String, Object?> _rangerFeat(Map<String, Object?> feat) {
   };
 }
 
-Map<String, Object?> _rangerWeapon(
+Map<String, Object?> _structuredWeapon(
   Map<String, Object?> weapon,
   Map<String, Object?> definition,
   Set<Object?> mastered,
@@ -503,15 +555,21 @@ Map<String, Object?> _rangerWeapon(
   };
 }
 
-Map<String, Object?> _rangerSpell(Map<String, Object?> spell) {
-  _requireNeutral(spell, 'extended Hunter spell effects', {
+Map<String, Object?> _rangerSpell(Map<String, Object?> spell) =>
+    _structuredSpell(spell, 'ranger');
+
+Map<String, Object?> _structuredSpell(
+  Map<String, Object?> spell,
+  String classId,
+) {
+  _requireNeutral(spell, 'extended spell effects', {
     'id',
     'name',
     'level',
     'prepared',
     'summary',
     'classIds',
-    if (spell['castingClassId'] == 'ranger') 'castingClassId',
+    if (spell['castingClassId'] == classId) 'castingClassId',
     if (spell['castingAbility'] == 'wisdom') 'castingAbility',
     'rollModifier',
     'damageFormula',
@@ -533,7 +591,13 @@ Map<String, Object?> _rangerSpell(Map<String, Object?> spell) {
     'higherLevelDescription',
     'cantripUpgradeDescription',
     if (spell['baseProjectiles'] == 1) 'baseProjectiles',
-    if (spell['name'] == 'Cure Wounds' && spell['healingFormula'] == '2d8') ...{
+    if (spell['requiresAttackRoll'] == true && classId == 'druid')
+      'requiresAttackRoll',
+    if (classId == 'druid' && spell['additionalDicePerCantripTier'] == 1)
+      'additionalDicePerCantripTier',
+    if ((spell['name'], spell['healingFormula']) == ('Cure Wounds', '2d8') ||
+        (spell['name'], spell['healingFormula']) ==
+            ('Healing Word', '2d4')) ...{
       'healingFormula',
       'addSpellcastingModifierToEffect',
     },
@@ -543,6 +607,12 @@ Map<String, Object?> _rangerSpell(Map<String, Object?> spell) {
   return {
     ...spell,
     'castingAbility': 'wisdom',
+    if (spell['savingThrowAbility'] case final String ability)
+      'savingThrowAbility': ability.toLowerCase(),
+    if (classId == 'druid' && spell['requiresAttackRoll'] == true)
+      'deriveAttackModifier': true,
+    if (classId == 'druid' && spell['additionalDicePerCantripTier'] == 1)
+      'scaleCantripDamage': true,
     'summary': [
       spell['summary'],
       if (spell['material'] case final String component) 'Material: $component',
@@ -555,21 +625,32 @@ Map<String, Object?> _rangerSpell(Map<String, Object?> spell) {
   };
 }
 
-Map<String, Object?> _rangerInventory(Map<String, Object?> item) {
+Map<String, Object?> _structuredInventory(Map<String, Object?> item) {
   final category = item['category'];
   if (category != 'armour' && category != 'weapon') return _inventory(item);
   if (category == 'armour') {
     final details = item['armourDetails'] as Map<String, Object?>;
-    if (item['name'] != 'Studded Leather Armor' ||
-        details['slot'] != 'body' ||
-        details['category'] != 'light' ||
-        details['baseArmourClass'] != 12) {
+    final supported = switch (item['name']) {
+      'Studded Leather Armor' => ('body', 'light', 12, 0),
+      'Leather Armor' => ('body', 'light', 11, 0),
+      'Shield' => ('shield', 'shield', 10, 2),
+      _ => null,
+    };
+    if (supported == null ||
+        supported !=
+            (
+              details['slot'],
+              details['category'],
+              details['baseArmourClass'],
+              details['armourClassBonus'] ?? 0,
+            )) {
       _needsConversion('unsupported armour');
     }
     _requireNeutral(details, 'extra armour effects', {
       'slot',
       'category',
       'baseArmourClass',
+      'armourClassBonus',
     });
   }
   return _inventory(

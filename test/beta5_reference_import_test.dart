@@ -15,6 +15,35 @@ import 'package:whetstone/persistence/portable_vault_document.dart';
 import 'package:whetstone/widgets/character_import_dialog.dart';
 
 void main() {
+  test('original Druid restores Wild Shape HP and preserves owner HP', () {
+    final source = File(
+      'recovery/beta5-reference/original-quick-druid8-tiger.character.json',
+    ).readAsStringSync();
+    final doc = PortableCharacterDocument.decode(source);
+    final imported = PortableCharacterDocument.decode(doc.encode());
+    expect(imported.character.origin?.speciesId, 'dwarf');
+    expect(imported.character.origin?.backgroundId, 'acolyte');
+    expect(imported.character.primalOrder?.name, 'warden');
+    expect(imported.character.subclasses['Druid'], 'Circle of the Land');
+    expect(imported.character.knownWildShapeForms, contains('Tiger'));
+    expect(
+      imported.character.spells.where((spell) => spell.isOriginGrant),
+      hasLength(3),
+    );
+    expect(imported.session.characterState.wildShapeForm, 'Tiger');
+    expect(imported.session.characterState.wildShapeTurnsRemaining, isNull);
+    expect(imported.session.formHitPoints?.current, 30);
+    expect(imported.session.formCardStats?.armourClass, 13);
+    expect(imported.session.characterState.currentHp, 59);
+    expect(imported.session.characterState.temporaryHp, 8);
+    expect(
+      imported
+          .session
+          .characterState
+          .resourceValues['whetstone:class:wild-shape'],
+      2,
+    );
+  });
   test('original Quick Create Hunter converts and retains its build', () {
     final source = File(
       'recovery/beta5-reference/original-quick-ranger5.character.json',
