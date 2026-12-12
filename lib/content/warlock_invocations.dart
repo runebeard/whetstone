@@ -4,6 +4,8 @@ import '../models/character_resource.dart';
 import '../models/feature.dart';
 import '../models/spell.dart';
 import 'beta5_spell_reference.dart';
+import 'origin_grants.dart';
+import 'origin_spell_metadata.dart';
 
 enum WarlockInvocation {
   eldritchMind(
@@ -261,13 +263,25 @@ bool isCompletePactTomeSelection(Map<String, int> options, Set<String> names) =>
     names.where((name) => options[name] == 0).length == 3 &&
     names.where((name) => options[name] == 1).length == 2;
 
-Spell pactTomeSpell(String name) => beta5ReferenceSpell(
-  name,
-  id: '${Spell.pactTomeSpellPrefix}${Spell.normalizedName(name)}',
-  castingAbility: Ability.charisma,
-  castingGuidance:
-      'Prepared as a Warlock spell while you carry your Book of Shadows. Resolve effects at the table.',
-).withPrepared(true);
+Spell pactTomeSpell(String name) {
+  final reference = beta5ReferenceSpell(
+    name,
+    id: '${Spell.pactTomeSpellPrefix}${Spell.normalizedName(name)}',
+    castingAbility: Ability.charisma,
+    castingGuidance:
+        'Prepared as a Warlock spell while you carry your Book of Shadows.',
+  );
+  if (reference.isCantrip && originSpellMetadata.containsKey(name)) {
+    return originSpell(
+      'pact-tome',
+      name,
+      Ability.charisma,
+      id: reference.id,
+      summary: reference.summary,
+    );
+  }
+  return reference.withPrepared(true);
+}
 
 List<Spell> pactTomeSpells(Character character) {
   if (!hasPactOfTheTome(character)) return [];

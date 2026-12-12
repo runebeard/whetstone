@@ -11,6 +11,7 @@ import 'package:whetstone/screens/character_overview.dart';
 
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_warlock_progression_test.dart' as warlock;
+import 'support/sequence_dice_roller.dart';
 
 const book = {
   'Fire Bolt',
@@ -81,6 +82,11 @@ void main() {
         ),
         isTrue,
       );
+      final bolt = tome.singleWhere((spell) => spell.name == 'Fire Bolt');
+      expect(bolt.damageFormula, '1d10');
+      expect(bolt.damageType, 'Fire');
+      expect(bolt.deriveAttackModifier, isTrue);
+      expect(bolt.scaleCantripDamage, isTrue);
       expect(tome.where((spell) => spell.ritual).length, 2);
       final lost = withBuiltInSpellGrants(
         decoded.copyWith(
@@ -155,4 +161,69 @@ void main() {
       );
     },
   );
+
+  testWidgets('Tome rituals cost no slot and death removes the book and pins', (
+    tester,
+  ) async {
+    var character = tomeWarlock();
+    final ritual = pactTomeSpell('Detect Magic');
+    character = withBuiltInSpellGrants(
+      character.copyWith(
+        spells: [
+          ...character.spells,
+          for (final name in book) pactTomeSpell(name),
+        ],
+        initiallyPinnedActionKeys: {ritual.actionKey},
+      ),
+    );
+    final initial = CharacterSession.fromCharacter(character);
+    var session = initial;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          key: const ValueKey('ritual'),
+          character: character,
+          initialSession: initial,
+          onCharacterChanged: (value) => character = value,
+          onSessionChanged: (value) => session = value,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await helpers.tap(tester, find.text('Spellbook'));
+    await helpers.tap(tester, find.text('Detect Magic').first);
+    await helpers.tap(tester, find.text('Cast as Ritual'));
+    expect(session.characterState.resourceValues[spellSlotId(1)], 1);
+    expect(session.characterState.concentrationSpellId, ritual.id);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          key: const ValueKey('death'),
+          character: character,
+          initialSession: CharacterSession(
+            characterState: session.characterState.copyWith(
+              currentHp: 0,
+              deathSaveFailures: 2,
+            ),
+            inventory: session.inventory,
+            archivedInventory: [],
+            isInCombat: true,
+          ),
+          onCharacterChanged: (value) => character = value,
+          onSessionChanged: (value) => session = value,
+          diceRoller: SequenceDiceRoller([5]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await helpers.tap(tester, find.byKey(const ValueKey('roll-death-save')));
+    expect(session.characterState.deathSaveFailures, 3);
+    expect(character.spells.where((spell) => spell.isPactTomeSpell), isEmpty);
+    expect(
+      session.characterState.pinnedActionKeys,
+      isNot(contains(ritual.actionKey)),
+    );
+    expect(session.characterState.concentrationSpellId, isNull);
+  });
 }
