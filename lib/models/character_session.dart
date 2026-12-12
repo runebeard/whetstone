@@ -8,6 +8,7 @@ import 'form_condition_state.dart';
 import 'form_profile.dart';
 import 'form_card_stats.dart';
 import 'turn_movement.dart';
+import 'weapon.dart';
 import 'srd_familiar.dart';
 import 'otherworldly_steed.dart';
 import '../content/wild_shape_forms.dart';
@@ -33,6 +34,7 @@ class CharacterSession {
   final bool luckyAdvantageArmed;
   static const maximumVexTargets = 24;
   final Map<String, int> vexTargets;
+  final Map<String, Set<WeaponMastery>> targetMasteryEffects;
   final String? armedVexTarget;
   final int combatRound;
   final int? combatInitiative;
@@ -95,6 +97,7 @@ class CharacterSession {
     this.isInCombat = false,
     this.luckyAdvantageArmed = false,
     this.vexTargets = const {},
+    this.targetMasteryEffects = const {},
     this.armedVexTarget,
     this.combatRound = 1,
     this.combatInitiative,
@@ -315,6 +318,11 @@ class CharacterSession {
       'pendingClericVitalitySpellId': ?pendingClericVitalitySpellId,
       if (isInCombat) 'combatRound': combatRound,
       if (isInCombat && vexTargets.isNotEmpty) 'vexTargets': vexTargets,
+      if (isInCombat && targetMasteryEffects.isNotEmpty)
+        'targetMasteryEffects': {
+          for (final entry in targetMasteryEffects.entries)
+            entry.key: [for (final effect in entry.value) effect.name],
+        },
       if (isInCombat && vexTargets.containsKey(armedVexTarget))
         'armedVexTarget': ?armedVexTarget,
       if (isInCombat) 'actionSurge': ?actionSurge?.name,
@@ -398,6 +406,23 @@ class CharacterSession {
       label.trim() == label &&
       !RegExp(r'[\x00-\x1f\x7f]').hasMatch(label);
 
+  static Map<String, Set<WeaponMastery>> decodeTargetMasteryEffects(
+    Object? raw,
+  ) {
+    if (raw is! Map<String, Object?>) return {};
+    final effects = <String, Set<WeaponMastery>>{};
+    for (final entry in raw.entries.take(24)) {
+      final values = entry.value;
+      if (!validVexTarget(entry.key) || values is! List<Object?>) continue;
+      final known = {
+        for (final type in const [WeaponMastery.sap, WeaponMastery.slow])
+          if (values.contains(type.name)) type,
+      };
+      if (known.isNotEmpty) effects[entry.key] = known;
+    }
+    return effects;
+  }
+
   factory CharacterSession.fromJson(Map<String, Object?> json) {
     final combatRound = ((json['combatRound'] as int?) ?? 1).clamp(1, 999999);
     final rawVex = json['vexTargets'];
@@ -455,6 +480,9 @@ class CharacterSession {
       luckyAdvantageArmed: json['luckyAdvantageArmed'] as bool? ?? false,
       combatRound: combatRound,
       vexTargets: vex,
+      targetMasteryEffects: decodeTargetMasteryEffects(
+        json['targetMasteryEffects'],
+      ),
       armedVexTarget: vex.containsKey(json['armedVexTarget'])
           ? json['armedVexTarget'] as String
           : null,

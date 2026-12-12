@@ -28,6 +28,7 @@ class CombatModeView extends StatelessWidget {
   final String? formDamageFormula;
   final String? attackActionStatus;
   final VoidCallback? onPactBlade;
+  final VoidCallback? onMasteryTargets;
   final String? beastRechargeStatus;
   final VoidCallback? onBeastInkCloud;
   final bool beastInkCloudAvailable;
@@ -166,6 +167,7 @@ class CombatModeView extends StatelessWidget {
     this.formDamageFormula,
     this.attackActionStatus,
     this.onPactBlade,
+    this.onMasteryTargets,
     this.beastRechargeStatus,
     this.onBeastInkCloud,
     this.beastInkCloudAvailable = false,
@@ -387,6 +389,11 @@ class CombatModeView extends StatelessWidget {
           OutlinedButton(
             onPressed: onPactBlade,
             child: const Text('Pact weapon'),
+          ),
+        if (title == 'Attacks' && onMasteryTargets != null)
+          OutlinedButton(
+            onPressed: onMasteryTargets,
+            child: const Text('Mastery targets'),
           ),
         if (title == 'Attacks' && attackActionStatus != null)
           Text(attackActionStatus!),

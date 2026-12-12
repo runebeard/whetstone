@@ -676,6 +676,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool luckyAdvantageArmed = false;
   String? pendingPreciseHunterTarget;
   final Map<String, int> vexTargets = {};
+  final Map<String, Set<WeaponMastery>> targetMasteryEffects = {};
   String? armedVexTarget;
   late Character character;
   late CharacterState characterState;
@@ -814,6 +815,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : 1;
     if (widget.initialSession.isInCombat) {
       vexTargets.addAll(widget.initialSession.vexTargets);
+      targetMasteryEffects.addAll({
+        for (final entry in widget.initialSession.targetMasteryEffects.entries)
+          entry.key: {...entry.value},
+      });
       armedVexTarget = widget.initialSession.armedVexTarget;
       apotheosisUsedThisTurn = widget.initialSession.apotheosisUsedThisTurn;
       apotheosisArmed =
@@ -1084,6 +1089,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         luckyAdvantageArmed: luckyAdvantageArmed,
         combatRound: combatRound,
         vexTargets: Map.unmodifiable(vexTargets),
+        targetMasteryEffects: {
+          for (final entry in targetMasteryEffects.entries)
+            entry.key: {...entry.value},
+        },
         armedVexTarget: armedVexTarget,
         combatInitiative: combatInitiative,
         readiedAction: readiedAction,
@@ -10162,13 +10171,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return result;
   }
 
-  Future<void> trackVexTarget() async {
+  Future<String?> enterMasteryTarget(WeaponMastery mastery) {
     var input = '';
-    final round = combatRound;
-    final target = await showDialog<String>(
+    return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Track Vex target'),
+        title: Text('Track ${mastery.label} target'),
         content: TextField(
           maxLength: 60,
           autofocus: true,
@@ -10188,6 +10196,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ],
       ),
     );
+  }
+
+  Future<void> trackVexTarget() async {
+    final round = combatRound;
+    final target = await enterMasteryTarget(WeaponMastery.vex);
     if (!mounted ||
         currentMode != CharacterMode.combat ||
         combatRound != round ||
@@ -10206,6 +10219,125 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     setState(() => vexTargets[label] = combatRound + 1);
     publishSession();
+  }
+
+  Future<void> trackShortMasteryEffect(WeaponMastery mastery) async {
+    final round = combatRound;
+    final target = await enterMasteryTarget(mastery);
+    if (!mounted ||
+        currentMode != CharacterMode.combat ||
+        combatRound != round ||
+        target == null ||
+        !CharacterSession.validVexTarget(target)) {
+      return;
+    }
+    final canonical =
+        targetMasteryEffects.keys
+            .where((name) => name.toLowerCase() == target.toLowerCase())
+            .firstOrNull ??
+        target;
+    if (!targetMasteryEffects.containsKey(canonical) &&
+        targetMasteryEffects.length >= 24) {
+      return;
+    }
+    setState(
+      () => targetMasteryEffects.putIfAbsent(canonical, () => {}).add(mastery),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${mastery.label} · $canonical',
+      detail: mastery == WeaponMastery.sap
+          ? 'Disadvantage on its next attack before the start of your next turn.'
+          : 'Speed reduced by 10 ft. until the start of your next turn.',
+    );
+  }
+
+  Future<void> showMasteryTargets() async {
+    if (targetMasteryEffects.isEmpty || currentMode != CharacterMode.combat) {
+      return;
+    }
+    final round = combatRound;
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Mastery targets'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+            child: Text(
+              'These effects expire at the start of your next turn. Resolve enemy movement and attacks at the table.',
+            ),
+          ),
+          for (final entry in targetMasteryEffects.entries)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.key,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (entry.value.contains(WeaponMastery.slow))
+                    const Text('Slow · Speed reduced by 10 ft.'),
+                  if (entry.value.contains(WeaponMastery.sap)) ...[
+                    const Text('Sap · Disadvantage on its next attack'),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, entry.key),
+                      child: Text('Record ${entry.key} attack'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        chosen == null ||
+        combatRound != round ||
+        targetMasteryEffects[chosen]?.contains(WeaponMastery.sap) != true) {
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$chosen · Sap'),
+        content: const Text(
+          'Confirm this was the target’s next attack. Apply Disadvantage to its roll at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm attack'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        combatRound != round ||
+        currentMode != CharacterMode.combat ||
+        targetMasteryEffects[chosen]?.contains(WeaponMastery.sap) != true) {
+      return;
+    }
+    setState(() {
+      final effects = targetMasteryEffects[chosen]!..remove(WeaponMastery.sap);
+      if (effects.isEmpty) targetMasteryEffects.remove(chosen);
+    });
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Sap consumed · $chosen',
+      detail: 'The recorded attack had Disadvantage.',
+    );
   }
 
   Future<void> chooseVexTarget() async {
@@ -10319,9 +10451,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       '${weapon.name} · ${mastery.label}',
       detail: effect,
     );
-    if (mastery == WeaponMastery.vex && currentMode == CharacterMode.combat) {
-      await trackVexTarget();
-      return;
+    if (currentMode == CharacterMode.combat) {
+      if (mastery == WeaponMastery.vex) {
+        await trackVexTarget();
+        return;
+      }
+      if (mastery == WeaponMastery.sap || mastery == WeaponMastery.slow) {
+        await trackShortMasteryEffect(mastery);
+        return;
+      }
     }
     if (mastery == WeaponMastery.topple) {
       final failed = await showDialog<bool>(
@@ -15864,6 +16002,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     resetTurnMovement();
     brutalStrike = BrutalStrikeState.available;
     vexTargets.clear();
+    targetMasteryEffects.clear();
     armedVexTarget = null;
     if (restType == RestType.longRest) usedBeastDailyAbilities = {};
     expendedBeastAttacks = {};
@@ -17504,6 +17643,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void beginCombat() {
     vexTargets.clear();
+    targetMasteryEffects.clear();
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
@@ -19043,6 +19183,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       nextRollMode = D20Mode.normal;
       combatRound++;
       vexTargets.removeWhere((_, expires) => expires < combatRound);
+      targetMasteryEffects.clear();
       if (!vexTargets.containsKey(armedVexTarget)) armedVexTarget = null;
       usedCombatActions.clear();
       resetTurnMovement();
@@ -19119,6 +19260,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void endCombat() {
     vexTargets.clear();
+    targetMasteryEffects.clear();
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
@@ -20562,6 +20704,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return CombatModeView(
       character: characterInCombat,
       onPactBlade: hasPactOfTheBlade(character) ? managePactBlade : null,
+      onMasteryTargets: targetMasteryEffects.isEmpty
+          ? null
+          : showMasteryTargets,
       beastRechargeStatus: activeBeastRechargeStatus,
       attackActionStatus:
           'Attack action: ${attackActionAttacksRemaining > 0
