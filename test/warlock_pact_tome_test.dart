@@ -8,6 +8,7 @@ import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/character_overview.dart';
+import 'package:whetstone/widgets/book_of_shadows_picker.dart';
 
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_warlock_progression_test.dart' as warlock;
@@ -226,4 +227,56 @@ void main() {
     );
     expect(session.characterState.concentrationSpellId, isNull);
   });
+
+  testWidgets(
+    'book stays usable on a small screen with large text and keyboard',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 295);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(1.6)),
+            child: child!,
+          ),
+          home: BookOfShadowsPicker(
+            options: pactTomeSpellOptions(tomeWarlock()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final scrollable = find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(
+        find.byType(TextField),
+        75,
+        scrollable: scrollable,
+      );
+      await tester.enterText(find.byType(TextField), 'Druidcraft');
+      await tester.pumpAndSettle();
+      final option = find.widgetWithText(CheckboxListTile, 'Druidcraft');
+      await tester.scrollUntilVisible(option, 75, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(option);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Druidcraft').hitTestable());
+      await tester.pumpAndSettle();
+      expect(tester.widget<CheckboxListTile>(option).value, isTrue);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.widgetWithText(TextButton, 'Skip').hitTestable(),
+        findsOneWidget,
+      );
+    },
+  );
 }

@@ -33,51 +33,76 @@ class _BookOfShadowsPickerState extends State<BookOfShadowsPicker> {
       body: SafeArea(
         child: Column(
           children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'You can conjure a book after this rest. Choose three '
-                'cantrips and two level 1 Ritual spells. Skip to keep your '
-                'current spellbook.',
-              ),
-            ),
-            SegmentedButton<int>(
-              segments: [
-                ButtonSegment(value: 0, label: Text('Cantrips · $cantrips/3')),
-                ButtonSegment(value: 1, label: Text('Rituals · $rituals/2')),
-              ],
-              selected: {level},
-              onSelectionChanged: (value) =>
-                  setState(() => level = value.single),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: TextField(
-                decoration: const InputDecoration(labelText: 'Search spells'),
-                onChanged: (value) => setState(() => query = value),
-              ),
-            ),
             Expanded(
-              child: ListView.builder(
+              child: CustomScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,
-                itemCount: filtered.length,
-                itemBuilder: (context, index) {
-                  final name = filtered[index].key;
-                  return CheckboxListTile(
-                    title: Text(name),
-                    value: selected.contains(name),
-                    onChanged: reachedLimit && !selected.contains(name)
-                        ? null
-                        : (checked) => setState(() {
-                            if (checked == true) {
-                              selected.add(name);
-                            } else {
-                              selected.remove(name);
-                            }
-                          }),
-                  );
-                },
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: Text(
+                            'Choose three cantrips and two level 1 Ritual spells. '
+                            'Skip to keep your current book.',
+                          ),
+                        ),
+                        SegmentedButton<int>(
+                          segments: [
+                            ButtonSegment(
+                              value: 0,
+                              label: Text('Cantrips · $cantrips/3'),
+                            ),
+                            ButtonSegment(
+                              value: 1,
+                              label: Text('Rituals · $rituals/2'),
+                            ),
+                          ],
+                          selected: {level},
+                          onSelectionChanged: (value) =>
+                              setState(() => level = value.single),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: TextField(
+                            decoration: const InputDecoration(
+                              labelText: 'Search spells',
+                            ),
+                            textInputAction: TextInputAction.search,
+                            onChanged: (value) => setState(() => query = value),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (filtered.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Text('No matching spells'),
+                      ),
+                    ),
+                  SliverList.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (context, index) {
+                      final name = filtered[index].key;
+                      return CheckboxListTile(
+                        title: Text(name),
+                        value: selected.contains(name),
+                        onChanged: reachedLimit && !selected.contains(name)
+                            ? null
+                            : (checked) => setState(() {
+                                if (checked == true) {
+                                  selected.add(name);
+                                } else {
+                                  selected.remove(name);
+                                }
+                              }),
+                      );
+                    },
+                  ),
+                ],
               ),
             ),
             Padding(
