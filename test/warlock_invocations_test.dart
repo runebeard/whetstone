@@ -50,6 +50,7 @@ void main() {
       WarlockInvocation.eldritchMind,
       WarlockInvocation.armorOfShadows,
       WarlockInvocation.pactOfTheChain,
+      WarlockInvocation.pactOfTheTome,
     ]);
     final withSelections = first.copyWith(
       features: [

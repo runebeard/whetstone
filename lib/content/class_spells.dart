@@ -25,6 +25,7 @@ Character withBuiltInSpellGrants(Character character) {
       if (!spell.isFiendGrant &&
           !spell.isPatronContact &&
           !spell.isInvocationSpell &&
+          !spell.isPactTomeSpell &&
           !spell.isBardCreationWord &&
           (!(spell.isBardDiscovery || spell.isMysticArcanum) ||
               draconic.isAlwaysPreparedSpell(spell)))
@@ -47,6 +48,7 @@ Character withBuiltInSpellGrants(Character character) {
         castingAbility: Ability.charisma,
       ).withPrepared(true),
     ...warlockInvocationSpells(draconic),
+    ...pactTomeSpells(draconic),
     if (draconic.levelInClass('Bard') >= 20)
       for (final name in ['Power Word Heal', 'Power Word Kill'])
         beta5ReferenceSpell(
@@ -65,6 +67,7 @@ Character withBuiltInSpellGrants(Character character) {
               spell.isPatronContact ||
               spell.isMysticArcanum ||
               spell.isInvocationSpell ||
+              spell.isPactTomeSpell ||
               spell.isBardCreationWord) &&
           !spells.any((s) => s.id == spell.id))
         spell.actionKey,

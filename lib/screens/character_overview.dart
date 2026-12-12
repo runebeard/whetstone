@@ -18,6 +18,7 @@ import '../content/ranger_spells.dart';
 import '../content/paladin_spells.dart';
 import '../content/warlock_spells.dart';
 import '../content/warlock_invocations.dart';
+import '../widgets/book_of_shadows_picker.dart';
 import '../content/wizard_signature_spells.dart';
 import '../content/ranger_training.dart';
 import '../content/rogue_language.dart';
@@ -1150,6 +1151,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       timeline.insertAll(0, events);
       trimTimeline();
     });
+    if (updatedState.currentHp == 0 &&
+        updatedState.deathSaveFailures >= 3 &&
+        character.spells.any((spell) => spell.isPactTomeSpell)) {
+      saveSpellChanges([
+        for (final spell in character.spells)
+          if (!spell.isPactTomeSpell) spell,
+      ], updatedState.pinnedActionKeys);
+      return;
+    }
     publishSession();
   }
 
@@ -6691,7 +6701,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Suggestion' => 4800,
             _ => null,
           }
-        : spell.isInvocationSpell
+        : spell.isInvocationSpell || spell.isPactTomeSpell
         ? Metamagic.durationTurns(spell.duration)
         : spell.isCircleGrant
         ? switch (spell.name) {
@@ -14653,6 +14663,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Restore used Beast daily abilities',
           if (musicianInstruments.isNotEmpty)
             'Offer Musician performance for up to ${character.proficiencyBonus} listening allies',
+          if (bookOfShadowsOptions.isNotEmpty)
+            'Offer to conjure a Book of Shadows',
           if (luckyAdvantageArmed)
             'Cancel pending Lucky without spending a Luck Point',
           if (restType == RestType.longRest &&
@@ -14718,6 +14730,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       context,
     ).showSnackBar(SnackBar(content: Text('${restType.label} complete')));
     if (mounted) await performMusicianAfterRest(restType);
+    if (mounted) await offerBookOfShadowsAfterRest();
     if (!mounted) return;
     if (canChangeMastery) await changeMasteryAfterRest();
     if (restType == RestType.longRest && mounted && landDruidLevel >= 3) {
@@ -14833,6 +14846,50 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ],
     ),
   );
+
+  Map<String, int> get bookOfShadowsOptions {
+    if (!hasPactOfTheTome(character) ||
+        (characterState.currentHp == 0 &&
+            characterState.deathSaveFailures >= 3)) {
+      return {};
+    }
+    final options = pactTomeSpellOptions(character);
+    if (options.values.where((level) => level == 0).length < 3 ||
+        options.values.where((level) => level == 1).length < 2) {
+      return {};
+    }
+    return options;
+  }
+
+  Future<void> offerBookOfShadowsAfterRest() async {
+    final options = bookOfShadowsOptions;
+    if (options.isEmpty) return;
+    final selected = await Navigator.push<Set<String>>(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            ScaffoldMessenger(child: BookOfShadowsPicker(options: options)),
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        !isCompletePactTomeSelection(
+          pactTomeSpellOptions(character),
+          selected,
+        )) {
+      return;
+    }
+    saveSpellChanges([
+      for (final spell in character.spells)
+        if (!spell.isPactTomeSpell) spell,
+      for (final name in selected) pactTomeSpell(name),
+    ], characterState.pinnedActionKeys);
+    recordSessionEvent(
+      SessionEventType.resource,
+      'Book of Shadows conjured',
+      detail: selected.join(', '),
+    );
+  }
 
   Future<void> chooseWarlockInvocation() async {
     final eligible = availableWarlockInvocations(character);

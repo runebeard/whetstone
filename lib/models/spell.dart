@@ -100,6 +100,8 @@ class Spell extends CharacterAction {
   bool get isMysticArcanum => id.startsWith(mysticArcanumPrefix);
   static const invocationSpellPrefix = 'whetstone:invocation-spell:';
   bool get isInvocationSpell => id.startsWith(invocationSpellPrefix);
+  static const pactTomeSpellPrefix = 'whetstone:pact-tome:';
+  bool get isPactTomeSpell => id.startsWith(pactTomeSpellPrefix);
   String get freeCastResourceId => 'whetstone:free-cast:$id';
   bool get isClassGrant =>
       isCircleGrant ||
@@ -113,7 +115,8 @@ class Spell extends CharacterAction {
       isFiendGrant ||
       isPatronContact ||
       isMysticArcanum ||
-      isInvocationSpell;
+      isInvocationSpell ||
+      isPactTomeSpell;
   bool get isWizardMasteryCandidate =>
       !isClassGrant &&
       (level == 1 || level == 2) &&

@@ -24,6 +24,11 @@ enum WarlockInvocation {
     'Cast Find Familiar as a Magic action without a spell slot. Choose a normal or Pact familiar. You can replace one attack on your turn with an attack using the familiar’s Reaction.',
     spellName: 'Find Familiar',
   ),
+  pactOfTheTome(
+    'Pact of the Tome',
+    1,
+    'After a Short or Long Rest, you can conjure a Book of Shadows with three cantrips and two level 1 Ritual spells from any class. While carrying the book, the spells are prepared as Warlock spells, and the book can serve as your Spellcasting Focus. The book disappears if you conjure another or die.',
+  ),
   devilsSight(
     'Devil’s Sight',
     2,
@@ -223,6 +228,60 @@ List<Spell> warlockInvocationSpells(Character character) => [
         ritual: false,
       ).withPrepared(true),
 ];
+
+bool hasPactOfTheTome(Character character) => knownWarlockInvocations(
+  character,
+).contains(WarlockInvocation.pactOfTheTome);
+
+int? _pactTomeSpellLevel(String name) {
+  final data = beta5SpellReferenceData[name];
+  final level = data?['level'];
+  if (level == 0) return 0;
+  if (level == 1 && data?['ritual'] == true) return 1;
+  return null;
+}
+
+Map<String, int> pactTomeSpellOptions(Character character) {
+  if (!hasPactOfTheTome(character)) return {};
+  final prepared = {
+    for (final spell in character.spells)
+      if (!spell.isPactTomeSpell &&
+          (spell.prepared || character.isAlwaysPreparedSpell(spell)))
+        Spell.normalizedName(spell.name),
+  };
+  return {
+    for (final name in beta5SpellReferenceData.keys)
+      if (!prepared.contains(Spell.normalizedName(name)))
+        if (_pactTomeSpellLevel(name) case final int level) name: level,
+  };
+}
+
+bool isCompletePactTomeSelection(Map<String, int> options, Set<String> names) =>
+    names.length == 5 &&
+    names.where((name) => options[name] == 0).length == 3 &&
+    names.where((name) => options[name] == 1).length == 2;
+
+Spell pactTomeSpell(String name) => beta5ReferenceSpell(
+  name,
+  id: '${Spell.pactTomeSpellPrefix}${Spell.normalizedName(name)}',
+  castingAbility: Ability.charisma,
+  castingGuidance:
+      'Prepared as a Warlock spell while you carry your Book of Shadows. Resolve effects at the table.',
+).withPrepared(true);
+
+List<Spell> pactTomeSpells(Character character) {
+  if (!hasPactOfTheTome(character)) return [];
+  final names = {
+    for (final spell in character.spells)
+      if (spell.isPactTomeSpell) spell.name,
+  };
+  final levels = {
+    for (final name in names)
+      if (_pactTomeSpellLevel(name) case final int level) name: level,
+  };
+  if (!isCompletePactTomeSelection(levels, names)) return [];
+  return [for (final name in names) pactTomeSpell(name)];
+}
 
 Character withWarlockInvocationResources(Character character) {
   final id = 'whetstone:free-cast:${WarlockInvocation.giftOfTheDepths.spellId}';
