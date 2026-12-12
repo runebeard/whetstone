@@ -43,6 +43,7 @@ class CharacterSession {
   final ActionSurgeState? actionSurge;
   final bool wildResurgenceUsedThisTurn;
   final bool primalStrikeUsedThisTurn;
+  final bool eldritchSmiteUsedThisTurn;
   final bool divineStrikeUsedThisTurn;
   final String? pendingClericVitalitySpellId;
   final bool cleaveUsedThisTurn;
@@ -102,6 +103,7 @@ class CharacterSession {
     this.actionSurge,
     this.wildResurgenceUsedThisTurn = false,
     this.primalStrikeUsedThisTurn = false,
+    this.eldritchSmiteUsedThisTurn = false,
     this.divineStrikeUsedThisTurn = false,
     this.pendingClericVitalitySpellId,
     this.cleaveUsedThisTurn = false,
@@ -316,6 +318,8 @@ class CharacterSession {
         'wildResurgenceUsedThisTurn': true,
       if (isInCombat && primalStrikeUsedThisTurn)
         'primalStrikeUsedThisTurn': true,
+      if (isInCombat && eldritchSmiteUsedThisTurn)
+        'eldritchSmiteUsedThisTurn': true,
       if (isInCombat && divineStrikeUsedThisTurn)
         'divineStrikeUsedThisTurn': true,
       if (isInCombat && cleaveUsedThisTurn) 'cleaveUsedThisTurn': true,
@@ -451,6 +455,8 @@ class CharacterSession {
           json['wildResurgenceUsedThisTurn'] as bool? ?? false,
       primalStrikeUsedThisTurn:
           json['primalStrikeUsedThisTurn'] as bool? ?? false,
+      eldritchSmiteUsedThisTurn:
+          json['eldritchSmiteUsedThisTurn'] as bool? ?? false,
       divineStrikeUsedThisTurn:
           json['divineStrikeUsedThisTurn'] as bool? ?? false,
       pendingClericVitalitySpellId:

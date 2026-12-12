@@ -495,6 +495,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   final elementalAffinityUsedSpellIds = <String>{};
   bool wildResurgenceUsedThisTurn = false;
   bool primalStrikeUsedThisTurn = false;
+  bool eldritchSmiteUsedThisTurn = false;
   bool divineStrikeUsedThisTurn = false;
   String? pendingClericVitalitySpellId;
   String? interveningSpellId;
@@ -739,6 +740,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       wildResurgenceUsedThisTurn =
           widget.initialSession.wildResurgenceUsedThisTurn;
       primalStrikeUsedThisTurn = widget.initialSession.primalStrikeUsedThisTurn;
+      eldritchSmiteUsedThisTurn =
+          widget.initialSession.eldritchSmiteUsedThisTurn;
       divineStrikeUsedThisTurn = widget.initialSession.divineStrikeUsedThisTurn;
       final pendingVitality =
           widget.initialSession.pendingClericVitalitySpellId;
@@ -957,6 +960,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         actionSurge: actionSurge,
         wildResurgenceUsedThisTurn: wildResurgenceUsedThisTurn,
         primalStrikeUsedThisTurn: primalStrikeUsedThisTurn,
+        eldritchSmiteUsedThisTurn: eldritchSmiteUsedThisTurn,
         divineStrikeUsedThisTurn: divineStrikeUsedThisTurn,
         pendingClericVitalitySpellId: pendingClericVitalitySpellId,
         cleaveUsedThisTurn: cleaveUsedThisTurn,
@@ -3864,6 +3868,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Bond with a magic weapon'),
             ),
           if (weapon != null) ...[
+            if (canUseEldritchSmite)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, 'smite'),
+                child: const Text('Eldritch Smite · Confirm a hit'),
+              ),
+            if (currentMode == CharacterMode.combat &&
+                eldritchSmiteUsedThisTurn)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, 'off-turn'),
+                child: const Text('Another creature’s turn'),
+              ),
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, 'settings'),
               child: const Text('Choose attack ability and damage type'),
@@ -3886,9 +3901,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         characterState.pactWeaponBond != original) {
       return;
     }
+    if (choice == 'smite' && weapon != null) {
+      await useEldritchSmite(weapon);
+      return;
+    }
+    if (choice == 'off-turn') {
+      await confirmNewSneakAttackTurn();
+      return;
+    }
     if (choice == 'settings' && original != null) {
       final next = await choosePactWeaponRollChoices(original);
-      if (!mounted || next == null || characterState.pactWeaponBond != original) {
+      if (!mounted ||
+          next == null ||
+          characterState.pactWeaponBond != original) {
         return;
       }
       updateCharacterState(characterState.copyWith(pactWeaponBond: next));
@@ -3942,6 +3967,88 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Pact weapon bonded',
       detail:
           '${next.weaponName} · ${next.ownedWeaponId == null ? 'Conjured' : 'Magic weapon confirmed'} · Bonus Action.',
+    );
+  }
+
+  bool get canUseEldritchSmite {
+    final pool = magicalCunningPactPool;
+    return currentMode == CharacterMode.combat &&
+        activeWildShape == null &&
+        characterState.canConcentrate &&
+        !eldritchSmiteUsedThisTurn &&
+        knownWarlockInvocations(
+          character,
+        ).contains(WarlockInvocation.eldritchSmite) &&
+        pool != null &&
+        remainingUses(pool) > 0;
+  }
+
+  Future<void> useEldritchSmite(Weapon weapon) async {
+    final pool = magicalCunningPactPool;
+    final slot = pool == null ? null : spellSlotLevel(pool);
+    if (!canUseEldritchSmite || pool == null || slot == null) return;
+    final round = combatRound;
+    final bond = characterState.pactWeaponBond;
+    final critical = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Eldritch Smite'),
+        content: Text(
+          'Confirm ${weapon.name} hit a creature on the current turn. Spend one level $slot Pact Magic slot for ${slot + 1}d8 Force damage. '
+          'Double the dice on a critical hit. You can knock a Huge or smaller target Prone. No action or Reaction is spent.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Confirm hit'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm critical hit'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        critical == null ||
+        round != combatRound ||
+        characterState.pactWeaponBond != bond ||
+        !canUseEldritchSmite ||
+        magicalCunningPactPool?.id != pool.id) {
+      return;
+    }
+    final expression = DiceExpression(
+      diceCount: (slot + 1) * (critical ? 2 : 1),
+      dieSides: 8,
+    );
+    final roll = expression.roll('Eldritch Smite', diceRoller);
+    eldritchSmiteUsedThisTurn = true;
+    updateCharacterState(
+      characterState.copyWith(
+        resourceValues: {
+          ...characterState.resourceValues,
+          pool.id: remainingUses(pool) - 1,
+        },
+      ),
+    );
+    final detail =
+        '${expression.notation} = ${roll.total} Force damage. '
+        'A level $slot Pact Magic slot was spent. Resolve optional Prone for a Huge or smaller target.';
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Eldritch Smite',
+      detail: detail,
+    );
+    addRollNotice(
+      title: 'Eldritch Smite',
+      calculation: '${expression.notation} · ${roll.dice.join(' + ')}',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail: 'Force · Confirm target size and Prone at the table',
     );
   }
 
@@ -7911,6 +8018,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     apotheosisArmed = false;
     fleetStepUsedThisTurn = true;
     sneakAttackUsedThisTurn = false;
+    eldritchSmiteUsedThisTurn = false;
     savageAttackerUsedThisTurn = false;
     tavernBrawlerPushUsedThisTurn =
         character.origin?.hasFeat('tavernBrawler') == true;
@@ -10368,6 +10476,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             !superiorHunterPreyUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
+            !eldritchSmiteUsedThisTurn &&
             pendingBeastMultiattack.isEmpty &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
@@ -10377,7 +10486,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => AlertDialog(
         title: const Text('Another creature’s turn'),
         content: const Text(
-          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Superior Hunter’s Prey, Savage Attacker and Stunning Strike, ends Steady Aim and Hunter defense effects, and clears pending Flurry strikes. '
+          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Superior Hunter’s Prey, Savage Attacker, Stunning Strike and Eldritch Smite, ends Steady Aim and Hunter defense effects, and clears pending Flurry strikes. '
           'It clears pending Beast Multiattack attacks and does not restore your Action, Bonus Action, or Reaction.',
         ),
         actions: [
@@ -10402,6 +10511,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             !superiorHunterPreyUsedThisTurn &&
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
+            !eldritchSmiteUsedThisTurn &&
             pendingBeastMultiattack.isEmpty &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
@@ -17077,6 +17187,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
+      eldritchSmiteUsedThisTurn = false;
       divineStrikeUsedThisTurn = false;
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;
@@ -18593,6 +18704,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
+      eldritchSmiteUsedThisTurn = false;
       divineStrikeUsedThisTurn = false;
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;
@@ -18704,6 +18816,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
+      eldritchSmiteUsedThisTurn = false;
       divineStrikeUsedThisTurn = false;
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;

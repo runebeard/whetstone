@@ -74,6 +74,12 @@ enum WarlockInvocation {
     spellName: 'Levitate',
     selfOnly: true,
   ),
+  eldritchSmite(
+    'Eldritch Smite',
+    5,
+    'Once per turn after you hit with your pact weapon, expend a Pact Magic slot for 1d8 Force damage plus 1d8 per slot level. You can knock the target Prone if it is Huge or smaller.',
+    prerequisite: pactOfTheBlade,
+  ),
   gazeOfTwoMinds(
     'Gaze of Two Minds',
     5,

@@ -456,6 +456,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       actionSurge: session.actionSurge,
       wildResurgenceUsedThisTurn: session.wildResurgenceUsedThisTurn,
       primalStrikeUsedThisTurn: session.primalStrikeUsedThisTurn,
+      eldritchSmiteUsedThisTurn: session.eldritchSmiteUsedThisTurn,
       divineStrikeUsedThisTurn: session.divineStrikeUsedThisTurn,
       cleaveUsedThisTurn: session.cleaveUsedThisTurn,
       nickUsedThisTurn: session.nickUsedThisTurn,
