@@ -772,6 +772,9 @@ class Character {
     return action.rollModifier;
   }
 
+  bool get hasWardenTraining =>
+      levelInClass('Druid') > 0 && primalOrder == PrimalOrder.warden;
+
   int get sneakAttackDice => (levelInClass('Rogue') + 1) ~/ 2;
 
   int get bardicInspirationDieSides => switch (levelInClass('Bard')) {

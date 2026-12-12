@@ -1872,6 +1872,46 @@ class _CharacterEditorState extends State<CharacterEditor> {
         );
   }
 
+  ({int attack, int damage, bool usesStrength})? wardenReferenceModifiers(
+    Weapon weapon,
+  ) {
+    final primary = BuiltInClass.named(classController.text);
+    final previous = widget.character;
+    final isDruid =
+        primary == BuiltInClass.druid ||
+        (previous != null &&
+            primary == BuiltInClass.named(previous.characterClass) &&
+            previous.levelInClass('Druid') > 0);
+    if (!isDruid ||
+        (primalOrder ?? previous?.primalOrder) != PrimalOrder.warden ||
+        (weapon.category != WeaponCategory.martialMelee &&
+            weapon.category != WeaponCategory.martialRanged)) {
+      return null;
+    }
+    final proficiency = int.tryParse(proficiencyBonusController.text);
+    if (proficiency == null) return null;
+    int modifier(Ability ability) {
+      final originBonus = isEditing
+          ? 0
+          : (origin?.abilityBonuses[ability] ?? 0);
+      return ((draftScore(ability) + originBonus - 10) / 2).floor();
+    }
+
+    final strength = modifier(Ability.strength);
+    final dexterity = modifier(Ability.dexterity);
+    final finesse = weapon.properties.any(
+      (property) => property.toLowerCase() == 'finesse',
+    );
+    final usesStrength =
+        !weapon.isRanged && (!finesse || strength >= dexterity);
+    final ability = usesStrength ? strength : dexterity;
+    return (
+      attack: ability + proficiency,
+      damage: ability,
+      usesStrength: usesStrength,
+    );
+  }
+
   Future<void> addWeapon() async {
     final weapon = await showDialog<Weapon>(
       context: context,
@@ -1879,6 +1919,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
         canSelectMastery:
             BuiltInClass.named(classController.text)?.hasWeaponMastery ?? false,
         allowsMasteryFor: canSelectWeaponMastery,
+        referenceModifiers: wardenReferenceModifiers,
       ),
     );
     if (!mounted || weapon == null) return;

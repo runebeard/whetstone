@@ -4,7 +4,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/beta5_weapon_reference.dart';
+import 'package:whetstone/content/quick_create.dart';
+import 'package:whetstone/models/ability.dart';
+import 'package:whetstone/models/built_in_class.dart';
+import 'package:whetstone/screens/character_editor.dart';
 import 'package:whetstone/models/character.dart';
+import 'package:whetstone/models/check_roll.dart';
 import 'package:whetstone/models/weapon.dart';
 import 'package:whetstone/widgets/beta5_weapon_reference_picker.dart';
 import 'package:whetstone/widgets/weapon_editor_dialog.dart';
@@ -58,6 +63,61 @@ Future<void> openEditor(WidgetTester t, void Function(Weapon?) onResult) async {
 }
 
 void main() {
+  testWidgets(
+    'Druid Warden training fills martial reference modifiers for review',
+    (t) async {
+      const druid = BuiltInClass.druid;
+      final origin = quickOrigin(druid);
+      final character = buildQuickCharacter(
+        selected: druid,
+        origin: origin,
+        scores: quickScores(druid),
+        skills: quickClassSkills(druid, origin),
+        cantrips: quickDefaultSpells(druid, origin, 0, 2),
+        spells: quickDefaultSpells(druid, origin, 1, 4),
+        primalOrder: PrimalOrder.warden,
+        name: 'Warden',
+        id: 'warden-test',
+      );
+      await t.pumpWidget(
+        MaterialApp(home: CharacterEditor(character: character)),
+      );
+      for (var step = 0; step < 3; step++) {
+        await tap(t, find.byKey(ValueKey('creator-continue-$step')));
+      }
+      await tap(t, find.byKey(const ValueKey('add-weapon')));
+      final strength = character.abilityModifierFor(Ability.strength);
+      final dexterity = character.abilityModifierFor(Ability.dexterity);
+      String field(String key) =>
+          t.widget<TextFormField>(find.byKey(ValueKey(key))).controller!.text;
+      for (final (name, dice, ability) in [
+        ('Longsword', '1d8', strength),
+        ('Rapier', '1d8', dexterity > strength ? dexterity : strength),
+        ('Longbow', '1d8', dexterity),
+      ]) {
+        await choose(t, name);
+        expect(
+          field('weapon-attack-modifier'),
+          '${ability + character.proficiencyBonus}',
+        );
+        final damage = DiceExpression.tryParse(field('weapon-damage'))!;
+        expect('${damage.diceCount}d${damage.dieSides}', dice);
+        expect(damage.modifier, ability);
+      }
+      expect(
+        t
+            .widget<FilledButton>(find.byKey(const ValueKey('save-weapon')))
+            .onPressed,
+        isNull,
+      );
+      expect(character.hasWardenTraining, isTrue);
+      expect(
+        character.copyWith(primalOrder: PrimalOrder.magician).hasWardenTraining,
+        isFalse,
+      );
+    },
+  );
+
   test('all 39 entries exactly preserve the retained original source', () {
     final source = jsonDecode(
       File(

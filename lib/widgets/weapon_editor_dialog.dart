@@ -10,12 +10,15 @@ class WeaponEditorDialog extends StatefulWidget {
 
   final bool canSelectMastery;
   final bool Function(String)? allowsMasteryFor;
+  final ({int attack, int damage, bool usesStrength})? Function(Weapon)?
+  referenceModifiers;
 
   const WeaponEditorDialog({
     super.key,
     this.weapon,
     this.canSelectMastery = false,
     this.allowsMasteryFor,
+    this.referenceModifiers,
   });
 
   @override
@@ -127,17 +130,29 @@ class _WeaponEditorDialogState extends State<WeaponEditorDialog> {
       MaterialPageRoute(builder: (_) => const Beta5WeaponReferencePicker()),
     );
     if (!mounted || weapon == null) return;
+    final modifiers = widget.referenceModifiers?.call(weapon);
+    String withAbilityModifier(String? formula) {
+      if (formula == null) return '';
+      if (modifiers == null) return formula;
+      return DiceExpression.tryParse(
+            formula,
+          )?.withModifierBonus(modifiers.damage).notation ??
+          formula;
+    }
+
     setState(() {
       referenceRevision++;
       referenceSelected = true;
       referenceReviewed = false;
       nameController.text = weapon.name;
-      attackController.clear();
-      damageController.text = weapon.damageFormula!;
-      versatileDamageController.text = weapon.versatileDamageFormula ?? '';
+      attackController.text = modifiers?.attack.toString() ?? '';
+      damageController.text = withAbilityModifier(weapon.damageFormula);
+      versatileDamageController.text = withAbilityModifier(
+        weapon.versatileDamageFormula,
+      );
       damageTypeController.text = weapon.damageType ?? '';
       rangeController.text = weapon.range ?? '';
-      usesStrength = false;
+      usesStrength = modifiers?.usesStrength ?? false;
       ammunitionController.clear();
       category = weapon.category;
       mastery = null;

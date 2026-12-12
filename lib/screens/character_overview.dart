@@ -4481,7 +4481,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             spell.isPaladinGrant ||
             spell.isFiendGrant ||
             spell.isPatronContact ||
-            spell.isMysticArcanum) &&
+            spell.isMysticArcanum ||
+            spell.isPactTomeSpell) &&
         currentMode == CharacterMode.combat &&
         !{
           'action',

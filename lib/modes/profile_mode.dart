@@ -152,6 +152,15 @@ class ProfileModeView extends StatelessWidget {
                 largeFormCondition,
               ),
             ),
+          if (character.hasWardenTraining)
+            const Card(
+              child: ListTile(
+                title: Text('Warden training'),
+                subtitle: Text(
+                  'Martial weapon proficiency · Medium armor training',
+                ),
+              ),
+            ),
           if (character.levelInClass('Cleric') > 0 &&
               character.divineOrder != null)
             Card(
