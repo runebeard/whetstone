@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../content/class_spells.dart';
+import '../content/beta5_spell_reference.dart';
+import '../content/quick_create.dart' show quickCastingAbility;
 import '../content/epic_boon_grants.dart';
 import '../content/origin_grants.dart';
 import '../content/origin_timed_traits.dart';
@@ -2637,15 +2639,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final isConcentrating = characterState.concentrationSpellId == spell.id;
     final freeCast = freeCastResource(spell);
     final atWill = canCastAtWill(spell);
-    final scrolls = inventory.where((item) {
-      final name = item.name.trim().toLowerCase();
-      final spellName = spell.name.trim().toLowerCase();
-      return item.quantity > 0 &&
-          (name == 'spell scroll: $spellName' ||
-              name == 'spell scroll ($spellName)' ||
-              name == '$spellName spell scroll' ||
-              name == 'spell scroll (${spell.levelLabel.toLowerCase()})');
-    }).toList();
+    final scrolls = inventory
+        .where(
+          (item) => !item.isDepleted && scrollMatchesSpell(item.name, spell),
+        )
+        .toList();
     final action = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -2923,17 +2921,101 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  bool scrollMatchesSpell(String itemName, Spell spell) {
+    final name = itemName.trim().toLowerCase();
+    final spellName = spell.name.trim().toLowerCase();
+    return name == 'spell scroll: $spellName' ||
+        name == 'spell scroll ($spellName)' ||
+        name == '$spellName spell scroll' ||
+        name == 'spell scroll (${spell.levelLabel.toLowerCase()})';
+  }
+
+  Future<void> useInventoryConsumable(int index) async {
+    final item = inventory[index];
+    final name = item.name.trim().toLowerCase();
+    final scroll =
+        name.startsWith('spell scroll:') ||
+        (name.startsWith('spell scroll (') && name.endsWith(')')) ||
+        name.endsWith(' spell scroll');
+    if (!scroll) {
+      consumeItem(index);
+      return;
+    }
+    final spells = character.spells
+        .where((spell) => scrollMatchesSpell(item.name, spell))
+        .toList();
+    if (spells.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add the spell on this scroll to the Spellbook first.'),
+        ),
+      );
+      return;
+    }
+    final spell = spells.length == 1
+        ? spells.single
+        : await showDialog<Spell>(
+            context: context,
+            builder: (context) => SimpleDialog(
+              title: const Text('Choose the spell written on the scroll'),
+              children: [
+                for (final spell in spells)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, spell),
+                    child: Text(spell.name),
+                  ),
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          );
+    if (!mounted || spell == null || !inventory.contains(item)) return;
+    await castFromScroll(spell, item.name);
+  }
+
+  (BuiltInClass, bool)? standardScrollCheck(Spell spell) {
+    final primary = BuiltInClass.named(character.characterClass);
+    if (primary == null ||
+        character.additionalClassLevels.isNotEmpty ||
+        (primary == BuiltInClass.warlock && spell.level > 5)) {
+      return null;
+    }
+    final name = Spell.normalizedName(spell.name);
+    final reference = beta5SpellReferenceData.entries
+        .where((entry) => Spell.normalizedName(entry.key) == name)
+        .firstOrNull
+        ?.value;
+    if (reference == null ||
+        reference['level'] != spell.level ||
+        !(reference['classes'] as List).contains(primary.label)) {
+      return null;
+    }
+    final slots = spellSlotsForClass(primary.label, character.level);
+    if (slots.isEmpty) return null;
+    return (primary, (spellSlotLevel(slots.last) ?? 0) < spell.level);
+  }
+
   Future<void> castFromScroll(Spell spell, String scrollName) async {
     if (!canSpendSpellAction(spell, fromScroll: true)) return;
+    final standard = standardScrollCheck(spell);
+    final requiresCheck = standard?.$2;
+    final scrollAbility = standard == null
+        ? spell.castingAbility
+        : quickCastingAbility(standard.$1);
     final checkDc = 10 + spell.level;
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Cast ${spell.name} from a scroll?'),
         content: Text(
-          'Confirm that this scroll contains ${spell.name} and that the spell '
-          'is on your class list. If it is above the level you can normally '
-          'cast, make a DC $checkDc spellcasting ability check. '
+          'Confirm this scroll contains ${spell.name}. '
+          '${requiresCheck == true
+              ? '${spell.name} is on the ${standard!.$1.label} list. Make a DC $checkDc ${scrollAbility!.label} check.'
+              : requiresCheck == false
+              ? '${spell.name} is on the ${standard!.$1.label} list and within your casting level.'
+              : 'Confirm the spell is on your spell list. If it is above the level you can normally cast, make a DC $checkDc spellcasting ability check.'} '
           'Scroll save DC ${spell.scrollSaveDc}, attack bonus +${spell.scrollAttackBonus}.',
         ),
         actions: [
@@ -2941,18 +3023,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'failed'),
-            child: const Text('Failed check'),
-          ),
-          if (!spell.isCantrip)
+          if (requiresCheck != false && !spell.isCantrip)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'failed'),
+              child: const Text('Failed check'),
+            ),
+          if (requiresCheck != false && !spell.isCantrip)
             TextButton(
               onPressed: () => Navigator.pop(context, 'roll'),
               child: const Text('Roll Ability Check'),
             ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'cast'),
-            child: const Text('Cast from Scroll'),
+            child: Text(
+              requiresCheck == true
+                  ? 'Check already passed'
+                  : 'Cast from Scroll',
+            ),
           ),
         ],
       ),
@@ -2965,7 +3052,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var canCast = result == 'cast';
     if (result == 'roll') {
       final ability =
-          spell.castingAbility ??
+          scrollAbility ??
           await showDialog<Ability>(
             context: context,
             builder: (context) => SimpleDialog(
@@ -18049,7 +18136,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onAddItemFromLibrary: addInventoryItemFromLibrary,
       onCreateCustomItem: showNewItemForm,
       onRestockItem: showRestockItems,
-      onConsumeItem: consumeItem,
+      onConsumeItem: useInventoryConsumable,
       onEditItem: editItem,
       onSkillTap: handleSkillTap,
       onRestSelected: takeRest,
