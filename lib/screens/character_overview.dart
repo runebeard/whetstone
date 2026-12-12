@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 
 import '../content/class_spells.dart';
 import '../content/beta5_spell_reference.dart';
+import '../content/inventory_scroll_spells.dart';
+import '../widgets/beta5_spell_reference_picker.dart';
 import '../content/quick_create.dart' show quickCastingAbility;
 import '../content/epic_boon_grants.dart';
 import '../content/origin_grants.dart';
@@ -1662,9 +1664,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? characterState.druidicWarriorReplacementsRemaining +
                 earnedDruidicWarriorReplacements(editableCharacter, updated)
           : 0,
-      clearConcentration: !updated.spells.any(
-        (spell) => spell.id == characterState.concentrationSpellId,
-      ),
+      clearConcentration:
+          characterState.activeConcentrationSpellFor(updated) == null,
       spellSummons: {
         for (final spell in updated.spells)
           spell.id: ?characterState.spellSummons[spell.id],
@@ -1965,12 +1966,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     publishSession();
   }
 
-  Spell? get activeConcentrationSpell {
-    for (final spell in character.spells) {
-      if (spell.id == characterState.concentrationSpellId) return spell;
-    }
-    return null;
-  }
+  Spell? get activeConcentrationSpell =>
+      characterState.activeConcentrationSpellFor(character);
 
   void endSelfInvisibility(String reason) {
     if (!characterState.hasSelfInvisibilityFor(character)) return;
@@ -3119,6 +3116,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .where((spell) => scrollMatchesSpell(item.name, spell))
         .toList();
     if (spells.isEmpty) {
+      final reference = spellFromNamedScroll(character, item.name);
+      if (reference != null) spells.add(reference);
+    }
+    final tier = genericScrollTier(item.name);
+    final extraNames = tier == null
+        ? const <String>{}
+        : scrollReferenceNamesForTier(
+            character,
+            tier,
+          ).difference(spells.map((spell) => spell.name).toSet());
+    if (spells.isEmpty && extraNames.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Add the spell on this scroll to the Spellbook first.'),
@@ -3126,9 +3134,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    final spell = spells.length == 1
+    final choice = spells.isEmpty
+        ? 'reference'
+        : spells.length == 1 && extraNames.isEmpty
         ? spells.single
-        : await showDialog<Spell>(
+        : await showDialog<Object>(
             context: context,
             builder: (context) => SimpleDialog(
               title: const Text('Choose the spell written on the scroll'),
@@ -3138,6 +3148,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     onPressed: () => Navigator.pop(context, spell),
                     child: Text(spell.name),
                   ),
+                if (extraNames.isNotEmpty)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, 'reference'),
+                    child: const Text('Browse eligible class spells'),
+                  ),
                 SimpleDialogOption(
                   onPressed: () => Navigator.pop(context),
                   child: const Text('Cancel'),
@@ -3145,8 +3160,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ],
             ),
           );
-    if (!mounted || spell == null || !inventory.contains(item)) return;
-    await castFromScroll(spell, item.name);
+    if (!mounted || choice == null || !inventory.contains(item)) return;
+    if (choice is Spell) {
+      await castFromScroll(choice, item.name);
+      return;
+    }
+    final reference = await Navigator.push<Spell>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Beta5SpellReferencePicker(scrollSpellNames: extraNames),
+      ),
+    );
+    if (!mounted || reference == null || !inventory.contains(item)) return;
+    final spell = referenceSpellOnScroll(character, reference.name);
+    if (spell != null) await castFromScroll(spell, item.name);
   }
 
   (BuiltInClass, bool)? standardScrollCheck(Spell spell) {
@@ -3439,9 +3466,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       },
       druidLand: land,
       giftOfTheProtectorsNames: giftOfTheProtectorsNames,
-      clearConcentration: !spells.any(
-        (spell) => spell.id == characterState.concentrationSpellId,
-      ),
+      clearConcentration:
+          characterState.activeConcentrationSpellFor(updatedCharacter) == null,
       spellSummons: {
         for (final spell in spells)
           spell.id: ?characterState.spellSummons[spell.id],
@@ -5541,7 +5567,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             spell.isFiendGrant ||
             spell.isPatronContact ||
             spell.isMysticArcanum ||
-            spell.isPactTomeSpell) &&
+            spell.isPactTomeSpell ||
+            spell.isInventoryScrollReference) &&
         currentMode == CharacterMode.combat &&
         !{
           'action',
@@ -7377,7 +7404,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ? characterForPhysicalChecks.spellSaveDc(spell)
               : spell.scrollSaveDc,
         );
-      } else if (spell.isClassGrant &&
+      } else if ((spell.isClassGrant || spell.isInventoryScrollReference) &&
           protectionTarget == null &&
           enhancementTarget == null &&
           climbTarget == null) {
@@ -7707,11 +7734,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.concentrationTarget == 'Self' &&
       (activeConcentrationSpell?.isProtectionFromEvilAndGood ?? false);
 
-  bool get hasExpeditiousRetreat => character.spells.any(
-    (spell) =>
-        spell.id == characterState.concentrationSpellId &&
-        isExpeditiousRetreat(spell),
-  );
+  bool get hasExpeditiousRetreat {
+    final spell = activeConcentrationSpell;
+    return spell != null && isExpeditiousRetreat(spell);
+  }
 
   void startSpellConcentration(Spell spell, {int? slotLevel}) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
@@ -7761,7 +7787,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Suggestion' => 4800,
             _ => null,
           }
-        : spell.isInvocationSpell || spell.isPactTomeSpell
+        : spell.isInvocationSpell ||
+              spell.isPactTomeSpell ||
+              spell.isInventoryScrollReference
         ? Metamagic.durationTurns(spell.duration)
         : spell.isCircleGrant
         ? switch (spell.name) {

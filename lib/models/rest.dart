@@ -229,9 +229,7 @@ class RestPlan {
         : character.origin?.speciesId == 'elf'
         ? 2400
         : 4800;
-    final concentrating = character.spells
-        .where((spell) => spell.id == currentState.concentrationSpellId)
-        .firstOrNull;
+    final concentrating = currentState.activeConcentrationSpellFor(character);
     final isMark =
         concentrating != null &&
         Spell.normalizedName(concentrating.name) == "hunter's mark";

@@ -1,6 +1,7 @@
 import 'ability.dart';
 import 'character.dart';
 import '../content/wild_shape_forms.dart';
+import '../content/inventory_scroll_spells.dart';
 import 'built_in_class.dart';
 import 'metamagic.dart';
 import 'pact_weapon_bond.dart';
@@ -495,20 +496,22 @@ class CharacterState {
     Ability.charisma,
   };
 
+  Spell? activeConcentrationSpellFor(Character character) =>
+      character.spells
+          .where((spell) => spell.id == concentrationSpellId)
+          .firstOrNull ??
+      scrollReferenceSpellById(character, concentrationSpellId);
+
   bool hasSelfInvisibilityFor(Character character) =>
       canConcentrate &&
       (concentrationTarget == 'Self' ||
           concentrationTarget == 'Self and others') &&
-      character.spells.any(
-        (spell) => spell.id == concentrationSpellId && spell.isInvisibility,
-      );
+      activeConcentrationSpellFor(character)?.isInvisibility == true;
 
   Ability? enhancedAbilityFor(Character character) {
     if (!canConcentrate ||
         isRaging ||
-        !character.spells.any(
-          (spell) => spell.id == concentrationSpellId && spell.isEnhanceAbility,
-        )) {
+        activeConcentrationSpellFor(character)?.isEnhanceAbility != true) {
       return null;
     }
     return enhanceableAbilities
@@ -518,9 +521,7 @@ class CharacterState {
 
   Set<IncomingDamageType> concentrationResistancesFor(Character character) {
     if (!canConcentrate || isRaging || concentrationTarget == null) return {};
-    final spell = character.spells
-        .where((spell) => spell.id == concentrationSpellId)
-        .firstOrNull;
+    final spell = activeConcentrationSpellFor(character);
     if (spell?.isStoneskin == true && concentrationTarget == 'Self') {
       return const {
         IncomingDamageType.bludgeoning,
@@ -591,19 +592,16 @@ class CharacterState {
         : shielded;
   }
 
-  int shieldOfFaithBonusFor(Character character) =>
-      canConcentrate &&
-          !isRaging &&
-          concentrationTarget == 'Self' &&
-          character.spells.any(
-            (spell) =>
-                spell.id == concentrationSpellId &&
-                spell.concentration &&
-                spell.level == 1 &&
-                Spell.normalizedName(spell.name) == 'shield of faith',
-          )
-      ? 2
-      : 0;
+  int shieldOfFaithBonusFor(Character character) {
+    if (!canConcentrate || isRaging || concentrationTarget != 'Self') return 0;
+    final spell = activeConcentrationSpellFor(character);
+    return spell != null &&
+            spell.concentration &&
+            spell.level == 1 &&
+            Spell.normalizedName(spell.name) == 'shield of faith'
+        ? 2
+        : 0;
+  }
 
   int damageAfterResistance(
     int amount,

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../content/beta5_spell_reference.dart';
 
 class Beta5SpellReferencePicker extends StatefulWidget {
-  const Beta5SpellReferencePicker({super.key});
+  const Beta5SpellReferencePicker({super.key, this.scrollSpellNames});
+
+  final Set<String>? scrollSpellNames;
 
   @override
   State<Beta5SpellReferencePicker> createState() =>
@@ -38,7 +40,11 @@ class _Beta5SpellReferencePickerState extends State<Beta5SpellReferencePicker> {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Use spell details'),
+            child: Text(
+              widget.scrollSpellNames == null
+                  ? 'Use spell details'
+                  : 'Use this scroll spell',
+            ),
           ),
         ],
       ),
@@ -50,13 +56,20 @@ class _Beta5SpellReferencePickerState extends State<Beta5SpellReferencePicker> {
   Widget build(BuildContext context) {
     final names = beta5SpellReferenceData.keys.where((name) {
       final data = beta5SpellReferenceData[name]!;
-      return (level == null || data['level'] == level) &&
+      return (widget.scrollSpellNames?.contains(name) ?? true) &&
+          (level == null || data['level'] == level) &&
           '$name ${(data['classes'] as List).join(' ')}'.toLowerCase().contains(
             query.trim().toLowerCase(),
           );
     }).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Beta 5 spell reference')),
+      appBar: AppBar(
+        title: Text(
+          widget.scrollSpellNames == null
+              ? 'Beta 5 spell reference'
+              : 'Choose the scroll spell',
+        ),
+      ),
       body: SafeArea(
         child: CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -64,12 +77,13 @@ class _Beta5SpellReferencePickerState extends State<Beta5SpellReferencePicker> {
             SliverToBoxAdapter(
               child: Column(
                 children: [
-                  const Padding(
-                    padding: EdgeInsets.all(16),
+                  Padding(
+                    padding: const EdgeInsets.all(16),
                     child: Text(
-                      '339 SRD spells. Using details replaces your new-spell draft. '
-                      'Review casting ability and preparation. Effects remain '
-                      'table-managed.',
+                      widget.scrollSpellNames == null
+                          ? '339 SRD spells. Using details replaces your new-spell draft. '
+                                'Review casting ability and preparation. Effects remain table-managed.'
+                          : 'Choose the spell written on this scroll from your class spell list.',
                     ),
                   ),
                   Padding(
@@ -82,23 +96,24 @@ class _Beta5SpellReferencePickerState extends State<Beta5SpellReferencePicker> {
                       onChanged: (value) => setState(() => query = value),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: DropdownButtonFormField<int>(
-                      decoration: const InputDecoration(
-                        labelText: 'Spell level',
+                  if (widget.scrollSpellNames == null)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: DropdownButtonFormField<int>(
+                        decoration: const InputDecoration(
+                          labelText: 'Spell level',
+                        ),
+                        items: [
+                          const DropdownMenuItem(child: Text('All levels')),
+                          for (var n = 0; n <= 9; n++)
+                            DropdownMenuItem(
+                              value: n,
+                              child: Text(n == 0 ? 'Cantrips' : 'Level $n'),
+                            ),
+                        ],
+                        onChanged: (value) => setState(() => level = value),
                       ),
-                      items: [
-                        const DropdownMenuItem(child: Text('All levels')),
-                        for (var n = 0; n <= 9; n++)
-                          DropdownMenuItem(
-                            value: n,
-                            child: Text(n == 0 ? 'Cantrips' : 'Level $n'),
-                          ),
-                      ],
-                      onChanged: (value) => setState(() => level = value),
                     ),
-                  ),
                   Text(
                     '${names.length} ${names.length == 1 ? 'spell' : 'spells'}',
                   ),

@@ -405,9 +405,7 @@ class _CharacterVaultState extends State<CharacterVault> {
     final updatedState = state.copyWith(
       clearConcentration:
           updated.currentHp <= 0 ||
-          !updated.spells.any(
-            (spell) => spell.id == state.concentrationSpellId,
-          ),
+          state.activeConcentrationSpellFor(updated) == null,
       spellSummons: {
         for (final spell in updated.spells)
           spell.id: ?state.spellSummons[spell.id],

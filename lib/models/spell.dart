@@ -102,6 +102,9 @@ class Spell extends CharacterAction {
   bool get isInvocationSpell => id.startsWith(invocationSpellPrefix);
   static const pactTomeSpellPrefix = 'whetstone:pact-tome:';
   bool get isPactTomeSpell => id.startsWith(pactTomeSpellPrefix);
+  static const inventoryScrollReferencePrefix = 'whetstone:inventory-scroll:';
+  bool get isInventoryScrollReference =>
+      id.startsWith(inventoryScrollReferencePrefix);
   String get freeCastResourceId => 'whetstone:free-cast:$id';
   bool get isClassGrant =>
       isCircleGrant ||

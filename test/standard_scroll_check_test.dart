@@ -5,6 +5,7 @@ import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/inventory_item.dart';
+import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/character_overview.dart';
 
@@ -12,6 +13,136 @@ import 'draconic_spell_grants_test.dart' as helpers;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'generic level scroll can select a class spell outside the Spellbook',
+    (tester) async {
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 1,
+        spells: [],
+        resources: fullCasterSlots(1),
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(c),
+        inventory: const [
+          InventoryItem(
+            name: 'Spell Scroll (Level 1)',
+            quantity: 1,
+            weightPerItem: 0,
+            category: ItemCategory.consumable,
+          ),
+        ],
+        archivedInventory: [],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: c,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Spell Scroll (Level 1)'));
+      expect(find.text('Choose the scroll spell'), findsOneWidget);
+      final search = find.byKey(const ValueKey('reference-spell-search'));
+      await tester.enterText(search, 'Cure Wounds');
+      await tester.pumpAndSettle();
+      expect(find.text('0 spells'), findsOneWidget);
+      await tester.enterText(search, 'Fly');
+      await tester.pumpAndSettle();
+      expect(find.text('0 spells'), findsOneWidget);
+      await tester.enterText(search, 'Detect Magic');
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.widgetWithText(ListTile, 'Detect Magic'));
+      await helpers.tap(tester, find.text('Use this scroll spell'));
+      await helpers.tap(tester, find.text('Cast from Scroll'));
+      expect(session.inventory.single.quantity, 0);
+      expect(
+        session.characterState.activeConcentrationSpellFor(c)?.name,
+        'Detect Magic',
+      );
+      expect(session.characterState.resourceValues[spellSlotId(1)], 2);
+    },
+  );
+
+  testWidgets(
+    'a named scroll can cast an eligible spell outside the Spellbook',
+    (tester) async {
+      var character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 1,
+        spells: [],
+        resources: fullCasterSlots(1),
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(character),
+        inventory: [
+          for (final name in [
+            'Spell Scroll (Detect Magic)',
+            'Spell Scroll: Fly',
+            'Cure Wounds Spell Scroll',
+          ])
+            InventoryItem(
+              name: name,
+              quantity: 1,
+              weightPerItem: 0,
+              category: ItemCategory.consumable,
+            ),
+        ],
+        archivedInventory: [],
+      );
+      final dice = SequenceDiceRoller([1]);
+      Future<void> open() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: CharacterOverview(
+              character: character,
+              initialSession: session,
+              diceRoller: dice,
+              onCharacterChanged: (value) => character = value,
+              onSessionChanged: (value) => session = value,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      await helpers.tap(tester, find.text('Cure Wounds Spell Scroll'));
+      expect(session.inventory.last.quantity, 1);
+      expect(find.text('Cast Cure Wounds from a scroll?'), findsNothing);
+      await helpers.tap(tester, find.text('Spell Scroll: Fly'));
+      expect(find.textContaining('DC 13 Intelligence check'), findsOneWidget);
+      await helpers.tap(tester, find.text('Roll Ability Check'));
+      expect(session.inventory[1].quantity, 0);
+      expect(session.characterState.concentrationSpellId, isNull);
+      await helpers.tap(tester, find.text('Spell Scroll (Detect Magic)'));
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.inventory[0].quantity, 1);
+      await helpers.tap(tester, find.text('Spell Scroll (Detect Magic)'));
+      expect(find.textContaining('within your casting level'), findsOneWidget);
+      await helpers.tap(tester, find.text('Cast from Scroll'));
+      expect(session.inventory[0].quantity, 0);
+      expect(session.characterState.resourceValues[spellSlotId(1)], 2);
+      expect(character.spells, isEmpty);
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+
+      session = CharacterSession.fromJson(session.toJson());
+      await open();
+      expect(find.byTooltip('Concentration: Detect Magic'), findsOneWidget);
+      final rest = RestPlan.forCharacter(
+        character: character,
+        currentState: session.characterState,
+        type: RestType.shortRest,
+      );
+      expect(rest.updatedState.concentrationSpellId, isNull);
+    },
+  );
+
   for (final (name, level, aboveTier) in [
     ('Fly', 1, true),
     ('Detect Magic', 1, false),
