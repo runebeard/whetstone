@@ -124,6 +124,12 @@ enum WarlockInvocation {
     'Cast Speak with Dead without spending a spell slot. Confirm a suitable corpse and resolve the questions at the table.',
     spellName: 'Speak with Dead',
   ),
+  lifedrinker(
+    'Lifedrinker',
+    9,
+    'Once per turn when your pact weapon hits, add 1d6 Necrotic, Psychic or Radiant damage. You can spend one Hit Die to heal by its roll plus your Constitution modifier, with a minimum of 1 HP.',
+    prerequisite: pactOfTheBlade,
+  ),
   giftOfTheProtectors(
     'Gift of the Protectors',
     9,

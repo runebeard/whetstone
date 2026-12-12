@@ -496,6 +496,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool wildResurgenceUsedThisTurn = false;
   bool primalStrikeUsedThisTurn = false;
   bool eldritchSmiteUsedThisTurn = false;
+  bool lifedrinkerUsedThisTurn = false;
   bool divineStrikeUsedThisTurn = false;
   String? pendingClericVitalitySpellId;
   String? interveningSpellId;
@@ -743,6 +744,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       primalStrikeUsedThisTurn = widget.initialSession.primalStrikeUsedThisTurn;
       eldritchSmiteUsedThisTurn =
           widget.initialSession.eldritchSmiteUsedThisTurn;
+      lifedrinkerUsedThisTurn = widget.initialSession.lifedrinkerUsedThisTurn;
       divineStrikeUsedThisTurn = widget.initialSession.divineStrikeUsedThisTurn;
       final pendingVitality =
           widget.initialSession.pendingClericVitalitySpellId;
@@ -973,6 +975,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         wildResurgenceUsedThisTurn: wildResurgenceUsedThisTurn,
         primalStrikeUsedThisTurn: primalStrikeUsedThisTurn,
         eldritchSmiteUsedThisTurn: eldritchSmiteUsedThisTurn,
+        lifedrinkerUsedThisTurn: lifedrinkerUsedThisTurn,
         divineStrikeUsedThisTurn: divineStrikeUsedThisTurn,
         pendingClericVitalitySpellId: pendingClericVitalitySpellId,
         cleaveUsedThisTurn: cleaveUsedThisTurn,
@@ -3891,8 +3894,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 onPressed: () => Navigator.pop(context, 'smite'),
                 child: const Text('Eldritch Smite · Confirm a hit'),
               ),
+            if (canUseLifedrinker)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, 'lifedrinker'),
+                child: const Text('Lifedrinker · Confirm a hit'),
+              ),
             if (currentMode == CharacterMode.combat &&
-                eldritchSmiteUsedThisTurn)
+                (eldritchSmiteUsedThisTurn || lifedrinkerUsedThisTurn))
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, 'off-turn'),
                 child: const Text('Another creature’s turn'),
@@ -3921,6 +3929,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (choice == 'smite' && weapon != null) {
       await useEldritchSmite(weapon);
+      return;
+    }
+    if (choice == 'lifedrinker' && weapon != null) {
+      await useLifedrinker(weapon);
       return;
     }
     if (choice == 'off-turn') {
@@ -3986,6 +3998,138 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Pact weapon bonded',
       detail:
           '${next.weaponName} · ${next.ownedWeaponId == null ? 'Conjured' : 'Magic weapon confirmed'} · Bonus Action.',
+    );
+  }
+
+  bool get canUseLifedrinker =>
+      currentMode == CharacterMode.combat &&
+      activeWildShape == null &&
+      characterState.canConcentrate &&
+      !lifedrinkerUsedThisTurn &&
+      knownWarlockInvocations(
+        character,
+      ).contains(WarlockInvocation.lifedrinker);
+
+  Future<void> useLifedrinker(Weapon weapon) async {
+    if (!canUseLifedrinker) return;
+    final round = combatRound;
+    final bond = characterState.pactWeaponBond;
+    var critical = false;
+    final type = await showDialog<PactWeaponDamage>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => SimpleDialog(
+          title: const Text('Lifedrinker'),
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                'Confirm ${weapon.name} hit this turn. Choose the extra damage type. You can spend a Hit Die to heal after rolling damage.',
+              ),
+            ),
+            CheckboxListTile(
+              title: const Text('Critical hit'),
+              value: critical,
+              onChanged: (value) =>
+                  setDialogState(() => critical = value ?? false),
+            ),
+            for (final type in PactWeaponDamage.values)
+              if (type != PactWeaponDamage.normal)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, type),
+                  child: Text(type.label),
+                ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted ||
+        type == null ||
+        round != combatRound ||
+        characterState.pactWeaponBond != bond ||
+        !canUseLifedrinker) {
+      return;
+    }
+    final expression = DiceExpression(diceCount: critical ? 2 : 1, dieSides: 6);
+    final roll = expression.roll('Lifedrinker', diceRoller);
+    lifedrinkerUsedThisTurn = true;
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Lifedrinker damage',
+      detail: '${expression.notation} = ${roll.total} ${type.label} damage.',
+    );
+    addRollNotice(
+      title: 'Lifedrinker',
+      calculation: '${expression.notation} · ${roll.dice.join(' + ')}',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail: type.label,
+    );
+    final available = RestPlan.availableHitDiceBySize(
+      character,
+      characterState,
+    );
+    if (characterState.currentHp >= characterState.maxHp ||
+        available.values.every((count) => count <= 0)) {
+      return;
+    }
+    final sides = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Lifedrinker healing'),
+        children: [
+          for (final entry in available.entries)
+            if (entry.value > 0)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, entry.key),
+                child: Text(
+                  'Spend d${entry.key} Hit Die (${entry.value} available)',
+                ),
+              ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Skip healing'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        sides == null ||
+        round != combatRound ||
+        characterState.pactWeaponBond != bond ||
+        currentMode != CharacterMode.combat ||
+        !lifedrinkerUsedThisTurn ||
+        !characterState.canConcentrate ||
+        characterState.currentHp >= characterState.maxHp ||
+        (RestPlan.availableHitDiceBySize(character, characterState)[sides] ??
+                0) <=
+            0) {
+      return;
+    }
+    final die = diceRoller.rollDie(sides);
+    final constitution = character.abilityModifierFor(Ability.constitution);
+    final healing = (die + constitution).clamp(
+      1,
+      characterState.maxHp - characterState.currentHp,
+    );
+    updateCharacterState(
+      characterState.copyWith(
+        currentHp: characterState.currentHp + healing,
+        hitDiceSpentBySize: {
+          ...characterState.hitDiceSpentBySize,
+          sides: (characterState.hitDiceSpentBySize[sides] ?? 0) + 1,
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      'Lifedrinker healing',
+      detail:
+          '$healing HP restored · d$sides rolled $die with Constitution modifier $constitution.',
     );
   }
 
@@ -8070,6 +8214,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     fleetStepUsedThisTurn = true;
     sneakAttackUsedThisTurn = false;
     eldritchSmiteUsedThisTurn = false;
+    lifedrinkerUsedThisTurn = false;
     savageAttackerUsedThisTurn = false;
     tavernBrawlerPushUsedThisTurn =
         character.origin?.hasFeat('tavernBrawler') == true;
@@ -10528,6 +10673,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
             !eldritchSmiteUsedThisTurn &&
+            !lifedrinkerUsedThisTurn &&
             pendingBeastMultiattack.isEmpty &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
@@ -10537,7 +10683,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => AlertDialog(
         title: const Text('Another creature’s turn'),
         content: const Text(
-          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Superior Hunter’s Prey, Savage Attacker, Stunning Strike and Eldritch Smite, ends Steady Aim and Hunter defense effects, and clears pending Flurry strikes. '
+          'Confirm that a different creature’s turn has begun. This refreshes Sneak Attack, Colossus Slayer, Superior Hunter’s Prey, Savage Attacker, Stunning Strike, Eldritch Smite and Lifedrinker, ends Steady Aim and Hunter defense effects, and clears pending Flurry strikes. '
           'It clears pending Beast Multiattack attacks and does not restore your Action, Bonus Action, or Reaction.',
         ),
         actions: [
@@ -10563,6 +10709,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             !savageAttackerUsedThisTurn &&
             !stunningStrikeUsedThisTurn &&
             !eldritchSmiteUsedThisTurn &&
+            !lifedrinkerUsedThisTurn &&
             pendingBeastMultiattack.isEmpty &&
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
@@ -17239,6 +17386,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
       eldritchSmiteUsedThisTurn = false;
+      lifedrinkerUsedThisTurn = false;
       divineStrikeUsedThisTurn = false;
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;
@@ -18757,6 +18905,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
       eldritchSmiteUsedThisTurn = false;
+      lifedrinkerUsedThisTurn = false;
       divineStrikeUsedThisTurn = false;
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;
@@ -18871,6 +19020,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       wildResurgenceUsedThisTurn = false;
       primalStrikeUsedThisTurn = false;
       eldritchSmiteUsedThisTurn = false;
+      lifedrinkerUsedThisTurn = false;
       divineStrikeUsedThisTurn = false;
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;
