@@ -13518,6 +13518,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final name = characterState.wildShapeForm;
     if (name == null) return;
     final form = wildShapeFormNamed(name);
+    final remaining = characterState.wildShapeTurnsRemaining;
+    final duration = remaining == null
+        ? 'Remaining duration is unknown. Use the Druid form time control to record it.'
+        : '$remaining combat turns remaining.';
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -13526,7 +13530,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         content: form == null
             ? Text(
                 'Use the chosen Beast’s statistics at the table.\n'
-                '${characterState.wildShapeTurnsRemaining ?? 0} combat turns remaining.',
+                '$duration',
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -13534,7 +13538,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   WildShapeStatBlock(form: form),
                   const SizedBox(height: 16),
                   Text(
-                    '${characterState.wildShapeTurnsRemaining ?? 0} combat turns remaining. '
+                    '$duration '
                     'Track elapsed time outside combat at the table.',
                   ),
                 ],
@@ -13552,20 +13556,33 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> advanceWildShapeTime() async {
     final form = characterState.wildShapeForm;
     if (form == null) return;
-    final minutes = await showDialog<int>(
+    final remaining = characterState.wildShapeTurnsRemaining;
+    final generation = formInstanceGeneration;
+    final maximum = (character.levelInClass('Druid') ~/ 2) * 600;
+    final input = await showDialog<int>(
       context: context,
-      builder: (context) => const StatEditDialog(
-        title: 'Minutes elapsed in Wild Shape',
-        initialValue: 10,
+      builder: (context) => StatEditDialog(
+        title: remaining == null
+            ? 'Wild Shape turns remaining · 0 ends the form'
+            : 'Minutes elapsed in Wild Shape',
+        initialValue: remaining == null ? 0 : 10,
+        allowZero: remaining == null,
       ),
     );
-    if (!mounted || minutes == null || characterState.wildShapeForm != form) {
+    if (!mounted ||
+        input == null ||
+        formInstanceGeneration != generation ||
+        characterState.wildShapeForm != form ||
+        characterState.wildShapeTurnsRemaining != remaining) {
       return;
     }
-    final remaining =
-        characterState.wildShapeTurnsRemaining ??
-        (character.levelInClass('Druid') ~/ 2) * 600;
-    final next = remaining - minutes * 10;
+    if (remaining == null && input > maximum) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Enter 0 to $maximum turns remaining.')),
+      );
+      return;
+    }
+    final next = remaining == null ? input : remaining - input * 10;
     updateCharacterState(
       next <= 0
           ? characterState.copyWith(clearWildShape: true)
@@ -13573,8 +13590,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     recordSessionEvent(
       SessionEventType.combat,
-      next <= 0 ? 'Wild Shape expired' : 'Wild Shape time advanced',
-      detail: '$minutes minutes elapsed in $form.',
+      next <= 0 ? 'Wild Shape expired' : 'Wild Shape time updated',
+      detail: remaining == null
+          ? '$input combat turns recorded for $form.'
+          : '$input minutes elapsed in $form.',
     );
   }
 
@@ -20491,9 +20510,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       child: Text('View Wild Shape form'),
                     ),
                   if (characterState.wildShapeForm != null)
-                    const PopupMenuItem(
+                    PopupMenuItem(
                       value: 'shape-time',
-                      child: Text('Advance Wild Shape time'),
+                      child: Text(
+                        characterState.wildShapeTurnsRemaining == null
+                            ? 'Set remaining Wild Shape time'
+                            : 'Advance Wild Shape time',
+                      ),
                     ),
                   if (canUseNatureMagician)
                     const PopupMenuItem(

@@ -85,6 +85,7 @@ class RestPlan {
     Character character,
     CharacterState state,
   ) {
+    if (!character.tracksHitDice) return const {};
     final primaryDie = hitDieFor(character);
     final totals = <int, int>{primaryDie: character.level};
     for (final entry in character.additionalClassLevels.entries) {

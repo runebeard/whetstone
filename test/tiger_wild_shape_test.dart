@@ -83,25 +83,27 @@ void main() {
     },
   );
 
-  test(
-    'original Druid form export still requires complete conversion before import',
-    () {
-      expect(
-        () => PortableCharacterDocument.decode(
-          File(
-            'recovery/beta5-reference/original-quick-druid8-tiger.character.json',
-          ).readAsStringSync(),
+  test('original Druid export rejects an unmatched active form ID', () {
+    final original =
+        jsonDecode(
+              File(
+                'recovery/beta5-reference/original-quick-druid8-tiger.character.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, Object?>;
+    (original['session'] as Map<String, Object?>)['activeWildShapeId'] =
+        'unmatched-form';
+    expect(
+      () => PortableCharacterDocument.fromJson(original),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('unmatched active form'),
         ),
-        throwsA(
-          isA<FormatException>().having(
-            (e) => e.message,
-            'message',
-            contains('Beta 5 character needs conversion'),
-          ),
-        ),
-      );
-    },
-  );
+      ),
+    );
+  });
 
   testWidgets(
     'choosing Tiger spends one use and Bonus Action and retains HP and higher temporary HP',

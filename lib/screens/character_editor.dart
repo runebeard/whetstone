@@ -483,6 +483,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
       maxHp: maximumHp,
       armourClass: int.parse(armourClassController.text),
       initiativeModifier: initiativeModifier,
+      tracksHitDice: previous?.characterClass == className
+          ? previous!.tracksHitDice
+          : true,
       status: 'Exploring',
       abilityScores: abilityScores,
       proficiencyBonus: proficiency,

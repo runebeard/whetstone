@@ -124,6 +124,7 @@ class Character {
   final int armourClass;
   final int initiativeModifier;
   final int? walkingSpeedOverride;
+  final bool tracksHitDice;
   final CharacterBiography biography;
   int get baseWalkingSpeed => walkingSpeedOverride ?? origin?.speed ?? 30;
   final String status;
@@ -208,6 +209,7 @@ class Character {
     required this.armourClass,
     required this.initiativeModifier,
     this.walkingSpeedOverride,
+    this.tracksHitDice = true,
     this.biography = const CharacterBiography(),
     required this.status,
     this.abilityScores = const {},
@@ -272,6 +274,7 @@ class Character {
     int? armourClass,
     int? initiativeModifier,
     int? walkingSpeedOverride,
+    bool? tracksHitDice,
     bool clearWalkingSpeedOverride = false,
     CharacterBiography? biography,
     String? status,
@@ -343,6 +346,7 @@ class Character {
       walkingSpeedOverride: clearWalkingSpeedOverride
           ? null
           : walkingSpeedOverride ?? this.walkingSpeedOverride,
+      tracksHitDice: tracksHitDice ?? this.tracksHitDice,
       biography: biography ?? this.biography,
       status: status ?? this.status,
       abilityScores: abilityScores ?? this.abilityScores,
@@ -430,6 +434,7 @@ class Character {
       'armourClass': armourClass,
       'initiativeModifier': initiativeModifier,
       'walkingSpeedOverride': ?walkingSpeedOverride,
+      if (!tracksHitDice) 'tracksHitDice': false,
       if (biography.values.isNotEmpty) 'biography': biography.toJson(),
       'status': status,
       'abilityScores': abilityScores.map(
@@ -640,6 +645,7 @@ class Character {
       armourClass: json['armourClass'] as int,
       initiativeModifier: json['initiativeModifier'] as int,
       walkingSpeedOverride: json['walkingSpeedOverride'] as int?,
+      tracksHitDice: json['tracksHitDice'] as bool? ?? true,
       biography: CharacterBiography.fromJson(
         json['biography'] as Map<String, Object?>? ?? const {},
       ),

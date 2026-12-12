@@ -20,6 +20,23 @@ The GitHub recovery branch, application identifiers, saved data and transfer
 file formats retain their existing identifiers for compatibility with earlier
 recovery builds. Historical checkpoints below use the name at the time.
 
+## Original Vault recovery — 12 December 2026
+
+All five records in the captured Beta 5 Vault decode as a complete backup.
+This includes the structured level-five Hunter and level-eight Land Druid,
+as well as the three manual sheets. The Hunter retains equipment, choices,
+weapons, spell slots and spent resources. The Druid retains Magic Initiate,
+known forms, and the active Wild Shape's card HP and statistics separately
+from the owner's HP and temporary HP. The original Druid export omits the
+remaining form duration and land choice. Use the Druid feature menu to set a
+table-confirmed remaining duration or choose the land.
+
+The Blood Hunter sheet retains its manual weapon numbers and Short Rest
+Blood Curses counter. The original had no defined Hit Dice pool. Blood
+Hunter advancement and class automation are still unsupported. Other
+unconverted backup layouts continue to receive an import review with any
+supported records available individually.
+
 ## Paladin and original character imports — 6 December 2026
 
 Devotion Paladins can imbue one held melee weapon through Channel Divinity,

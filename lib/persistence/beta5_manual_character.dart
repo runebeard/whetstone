@@ -38,20 +38,22 @@ class UnsupportedBeta5CharacterData extends FormatException {
 ) {
   final classLevels = definition['classLevels'] as List<Object?>;
   final level = definition['level'] as int;
-  final characterClass = BuiltInClass.named(
-    definition['characterClass'] as String,
-  );
+  final className = definition['characterClass'] as String;
+  final characterClass = BuiltInClass.named(className);
   if (classLevels.length != 1 ||
-      characterClass == null ||
+      className.trim().isEmpty ||
       level < 1 ||
       level > 20) {
     _needsConversion('multiclass or custom class data');
   }
   final classLevel = classLevels.single as Map<String, Object?>;
+  final classId =
+      characterClass?.name ??
+      className.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '-');
   if (classLevel['level'] != level ||
-      classLevel['classId'] != characterClass.name ||
-      classLevel['className'] != characterClass.label ||
-      classLevel['hitDieSize'] != characterClass.hitDie) {
+      classLevel['classId'] != classId ||
+      classLevel['className'] != (characterClass?.label ?? className) ||
+      classLevel['hitDieSize'] != characterClass?.hitDie) {
     _needsConversion('a class or Hit Die allocation');
   }
   final hunter =
@@ -166,8 +168,9 @@ class UnsupportedBeta5CharacterData extends FormatException {
   }
   final available = state['hitDiceRemaining'] as int;
   final bySize = state['hitDiceRemainingBySize'] as Map<String, Object?>;
-  final hitDieKey = characterClass.hitDie.toString();
-  if (available < 0 ||
+  final hitDieKey = characterClass?.hitDie.toString();
+  if ((hitDieKey == null && (available != 0 || bySize.isNotEmpty)) ||
+      available < 0 ||
       available > level ||
       (bySize.isNotEmpty &&
           (bySize.length != 1 || bySize[hitDieKey] != available))) {
@@ -196,7 +199,10 @@ class UnsupportedBeta5CharacterData extends FormatException {
         resource['spellSlotLevel'] as int? ??
         (slotId == null ? null : int.parse(slotId.group(1)!));
     if (tier != null &&
-        (tier < 1 || tier > 9 || characterClass == BuiltInClass.warlock)) {
+        (tier < 1 ||
+            tier > 9 ||
+            characterClass == null ||
+            characterClass == BuiltInClass.warlock)) {
       _needsConversion('a spell slot or Pact Magic pool');
     }
     final newId = tier != null
@@ -265,7 +271,8 @@ class UnsupportedBeta5CharacterData extends FormatException {
         'initiallyPinnedActionKeys': _druidPins(
           definition['initiallyPinnedActionKeys'],
         ),
-      'characterClass': characterClass.label,
+      'characterClass': characterClass?.label ?? className,
+      if (hitDieKey == null) 'tracksHitDice': false,
       if (identity['speed'] is int) 'walkingSpeedOverride': identity['speed'],
       'biography': CharacterBiography.fromJson(identity).toJson(),
       'weapons': _records(definition['weapons'])
@@ -310,7 +317,7 @@ class UnsupportedBeta5CharacterData extends FormatException {
           'naturalRecoveryCastUsed': true,
         'resourceValues': values
           ..removeWhere((id, _) => druid && _druidCounters.contains(id)),
-        'hitDiceSpentBySize': {hitDieKey: level - available},
+        'hitDiceSpentBySize': {?hitDieKey: level - available},
       },
       'inventory': [..._records(session['inventory']).map(inventory), ...coins],
       'archivedInventory': _records(

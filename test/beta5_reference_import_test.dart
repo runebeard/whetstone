@@ -12,9 +12,108 @@ import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/persistence/portable_character_document.dart';
 import 'package:whetstone/persistence/portable_vault_document.dart';
+import 'package:whetstone/screens/character_overview.dart';
 import 'package:whetstone/widgets/character_import_dialog.dart';
 
 void main() {
+  testWidgets('imported Wild Shape can record its missing duration', (
+    tester,
+  ) async {
+    final doc = PortableCharacterDocument.decode(
+      File(
+        'recovery/beta5-reference/original-quick-druid8-tiger.character.json',
+      ).readAsStringSync(),
+    );
+    var session = doc.session;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          character: doc.character,
+          initialSession: session,
+          onCharacterChanged: (_) {},
+          onSessionChanged: (next) => session = next,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Druid features'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set remaining Wild Shape time'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, '72');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(session.characterState.wildShapeTurnsRemaining, 72);
+    expect(session.characterState.wildShapeForm, 'Tiger');
+    expect(session.formHitPoints?.current, 30);
+    expect(
+      session.characterState.resourceValues['whetstone:class:wild-shape'],
+      2,
+    );
+  });
+
+  test('manual legacy class retains counters without inventing Hit Dice', () {
+    final package =
+        jsonDecode(
+              File(
+                'recovery/beta5-reference/rowan-original-beta5.character.json',
+              ).readAsStringSync(),
+            )
+            as Map<String, Object?>;
+    final character = package['character'] as Map<String, Object?>;
+    final session = package['session'] as Map<String, Object?>;
+    final state = session['characterState'] as Map<String, Object?>;
+    character['characterClass'] = 'Manual Class';
+    character['classLevels'] = [
+      {
+        'classId': 'manual-class',
+        'className': 'Manual Class',
+        'level': character['level'],
+      },
+    ];
+    character['resources'] = [
+      {
+        'id': 'custom-pool',
+        'name': 'Custom pool',
+        'maximum': 2,
+        'initialValue': 2,
+        'rechargePeriod': 'shortRest',
+        'useKind': 'counter',
+      },
+    ];
+    state['resourceValues'] = {'custom-pool': 1};
+    state['hitDiceRemaining'] = 0;
+    state['hitDiceRemainingBySize'] = <String, int>{};
+    final doc = PortableCharacterDocument.fromJson(package);
+    final recovered = PortableCharacterDocument.decode(doc.encode());
+    expect(recovered.character.characterClass, 'Manual Class');
+    expect(recovered.character.tracksHitDice, isFalse);
+    expect(recovered.session.characterState.resourceValues['custom-pool'], 1);
+    expect(
+      RestPlan.availableHitDiceBySize(
+        recovered.character,
+        recovered.session.characterState,
+      ),
+      isEmpty,
+    );
+    final rest = RestPlan.forCharacter(
+      character: recovered.character,
+      currentState: recovered.session.characterState,
+      type: RestType.shortRest,
+    );
+    expect(rest.updatedState.resourceValues['custom-pool'], 2);
+    expect(
+      RestPlan.availableHitDiceBySize(recovered.character, rest.updatedState),
+      isEmpty,
+    );
+
+    state['hitDiceRemaining'] = 1;
+    expect(
+      () => PortableCharacterDocument.fromJson(package),
+      throwsFormatException,
+    );
+  });
+
   test('original Druid restores Wild Shape HP and preserves owner HP', () {
     final source = File(
       'recovery/beta5-reference/original-quick-druid8-tiger.character.json',
