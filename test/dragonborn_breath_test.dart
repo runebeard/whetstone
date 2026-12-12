@@ -31,6 +31,54 @@ Character dragon({int level = 1, String lineage = 'Blue'}) => withOriginGrants(
 );
 
 void main() {
+  testWidgets('Breath Weapon extends Rage only for a confirmed enemy save', (
+    tester,
+  ) async {
+    final c = dragon(level: 5).copyWith(characterClass: 'Barbarian');
+    const enemy = 'An enemy must save against this breath';
+    for (final (checked, cancelled) in [
+      (false, false),
+      (true, true),
+      (true, false),
+    ]) {
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(c).copyWith(
+          activeConditions: {ragingCondition},
+          conditionTurns: {ragingCondition: 1},
+          rageTurnsElapsed: 3,
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([3, 4]);
+      await lucky.show(tester, c, session, dice, (value) => session = value);
+      await helpers.tap(
+        tester,
+        find.byKey(const ValueKey('dragonborn-breath')),
+      );
+      if (checked) await helpers.tap(tester, find.text(enemy));
+      await helpers.tap(
+        tester,
+        find.text(cancelled ? 'Cancel' : 'Use 15-foot Cone'),
+      );
+      final restored = CharacterSession.fromJson(session.toJson());
+      expect(
+        restored.characterState.conditionTurns[ragingCondition],
+        checked && !cancelled ? 2 : 1,
+      );
+      expect(restored.characterState.rageTurnsElapsed, 3);
+      expect(restored.usedCombatActions, {
+        if (!cancelled) CombatActionCost.action,
+      });
+      expect(
+        restored.characterState.resourceValues[breathId],
+        cancelled ? 3 : 2,
+      );
+      expect(dice.index, cancelled ? 0 : 2);
+    }
+  });
+
   test('breath scaling and ancestry types match all boundaries', () {
     for (final (level, count) in [
       (1, 1),

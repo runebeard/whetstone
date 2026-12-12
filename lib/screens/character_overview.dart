@@ -11230,13 +11230,35 @@ class _CharacterOverviewState extends State<CharacterOverview>
         8 +
         character.proficiencyBonus +
         character.abilityModifierFor(Ability.constitution);
+    bool canExtendRage() =>
+        currentMode == CharacterMode.combat &&
+        characterState.isRaging &&
+        !hasPersistentRage;
+    final canConfirmEnemy = canExtendRage();
+    var enemyForcedToSave = false;
     final shape = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Breath Weapon · Replace one attack'),
         scrollable: true,
-        content: Text(
-          'Confirm this is your Attack action on your own turn and choose an area. Spend one Breath Weapon use and replace one attack; Extra Attack retains any remaining attacks. Each creature in the area makes a DC $dc Dexterity save: ${count}d10 $type damage on failure, half (rounded down) on success. Roll damage once for the area. No attack roll, critical dice, ability damage bonus or weapon-hit benefits apply. Resolve target saves, positioning and damage at the table. Uses recover on Long Rest. If you force an enemy to save while raging, use Record enemy saving throw to extend Rage.',
+        content: StatefulBuilder(
+          builder: (context, setDialogState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Confirm this is your Attack action on your own turn and choose an area. Spend one Breath Weapon use and replace one attack; Extra Attack retains any remaining attacks. Each creature in the area makes a DC $dc Dexterity save: ${count}d10 $type damage on failure, half (rounded down) on success. Roll damage once for the area. No attack roll, critical dice, ability damage bonus or weapon-hit benefits apply. Resolve target saves, positioning and damage at the table. Uses recover on Long Rest.',
+              ),
+              if (canConfirmEnemy)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('An enemy must save against this breath'),
+                  subtitle: const Text('Extend Rage without a Bonus Action'),
+                  value: enemyForcedToSave,
+                  onChanged: (value) =>
+                      setDialogState(() => enemyForcedToSave = value ?? false),
+                ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -11257,8 +11279,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted || shape == null || !canUse()) return;
     if (currentMode == CharacterMode.combat) spendAttackActionAttack();
+    final extendsRage = enemyForcedToSave && canExtendRage();
     updateCharacterState(
       characterState.copyWith(
+        conditionTurns: extendsRage
+            ? {...characterState.conditionTurns, ragingCondition: 2}
+            : null,
         resourceValues: {
           ...characterState.resourceValues,
           resource!.id: remainingUses(resource) - 1,
@@ -11275,6 +11301,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail:
           'One attack replaced and one use spent · DC $dc Dexterity save · '
           '${count}d10 (${roll.dice.join(' + ')}) = ${roll.total} $type damage on failure, ${roll.total ~/ 2} on success. '
+          '${extendsRage ? 'Rage extended by enemy save. ' : ''}'
           'Apply this area roll and each target save, resistance and immunity at the table.',
     );
     addRollNotice(
