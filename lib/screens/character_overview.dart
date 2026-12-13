@@ -11740,6 +11740,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       critical: attack.naturalRoll >= character.weaponCriticalThreshold,
       damageType: weapon.damageType,
     );
+    final lightMastery = weapon.mastery;
+    if (mounted &&
+        isLightAttack &&
+        lightMastery != null &&
+        (lightMastery == WeaponMastery.vex ||
+            lightMastery == WeaponMastery.slow)) {
+      await resolveWeaponMastery(weapon, lightMastery, attack);
+    }
   }
 
   void rollRadiantStrikes({required bool critical}) {

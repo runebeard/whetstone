@@ -15,7 +15,7 @@ import 'support/sequence_dice_roller.dart';
 void main() {
   for (final withStyle in [false, true]) {
     testWidgets(
-      'Light extra attack consumes a Bonus Action and one bolt style=$withStyle',
+      'Light extra attack can apply Vex using one Bonus Action and one bolt style=$withStyle',
       (tester) async {
         final original = seedCharacters.first;
         final chosen = original.copyWith(
@@ -40,6 +40,7 @@ void main() {
               damage: '1d6 + 3',
               damageFormula: '1d6+3',
               ammunitionName: 'Bolt',
+              mastery: WeaponMastery.vex,
             ),
           ],
         );
@@ -112,6 +113,11 @@ void main() {
           session.timeline.first.title,
           'Hand Crossbow Light weapon Damage: ${withStyle ? 7 : 4}',
         );
+        expect(session.vexTargets, isEmpty);
+        await helpers.tap(tester, find.text('Hit and dealt damage'));
+        await tester.enterText(find.byType(TextField), 'Gatekeeper');
+        await helpers.tap(tester, find.text('Save target'));
+        expect(session.vexTargets, {'Gatekeeper': session.combatRound + 1});
         expect(session.inventory.single.quantity, 0);
         expect(session.attackActionAttacksRemaining, 1);
         expect(session.usedCombatActions, {
