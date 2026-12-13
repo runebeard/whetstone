@@ -2121,6 +2121,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The 20-ft. radius is Difficult Terrain. Confirm the path through the spikes and any Search check at the table.',
             if (spell.isSleetStorm)
               'The 20-ft.-radius, 40-ft.-high Cylinder is Heavily Obscured. The ground is Difficult Terrain and exposed flames go out.',
+            if (spell.isWeb)
+              'The webs create Difficult Terrain and lightly obscure the area. A Restrained creature can take an action to escape with a Strength (Athletics) check against the cast DC.',
+            if (spell.isStinkingCloud)
+              'The cloud heavily obscures a 20-ft.-radius Sphere. End concentration if strong wind disperses it.',
             if (spell.isMoonbeam)
               'The beam is a 5-ft.-radius, 40-ft.-high Cylinder. Each affected creature can make the save once per turn.',
             if (spell.isCallLightning)
@@ -2201,10 +2205,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'spike-growth'),
               child: const Text('Roll Spike Growth damage'),
             ),
-          if (spell.isSleetStorm)
+          if (spell.hasTriggeredAreaSave)
             TextButton(
-              onPressed: () => Navigator.pop(context, 'sleet-storm'),
-              child: const Text('Record Sleet Storm save'),
+              onPressed: () => Navigator.pop(context, 'area-save'),
+              child: Text('Record ${spell.name} save'),
+            ),
+          if (spell.isWeb)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'web-fire'),
+              child: const Text('Roll burning web damage'),
             ),
           if (spell.isMoonbeam) ...[
             TextButton(
@@ -2243,6 +2252,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Superior Hunter’s Prey · Second creature'),
             ),
           if (spell.isClassGrant &&
+              !spell.hasTriggeredAreaSave &&
               spell.savingThrowAbility != null &&
               spell.damageFormula == null)
             TextButton(
@@ -2324,11 +2334,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await rollSpikeGrowthDamage(spell);
       return;
     }
-    if (action == 'sleet-storm') {
-      if (characterState.concentrationSpellId == spell.id &&
-          characterState.canConcentrate) {
+    if (action == 'area-save') {
+      if (characterState.canConcentrate) {
         await resolveCircleControlSave(spell, null);
       }
+      return;
+    }
+    if (action == 'web-fire') {
+      await rollBurningWebDamage(spell);
       return;
     }
     if (action == 'moonbeam-damage') {
@@ -2364,6 +2377,47 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.canConcentrate &&
       (currentMode != CharacterMode.combat ||
           !usedCombatActions.contains(CombatActionCost.action));
+
+  Future<void> rollBurningWebDamage(Spell spell) async {
+    if (!characterState.canConcentrate) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Burning webs'),
+        content: const Text(
+          'Confirm a creature just started its turn in a burning 5-ft. Cube '
+          'of webs. The burning cube is gone after one round.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll 2d4 Fire'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        characterState.concentrationSpellId != spell.id ||
+        !characterState.canConcentrate) {
+      return;
+    }
+    final roll = const DiceExpression(
+      diceCount: 2,
+      dieSides: 4,
+    ).roll('Burning webs', diceRoller);
+    addRollNotice(
+      title: 'Burning webs Damage',
+      calculation: '2d4: ${roll.dice.join(' + ')} = ${roll.total}',
+      total: roll.total,
+      detail: 'Fire damage',
+      tone: RollNoticeTone.damage,
+    );
+  }
 
   bool canMoveMoonbeam(Spell spell) =>
       currentMode == CharacterMode.combat &&
@@ -7411,6 +7465,40 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       existingStorm = choice;
     }
+    var unanchoredWeb = false;
+    if (spell.isWeb) {
+      final anchored = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Web · Support'),
+          content: const Text(
+            'Confirm the webs are anchored between solid objects or layered '
+            'over a floor, wall, or ceiling. Unsupported webs collapse at '
+            'the start of your next turn.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Unsupported webs'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Supported webs'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          anchored == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      unanchoredWeb = !anchored;
+    }
     bool? heroismTarget;
     if (spell.isHeroism && character.attackModifierFor(spell) == null) {
       heroismTarget = await chooseSpellSelfTarget(
@@ -7747,6 +7835,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           slotLevel: slotLevel,
           existingStorm: existingStorm,
+          unanchoredWeb: unanchoredWeb,
         );
         final selfShadowCast =
             spell.id == WarlockInvocation.oneWithShadows.spellId &&
@@ -7770,16 +7859,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
-      if (spell.isSleetStorm) {
+      if (spell.hasTriggeredAreaSave) {
         final dc = scrollName == null
             ? characterForPhysicalChecks.spellSaveDc(spell)
             : spell.scrollSaveDc;
+        final trigger = spell.isStinkingCloud
+            ? 'when a creature starts its turn inside the cloud.'
+            : 'on first entry on a turn or when a creature starts its turn in the area.';
         recordSessionEvent(
           SessionEventType.combat,
-          'Sleet Storm cast',
+          '${spell.name} cast',
           detail:
-              'Dexterity save${dc == null ? '' : ' DC $dc'} on first entry '
-              'on a turn or when a creature starts its turn in the storm.',
+              '${spell.areaControlSave!.label} save${dc == null ? '' : ' DC $dc'} '
+              '$trigger${unanchoredWeb ? ' Unsupported webs collapse at the start of your next turn.' : ''}',
         );
         return;
       }
@@ -8364,14 +8456,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> resolveCircleControlSave(Spell spell, int? dc) async {
-    final sleetStorm = spell.isSleetStorm;
+    final triggered = spell.hasTriggeredAreaSave;
     final ability = spell.savingThrowAbility ?? spell.areaControlSave;
     if (ability == null) return;
-    final guidance = sleetStorm
-        ? 'Confirm that the creature is entering for the first time this turn '
-              'or starting its turn inside the storm. Use the save DC from '
-              'the cast entry if listed. On failure, the creature falls Prone '
-              'and loses concentration.'
+    final failure = switch (spell) {
+      Spell(isSleetStorm: true) =>
+        'The creature falls Prone and loses concentration.',
+      Spell(isWeb: true) =>
+        'The creature is Restrained while in the webs or until it breaks free.',
+      Spell(isStinkingCloud: true) =>
+        'The creature is Poisoned until the end of this turn and cannot take an action or Bonus Action while Poisoned this way.',
+      _ => '',
+    };
+    final guidance = triggered
+        ? '${spell.isStinkingCloud ? 'Confirm the creature started its turn inside the cloud.' : 'Confirm the creature entered the area for the first time this turn or started its turn there.'} '
+              'Use the save DC from the cast entry if listed. On failure: $failure'
         : spell.summary;
     final outcome = await showDialog<bool>(
       context: context,
@@ -8404,12 +8503,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted) return;
-    if (sleetStorm &&
+    if (triggered &&
         (outcome == null ||
             characterState.concentrationSpellId != spell.id ||
             !characterState.canConcentrate)) {
       return;
     }
+    final effect = triggered
+        ? (outcome == false ? failure : 'The creature avoids the effect.')
+        : spell.summary;
     recordSessionEvent(
       SessionEventType.combat,
       '${spell.name} target save',
@@ -8420,7 +8522,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ? 'Successful save'
               : 'Failed save'}'
           '${dc == null ? '' : ' · DC $dc'} ${ability.label}. '
-          '${sleetStorm ? (outcome == false ? 'The creature falls Prone and loses concentration.' : 'The storm causes no loss of concentration and does not knock the creature Prone.') : spell.summary} '
+          '$effect '
           '${saveEffectFor(spell)?.guidance ?? ''}',
     );
   }
@@ -8450,6 +8552,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     Spell spell, {
     int? slotLevel,
     bool existingStorm = false,
+    bool unanchoredWeb = false,
   }) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
     moonbeamStartedThisTurn =
@@ -8461,6 +8564,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isStoneskin ||
               spell.isEnhanceAbility ||
               spell.isSpiderClimb ||
+              spell.isWeb ||
               spell.isInvisibility ||
               spell.isPassWithoutTrace
         ? 600
@@ -8538,7 +8642,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 : slotLevel == 0
                 ? null
                 : slotLevel,
-            concentrationTurnsRemaining: extendingSpell(spell)
+            concentrationTurnsRemaining: unanchoredWeb
+                ? 1
+                : extendingSpell(spell)
                 ? Metamagic.extendedSpellTurns(spell, slotLevel: slotLevel)
                 : turns ??
                       (applyingMetamagic(spell, Metamagic.twinned)

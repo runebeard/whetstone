@@ -14,6 +14,117 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final supported in [false, true]) {
+    testWidgets(
+      'Web tracks support and eligible outcomes supported=$supported',
+      (tester) async {
+        final spell = beta5ReferenceSpell(
+          'Web',
+          id: 'web',
+          castingAbility: Ability.intelligence,
+        ).withPrepared(true);
+        final character = seedCharacters.first.copyWith(
+          characterClass: 'Wizard',
+          level: 3,
+          spells: [spell],
+          resources: fullCasterSlots(3),
+          initiallyPinnedActionKeys: {spell.actionKey},
+        );
+        var session = lucky.sessionFor(character, combat: true);
+        final dice = SequenceDiceRoller([2, 4]);
+        await lucky.show(tester, character, session, dice, (s) => session = s);
+        Future<void> startCast() async {
+          await helpers.tap(tester, find.text(spell.name).first);
+          await helpers.tap(tester, find.text('Cast'));
+        }
+
+        await startCast();
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(session.characterState.resourceValues[spellSlotId(2)], 2);
+        expect(session.usedCombatActions, isEmpty);
+        await startCast();
+        await helpers.tap(
+          tester,
+          find.text(supported ? 'Supported webs' : 'Unsupported webs'),
+        );
+        await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+        expect(session.timeline.first.title, 'Web cast');
+        expect(
+          session.characterState.concentrationTurnsRemaining,
+          supported ? 600 : 1,
+        );
+        expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+
+        final saved = CharacterSession.fromJson(session.toJson());
+        await lucky.show(tester, character, saved, dice, (s) => session = s);
+        final concentration = find.byTooltip('Concentration: Web');
+        await helpers.tap(tester, concentration);
+        await helpers.tap(tester, find.text('Record Web save'));
+        await helpers.tap(tester, find.text('Failed save'));
+        expect(session.timeline.first.detail, contains('Restrained'));
+        await helpers.tap(tester, concentration);
+        await helpers.tap(tester, find.text('Roll burning web damage'));
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(dice.index, 0);
+        await helpers.tap(tester, concentration);
+        await helpers.tap(tester, find.text('Roll burning web damage'));
+        await helpers.tap(tester, find.text('Roll 2d4 Fire'));
+        expect(session.timeline.first.title, 'Burning webs Damage: 6');
+        expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+        expect(session.usedCombatActions, {CombatActionCost.action});
+        await helpers.tap(tester, find.text('Next Turn'));
+        expect(
+          session.characterState.concentrationTurnsRemaining,
+          supported ? 599 : null,
+        );
+        expect(concentration, supported ? findsOneWidget : findsNothing);
+      },
+    );
+  }
+
+  testWidgets(
+    'Stinking Cloud records the start-of-turn save during concentration',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Stinking Cloud',
+        id: 'stinking-cloud',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      expect(session.timeline.first.detail, contains('Constitution save DC'));
+      expect(session.characterState.concentrationTurnsRemaining, 10);
+      await helpers.tap(
+        tester,
+        find.byTooltip('Concentration: Stinking Cloud'),
+      );
+      await helpers.tap(tester, find.text('Record Stinking Cloud save'));
+      expect(
+        find.textContaining('started its turn inside the cloud'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Failed save'));
+      expect(
+        session.timeline.first.detail,
+        contains('Poisoned until the end of this turn'),
+      );
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(dice.index, 0);
+    },
+  );
+
   testWidgets('Sleet Storm records eligible saves after a reload', (
     tester,
   ) async {

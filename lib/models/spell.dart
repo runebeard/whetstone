@@ -5,18 +5,26 @@ class Spell extends CharacterAction {
   static Ability? areaControlSaveFor(String name) =>
       switch (normalizedName(name)) {
         'entangle' => Ability.strength,
-        'faerie fire' || 'sleet storm' => Ability.dexterity,
+        'faerie fire' || 'sleet storm' || 'web' => Ability.dexterity,
+        'stinking cloud' => Ability.constitution,
         _ => null,
       };
 
-  Ability? get areaControlSave =>
-      (level == 1 && normalizedName(name) != 'sleet storm' || isSleetStorm) &&
-          concentration &&
-          damageFormula == null &&
-          (savingThrowAbility == null ||
-              savingThrowAbility == areaControlSaveFor(name))
-      ? areaControlSaveFor(name)
-      : null;
+  Ability? get areaControlSave {
+    final spellName = normalizedName(name);
+    final expectedLevel = switch (spellName) {
+      'web' => 2,
+      'sleet storm' || 'stinking cloud' => 3,
+      _ => 1,
+    };
+    final ability = areaControlSaveFor(spellName);
+    return level == expectedLevel &&
+            concentration &&
+            damageFormula == null &&
+            (savingThrowAbility == null || savingThrowAbility == ability)
+        ? ability
+        : null;
+  }
 
   bool get isPassWithoutTrace =>
       level == 2 &&
@@ -65,11 +73,14 @@ class Spell extends CharacterAction {
       normalizedName(name) == 'spike growth';
 
   bool get isSleetStorm =>
-      level == 3 &&
-      concentration &&
-      damageFormula == null &&
-      (savingThrowAbility == null || savingThrowAbility == Ability.dexterity) &&
-      normalizedName(name) == 'sleet storm';
+      normalizedName(name) == 'sleet storm' && areaControlSave != null;
+
+  bool get isWeb => normalizedName(name) == 'web' && areaControlSave != null;
+
+  bool get isStinkingCloud =>
+      normalizedName(name) == 'stinking cloud' && areaControlSave != null;
+
+  bool get hasTriggeredAreaSave => isSleetStorm || isWeb || isStinkingCloud;
 
   bool get isMoonbeam =>
       level == 2 &&

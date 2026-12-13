@@ -102,7 +102,7 @@ Spell _circleSpell(String name) {
     'Sleep' =>
       'Choose creatures in a 5-foot-radius sphere. A failed Wisdom save incapacitates until the end of the next turn. A second failed save then causes Unconscious. Damage or an action to shake the target ends the effect.',
     'Sleet Storm' =>
-      'Create a heavily obscured cylinder with a 40-foot radius and 20-foot height. Ground is difficult terrain. A creature entering for the first time on a turn or starting its turn there makes a Dexterity save against Prone and loss of concentration.',
+      'Create a heavily obscured cylinder with a 20-foot radius and 40-foot height. Ground is difficult terrain. A creature entering for the first time on a turn or starting its turn there makes a Dexterity save against Prone and loss of concentration.',
     'Ice Storm' =>
       'Creatures in a 20-foot-radius, 40-foot-high cylinder make a Dexterity save. Roll 2d10 bludgeoning and 4d6 cold, halving each on success. Higher slots add 1d10 bludgeoning per level above 4. Ground is difficult terrain until the end of your next turn.',
     'Stinking Cloud' =>
