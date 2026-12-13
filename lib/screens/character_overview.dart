@@ -2128,6 +2128,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The cloud heavily obscures a 20-ft.-radius Sphere. End concentration if strong wind disperses it.',
             if (spell.isGustOfWind)
               'The wind fills a 60-ft. by 10-ft. Line. Moving toward you in the Line costs twice the distance. Resolve dispersed vapors and extinguished flames at the table.',
+            if (spell.isWallOfFire)
+              'Confirm the wall’s shape and damaging side at the table. Later damage uses no saving throw.',
+            if (spell.isInsectPlague)
+              'The swarm’s 20-ft.-radius Sphere is Lightly Obscured and Difficult Terrain. Confirm one save per affected creature each turn.',
             if (spell.isMoonbeam)
               'The beam is a 5-ft.-radius, 40-ft.-high Cylinder. Each affected creature can make the save once per turn.',
             if (spell.isCallLightning)
@@ -8661,6 +8665,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isHeroism ||
               spell.isMoonbeam ||
               spell.isSunbeam ||
+              spell.isWallOfFire ||
               spell.isTreeStride ||
               spell.areaControlSave != null
         ? 10
@@ -8668,6 +8673,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isNearDetection ||
               spell.isSpikeGrowth ||
               spell.isCallLightning ||
+              spell.isInsectPlague ||
               isFlySpell(spell) ||
               isExpeditiousRetreat(spell) ||
               (spell.level == 1 &&
@@ -12246,6 +12252,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool useFreeCast = false,
     String? scrollName,
   }) async {
+    final wallOfFire = action is Spell && action.isWallOfFire;
+    final insectPlague = action is Spell && action.isInsectPlague;
+    if (wallOfFire && repeatingEffect) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Wall of Fire · Later damage'),
+          scrollable: true,
+          content: const Text(
+            'Confirm the creature just entered the wall for the first time '
+            'this turn, or ended its turn inside it or within 10 ft. of its '
+            'damaging side. No saving throw applies.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Roll wall damage'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          confirmed != true ||
+          characterState.concentrationSpellId != action.id ||
+          !characterState.canConcentrate) {
+        return;
+      }
+    }
     var damageType = action is Spell
         ? effectiveSpellDamageType(action)
         : action.damageType;
@@ -12403,12 +12441,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var halfDamage = false;
     var noDamage = false;
     var protectedTarget = false;
-    if (action case Spell(
-      savingThrowAbility: final ability?,
-      damageFormula: final formula?,
-    ) when formula.isNotEmpty && character.attackModifierFor(action) == null) {
+    var noInitialTarget = false;
+    if (action
+        case Spell(
+          savingThrowAbility: final ability?,
+          damageFormula: final formula?,
+        )
+        when formula.isNotEmpty &&
+            !(wallOfFire && repeatingEffect) &&
+            character.attackModifierFor(action) == null) {
       final dc = scrollName == null
           ? (action.isCircleGrant ||
+                    (castingSpell && (wallOfFire || insectPlague)) ||
                     characterForPhysicalChecks.benefitsFromInnateSorcery(action)
                 ? characterForPhysicalChecks.spellSaveDc(action)
                 : null)
@@ -12417,11 +12461,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
         context: context,
         builder: (context) => AlertDialog(
           title: Text(action.name),
+          scrollable: true,
           content: Text(
+            '${wallOfFire && castingSpell ? 'Confirm the wall and choose its damaging side at the table.\n\n' : ''}'
+            '${insectPlague && repeatingEffect ? 'Confirm that the creature entered the swarm for the first time this turn or ended its turn there, and has yet to save this turn.\n\n' : ''}'
             '${dc == null ? 'Did the target succeed on its ${ability.label} save?' : 'Did the target succeed on its DC $dc ${ability.label} save?'}'
             '\n${saveEffectFor(action, newCast: castingSpell)?.guidance ?? ''}',
           ),
           actions: [
+            if (castingSpell && (wallOfFire || insectPlague))
+              TextButton(
+                onPressed: () {
+                  noInitialTarget = true;
+                  Navigator.pop(context, true);
+                },
+                child: const Text('No creature in the area'),
+              ),
             if (saveEffectFor(action, newCast: castingSpell)?.option ==
                 Metamagic.careful)
               TextButton(
@@ -12549,6 +12604,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       pendingCriticalActionKey = null;
       if (action.concentration) {
         startSpellConcentration(action, slotLevel: slotLevel);
+      }
+      if (noInitialTarget) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${action.name} cast',
+          detail: 'No creature was in the area when the spell appeared.',
+        );
+        return;
       }
     } else if (!repeatingEffect &&
         slotLevel != null &&

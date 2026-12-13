@@ -14,6 +14,110 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final initialTarget in [false, true]) {
+    testWidgets(
+      'Wall of Fire saves only when it appears · target=$initialTarget',
+      (tester) async {
+        final spell = beta5ReferenceSpell(
+          'Wall of Fire',
+          id: 'wall-of-fire',
+          castingAbility: Ability.wisdom,
+        ).withPrepared(true);
+        final character = seedCharacters.first.copyWith(
+          characterClass: 'Druid',
+          level: 9,
+          spells: [spell],
+          resources: fullCasterSlots(9),
+          initiallyPinnedActionKeys: {spell.actionKey},
+        );
+        var session = lucky.sessionFor(character, combat: true);
+        final dice = SequenceDiceRoller([
+          if (initialTarget) ...List.filled(6, 2),
+          ...List.filled(6, 3),
+        ]);
+        await lucky.show(tester, character, session, dice, (s) => session = s);
+        await helpers.tap(tester, find.text(spell.name).first);
+        await helpers.tap(tester, find.text('Cast'));
+        await helpers.tap(tester, find.text('Level 5 · 1 remaining'));
+        await helpers.tap(
+          tester,
+          find.text(
+            initialTarget ? 'Successful save' : 'No creature in the area',
+          ),
+        );
+        expect(
+          session.timeline.first.title,
+          initialTarget ? 'Wall of Fire Damage: 6' : 'Wall of Fire cast',
+        );
+        expect(session.characterState.concentrationTurnsRemaining, 10);
+        expect(session.characterState.concentrationSlotLevel, 5);
+        expect(session.characterState.resourceValues[spellSlotId(5)], 0);
+        final firstDice = initialTarget ? 6 : 0;
+        expect(dice.index, firstDice);
+
+        final saved = CharacterSession.fromJson(session.toJson());
+        await lucky.show(tester, character, saved, dice, (s) => session = s);
+        final concentration = find.byTooltip('Concentration: Wall of Fire');
+        await helpers.tap(tester, concentration);
+        await helpers.tap(tester, find.text('Roll Repeat Effect'));
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(dice.index, firstDice);
+        await helpers.tap(tester, concentration);
+        await helpers.tap(tester, find.text('Roll Repeat Effect'));
+        expect(find.text('Successful save'), findsNothing);
+        await helpers.tap(tester, find.text('Roll wall damage'));
+        expect(session.timeline.first.title, 'Wall of Fire Repeat Effect: 18');
+        expect(session.timeline.first.detail, contains('fire damage'));
+        expect(dice.index, firstDice + 6);
+        expect(session.usedCombatActions, {CombatActionCost.action});
+        expect(session.characterState.resourceValues[spellSlotId(5)], 0);
+      },
+    );
+  }
+
+  testWidgets(
+    'Insect Plague records repeat Constitution damage from its slot',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Insect Plague',
+        id: 'insect-plague',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 11,
+        spells: [spell],
+        resources: fullCasterSlots(11),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller(List.filled(5, 5));
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 6 · 1 remaining'));
+      await helpers.tap(tester, find.text('No creature in the area'));
+      expect(session.timeline.first.title, 'Insect Plague cast');
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+      expect(dice.index, 0);
+      await helpers.tap(tester, find.byTooltip('Concentration: Insect Plague'));
+      await helpers.tap(tester, find.text('Roll Repeat Effect'));
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.textContaining('Constitution save'),
+        ),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Successful save'));
+      expect(session.timeline.first.title, 'Insect Plague Repeat Effect: 12');
+      expect(session.timeline.first.detail, contains('piercing damage'));
+      expect(dice.index, 5);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(6)], 0);
+    },
+  );
+
   testWidgets('Gust of Wind holds its direction until the next turn', (
     tester,
   ) async {

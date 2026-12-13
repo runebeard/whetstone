@@ -1,6 +1,13 @@
 import 'ability.dart';
 import 'character_action.dart';
 
+typedef _ReferenceDamage = ({
+  String formula,
+  String type,
+  Ability save,
+  bool repeat,
+});
+
 class Spell extends CharacterAction {
   static Ability? areaControlSaveFor(String name) =>
       switch (normalizedName(name)) {
@@ -98,6 +105,22 @@ class Spell extends CharacterAction {
       damageFormula == '2d10' &&
       damageType?.toLowerCase() == 'bludgeoning' &&
       savingThrowAbility == Ability.dexterity;
+
+  bool get isWallOfFire =>
+      normalizedName(name) == 'wall of fire' &&
+      level == 4 &&
+      concentration &&
+      _hasReferenceAttribution &&
+      damageFormula == '5d8' &&
+      savingThrowAbility == Ability.dexterity;
+
+  bool get isInsectPlague =>
+      normalizedName(name) == 'insect plague' &&
+      level == 5 &&
+      concentration &&
+      (isCircleGrant || _hasReferenceAttribution) &&
+      damageFormula == '4d10' &&
+      savingThrowAbility == Ability.constitution;
 
   bool get isMoonbeam =>
       level == 2 &&
@@ -328,51 +351,71 @@ class Spell extends CharacterAction {
   Spell withPrepared(bool value) => _copyPrepared(value);
 
   Spell recoverReferenceDamage() {
-    if (!_hasIceStormIdentity ||
-        damageFormula != null ||
+    if (damageFormula != null ||
         rollModifier != null ||
         deriveAttackModifier ||
-        (savingThrowAbility != null &&
-            savingThrowAbility != Ability.dexterity) ||
         !_hasReferenceAttribution) {
       return this;
     }
-    return _copyPrepared(prepared, recoverIceStorm: true);
+    final damage = switch ((normalizedName(name), level, concentration)) {
+      ('ice storm', 4, false) => (
+        formula: '2d10',
+        type: 'bludgeoning',
+        save: Ability.dexterity,
+        repeat: false,
+      ),
+      ('wall of fire', 4, true) => (
+        formula: '5d8',
+        type: 'fire',
+        save: Ability.dexterity,
+        repeat: true,
+      ),
+      ('insect plague', 5, true) => (
+        formula: '4d10',
+        type: 'piercing',
+        save: Ability.constitution,
+        repeat: true,
+      ),
+      _ => null,
+    };
+    if (damage == null ||
+        (savingThrowAbility != null && savingThrowAbility != damage.save)) {
+      return this;
+    }
+    return _copyPrepared(prepared, referenceDamage: damage);
   }
 
-  Spell _copyPrepared(bool value, {bool recoverIceStorm = false}) => Spell(
+  Spell _copyPrepared(bool value, {_ReferenceDamage? referenceDamage}) => Spell(
     id: id,
     name: name,
     level: level,
     prepared: value,
-    summary: recoverIceStorm
+    summary: referenceDamage != null
         ? summary.replaceFirst(
             'Resolve effects at the table; this template does not add automatic damage or healing.',
-            'Roll both damage types after the target’s save. Confirm terrain at the table.',
+            'Use the spell’s damage controls and confirm affected creatures at the table.',
           )
         : summary,
     concentration: concentration,
-    repeatableEffect: repeatableEffect,
-    rollEffectOnCast: recoverIceStorm || rollEffectOnCast,
+    repeatableEffect: referenceDamage?.repeat ?? repeatableEffect,
+    rollEffectOnCast: referenceDamage != null || rollEffectOnCast,
     ritual: ritual,
     castingAbility: castingAbility,
     deriveAttackModifier: deriveAttackModifier,
     scaleCantripDamage: scaleCantripDamage,
-    additionalDicePerSlotLevel: recoverIceStorm
-        ? 1
-        : additionalDicePerSlotLevel,
+    additionalDicePerSlotLevel: referenceDamage == null
+        ? additionalDicePerSlotLevel
+        : 1,
     addCastingModifierToDamage: addCastingModifierToDamage,
-    savingThrowAbility: recoverIceStorm
-        ? Ability.dexterity
-        : savingThrowAbility,
-    halfDamageOnSave: recoverIceStorm || halfDamageOnSave,
+    savingThrowAbility: referenceDamage?.save ?? savingThrowAbility,
+    halfDamageOnSave: referenceDamage != null || halfDamageOnSave,
     castingTime: castingTime,
     range: range,
     duration: duration,
     components: components,
     rollModifier: rollModifier,
-    damageFormula: recoverIceStorm ? '2d10' : damageFormula,
-    damageType: recoverIceStorm ? 'bludgeoning' : damageType,
+    damageFormula: referenceDamage?.formula ?? damageFormula,
+    damageType: referenceDamage?.type ?? damageType,
   );
   bool get isAvailableInCombat => isCantrip || prepared;
 
