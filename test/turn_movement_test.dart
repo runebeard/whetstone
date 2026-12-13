@@ -9,6 +9,7 @@ import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/form_condition_state.dart';
+import 'package:whetstone/models/form_hit_points.dart';
 import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
@@ -200,6 +201,73 @@ void main() {
           session.timeline.first.title,
           slowFall ? 'Fall · 30 ft.' : 'Fall · 210 ft.',
         );
+      },
+    );
+  }
+
+  for (final (combat, featherFall, incapacitated) in [
+    (true, false, false),
+    (false, true, false),
+    (true, false, true),
+  ]) {
+    testWidgets(
+      'Wild Shape landing handles the active actor Feather Fall=$featherFall KO=$incapacitated',
+      (tester) async {
+        final c = seedCharacters.first.copyWith(
+          characterClass: 'Druid',
+          level: 8,
+          currentHp: incapacitated ? 1 : 30,
+          maxHp: 30,
+        );
+        final conditions = {'Charmed', if (featherFall) featherFallCondition};
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(c).copyWith(
+            wildShapeForm: 'Giant Toad',
+            wildShapeTurnsRemaining: 2400,
+            temporaryHp: incapacitated ? 0 : 8,
+            activeConditions: conditions,
+            conditionTurns: {if (featherFall) featherFallCondition: 10},
+          ),
+          formConditions: FormConditionState(
+            formName: 'Giant Toad',
+            conditions: {'Poisoned'},
+          ),
+          formHitPoints: FormHitPoints(
+            formName: 'Giant Toad',
+            current: 20,
+            maximum: 39,
+          ),
+          inventory: [],
+          archivedInventory: [],
+          isInCombat: combat,
+        );
+        final dice = RecordedDice([4, 5]);
+        await lucky.show(tester, c, session, dice, (value) => session = value);
+        await helpers.tap(tester, find.text('Record a fall'));
+        await tester.enterText(find.byType(TextField), '20');
+        await helpers.tap(tester, find.text('Save'));
+        final saved = CharacterSession.fromJson(session.toJson());
+        expect(
+          saved.characterState.wildShapeForm,
+          incapacitated ? null : 'Giant Toad',
+        );
+        expect(
+          saved.characterState.currentHp,
+          incapacitated ? 0 : (featherFall ? 30 : 29),
+        );
+        expect(saved.characterState.temporaryHp, featherFall ? 8 : 0);
+        expect(saved.characterState.activeConditions, {
+          'Charmed',
+          if (incapacitated) 'Prone',
+        });
+        expect(
+          saved.formConditions?.conditions,
+          incapacitated ? null : {'Poisoned', if (!featherFall) 'Prone'},
+        );
+        expect(saved.formHitPoints?.current, incapacitated ? null : 20);
+        expect(saved.usedCombatActions, isEmpty);
+        expect(saved.turnMovement?.spentFeet ?? 0, 0);
+        expect(dice.requestedSides, featherFall ? isEmpty : [6, 6]);
       },
     );
   }

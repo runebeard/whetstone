@@ -2720,11 +2720,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> recordFall() async {
     final mode = currentMode;
-    if ((mode != CharacterMode.combat && mode != CharacterMode.exploration) ||
-        activeWildShape != null) {
+    if (mode != CharacterMode.combat && mode != CharacterMode.exploration)
       return;
-    }
     final round = combatRound;
+    final form = activeWildShape;
+    final generation = formInstanceGeneration;
     final feet = await showDialog<int>(
       context: context,
       builder: (context) => const StatEditDialog(
@@ -2736,7 +2736,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         feet == null ||
         combatRound != round ||
         currentMode != mode ||
-        activeWildShape != null) {
+        formInstanceGeneration != generation) {
       return;
     }
     if (characterState.hasTimedCondition(featherFallCondition)) {
@@ -2771,7 +2771,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         adjusted == null ||
         currentMode != mode ||
         combatRound != round ||
-        activeWildShape != null) {
+        formInstanceGeneration != generation) {
       return;
     }
     final applied = characterState.damageAfterResistance(
@@ -2782,12 +2782,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (applied > 0) {
       final damaged = characterState.takeDamage(applied);
       final resolved = await resolveDamageSurvival(damaged, applied);
-      if (!mounted) return;
-      updateCharacterState(
-        resolved.copyWith(
-          activeConditions: {...resolved.activeConditions, 'Prone'},
-        ),
-      );
+      if (!mounted ||
+          currentMode != mode ||
+          combatRound != round ||
+          formInstanceGeneration != generation) {
+        return;
+      }
+      if (form != null &&
+          resolved.normalizeWildShape(character).wildShapeForm != null) {
+        formConditionsState = FormConditionState(
+          formName: form.name,
+          conditions: {...movementActorConditions, 'Prone'},
+        );
+        updateCharacterState(resolved);
+      } else {
+        updateCharacterState(
+          resolved.copyWith(
+            activeConditions: {...resolved.activeConditions, 'Prone'},
+          ),
+        );
+      }
     }
     recordSessionEvent(
       SessionEventType.combat,
@@ -20928,7 +20942,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       inventory: inventory,
       onManagePurse: managePurse,
       onBeginCombat: showBeginCombatPrompt,
-      onRecordFall: activeWildShape == null ? recordFall : null,
+      onRecordFall: recordFall,
       onTireless: tireless == null ? null : () => useTireless(tireless),
       tirelessAvailable:
           tireless != null &&
@@ -22235,7 +22249,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         actor: movementActorLabel,
         blockedBy: speedBlockingCondition,
         onEditSpent: editMovementSpent,
-        onRecordFall: activeWildShape == null ? recordFall : null,
+        onRecordFall: recordFall,
         standCost: movementActorConditions.contains('Prone')
             ? standUpMovementCost
             : null,
