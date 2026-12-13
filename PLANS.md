@@ -76,7 +76,7 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 - [ ] Restore built-in class and subclass advancement, including prerequisites, feature grants, proficiency and HP progression, and eligible multiclass entry where supported by the APK.
 - [x] Add per-class subclass selection from level 3, with one Basic Rules subclass per built-in class. Persist selections and display them on Profile. The full subclass catalog and remaining feature grants are open.
-- [x] Apply the Champion's 19–20 weapon critical range, increasing it to 18–20 at Fighter level 15, and apply Remarkable Athlete initiative and Athletics advantage. Log the optional movement on a critical hit for the table to resolve.
+- [x] Apply the Champion's 19–20 weapon critical range, increasing it to 18–20 at Fighter level 15, and apply Remarkable Athlete initiative and Athletics advantage. Record up to half Speed immediately after a critical hit without charging the regular movement allowance. The focused Champion case preserved the critical damage roll. [2024 Champion rules](https://www.dndbeyond.com/subclasses/2190931-champion)
 - [x] Apply Champion Survivor at Fighter level 18. Defy Death rolls with advantage and recovers 1 HP on 18–20. Heroic Rally heals a conscious Bloodied Champion when Next Turn starts their turn.
 - [x] Apply Mindless Rage at Berserker level 6. Remove Charmed and Frightened on activation and prevent either condition from taking effect while raging. Focused Rage and death-save widget tests passed.
 - [x] Calculate fixed level-up HP from each class's Hit Die and Constitution modifier, with the minimum gain per level. Keep current HP and allow manual changes to maximum HP.
@@ -85,7 +85,7 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Add manual class-level allocation in Advance Character for mixed Hit Dice. Validate that the primary class retains at least one level and verify the resulting die sizes through the short-rest workflow. Automatic multiclass grants and spell slots remain separate items.
 - [x] Scale Rage uses with Barbarian levels and use Barbarian levels for the existing Rage automation.
 - [x] Scale Second Wind uses and healing with Fighter levels. The advancement widget test verified that the previous expenditure carries over.
-- [x] Show Tactical Shift after a level-5 Fighter uses Second Wind in combat. Players resolve movement at the table.
+- [x] Restore Tactical Shift when a level-5 Fighter uses the Second Wind Bonus Action. Record up to half Speed without charging the normal movement allowance, with guidance that this move avoids opportunity attacks. Preserve Second Wind healing and costs. The focused Fighter and Instinctive Pounce compatibility checks passed with clean analysis. Tactical Shift appears in the APK. [2024 Fighter rules](https://www.dndbeyond.com/sources/dnd/br-2024/character-classes#Fighter)
 - [x] Add the Fighter's Indomitable pool and optional failed-save reroll with the Fighter-level bonus. Focused tests verified that declining preserves the use and accepting spends it. Both Fighter feature names appear in the APK.
 - [x] Add Action Surge with a separate non-Magic action, a once-per-turn limit, and short-rest recovery. Turn state survives a reload. Weapon attacks can be marked manually on the extra Action chip.
 - [x] Restore Tactical Mind for the latest skill check. The player enters the failed DC, and Second Wind is spent only if the d10 bonus turns the check into a success.

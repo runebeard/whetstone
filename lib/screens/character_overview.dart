@@ -9970,14 +9970,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         hasAdvantage: consumeSteadyAimAdvantage(),
       );
       if (attack.isNaturalOne) return;
-      if (attack.naturalRoll >= character.weaponCriticalThreshold &&
-          character.championLevel >= 3) {
-        recordSessionEvent(
-          SessionEventType.combat,
-          'Remarkable Athlete',
-          detail:
-              'You can move up to half your Speed without provoking opportunity attacks.',
-        );
+      if (attack.naturalRoll >= character.weaponCriticalThreshold) {
+        offerRemarkableAthleteMovement();
       }
       final hit = await showDialog<String>(
         context: context,
@@ -10305,14 +10299,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                         null))
         ? action.actionKey
         : null;
-    if (critical && character.championLevel >= 3) {
-      recordSessionEvent(
-        SessionEventType.combat,
-        'Remarkable Athlete',
-        detail:
-            'You can move up to half your Speed without provoking opportunity attacks.',
-      );
-    }
+    if (critical) offerRemarkableAthleteMovement();
     if (brutal && !roll.isNaturalOne) {
       await resolveBrutalStrike(
         roll,
@@ -11096,6 +11083,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || hit != true) return;
+    if (attack.naturalRoll >= character.weaponCriticalThreshold) {
+      offerRemarkableAthleteMovement();
+    }
     if (fullWeaponDamage) {
       final originalCritical = pendingCriticalActionKey;
       pendingCriticalActionKey =
@@ -15849,54 +15839,76 @@ class _CharacterOverviewState extends State<CharacterOverview>
         clearConcentration: true,
       ),
     );
-    showInstinctivePounce();
+    if (character.levelInClass('Barbarian') >= 7) {
+      offerFeatureMovement(
+        feature: 'Instinctive Pounce',
+        movementPrompt: 'as you enter Rage.',
+        detail:
+            'Movement taken as part of the same Bonus Action that started Rage.',
+      );
+    }
   }
 
-  void showInstinctivePounce() {
-    if (character.levelInClass('Barbarian') < 7) return;
+  void offerRemarkableAthleteMovement() {
+    if (character.championLevel < 3 || currentMode != CharacterMode.combat) {
+      return;
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Remarkable Athlete',
+      detail:
+          'You can move up to half your Speed without provoking opportunity attacks.',
+    );
+    offerFeatureMovement(
+      feature: 'Remarkable Athlete',
+      movementPrompt: 'without provoking opportunity attacks.',
+      detail:
+          'Movement taken immediately after a critical hit. It does not provoke opportunity attacks.',
+    );
+  }
+
+  void offerFeatureMovement({
+    required String feature,
+    required String movementPrompt,
+    required String detail,
+  }) {
     final maximum = recordedWalkingSpeed ~/ 2;
     if (maximum == 0) return;
     final round = combatRound;
     final movement = turnMovement;
-    final rageState = characterState;
-    bool currentRageEntry() =>
+    final state = characterState;
+    bool stillAvailable() =>
         mounted &&
         currentMode == CharacterMode.combat &&
         combatRound == round &&
         identical(turnMovement, movement) &&
-        identical(characterState, rageState) &&
-        characterState.isRaging;
+        identical(characterState, state);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          'Instinctive Pounce · Move up to $maximum ft. as you enter Rage.',
-        ),
+        content: Text('$feature · Move up to $maximum ft. $movementPrompt'),
         duration: const Duration(seconds: 8),
         action: SnackBarAction(
           label: 'Record move',
           onPressed: () async {
-            if (!currentRageEntry()) return;
+            if (!stillAvailable()) return;
             final feet = await showDialog<int>(
               context: context,
               builder: (_) => StatEditDialog(
-                title: 'Instinctive Pounce · Feet moved (1 to $maximum)',
+                title: '$feature · Feet moved (1 to $maximum)',
                 initialValue: maximum,
               ),
             );
-            if (!mounted || !currentRageEntry() || feet == null) return;
+            if (!mounted || !stillAvailable() || feet == null) return;
             if (feet > maximum) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Instinctive Pounce allows up to $maximum ft.'),
-                ),
+                SnackBar(content: Text('$feature allows up to $maximum ft.')),
               );
               return;
             }
             recordSessionEvent(
               SessionEventType.combat,
-              'Instinctive Pounce · $feet ft.',
-              detail:
-                  'Movement taken as part of the same Bonus Action that started Rage.',
+              '$feature · $feet ft.',
+              detail: detail,
             );
           },
         ),
@@ -16002,6 +16014,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : 'HP recovered',
       tone: RollNoticeTone.normal,
     );
+    if (fighterLevel >= 5 && inCombat) {
+      offerFeatureMovement(
+        feature: 'Tactical Shift',
+        movementPrompt: 'without provoking opportunity attacks.',
+        detail:
+            'Movement taken as part of the Second Wind Bonus Action. It does not provoke opportunity attacks.',
+      );
+    }
   }
 
   Map<String, Weapon> masteryWeapons({required bool selected}) {

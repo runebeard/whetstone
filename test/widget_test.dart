@@ -1671,6 +1671,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Critical hit · Natural 19'), findsOneWidget);
     expect(session.timeline.first.title, 'Remarkable Athlete');
+    await tester.tap(find.text('Record move'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Remarkable Athlete · Feet moved (1 to 15)'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(session.timeline.first.title, 'Remarkable Athlete · 15 ft.');
+    expect(session.turnMovement?.spentFeet ?? 0, 0);
     final damage = find.byKey(
       const ValueKey('damage-attacks-weapon:quarterstaff'),
     );
@@ -4937,6 +4947,13 @@ void main() {
     expect(find.textContaining('Tactical Shift lets you move'), findsOneWidget);
     expect(latest.characterState.resourceValues[secondWindResourceId], 1);
     expect(latest.usedCombatActions, contains(CombatActionCost.bonusAction));
+    await tester.tap(find.text('Record move'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tactical Shift · Feet moved (1 to 15)'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(latest.timeline.first.title, 'Tactical Shift · 15 ft.');
+    expect(latest.turnMovement?.spentFeet ?? 0, 0);
 
     final spent = find.byKey(
       const ValueKey('resource-whetstone:class:second-wind-1'),
