@@ -14,6 +14,55 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final (name, slot, turns, note) in [
+    ('Fog Cloud', 3, 600, '60-ft.-radius'),
+    ('Darkness', 2, 100, '15-ft.-radius'),
+    ('Silence', 2, 100, 'immune to Thunder damage'),
+  ]) {
+    testWidgets('$name keeps its duration and area guidance after reload', (
+      tester,
+    ) async {
+      final spell = beta5ReferenceSpell(
+        name,
+        id: 'timed-area',
+        castingAbility: Ability.charisma,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: name == 'Silence' ? 'Bard' : 'Sorcerer',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(
+        tester,
+        find.text('Level $slot · ${slot == 3 ? 2 : 3} remaining'),
+      );
+      expect(session.characterState.concentrationTurnsRemaining, turns);
+      expect(session.characterState.concentrationSlotLevel, slot);
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      final concentration = find.byTooltip('Concentration: $name');
+      await helpers.tap(tester, concentration);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.textContaining(note),
+        ),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('End Concentration'));
+      expect(concentration, findsNothing);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(dice.index, 0);
+    });
+  }
+
   for (final initialTarget in [false, true]) {
     testWidgets(
       'Wall of Fire saves only when it appears · target=$initialTarget',

@@ -80,6 +80,24 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'spike growth';
 
+  bool get isFogCloud =>
+      level == 1 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'fog cloud';
+
+  bool get isDarkness =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'darkness';
+
+  bool get isSilence =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'silence';
+
   bool get isSleetStorm =>
       normalizedName(name) == 'sleet storm' && areaControlSave != null;
 

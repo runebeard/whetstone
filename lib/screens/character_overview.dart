@@ -2126,6 +2126,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Your Dexterity (Stealth) checks gain +10. Confirm other chosen creatures within 30 ft. and any tracks at the table.',
             if (spell.isSpikeGrowth)
               'The 20-ft. radius is Difficult Terrain. Confirm the path through the spikes and any Search check at the table.',
+            if (spell.isFogCloud)
+              'The fog heavily obscures a ${20 * (characterState.concentrationSlotLevel ?? spell.level)}-ft.-radius Sphere. End concentration if strong wind disperses it.',
+            if (spell.isDarkness)
+              'Magical Darkness fills a 15-ft.-radius Sphere. Normal Darkvision and nonmagical light do not penetrate it. An opaque covering blocks Darkness cast on an object.',
+            if (spell.isSilence)
+              'Sound cannot pass into or out of the 20-ft.-radius Sphere. Creatures entirely inside are Deafened and immune to Thunder damage. Verbal spell components cannot be used there.',
             if (spell.isSleetStorm)
               'The 20-ft.-radius, 40-ft.-high Cylinder is Heavily Obscured. The ground is Difficult Terrain and exposed flames go out.',
             if (spell.isWeb)
@@ -8895,6 +8901,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isEnhanceAbility ||
               spell.isSpiderClimb ||
               spell.isWeb ||
+              spell.isFogCloud ||
               spell.isInvisibility ||
               spell.isPassWithoutTrace
         ? 600
@@ -8911,6 +8918,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isSpikeGrowth ||
               spell.isCallLightning ||
               spell.isInsectPlague ||
+              spell.isDarkness ||
+              spell.isSilence ||
               isFlySpell(spell) ||
               isExpeditiousRetreat(spell) ||
               (spell.level == 1 &&
