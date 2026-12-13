@@ -22,7 +22,7 @@ class ResourceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final accent = resource.id == '${originGrantPrefix}inspiration'
+    final accent = resource.id == heroicInspirationResourceId
         ? colors.tertiary
         : colors.primary;
     return Semantics(

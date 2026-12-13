@@ -285,9 +285,40 @@ Spell originSpell(
   );
 }
 
+const heroicInspirationResourceId = '${originGrantPrefix}inspiration';
+
+Character withHeroicWarriorResource(Character character) {
+  final existing = character.resources
+      .where((resource) => resource.id == heroicInspirationResourceId)
+      .firstOrNull;
+  if (character.championLevel >= 10 && existing == null) {
+    return character.copyWith(
+      resources: [
+        ...character.resources,
+        const CharacterResource(
+          id: heroicInspirationResourceId,
+          name: 'Heroic Inspiration',
+          maximum: 1,
+          initialValue: 0,
+          rechargePeriod: RechargePeriod.manual,
+        ),
+      ],
+    );
+  }
+  if (character.championLevel < 10 &&
+      existing?.rechargePeriod == RechargePeriod.manual) {
+    return character.copyWith(
+      resources: character.resources
+          .where((resource) => resource.id != heroicInspirationResourceId)
+          .toList(),
+    );
+  }
+  return character;
+}
+
 Character withOriginGrants(Character character) {
   final origin = character.origin;
-  if (origin == null) return character;
+  if (origin == null) return withHeroicWarriorResource(character);
   final grants = originSpellGrants(character);
   final expected = {for (final g in grants) originSpellId(g.$1, g.$2)};
   final spells = [
@@ -357,7 +388,7 @@ Character withOriginGrants(Character character) {
       }
     }
     if (origin.speciesId == 'human') {
-      resource('${originGrantPrefix}inspiration', 'Heroic Inspiration', 1);
+      resource(heroicInspirationResourceId, 'Heroic Inspiration', 1);
     }
     if (origin.speciesId == 'orc') {
       resource(
@@ -378,41 +409,43 @@ Character withOriginGrants(Character character) {
     for (final s in character.spells)
       if (removed.contains(s.actionKey)) s.id,
   };
-  return character.copyWith(
-    spells: spells,
-    clericCantripIds: character.clericCantripIds.difference(removedIds),
-    druidCantripIds: character.druidCantripIds.difference(removedIds),
-    sorcererSpellIds: character.sorcererSpellIds.difference(removedIds),
-    resources: [
-      for (final r in character.resources)
-        if (!r.id.startsWith(originGrantPrefix) &&
-            !r.id.startsWith('whetstone:free-cast:$originGrantPrefix'))
-          r,
-      ...resources,
-    ],
-    features: [
-      for (final f in character.features)
-        if (!f.id.startsWith(originGrantPrefix)) f,
-      Feature(
-        id: '${originGrantPrefix}species',
-        name:
-            '${origin.speciesName}${origin.lineage.isEmpty ? '' : ' · ${origin.lineage}'}',
-        summary:
-            speciesTraitGuidance[origin.speciesId] ??
-            'Use the selected species rules at the table.',
-      ),
-      for (final feat in origin.featSlots.entries)
+  return withHeroicWarriorResource(
+    character.copyWith(
+      spells: spells,
+      clericCantripIds: character.clericCantripIds.difference(removedIds),
+      druidCantripIds: character.druidCantripIds.difference(removedIds),
+      sorcererSpellIds: character.sorcererSpellIds.difference(removedIds),
+      resources: [
+        for (final r in character.resources)
+          if (!r.id.startsWith(originGrantPrefix) &&
+              !r.id.startsWith('whetstone:free-cast:$originGrantPrefix'))
+            r,
+        ...resources,
+      ],
+      features: [
+        for (final f in character.features)
+          if (!f.id.startsWith(originGrantPrefix)) f,
         Feature(
-          id: '${originGrantPrefix}feat:${feat.key}',
+          id: '${originGrantPrefix}species',
           name:
-              '${originFeats[feat.value] ?? feat.value}${feat.value == 'magicInitiate' ? ' (${origin.magicClassFor(feat.key)})' : ''}',
+              '${origin.speciesName}${origin.lineage.isEmpty ? '' : ' · ${origin.lineage}'}',
           summary:
-              originFeatGuidance[feat.value] ??
-              'Resolve this feat at the table.',
+              speciesTraitGuidance[origin.speciesId] ??
+              'Use the selected species rules at the table.',
         ),
-    ],
-    initiallyPinnedActionKeys: character.initiallyPinnedActionKeys.difference(
-      removed,
+        for (final feat in origin.featSlots.entries)
+          Feature(
+            id: '${originGrantPrefix}feat:${feat.key}',
+            name:
+                '${originFeats[feat.value] ?? feat.value}${feat.value == 'magicInitiate' ? ' (${origin.magicClassFor(feat.key)})' : ''}',
+            summary:
+                originFeatGuidance[feat.value] ??
+                'Resolve this feat at the table.',
+          ),
+      ],
+      initiallyPinnedActionKeys: character.initiallyPinnedActionKeys.difference(
+        removed,
+      ),
     ),
   );
 }

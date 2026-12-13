@@ -1,6 +1,7 @@
 import '../models/built_in_class.dart';
 import '../models/character.dart';
 import '../models/spell.dart';
+import '../models/spell_slots.dart';
 import 'beta5_spell_reference.dart';
 import 'quick_create.dart' show quickCastingAbility;
 
@@ -8,6 +9,29 @@ final _referenceNames = {
   for (final name in beta5SpellReferenceData.keys)
     Spell.normalizedName(name): name,
 };
+
+List<({BuiltInClass type, bool requiresCheck})> scrollCastingClasses(
+  Character character,
+  Spell spell,
+) {
+  final reference =
+      beta5SpellReferenceData[_referenceNames[Spell.normalizedName(
+        spell.name,
+      )]];
+  if (reference == null || reference['level'] != spell.level) return const [];
+  final classes = reference['classes'] as List;
+  return [
+    for (final type in BuiltInClass.values)
+      if (classes.contains(type.label) &&
+          (type != BuiltInClass.warlock || spell.level <= 5))
+        if (spellSlotsForClass(
+              type.label,
+              character.levelInClass(type.label),
+            ).map(spellSlotLevel).nonNulls.lastOrNull
+            case final tier?)
+          (type: type, requiresCheck: spell.level > tier),
+  ];
+}
 
 Spell? spellFromNamedScroll(Character character, String itemName) {
   final label = itemName.trim();

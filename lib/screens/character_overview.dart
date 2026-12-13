@@ -721,6 +721,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       withWizardSignatureResources(withPaladinSpellGrants(originCharacter)),
     );
     if (widget.character.origin != null ||
+        originCharacter.resources.length != widget.character.resources.length ||
         character.resources.length != originCharacter.resources.length ||
         character.spells.length != originCharacter.spells.length) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -3238,37 +3239,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (spell != null) await castFromScroll(spell, item.name);
   }
 
-  (BuiltInClass, bool)? standardScrollCheck(Spell spell) {
-    final primary = BuiltInClass.named(character.characterClass);
-    if (primary == null ||
-        character.additionalClassLevels.isNotEmpty ||
-        (primary == BuiltInClass.warlock && spell.level > 5)) {
-      return null;
-    }
-    final name = Spell.normalizedName(spell.name);
-    final reference = beta5SpellReferenceData.entries
-        .where((entry) => Spell.normalizedName(entry.key) == name)
-        .firstOrNull
-        ?.value;
-    if (reference == null ||
-        reference['level'] != spell.level ||
-        !(reference['classes'] as List).contains(primary.label)) {
-      return null;
-    }
-    final slots = spellSlotsForClass(primary.label, character.level);
-    if (slots.isEmpty) return null;
-    return (primary, (spellSlotLevel(slots.last) ?? 0) < spell.level);
-  }
-
   Future<void> castFromScroll(Spell spell, String scrollName) async {
     final canCastNow = canSpendSpellAction(spell, fromScroll: true);
     final copyName = wizardScrollCopyName(spell);
     if (!canCastNow && copyName == null) return;
-    final standard = standardScrollCheck(spell);
-    final requiresCheck = standard?.$2;
-    final scrollAbility = standard == null
+    final candidates = scrollCastingClasses(character, spell);
+    final withinTier = candidates
+        .where((entry) => !entry.requiresCheck)
+        .firstOrNull;
+    final requiresCheck = candidates.isEmpty ? null : withinTier == null;
+    final castingClass =
+        withinTier?.type ??
+        (candidates.length == 1 ? candidates.single.type : null);
+    final scrollAbility = castingClass != null
+        ? quickCastingAbility(castingClass)
+        : candidates.isEmpty
         ? spell.castingAbility
-        : quickCastingAbility(standard.$1);
+        : null;
     final checkDc = 10 + spell.level;
     final result = await showDialog<String>(
       context: context,
@@ -3281,9 +3268,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         content: Text(
           'Confirm this scroll contains ${spell.name}. '
           '${requiresCheck == true
-              ? '${spell.name} is on the ${standard!.$1.label} list. Make a DC $checkDc ${scrollAbility!.label} check.'
+              ? castingClass == null
+                    ? 'Make a DC $checkDc check using one of your eligible classes.'
+                    : '${spell.name} is on the ${castingClass.label} list. Make a DC $checkDc ${scrollAbility!.label} check.'
               : requiresCheck == false
-              ? '${spell.name} is on the ${standard!.$1.label} list and within your casting level.'
+              ? '${spell.name} is on the ${castingClass!.label} list and within your casting level.'
               : 'Confirm the spell is on your spell list. If it is above the level you can normally cast, make a DC $checkDc spellcasting ability check.'} '
           'Scroll save DC ${spell.scrollSaveDc}, attack bonus +${spell.scrollAttackBonus}.',
         ),
@@ -3336,15 +3325,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
             builder: (context) => SimpleDialog(
               title: const Text('Spellcasting ability'),
               children: [
-                for (final ability in [
-                  Ability.intelligence,
-                  Ability.wisdom,
-                  Ability.charisma,
-                ])
+                for (final candidate in candidates)
                   SimpleDialogOption(
-                    onPressed: () => Navigator.pop(context, ability),
-                    child: Text(ability.label),
+                    onPressed: () => Navigator.pop(
+                      context,
+                      quickCastingAbility(candidate.type),
+                    ),
+                    child: Text(
+                      '${candidate.type.label} · ${quickCastingAbility(candidate.type).label}',
+                    ),
                   ),
+                if (candidates.isEmpty)
+                  for (final ability in [
+                    Ability.intelligence,
+                    Ability.wisdom,
+                    Ability.charisma,
+                  ])
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.pop(context, ability),
+                      child: Text(ability.label),
+                    ),
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
               ],
             ),
           );
@@ -18067,7 +18071,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
     });
     advanceBeastSwallowTurn();
     rechargeBeastAbilities();
+    applyHeroicWarrior();
     recordSessionEvent(SessionEventType.combat, 'Combat began');
+  }
+
+  void applyHeroicWarrior() {
+    final inspiration = resourceWithId(heroicInspirationResourceId);
+    if (character.championLevel < 10 ||
+        inspiration == null ||
+        remainingUses(inspiration) > 0 ||
+        (characterState.currentHp <= 0 &&
+            characterState.deathSaveFailures >= 3)) {
+      return;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        resourceValues: {...characterState.resourceValues, inspiration.id: 1},
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.resource,
+      'Heroic Warrior · Heroic Inspiration gained',
+      detail:
+          'Reroll one die immediately after rolling it, then use the new result. Resolve the reroll at the table.',
+    );
   }
 
   Future<int?> adjustInitiativeWithDarkLuck(CheckRoll roll) async {
@@ -19756,6 +19783,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     advanceBeastSwallowTurn();
     rechargeBeastAbilities();
+    applyHeroicWarrior();
     recordSessionEvent(SessionEventType.combat, 'Round $combatRound began');
   }
 

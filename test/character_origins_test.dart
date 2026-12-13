@@ -67,6 +67,85 @@ Character baseline(CharacterOrigin? origin) => seedCharacters.first.copyWith(
 );
 
 void main() {
+  for (final human in [false, true]) {
+    testWidgets(
+      'Heroic Warrior fills one shared Inspiration pool · human=$human',
+      (tester) async {
+        final character = withOriginGrants(
+          baseline(
+            human
+                ? makeOrigin(species: 'human', choices: {'humanFeat': 'tough'})
+                : null,
+          ).copyWith(level: 10, subclasses: {'Fighter': 'Champion'}),
+        );
+        final pool = character.resources.singleWhere(
+          (resource) => resource.id == heroicInspirationResourceId,
+        );
+        expect(pool.maximum, 1);
+        expect(pool.initialValue, human ? 1 : 0);
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(
+            character,
+          ).copyWith(resourceValues: {heroicInspirationResourceId: 0}),
+          inventory: [],
+          archivedInventory: [],
+          isInCombat: true,
+        );
+        var generation = 0;
+        Future<void> show() async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: CharacterOverview(
+                key: ValueKey(generation++),
+                character: character,
+                initialSession: session,
+                onCharacterChanged: (_) {},
+                onSessionChanged: (value) => session = value,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await show();
+        await helpers.tap(tester, find.text('Next Turn'));
+        expect(
+          session.characterState.resourceValues[heroicInspirationResourceId],
+          1,
+        );
+        await helpers.tap(tester, find.text('Next Turn'));
+        expect(
+          session.timeline.where(
+            (event) =>
+                event.title == 'Heroic Warrior · Heroic Inspiration gained',
+          ),
+          hasLength(1),
+        );
+        await helpers.tap(
+          tester,
+          find.byKey(const ValueKey('resource-$heroicInspirationResourceId-1')),
+        );
+        expect(
+          session.characterState.resourceValues[heroicInspirationResourceId],
+          0,
+        );
+        expect(session.usedCombatActions, isEmpty);
+
+        session = CharacterSession.fromJson(session.toJson());
+        await show();
+        expect(
+          session.characterState.resourceValues[heroicInspirationResourceId],
+          0,
+        );
+        await helpers.tap(tester, find.text('Next Turn'));
+        expect(
+          session.characterState.resourceValues[heroicInspirationResourceId],
+          1,
+        );
+      },
+    );
+  }
+
   for (final action in ['confirm', 'cancel', 'incapacitated']) {
     testWidgets('Alert uses the recorded first Initiative · $action', (
       tester,

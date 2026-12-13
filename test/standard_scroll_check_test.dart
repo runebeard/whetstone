@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/sample_characters.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/inventory_item.dart';
@@ -13,6 +14,82 @@ import 'draconic_spell_grants_test.dart' as helpers;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final (wizard, bard) in [(3, 3), (5, 1)]) {
+    testWidgets(
+      'Multiclass scroll uses eligible individual class tiers $wizard/$bard',
+      (tester) async {
+        final base = seedCharacters.first;
+        final character = base.copyWith(
+          characterClass: 'Wizard',
+          level: wizard + bard,
+          additionalClassLevels: {'Bard': bard},
+          abilityScores: {
+            ...base.abilityScores,
+            Ability.intelligence: 10,
+            Ability.charisma: 18,
+          },
+          spells: [],
+          resources: fullCasterSlots(wizard + bard),
+        );
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(character),
+          inventory: const [
+            InventoryItem(
+              name: 'Spell Scroll: Dispel Magic',
+              quantity: 1,
+              weightPerItem: 0,
+              category: ItemCategory.consumable,
+            ),
+          ],
+          archivedInventory: [],
+        );
+        final dice = SequenceDiceRoller([10]);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CharacterOverview(
+              character: character,
+              initialSession: session,
+              onCharacterChanged: (_) {},
+              onSessionChanged: (value) => session = value,
+              diceRoller: dice,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final scroll = find.text('Spell Scroll: Dispel Magic');
+        await helpers.tap(tester, scroll);
+        if (wizard == 3) {
+          expect(find.textContaining('DC 13 check'), findsOneWidget);
+          await helpers.tap(tester, find.text('Roll Ability Check'));
+          await helpers.tap(tester, find.text('Cancel'));
+          expect(session.inventory.single.quantity, 1);
+          expect(dice.index, 0);
+          await helpers.tap(tester, scroll);
+          await helpers.tap(tester, find.text('Roll Ability Check'));
+          expect(find.text('Wizard · Intelligence'), findsOneWidget);
+          await helpers.tap(tester, find.text('Bard · Charisma'));
+          expect(dice.index, 1);
+          expect(
+            session.timeline.any(
+              (event) => event.title == 'Dispel Magic Scroll Check: 14',
+            ),
+            isTrue,
+          );
+        } else {
+          expect(
+            find.textContaining('Wizard list and within your casting level'),
+            findsOneWidget,
+          );
+          expect(find.text('Roll Ability Check'), findsNothing);
+          await helpers.tap(tester, find.text('Cast from Scroll'));
+          expect(dice.index, 0);
+        }
+        expect(session.inventory.single.quantity, 0);
+        expect(session.characterState.resourceValues[spellSlotId(3)], 3);
+      },
+    );
+  }
+
   testWidgets(
     'generic level scroll can select a class spell outside the Spellbook',
     (tester) async {
