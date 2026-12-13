@@ -13,6 +13,59 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('See Invisibility is self-only and preserves concentration', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'See Invisibility',
+      id: 'test-see-invisibility',
+    ).withPrepared(true);
+    final prior = beta5ReferenceSpell('Detect Magic', id: 'prior-focus');
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Wizard',
+      level: 3,
+      spells: [spell, prior],
+      initiallyPinnedActionKeys: {spell.actionKey},
+      resources: fullCasterSlots(3),
+    );
+    var session = CharacterSession(
+      characterState: CharacterState.fromCharacter(character).copyWith(
+        concentrationSpellId: prior.id,
+        concentrationTurnsRemaining: 100,
+      ),
+      inventory: [],
+      archivedInventory: [],
+      isInCombat: true,
+    );
+    await lucky.show(
+      tester,
+      character,
+      session,
+      SequenceDiceRoller([]),
+      (value) => session = value,
+    );
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    expect(find.text('Another creature'), findsNothing);
+    await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+    expect(
+      find.text('See Invisibility · See invisible creatures and objects.'),
+      findsOneWidget,
+    );
+    expect(
+      session.characterState.conditionTurns[seeInvisibilityCondition],
+      600,
+    );
+    expect(session.characterState.concentrationSpellId, prior.id);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    await helpers.tap(tester, find.text('Next Turn'));
+    expect(
+      session.characterState.conditionTurns[seeInvisibilityCondition],
+      599,
+    );
+    expect(session.characterState.concentrationSpellId, prior.id);
+  });
+
   testWidgets('Darkvision tracks only the self target and accounts for rests', (
     tester,
   ) async {

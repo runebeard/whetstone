@@ -13,6 +13,7 @@ const recklessAttackCondition = 'Reckless Attack';
 const dodgingCondition = 'Dodging';
 const hasteLethargyCondition = 'Haste Lethargy';
 const darkvisionSpellCondition = 'Darkvision';
+const seeInvisibilityCondition = 'See Invisibility';
 const dashingCondition = 'Dashing';
 const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';

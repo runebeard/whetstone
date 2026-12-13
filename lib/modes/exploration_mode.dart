@@ -193,6 +193,10 @@ class ExplorationModeView extends StatelessWidget {
           ),
           if (characterState.hasTimedCondition(darkvisionSpellCondition))
             const Text('Darkvision spell · 150 ft.'),
+          if (characterState.hasTimedCondition(seeInvisibilityCondition))
+            const Text(
+              'See Invisibility · See invisible creatures and objects.',
+            ),
           ?formReferenceCard,
           const SizedBox(height: 16),
           if (onMonkDefense != null)

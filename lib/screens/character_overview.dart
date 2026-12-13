@@ -7146,6 +7146,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Your Darkvision reaches 150 ft. while this spell is active.',
         otherEffect: 'Track 150 ft. of Darkvision for the target at the table.',
       ),
+      ('see invisibility', 2) => (
+        condition: seeInvisibilityCondition,
+        baseTurns: 600,
+        prompt:
+            'See invisible creatures and objects, and into the Ethereal Plane.',
+        self: 'Yourself',
+        others: null,
+        ownEffect:
+            'For the duration, invisible creatures and objects are visible to you, and you can see into the Ethereal Plane.',
+        otherEffect: null,
+      ),
       ('longstrider', 1) => (
         condition: longstriderCondition,
         baseTurns: 600,
@@ -7223,9 +7234,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell.damageFormula == null &&
         character.attackModifierFor(spell) == null) {
       timedSpellSelf =
-          spell.id == WarlockInvocation.otherworldlyLeap.spellId &&
-              useFreeCast &&
-              scrollName == null
+          timedSpellEffects.others == null ||
+              (spell.id == WarlockInvocation.otherworldlyLeap.spellId &&
+                  useFreeCast &&
+                  scrollName == null)
           ? true
           : await showDialog<bool>(
               context: context,
@@ -7237,10 +7249,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     onPressed: () => Navigator.pop(context),
                     child: const Text('Cancel'),
                   ),
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: Text(timedSpellEffects.others),
-                  ),
+                  if (timedSpellEffects.others case final others?)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: Text(others),
+                    ),
                   FilledButton(
                     onPressed: () => Navigator.pop(context, true),
                     child: Text(timedSpellEffects.self),

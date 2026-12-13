@@ -263,6 +263,7 @@ class RestPlan {
       for (final effect in [
         longstriderCondition,
         darkvisionSpellCondition,
+        seeInvisibilityCondition,
         hasteLethargyCondition,
         jumpSpellCondition,
         waterBreathingCondition,
