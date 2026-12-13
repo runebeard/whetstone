@@ -10131,6 +10131,76 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  List<Weapon> get tacticalMasterWeapons {
+    if (currentMode != CharacterMode.combat ||
+        character.levelInClass('Fighter') < 9 ||
+        activeWildShape != null ||
+        !characterState.canConcentrate) {
+      return const [];
+    }
+    return characterInCombat.weapons
+        .where(
+          (weapon) =>
+              weapon.mastery != null &&
+              (canUseAttackAction || hasPactWeaponAttack(weapon)),
+        )
+        .toList();
+  }
+
+  Future<void> useTacticalMaster() async {
+    final eligible = tacticalMasterWeapons;
+    if (eligible.isEmpty) return;
+    final round = combatRound;
+    final weapon = eligible.length == 1
+        ? eligible.single
+        : await showDialog<Weapon>(
+            context: context,
+            builder: (context) => SimpleDialog(
+              title: const Text('Tactical Master · Weapon'),
+              children: [
+                for (final option in eligible)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, option),
+                    child: Text(option.name),
+                  ),
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          );
+    if (!mounted || weapon == null || combatRound != round) return;
+    final choice = await showDialog<WeaponMastery>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Tactical Master · ${weapon.name}'),
+        children: [
+          for (final mastery in [
+            WeaponMastery.push,
+            WeaponMastery.sap,
+            WeaponMastery.slow,
+          ])
+            if (mastery != weapon.mastery)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, mastery),
+                child: Text(mastery.label),
+              ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || combatRound != round) return;
+    final currentWeapon = tacticalMasterWeapons
+        .where((option) => option.id == weapon.id)
+        .firstOrNull;
+    if (currentWeapon == null) return;
+    await rollAttack(currentWeapon, tacticalMastery: choice);
+  }
+
   Future<void> rollAttack(
     CharacterAction action, {
     bool asRitual = false,
@@ -10141,6 +10211,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool? beastTargetAdvantageChoice,
     bool imbueWithSacredWeapon = false,
     bool asHasteAction = false,
+    WeaponMastery? tacticalMastery,
   }) async {
     if (asHasteAction && (action is! Weapon || !canUseHasteAction)) return;
     if (imbueWithSacredWeapon &&
@@ -10336,10 +10407,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted) return;
     }
-    if (action case Weapon(
-      mastery: final mastery?,
-    ) when !asHasteAction || mastery != WeaponMastery.cleave) {
-      await resolveWeaponMastery(action, mastery, roll);
+    if (action is Weapon) {
+      final mastery = tacticalMastery ?? action.mastery;
+      if (mastery != null &&
+          (!asHasteAction || mastery != WeaponMastery.cleave)) {
+        await resolveWeaponMastery(action, mastery, roll);
+      }
     }
     if (action is Weapon &&
         activeWildShape?.combatAttack?.id == action.id &&
@@ -21504,6 +21577,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onLightExtraAttack: lightExtraWeapons.isEmpty
           ? null
           : useLightExtraAttack,
+      onTacticalMaster: tacticalMasterWeapons.isEmpty
+          ? null
+          : useTacticalMaster,
       hasteActionSpent: hasteActionSpent,
       sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
       savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,

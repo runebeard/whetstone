@@ -85,6 +85,7 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onChooseCombatAction;
   final VoidCallback? onChooseHasteAction;
   final VoidCallback? onLightExtraAttack;
+  final VoidCallback? onTacticalMaster;
   final bool hasteActionSpent;
   final VoidCallback? onCunningAction;
   final String cunningActionLabel;
@@ -228,6 +229,7 @@ class CombatModeView extends StatelessWidget {
     this.onChooseCombatAction,
     this.onChooseHasteAction,
     this.onLightExtraAttack,
+    this.onTacticalMaster,
     this.hasteActionSpent = false,
     this.onCunningAction,
     this.cunningActionLabel = 'Cunning Action',
@@ -608,6 +610,11 @@ class CombatModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onLightExtraAttack,
               child: const Text('Light weapon · Bonus Action attack'),
+            ),
+          if (onTacticalMaster != null)
+            OutlinedButton(
+              onPressed: onTacticalMaster,
+              child: const Text('Tactical Master'),
             ),
           if (onBeastMultiattack != null) ...[
             OutlinedButton(

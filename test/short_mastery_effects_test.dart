@@ -9,6 +9,115 @@ import 'draconic_spell_grants_test.dart' show tap;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final fighterLevel in [8, 9]) {
+    testWidgets('Tactical Master uses Fighter class level $fighterLevel', (
+      tester,
+    ) async {
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Fighter',
+        level: fighterLevel + 1,
+        additionalClassLevels: {'Rogue': 1},
+        weapons: const [
+          Weapon(
+            id: 'mace',
+            name: 'Mace',
+            attackModifier: 6,
+            damage: '1d6',
+            damageFormula: '1d6',
+            mastery: WeaponMastery.sap,
+          ),
+          Weapon(
+            id: 'club',
+            name: 'Club',
+            attackModifier: 6,
+            damage: '1d4',
+            damageFormula: '1d4',
+          ),
+        ],
+      );
+      final initial = CharacterSession.fromCharacter(c);
+      var session = CharacterSession(
+        characterState: initial.characterState,
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([12, 19, 14]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: c,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+            diceRoller: dice,
+          ),
+        ),
+      );
+      final feature = find.widgetWithText(OutlinedButton, 'Tactical Master');
+      if (fighterLevel == 8) {
+        expect(feature, findsNothing);
+        return;
+      }
+
+      await tap(tester, feature);
+      expect(find.text('Tactical Master · Mace'), findsOneWidget);
+      final dialog = find.byType(SimpleDialog);
+      expect(
+        find.descendant(of: dialog, matching: find.text('Sap')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('Push')),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('Cancel'));
+      expect(dice.index, 0);
+      expect(session.usedCombatActions, isEmpty);
+
+      await tap(tester, feature);
+      await tap(
+        tester,
+        find.descendant(of: dialog, matching: find.text('Slow')),
+      );
+      expect(find.text('Mace · Slow'), findsOneWidget);
+      await tap(tester, find.text('Hit and dealt damage'));
+      await tester.enterText(find.byType(TextField), 'Gatekeeper');
+      await tap(tester, find.text('Save target'));
+      expect(session.attackActionAttacksRemaining, 1);
+      expect(session.targetMasteryEffects, {
+        'Gatekeeper': {WeaponMastery.slow},
+      });
+
+      await tap(
+        tester,
+        find.byKey(const ValueKey('attack-attacks-weapon:mace')),
+      );
+      expect(find.text('Mace · Sap'), findsOneWidget);
+      await tap(tester, find.text('Attack hit'));
+      await tester.enterText(find.byType(TextField), 'Gatekeeper');
+      await tap(tester, find.text('Save target'));
+      expect(dice.index, 2);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.attackActionAttacksRemaining, 0);
+      expect(feature, findsNothing);
+      expect(session.targetMasteryEffects, {
+        'Gatekeeper': {WeaponMastery.slow, WeaponMastery.sap},
+      });
+
+      await tap(tester, find.text('Next Turn'));
+      await tap(tester, feature);
+      await tap(
+        tester,
+        find.descendant(of: dialog, matching: find.text('Push')),
+      );
+      await tap(tester, find.text('Attack hit'));
+      expect(session.timeline.first.title, 'Mace · Push');
+      expect(session.attackActionAttacksRemaining, 1);
+      expect(session.targetMasteryEffects, isEmpty);
+    });
+  }
+
   testWidgets(
     'Sap and Slow share named targets, survive reload and expire on your next turn',
     (tester) async {
