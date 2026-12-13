@@ -180,7 +180,7 @@ class ExplorationModeView extends StatelessWidget {
               character,
             ),
             conditionProtections: (state) =>
-                state.paladinConditionAurasFor(character),
+                state.conditionProtectionsFor(character),
             walkingSpeed: walkingSpeed,
             matchingClimbAndSwim: matchingClimbAndSwim,
             additionalResistances: characterState.classResistancesFor(

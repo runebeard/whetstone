@@ -113,6 +113,7 @@ enum Metamagic {
     'hold monster': (5, 1),
     'invisibility': (2, 1),
     'bless': (1, 3),
+    'heroism': (1, 1),
   };
 
   static bool supportsTwinned(Spell spell) {

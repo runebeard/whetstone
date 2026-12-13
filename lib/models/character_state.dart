@@ -671,6 +671,32 @@ class CharacterState {
     };
   }
 
+  bool hasSelfHeroismFor(Character character) =>
+      canConcentrate &&
+      !isRaging &&
+      concentrationTarget == 'Self' &&
+      activeConcentrationSpellFor(character)?.isHeroism == true;
+
+  Map<String, String> conditionProtectionsFor(Character character) => {
+    if (hasSelfHeroismFor(character)) 'Frightened': 'Heroism',
+    ...paladinConditionAurasFor(character),
+  };
+
+  int heroismTemporaryHpFor(Character character) {
+    if (!hasSelfHeroismFor(character)) return 0;
+    final spell = activeConcentrationSpellFor(character)!;
+    if (spell.isInventoryScrollReference) return 0;
+    final ability =
+        spell.castingAbility ??
+        (character.levelInClass('Bard') > 0 ||
+                character.levelInClass('Paladin') > 0
+            ? Ability.charisma
+            : null);
+    if (ability == null) return 0;
+    final amount = character.abilityModifierFor(ability);
+    return amount > 0 ? amount : 0;
+  }
+
   bool get canRollDeathSave =>
       currentHp == 0 &&
       exhaustionLevel < 6 &&

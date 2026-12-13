@@ -58,6 +58,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'haste';
 
+  bool get isHeroism =>
+      level == 1 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'heroism';
+
   bool get isEnhanceAbility =>
       level == 2 &&
       concentration &&

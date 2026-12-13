@@ -482,7 +482,7 @@ class CombatModeView extends StatelessWidget {
                 armourClassBonus +
                 characterState.concentrationArmourBonusFor(character),
             conditionProtections: (state) =>
-                state.paladinConditionAurasFor(character),
+                state.conditionProtectionsFor(character),
             walkingSpeed: walkingSpeed,
             matchingClimbAndSwim: matchingClimbAndSwim,
             additionalResistances: characterState.classResistancesFor(
@@ -516,6 +516,8 @@ class CombatModeView extends StatelessWidget {
             Text(
               '$aura · Suppresses $condition for you and allies in the aura.',
             ),
+          if (characterState.hasSelfHeroismFor(character))
+            const Text('Heroism · Immune to Frightened while concentrating.'),
           if (armourClassBonus > 0)
             const Text(
               'Smite of Protection · Half Cover (+2 AC and Dexterity saves) until your next turn. Confirm allies in the aura at the table.',

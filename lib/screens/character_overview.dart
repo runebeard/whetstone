@@ -1213,7 +1213,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     }
     final preventedConditions = updatedState
-        .paladinConditionAurasFor(character)
+        .conditionProtectionsFor(character)
         .keys
         .where(
           (condition) =>
@@ -7024,6 +7024,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
         enhancementTarget = 'Self · ${ability.label}';
       }
     }
+    bool? heroismTarget;
+    if (spell.isHeroism && character.attackModifierFor(spell) == null) {
+      heroismTarget = await chooseSpellSelfTarget(
+        'Heroism · Target',
+        'Confirm a willing creature you touch. It is immune to Frightened and gains '
+            'temporary HP at the start of its turns. Higher slots can include other '
+            'targets. Confirm those targets at the table.',
+      );
+      if (!mounted ||
+          heroismTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     bool? hasteTarget;
     if (spell.isHaste && character.attackModifierFor(spell) == null) {
       hasteTarget = await chooseSpellSelfTarget(
@@ -7312,7 +7326,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             useFreeCast &&
             scrollName == null;
         final concentrationTarget =
-            shieldOfFaithTarget == true || hasteTarget == true || selfShadowCast
+            shieldOfFaithTarget == true ||
+                hasteTarget == true ||
+                heroismTarget == true ||
+                selfShadowCast
             ? 'Self'
             : climbTarget ??
                   enhancementTarget ??
@@ -7326,6 +7343,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (heroismTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Heroism cast',
+          detail: heroismTarget
+              ? 'Your Frightened immunity lasts while you concentrate. When the casting ability is known, Heroism refreshes your temporary HP at the start of your turns. Resolve scroll temporary HP and other creatures at the table.'
+              : 'Resolve the selected targets’ Frightened immunity and temporary HP at the table.',
+        );
+      }
       if (hasteTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
@@ -7963,7 +7989,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isInvisibility ||
               spell.isPassWithoutTrace
         ? 600
-        : spell.isHaste || spell.isTreeStride || spell.areaControlSave != null
+        : spell.isHaste ||
+              spell.isHeroism ||
+              spell.isTreeStride ||
+              spell.areaControlSave != null
         ? 10
         : spell.isProtectionFromEvilAndGood ||
               spell.isNearDetection ||
@@ -19499,6 +19528,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var updated = characterState
         .advanceConcentrationTurn()
         .advanceConditionTurn();
+    final heroismHp = updated.heroismTemporaryHpFor(character);
+    if (heroismHp > updated.temporaryHp) {
+      updated = updated.copyWith(temporaryHp: heroismHp);
+    }
     final formTurns = updated.wildShapeTurnsRemaining;
     if (updated.wildShapeForm != null && formTurns != null) {
       updated = formTurns <= 1
