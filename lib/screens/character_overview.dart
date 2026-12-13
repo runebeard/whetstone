@@ -2778,8 +2778,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> recordFall() async {
     final mode = currentMode;
-    if (mode != CharacterMode.combat && mode != CharacterMode.exploration)
+    if (mode != CharacterMode.combat && mode != CharacterMode.exploration) {
       return;
+    }
     final round = combatRound;
     final form = activeWildShape;
     final generation = formInstanceGeneration;
