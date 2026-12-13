@@ -144,9 +144,14 @@ void main() {
     expect(session.usedCombatActions, {CombatActionCost.reaction});
   });
 
-  for (final slowFall in [false, true]) {
+  for (final (combat, slowFall) in [
+    (true, false),
+    (true, true),
+    (false, false),
+    (false, true),
+  ]) {
     testWidgets(
-      'Record a fall handles damage and Prone · Slow Fall=$slowFall',
+      'Record a fall handles damage and Prone · combat=$combat Slow Fall=$slowFall',
       (tester) async {
         final c = seedCharacters.first.copyWith(
           characterClass: slowFall ? 'Monk' : 'Fighter',
@@ -160,7 +165,7 @@ void main() {
           ).copyWith(temporaryHp: 4),
           inventory: [],
           archivedInventory: [],
-          isInCombat: true,
+          isInCombat: combat,
         );
         final dice = RecordedDice(List.filled(slowFall ? 3 : 20, 1));
         await lucky.show(tester, c, session, dice, (value) => session = value);
@@ -188,7 +193,7 @@ void main() {
           !slowFall,
         );
         expect(session.usedCombatActions, {
-          if (slowFall) CombatActionCost.reaction,
+          if (combat && slowFall) CombatActionCost.reaction,
         });
         expect(session.turnMovement?.spentFeet ?? 0, 0);
         expect(

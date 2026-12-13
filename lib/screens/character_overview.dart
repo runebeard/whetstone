@@ -2104,6 +2104,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Concentration'),
+        scrollable: true,
         content: Text(
           [
             spell.name,
@@ -2122,6 +2123,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The beam is a 5-ft.-radius, 40-ft.-high Cylinder. Each affected creature can make the save once per turn.',
             if (spell.isCallLightning)
               '${callLightningStorm ? 'Existing storm · +1d10. ' : ''}Confirm a visible point beneath the cloud and creatures within 5 ft. of it.',
+            if (spell.isSunbeam)
+              'The mote sheds sunlight: bright within 30 ft., then dim for another 30 ft.',
             if (detectionNotes != null)
               'Stone, dirt, or wood 1 ft. thick, metal 1 in. thick, or a thin sheet of lead blocks detection.',
           ].join('\n'),
@@ -2210,10 +2213,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ],
           if (spell.isCallLightning)
             TextButton(
-              onPressed: canCallLightningAgain(spell)
-                  ? () => Navigator.pop(context, 'lightning-bolt')
+              onPressed: canRepeatConcentratedAttack(spell)
+                  ? () => Navigator.pop(context, 'repeat-magic')
                   : null,
               child: const Text('Call another bolt'),
+            ),
+          if (spell.isSunbeam)
+            TextButton(
+              onPressed: canRepeatConcentratedAttack(spell)
+                  ? () => Navigator.pop(context, 'repeat-magic')
+                  : null,
+              child: const Text('Create another line'),
             ),
           if (isHuntersMark(spell))
             TextButton(
@@ -2315,8 +2325,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await moveMoonbeam(spell);
       return;
     }
-    if (action == 'lightning-bolt') {
-      await rollConcentratedAreaDamage(spell, repeatBolt: true);
+    if (action == 'repeat-magic') {
+      await rollConcentratedAreaDamage(spell, repeatMagic: true);
       return;
     }
     if (action == 'end') {
@@ -2344,9 +2354,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool canMoveMoonbeam(Spell spell) =>
       currentMode == CharacterMode.combat &&
       !moonbeamStartedThisTurn &&
-      characterState.canConcentrate &&
-      characterState.concentrationSpellId == spell.id &&
-      !usedCombatActions.contains(CombatActionCost.action);
+      canRepeatConcentratedAttack(spell);
 
   Future<void> moveMoonbeam(Spell spell) async {
     if (!canMoveMoonbeam(spell)) return;
@@ -2380,7 +2388,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     await rollConcentratedAreaDamage(spell);
   }
 
-  bool canCallLightningAgain(Spell spell) =>
+  bool canRepeatConcentratedAttack(Spell spell) =>
       characterState.canConcentrate &&
       characterState.concentrationSpellId == spell.id &&
       (currentMode != CharacterMode.combat ||
@@ -2389,28 +2397,35 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> rollConcentratedAreaDamage(
     Spell spell, {
     int? dc,
-    bool repeatBolt = false,
+    bool repeatMagic = false,
   }) async {
     final state = characterState;
     if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
-    if (repeatBolt && !canCallLightningAgain(spell)) return;
+    if (repeatMagic && !canRepeatConcentratedAttack(spell)) return;
     final round = combatRound;
     final mode = currentMode;
     final moonbeam = spell.isMoonbeam;
+    final sunbeam = spell.isSunbeam;
+    final lightning = spell.isCallLightning;
+    final targetPrompt = moonbeam
+        ? 'Confirm the beam affects this creature and it has yet to make this save this turn.'
+        : sunbeam
+        ? 'Confirm the creature is in the 5-ft.-wide, 60-ft.-long line.'
+        : 'Confirm a visible point beneath the cloud and a creature within 5 ft. of it.';
     final failed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          '${spell.name} · ${moonbeam ? 'Constitution' : 'Dexterity'} save',
+          '${spell.name} · ${lightning ? 'Dexterity' : 'Constitution'} save',
         ),
         content: Text(
           '${dc == null ? 'Use the save DC from this casting.' : 'Save DC $dc.'} '
-          '${moonbeam ? 'Confirm the beam affects this creature and it has yet to make this save this turn.' : 'Confirm a visible point beneath the cloud and a creature within 5 ft. of it.'}',
+          '$targetPrompt Apply the same roll to other creatures using their own saves.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(repeatBolt ? 'Cancel' : 'Resolve later'),
+            child: Text(repeatMagic ? 'Cancel' : 'Resolve later'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -2428,17 +2443,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !identical(state, characterState) ||
         currentMode != mode ||
         combatRound != round ||
-        (repeatBolt && !canCallLightningAgain(spell))) {
+        (repeatMagic && !canRepeatConcentratedAttack(spell))) {
       return;
     }
-    if (repeatBolt && mode == CharacterMode.combat) {
+    if (repeatMagic && mode == CharacterMode.combat) {
       setCombatActionUsed(CombatActionCost.action, true);
     }
     final expression = DiceExpression(
-      diceCount:
-          (state.concentrationSlotLevel ?? spell.level).clamp(spell.level, 9) +
-          (!moonbeam && callLightningStorm ? 1 : 0),
-      dieSides: 10,
+      diceCount: sunbeam
+          ? 6
+          : (state.concentrationSlotLevel ?? spell.level).clamp(
+                  spell.level,
+                  9,
+                ) +
+                (lightning && callLightningStorm ? 1 : 0),
+      dieSides: sunbeam ? 8 : 10,
     );
     final damage = expression.roll(spell.name, diceRoller);
     final applied = failed ? damage.total : damage.total ~/ 2;
@@ -2449,9 +2468,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       total: applied,
       tone: RollNoticeTone.damage,
       detail:
-          '${moonbeam ? 'Radiant' : 'Lightning'} · '
+          '${lightning ? 'Lightning' : 'Radiant'} · '
           '${failed ? 'Failed save.' : 'Successful save, half damage.'}'
-          '${failed && moonbeam ? ' A shape-shifted creature reverts and can’t shape-shift in the beam.' : ''}',
+          '${failed && moonbeam ? ' A shape-shifted creature reverts and can’t shape-shift in the beam.' : ''}'
+          '${failed && sunbeam ? ' The creature is Blinded until the start of your next turn.' : ''}',
     );
   }
 
@@ -2631,7 +2651,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !usedCombatActions.contains(CombatActionCost.reaction));
 
   Future<void> recordFall() async {
-    if (currentMode != CharacterMode.combat || activeWildShape != null) return;
+    final mode = currentMode;
+    if ((mode != CharacterMode.combat && mode != CharacterMode.exploration) ||
+        activeWildShape != null) {
+      return;
+    }
     final round = combatRound;
     final feet = await showDialog<int>(
       context: context,
@@ -2643,7 +2667,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted ||
         feet == null ||
         combatRound != round ||
-        currentMode != CharacterMode.combat ||
+        currentMode != mode ||
         activeWildShape != null) {
       return;
     }
@@ -2677,7 +2701,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final adjusted = await adjustIncomingDamage(damage.total, falling: true);
     if (!mounted ||
         adjusted == null ||
-        currentMode != CharacterMode.combat ||
+        currentMode != mode ||
         combatRound != round ||
         activeWildShape != null) {
       return;
@@ -7732,7 +7756,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
-      if (spell.isMoonbeam || spell.isCallLightning) {
+      if (spell.isMoonbeam || spell.isCallLightning || spell.isSunbeam) {
         final dc = scrollName == null
             ? characterForPhysicalChecks.spellSaveDc(spell)
             : spell.scrollSaveDc;
@@ -7740,7 +7764,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           SessionEventType.combat,
           '${spell.name} cast',
           detail:
-              '${spell.isMoonbeam ? 'Constitution' : 'Dexterity'} save${dc == null ? '' : ' DC $dc'}. Confirm the area’s position at the table.',
+              '${spell.isCallLightning ? 'Dexterity' : 'Constitution'} save${dc == null ? '' : ' DC $dc'}. Confirm the area’s position at the table.',
         );
         await rollConcentratedAreaDamage(spell, dc: dc);
         return;
@@ -8401,6 +8425,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : spell.isHaste ||
               spell.isHeroism ||
               spell.isMoonbeam ||
+              spell.isSunbeam ||
               spell.isTreeStride ||
               spell.areaControlSave != null
         ? 10
@@ -20747,6 +20772,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       inventory: inventory,
       onManagePurse: managePurse,
       onBeginCombat: showBeginCombatPrompt,
+      onRecordFall: activeWildShape == null ? recordFall : null,
       onTireless: tireless == null ? null : () => useTireless(tireless),
       tirelessAvailable:
           tireless != null &&

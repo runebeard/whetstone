@@ -31,6 +31,7 @@ class ExplorationModeView extends StatelessWidget {
   final List<InventoryItem> inventory;
   final VoidCallback? onManagePurse;
   final VoidCallback onBeginCombat;
+  final VoidCallback? onRecordFall;
   final VoidCallback? onWholenessOfBody;
   final VoidCallback? onTireless;
   final bool tirelessAvailable;
@@ -91,6 +92,7 @@ class ExplorationModeView extends StatelessWidget {
     required this.inventory,
     this.onManagePurse,
     required this.onBeginCombat,
+    this.onRecordFall,
     this.onWholenessOfBody,
     this.onTireless,
     this.tirelessAvailable = false,
@@ -193,6 +195,8 @@ class ExplorationModeView extends StatelessWidget {
           ),
           if (characterState.hasTimedCondition(darkvisionSpellCondition))
             const Text('Darkvision spell · 150 ft.'),
+          if (characterState.hasTimedCondition(featherFallCondition))
+            const Text('Feather Fall · Descend up to 60 ft. per round.'),
           if (characterState.hasTimedCondition(seeInvisibilityCondition))
             const Text(
               'See Invisibility · See invisible creatures and objects.',
@@ -219,6 +223,11 @@ class ExplorationModeView extends StatelessWidget {
             icon: const Icon(Icons.shield_outlined),
             label: const Text('Combat'),
           ),
+          if (onRecordFall != null)
+            TextButton(
+              onPressed: onRecordFall,
+              child: const Text('Record a fall'),
+            ),
           if (onElementalAffinity != null)
             OutlinedButton(
               onPressed: onElementalAffinity,

@@ -13,6 +13,61 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Sunbeam repeats a fixed 6d8 line with the existing concentration',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Sunbeam',
+        id: 'test-sunbeam',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 13,
+        spells: [spell],
+        resources: fullCasterSlots(13),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller(List.filled(12, 2));
+      await lucky.show(
+        tester,
+        character,
+        session,
+        dice,
+        (value) => session = value,
+      );
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 7 · 1 remaining'));
+      await helpers.tap(tester, find.text('Save failed'));
+      expect(session.timeline.first.title, 'Sunbeam Damage: 12');
+      expect(session.timeline.first.detail, contains('Blinded'));
+      expect(session.characterState.concentrationTurnsRemaining, 10);
+      expect(dice.index, 6);
+
+      await helpers.tap(tester, find.text('Next Turn'));
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(
+        tester,
+        character,
+        saved,
+        dice,
+        (value) => session = value,
+      );
+      await helpers.tap(tester, find.byTooltip('Concentration: Sunbeam'));
+      await helpers.tap(tester, find.text('Create another line'));
+      await helpers.tap(tester, find.text('Save succeeded'));
+      expect(session.timeline.first.title, 'Sunbeam Damage: 6');
+      expect(session.timeline.first.detail, isNot(contains('Blinded')));
+      expect(dice.index, 12);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(6)], 1);
+      expect(session.characterState.resourceValues[spellSlotId(7)], 0);
+      expect(session.characterState.concentrationTurnsRemaining, 9);
+    },
+  );
+
   for (final storm in [false, true]) {
     testWidgets(
       'Call Lightning keeps its upcast and storm damage after reload · storm=$storm',
