@@ -84,6 +84,7 @@ class CombatModeView extends StatelessWidget {
   final Widget? movementCard;
   final VoidCallback? onChooseCombatAction;
   final VoidCallback? onChooseHasteAction;
+  final bool hasteActionSpent;
   final VoidCallback? onCunningAction;
   final String cunningActionLabel;
   final VoidCallback? onBubbleDash;
@@ -225,6 +226,7 @@ class CombatModeView extends StatelessWidget {
     this.movementCard,
     this.onChooseCombatAction,
     this.onChooseHasteAction,
+    this.hasteActionSpent = false,
     this.onCunningAction,
     this.cunningActionLabel = 'Cunning Action',
     this.onBubbleDash,
@@ -541,13 +543,12 @@ class CombatModeView extends StatelessWidget {
               spacing: 8,
               children: [
                 for (final cost in CombatActionCost.values)
-                  if (cost != CombatActionCost.hasteAction)
-                    FilterChip(
-                      label: Text(cost.label),
-                      selected: usedCombatActions.contains(cost),
-                      onSelected: (used) =>
-                          onCombatActionChanged?.call(cost, used),
-                    ),
+                  FilterChip(
+                    label: Text(cost.label),
+                    selected: usedCombatActions.contains(cost),
+                    onSelected: (used) =>
+                        onCombatActionChanged?.call(cost, used),
+                  ),
                 if (actionSurge != null)
                   FilterChip(
                     label: const Text('Action Surge action'),
@@ -592,10 +593,7 @@ class CombatModeView extends StatelessWidget {
             ),
           if (onChooseHasteAction != null)
             OutlinedButton(
-              onPressed:
-                  usedCombatActions.contains(CombatActionCost.hasteAction)
-                  ? null
-                  : onChooseHasteAction,
+              onPressed: hasteActionSpent ? null : onChooseHasteAction,
               child: const Text('Use Haste action'),
             ),
           if (onBeastMultiattack != null) ...[

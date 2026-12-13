@@ -599,10 +599,8 @@ void main() {
     await choose('Attack · ${weapon.name}');
     expect(dice.requestedSides, [20]);
     expect(session.attackActionAttacksRemaining, 0);
-    expect(session.usedCombatActions, {
-      CombatActionCost.action,
-      CombatActionCost.hasteAction,
-    });
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    expect(session.hasteActionSpent, isTrue);
 
     final saved = CharacterSession.fromJson(session.toJson());
     await lucky.show(tester, c, saved, dice, (s) => session = s);
@@ -610,18 +608,18 @@ void main() {
     await helpers.tap(tester, find.text('Next Turn'));
     await choose('Dash');
     allowance(120);
-    expect(session.usedCombatActions, {CombatActionCost.hasteAction});
+    expect(session.usedCombatActions, isEmpty);
+    expect(session.hasteActionSpent, isTrue);
     await dash(tester, 60);
     allowance(180);
-    expect(session.usedCombatActions, {
-      CombatActionCost.action,
-      CombatActionCost.hasteAction,
-    });
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    expect(session.hasteActionSpent, isTrue);
 
     await helpers.tap(tester, find.text('Next Turn'));
     await choose('Hide');
     expect(dice.requestedSides, [20, 20]);
-    expect(session.usedCombatActions, {CombatActionCost.hasteAction});
+    expect(session.usedCombatActions, isEmpty);
+    expect(session.hasteActionSpent, isTrue);
     expect(session.timeline.first.title, contains('Haste · Hide'));
 
     await helpers.tap(tester, find.text('Next Turn'));
@@ -630,11 +628,13 @@ void main() {
     await helpers.tap(tester, find.text('Cancel'));
     expect(session.characterState.healerKitUsesRemaining, 10);
     expect(session.usedCombatActions, isEmpty);
+    expect(session.hasteActionSpent, isFalse);
     await choose('Utilize');
     await helpers.tap(tester, find.text("Healer's Kit").last);
     await helpers.tap(tester, find.text('Use kit · Haste action'));
     expect(session.characterState.healerKitUsesRemaining, 9);
-    expect(session.usedCombatActions, {CombatActionCost.hasteAction});
+    expect(session.usedCombatActions, isEmpty);
+    expect(session.hasteActionSpent, isTrue);
 
     await helpers.tap(tester, find.text('Next Turn'));
     await choose('Disengage');
@@ -642,7 +642,8 @@ void main() {
       session.characterState.activeConditions,
       contains(disengagingCondition),
     );
-    expect(session.usedCombatActions, {CombatActionCost.hasteAction});
+    expect(session.usedCombatActions, isEmpty);
+    expect(session.hasteActionSpent, isTrue);
   });
 
   testWidgets('Jump spends movement once per turn and expires', (tester) async {

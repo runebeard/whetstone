@@ -627,6 +627,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   late Set<CombatActionCost> usedCombatActions;
+  bool hasteActionSpent = false;
   ActionSurgeState? actionSurge;
   final elementalAffinityUsedSpellIds = <String>{};
   bool wildResurgenceUsedThisTurn = false;
@@ -942,6 +943,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     usedCombatActions = widget.initialSession.isInCombat
         ? {...widget.initialSession.usedCombatActions}
         : {};
+    hasteActionSpent =
+        widget.initialSession.isInCombat &&
+        widget.initialSession.hasteActionSpent;
     inventory = [...widget.initialSession.inventory];
     archivedInventory = [...widget.initialSession.archivedInventory];
     timeline = [...widget.initialSession.timeline];
@@ -1119,6 +1123,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         readiedEffect: readiedEffect,
         turnMovement: turnMovement,
         usedCombatActions: {...usedCombatActions},
+        hasteActionSpent: hasteActionSpent,
         actionSurge: actionSurge,
         wildResurgenceUsedThisTurn: wildResurgenceUsedThisTurn,
         primalStrikeUsedThisTurn: primalStrikeUsedThisTurn,
@@ -6346,24 +6351,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final mode = currentMode;
     final combat = mode == CharacterMode.combat;
-    bool canPay(CombatActionCost cost) => switch (cost) {
-      CombatActionCost.hasteAction => canUseHasteAction,
-      CombatActionCost.bonusAction =>
-        combat && hasFastHands && !usedCombatActions.contains(cost),
-      CombatActionCost.action => !combat || canUseNonMagicAction,
-      CombatActionCost.reaction => false,
-    };
-    final normal =
-        !asHasteAction &&
-        asBonusAction != true &&
-        canPay(CombatActionCost.action);
-    final haste = asHasteAction && canPay(CombatActionCost.hasteAction);
+    bool canPay(CombatActionCost cost) => asHasteAction
+        ? canUseHasteAction
+        : !combat ||
+              (cost == CombatActionCost.bonusAction
+                  ? hasFastHands && !usedCombatActions.contains(cost)
+                  : canUseNonMagicAction);
+    final normal = asBonusAction != true && canPay(CombatActionCost.action);
     final fast =
         combat &&
         !asHasteAction &&
         asBonusAction != false &&
         canPay(CombatActionCost.bonusAction);
-    if (!normal && !fast && !haste) {
+    if (!normal && !fast) {
       explain('No eligible Utilize action is available.');
       return;
     }
@@ -6386,19 +6386,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
           if (normal)
             FilledButton(
               onPressed: () => Navigator.pop(context, CombatActionCost.action),
-              child: Text(combat ? 'Use kit · Action' : 'Use kit'),
+              child: Text(
+                asHasteAction
+                    ? 'Use kit · Haste action'
+                    : combat
+                    ? 'Use kit · Action'
+                    : 'Use kit',
+              ),
             ),
           if (fast)
             FilledButton(
               onPressed: () =>
                   Navigator.pop(context, CombatActionCost.bonusAction),
               child: const Text('Use kit · Fast Hands'),
-            ),
-          if (haste)
-            FilledButton(
-              onPressed: () =>
-                  Navigator.pop(context, CombatActionCost.hasteAction),
-              child: const Text('Use kit · Haste action'),
             ),
         ],
       ),
@@ -6433,8 +6433,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       if (combat) {
-        if (cost == CombatActionCost.bonusAction ||
-            cost == CombatActionCost.hasteAction) {
+        if (asHasteAction) {
+          hasteActionSpent = true;
+        } else if (cost == CombatActionCost.bonusAction) {
           usedCombatActions.add(cost);
         } else if (actionSurge == ActionSurgeState.available) {
           actionSurge = ActionSurgeState.spent;
@@ -9909,7 +9910,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted || choice == null || !canUse()) return;
     if (asHasteAction) {
-      setCombatActionUsed(CombatActionCost.hasteAction, true);
+      spendHasteAction();
     } else if (asReaction) {
       spendRetaliationReaction();
     } else if (asFlurry) {
@@ -10192,7 +10193,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (imbueWithSacredWeapon) activateSacredWeapon(action as Weapon);
     var multiattackAttack = false;
     if (asHasteAction) {
-      setCombatActionUsed(CombatActionCost.hasteAction, true);
+      spendHasteAction();
     } else if (ownWeaponAttack) {
       if (!canMakeWeaponAttack()) return;
       multiattackAttack = beastAttack && pendingBeastMultiattack.isNotEmpty;
@@ -17923,6 +17924,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       peerlessSkillRoll = null;
       darkLuckRoll = null;
       usedCombatActions.clear();
+      hasteActionSpent = false;
       resetTurnMovement();
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
@@ -18906,7 +18908,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool get canUseHasteAction =>
       currentMode == CharacterMode.combat &&
       characterState.hasSelfHasteFor(character) &&
-      !usedCombatActions.contains(CombatActionCost.hasteAction);
+      !hasteActionSpent;
+
+  void spendHasteAction() {
+    setState(() => hasteActionSpent = true);
+    publishSession();
+  }
 
   Future<void> chooseHasteAction() async {
     if (!canUseHasteAction) return;
@@ -19305,7 +19312,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     setState(() {
       if (asHasteAction) {
-        usedCombatActions.add(CombatActionCost.hasteAction);
+        hasteActionSpent = true;
       } else if (asBonusAction) {
         usedCombatActions.add(CombatActionCost.bonusAction);
       } else if (actionSurge == ActionSurgeState.available) {
@@ -19500,6 +19507,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       targetMasteryEffects.clear();
       if (!vexTargets.containsKey(armedVexTarget)) armedVexTarget = null;
       usedCombatActions.clear();
+      hasteActionSpent = false;
       resetTurnMovement();
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
@@ -19623,6 +19631,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       peerlessSkillRoll = null;
       darkLuckRoll = null;
       usedCombatActions.clear();
+      hasteActionSpent = false;
       resetTurnMovement();
       actionSurge = null;
       wildResurgenceUsedThisTurn = false;
@@ -21250,6 +21259,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onChooseHasteAction: characterState.hasSelfHasteFor(character)
           ? chooseHasteAction
           : null,
+      hasteActionSpent: hasteActionSpent,
       sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
       savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,
       tavernBrawlerPushUsedThisTurn: tavernBrawlerPushUsedThisTurn,

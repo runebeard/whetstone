@@ -16,8 +16,7 @@ import '../content/wild_shape_forms.dart';
 enum CombatActionCost {
   action('Action'),
   bonusAction('Bonus Action'),
-  reaction('Reaction'),
-  hasteAction('Haste action');
+  reaction('Reaction');
 
   const CombatActionCost(this.label);
   final String label;
@@ -43,6 +42,7 @@ class CharacterSession {
   final String? readiedEffect;
   final TurnMovement? turnMovement;
   final Set<CombatActionCost> usedCombatActions;
+  final bool hasteActionSpent;
   final ActionSurgeState? actionSurge;
   final bool wildResurgenceUsedThisTurn;
   final bool primalStrikeUsedThisTurn;
@@ -106,6 +106,7 @@ class CharacterSession {
     this.readiedEffect,
     this.turnMovement,
     this.usedCombatActions = const {},
+    this.hasteActionSpent = false,
     this.actionSurge,
     this.wildResurgenceUsedThisTurn = false,
     this.primalStrikeUsedThisTurn = false,
@@ -390,6 +391,7 @@ class CharacterSession {
       if (isInCombat && turnMovement != null && !turnMovement!.isEmpty)
         'turnMovement': turnMovement!.toJson(),
       if (isInCombat && readiedAction != null) 'readiedEffect': ?readiedEffect,
+      if (isInCombat && hasteActionSpent) 'hasteActionSpent': true,
       if (isInCombat && usedCombatActions.isNotEmpty)
         'usedCombatActions': usedCombatActions
             .map((cost) => cost.name)
@@ -570,6 +572,7 @@ class CharacterSession {
       turnMovement: json['isInCombat'] == true && json['turnMovement'] != null
           ? TurnMovement.fromJson(json['turnMovement'])
           : null,
+      hasteActionSpent: json['hasteActionSpent'] == true,
       usedCombatActions: {
         for (final cost in CombatActionCost.values)
           if ((json['usedCombatActions'] as List? ?? const []).contains(
