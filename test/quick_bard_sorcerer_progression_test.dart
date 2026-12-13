@@ -16,6 +16,104 @@ import 'quick_create_test.dart' as quick;
 
 void main() {
   testWidgets(
+    'Bard ten can add and replace preparations with Magical Secrets',
+    (tester) async {
+      const selected = BuiltInClass.bard;
+      final origin = quickOrigin(selected);
+      final before = buildQuickCharacter(
+        selected: selected,
+        origin: origin,
+        scores: quickScores(selected),
+        skills: quickClassSkills(selected, origin),
+        cantrips: quickDefaultSpells(selected, origin, 0, 3),
+        spells: quickDefaultSpells(selected, origin, 1, 14, startingLevel: 9),
+        discoveredSpells: ['Fire Bolt', 'Counterspell'],
+        subclass: selected.basicRulesSubclass,
+        startingLevel: 9,
+        abilityIncreases: [
+          Ability.charisma,
+          Ability.charisma,
+          Ability.constitution,
+          Ability.constitution,
+        ],
+        name: 'Lore Bard',
+        id: 'advancing-secrets',
+      );
+      final old = before.spells.firstWhere(
+        (spell) =>
+            spell.level > 0 && spell.id.startsWith(bardPreparedSpellPrefix),
+      );
+      final bard = before.copyWith(initiallyPinnedActionKeys: {old.actionKey});
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: bard),
+        (value) => saved = value,
+      );
+      expect(find.text('Choose Bard spell'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '10',
+      );
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await quick.scrollTap(tester, find.text('Choose Bard spell'));
+      final fire = find.text('Wall of Fire · Level 4');
+      await tester.scrollUntilVisible(
+        fire,
+        280,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await helpers.tap(tester, fire);
+
+      await quick.scrollTap(tester, find.text('Replace one Bard spell'));
+      final oldOption = find.text('${old.name} · Level ${old.level}');
+      await tester.scrollUntilVisible(
+        oldOption,
+        140,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await helpers.tap(tester, oldOption);
+      final force = find.text('Wall of Force');
+      await tester.scrollUntilVisible(
+        force,
+        280,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await helpers.tap(tester, force);
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+
+      final after = Character.fromJson(saved!.toJson());
+      expect(after.levelInClass('Bard'), 10);
+      final additions = after.spells.where(
+        (spell) =>
+            spell.name == 'Wall of Fire' || spell.name == 'Wall of Force',
+      );
+      expect(additions.length, 2);
+      expect(
+        additions.every(
+          (spell) => spell.castingAbility == Ability.charisma && spell.prepared,
+        ),
+        isTrue,
+      );
+      expect(after.spells.any((spell) => spell.id == old.id), isFalse);
+      final pinned = additions.singleWhere(
+        (spell) => spell.name == 'Wall of Force',
+      );
+      expect(after.initiallyPinnedActionKeys, {pinned.actionKey});
+      expect(
+        after.spells
+            .where((spell) => spell.isBardDiscovery)
+            .map((spell) => spell.name),
+        ['Fire Bolt', 'Counterspell'],
+      );
+      expect(after.currentHp, bard.currentHp);
+    },
+  );
+
+  testWidgets(
     'a Lore Bard can replace one discovery within its new spell tiers',
     (tester) async {
       const selected = BuiltInClass.bard;

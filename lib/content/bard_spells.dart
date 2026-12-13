@@ -6,6 +6,7 @@ import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
 
 const loreBardDiscoveryCount = 2;
+const bardPreparedSpellPrefix = 'whetstone:quick:bard:spell:';
 const _discoveryClasses = {'Cleric', 'Druid', 'Wizard'};
 final _discoveryCatalog = {...beta5SpellReferenceData, ...originSpellMetadata};
 
@@ -17,6 +18,22 @@ bool isBardSpell(String name) =>
 
 bool isBardMagicalSecretSource(List<dynamic> classes) =>
     classes.any(_discoveryClasses.contains);
+
+Spell bardAdvancementSpell(String name) {
+  final id =
+      '$bardPreparedSpellPrefix${name.toLowerCase().replaceAll(' ', '-')}';
+  final spell = originSpellMetadata.containsKey(name)
+      ? originSpell(
+          'bard',
+          name,
+          Ability.charisma,
+          id: id,
+          summary:
+              'Bard spell · Charisma. Confirm targeting and components at the table.',
+        )
+      : beta5ReferenceSpell(name, id: id, castingAbility: Ability.charisma);
+  return spell.withPrepared(true);
+}
 
 List<String> magicalDiscoveryOptions(
   int bardLevel,

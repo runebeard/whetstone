@@ -347,7 +347,7 @@ List<String> quickClassSkills(
 
 List<String> quickSpellOptions(
   BuiltInClass selected,
-  CharacterOrigin origin,
+  CharacterOrigin? origin,
   int level, {
   int startingLevel = 1,
 }) {
@@ -358,13 +358,13 @@ List<String> quickSpellOptions(
             ).map(spellSlotLevel).lastOrNull ??
             1
       : level;
-  final originNames = _quickOriginSpellNames(
-    selected,
-    origin,
-    startingLevel,
-  ).map(Spell.normalizedName);
   final excluded = {
-    ...originNames,
+    if (origin != null)
+      ..._quickOriginSpellNames(
+        selected,
+        origin,
+        startingLevel,
+      ).map(Spell.normalizedName),
     if (selected == BuiltInClass.ranger) "hunter's mark",
     if (selected == BuiltInClass.paladin)
       ...paladinGrantedSpellNames(

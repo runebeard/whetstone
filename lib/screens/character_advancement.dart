@@ -5,6 +5,7 @@ import '../content/origin_grants.dart';
 import '../content/origin_equipment.dart';
 import '../content/origin_spell_metadata.dart';
 import '../content/paladin_spells.dart';
+import '../content/quick_create.dart' show quickSpellCount, quickSpellOptions;
 import '../content/ranger_spells.dart';
 import '../content/starting_capstones.dart';
 import '../content/warlock_spells.dart';
@@ -59,9 +60,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   final originSpellReplacements = <String, String>{};
   final rangerSpellSelections = <String>{};
   final paladinSpellSelections = <String>{};
+  final bardSpellSelections = <String>{};
   final bardDiscoveries = <String>{};
   (Spell, Spell)? arcanumReplacement;
   (Spell, Spell)? discoveryReplacement;
+  (Spell, Spell)? bardSpellReplacement;
   late final Map<String, String> subclasses;
   PrimalOrder? primalOrder;
   DivineOrder? divineOrder;
@@ -181,6 +184,66 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         .clamp(0, 15);
   }
 
+  bool gainsBardLevel(Character projected) =>
+      projected.level > widget.character.level &&
+      projected.level <= 20 &&
+      projected.levelInClass('Bard') > widget.character.levelInClass('Bard');
+
+  int bardSpellGain(Character projected, {bool secretsOnly = false}) {
+    if (!gainsBardLevel(projected)) return 0;
+    final before = widget.character.levelInClass('Bard');
+    final after = projected.levelInClass('Bard');
+    if (secretsOnly && after < 10) return 0;
+    return quickSpellCount(BuiltInClass.bard, startingLevel: after) -
+        quickSpellCount(
+          BuiltInClass.bard,
+          startingLevel: secretsOnly && before < 9 ? 9 : before,
+        );
+  }
+
+  List<String> bardSpellOptions(Character projected) {
+    final excluded = {
+      ...spells.map((spell) => spell.name),
+      ...originSpellReplacements.values,
+      ...rangerSpellSelections,
+      ...paladinSpellSelections,
+      ...bardDiscoveries,
+      if (discoveryReplacement case (_, final next)) next.name,
+      if (arcanumReplacement case (_, final next)) next.name,
+    }.map(Spell.normalizedName).toSet();
+    return quickSpellOptions(
+      BuiltInClass.bard,
+      projected.origin,
+      1,
+      startingLevel: projected.levelInClass('Bard'),
+    ).where((name) => !excluded.contains(Spell.normalizedName(name))).toList();
+  }
+
+  List<Spell> replaceableBardSpells(Character projected) {
+    if (!gainsBardLevel(projected)) return [];
+    final current = widget.character;
+    final legacyNames =
+        current.characterClass == 'Bard' &&
+            current.additionalClassLevels.isEmpty
+        ? quickSpellOptions(
+            BuiltInClass.bard,
+            current.origin,
+            1,
+            startingLevel: current.levelInClass('Bard'),
+          ).map(Spell.normalizedName).toSet()
+        : const <String>{};
+    return spells
+        .where(
+          (spell) =>
+              spell.prepared &&
+              spell.level > 0 &&
+              !spell.isClassGrant &&
+              (spell.id.startsWith(bardPreparedSpellPrefix) ||
+                  legacyNames.contains(Spell.normalizedName(spell.name))),
+        )
+        .toList();
+  }
+
   int bardDiscoveryGain(Character projected) {
     if (projected.level <= widget.character.level ||
         projected.level > 20 ||
@@ -198,6 +261,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         ...spells.map((s) => s.name),
         ...rangerSpellSelections,
         ...paladinSpellSelections,
+        ...bardSpellSelections,
+        if (bardSpellReplacement case (_, final next)) next.name,
         ...originSpellGrants(projected).map((grant) => grant.$2),
       ]);
 
@@ -617,6 +682,23 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       );
       return;
     }
+    final eligibleBardSpells = bardSpellOptions(projected);
+    final bardSwap = bardSpellReplacement;
+    if (bardSpellSelections.length > bardSpellGain(projected) ||
+        bardSpellSelections.where((name) => !isBardSpell(name)).length >
+            bardSpellGain(projected, secretsOnly: true) ||
+        !bardSpellSelections.every(eligibleBardSpells.contains) ||
+        (bardSwap != null &&
+            (!replaceableBardSpells(
+                  projected,
+                ).any((spell) => spell.id == bardSwap.$1.id) ||
+                !eligibleBardSpells.contains(bardSwap.$2.name) ||
+                bardSpellSelections.contains(bardSwap.$2.name)))) {
+      showProgressionMessage(
+        'Review the Bard spells selected for the new class level.',
+      );
+      return;
+    }
     if (bardDiscoveries.isNotEmpty &&
         (bardDiscoveries.length != bardDiscoveryGain(projected) ||
             !bardDiscoveries.every(bardDiscoveryOptions(projected).contains))) {
@@ -648,10 +730,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
     final pins = {...pinnedActionKeys};
     final replacements = {
-      for (final (previous, next) in [swap, discovery].nonNulls)
+      for (final (previous, next) in [swap, discovery, bardSwap].nonNulls)
         previous.id: next,
     };
-    for (final (previous, next) in [swap, discovery].nonNulls) {
+    for (final (previous, next) in [swap, discovery, bardSwap].nonNulls) {
       if (pins.remove(previous.actionKey)) pins.add(next.actionKey);
     }
     Navigator.pop(
@@ -712,6 +794,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               for (final spell in spells) replacements[spell.id] ?? spell,
               ...rangerSpellSelections.map(rangerAdvancementSpell),
               ...paladinSpellSelections.map(paladinAdvancementSpell),
+              ...bardSpellSelections.map(bardAdvancementSpell),
               ...bardDiscoveries.map(magicalDiscoverySpell),
             ],
             weapons: [...weapons],
@@ -830,6 +913,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       subclasses: subclasses,
     );
     final paladinGain = paladinSpellGain(projected);
+    final bardGain = bardSpellGain(projected);
     final discoveryGain = bardDiscoveryGain(projected);
     final eligibleSubclasses = eligibleSubclassClasses(
       int.tryParse(levelController.text) ?? 0,
@@ -1147,6 +1231,45 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   ).where((name) => !rangerSpellSelections.contains(name)),
                   paladinSpellLevel,
                 ),
+              ),
+            if (bardGain > 0 || bardSpellSelections.isNotEmpty)
+              classSpellControls('Bard', bardSpellSelections, bardGain, () {
+                final canAddSecret =
+                    bardSpellSelections
+                        .where((name) => !isBardSpell(name))
+                        .length <
+                    bardSpellGain(projected, secretsOnly: true);
+                chooseClassSpell(
+                  'Bard',
+                  bardSpellSelections,
+                  bardSpellOptions(projected).where(
+                    (name) =>
+                        name != bardSpellReplacement?.$2.name &&
+                        (canAddSecret || isBardSpell(name)),
+                  ),
+                  magicalDiscoverySpellLevel,
+                );
+              }),
+            if (bardSpellReplacement case (final previous, final next))
+              InputChip(
+                label: Text('${previous.name} → ${next.name}'),
+                onDeleted: () => setState(() => bardSpellReplacement = null),
+              ),
+            if (replaceableBardSpells(projected).isNotEmpty)
+              OutlinedButton(
+                onPressed: () async {
+                  final replacement = await chooseSpellReplacement(
+                    'Bard spell',
+                    replaceableBardSpells(projected),
+                    (_) => bardSpellOptions(
+                      projected,
+                    ).where((name) => !bardSpellSelections.contains(name)),
+                    bardAdvancementSpell,
+                  );
+                  if (!mounted || replacement == null) return;
+                  setState(() => bardSpellReplacement = replacement);
+                },
+                child: const Text('Replace one Bard spell'),
               ),
             if (discoveryGain > 0 || bardDiscoveries.isNotEmpty)
               classSpellControls(
