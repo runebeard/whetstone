@@ -52,56 +52,65 @@ void main() {
     expect(find.text('339 spells'), findsOneWidget);
   });
 
-  testWidgets('replacing a dirty draft clears its old rolls and pin', (
-    t,
-  ) async {
-    SpellEditorResult? result;
-    await t.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () async {
-                result = await showDialog<SpellEditorResult>(
-                  context: context,
-                  builder: (_) => const SpellEditorDialog(),
-                );
-              },
-              child: const Text('Open'),
+  for (final reference in ['Wish', 'Ice Storm']) {
+    testWidgets('selecting $reference replaces stale automation and pin', (
+      t,
+    ) async {
+      SpellEditorResult? result;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () async {
+                  result = await showDialog<SpellEditorResult>(
+                    context: context,
+                    builder: (_) => const SpellEditorDialog(),
+                  );
+                },
+                child: const Text('Open'),
+              ),
             ),
           ),
         ),
-      ),
-    );
-    await tap(t, 'Open');
-    for (final field in {
-      'spell-roll-modifier': '11',
-      'spell-damage': '6d12',
-      'spell-damage-type': 'Fire',
-    }.entries) {
-      final f = find.byKey(ValueKey(field.key));
-      await t.ensureVisible(f);
-      await t.enterText(f, field.value);
-    }
-    await t.ensureVisible(find.byKey(const ValueKey('spell-pinned')));
-    await t.tap(find.byKey(const ValueKey('spell-pinned')));
-    await t.pumpAndSettle();
-    await tap(t, 'Browse Beta 5 spells');
-    await t.enterText(
-      find.byKey(const ValueKey('reference-spell-search')),
-      'Wish',
-    );
-    await t.pumpAndSettle();
-    await tap(t, 'Wish');
-    await tap(t, 'Use spell details');
-    await t.tap(find.byKey(const ValueKey('save-spell')));
-    await t.pumpAndSettle();
-    expect(result!.spell.name, 'Wish');
-    expect(result!.spell.rollModifier, isNull);
-    expect(result!.spell.damageFormula, isNull);
-    expect(result!.spell.damageType, isNull);
-    expect(result!.pinned, isFalse);
-  });
+      );
+      await tap(t, 'Open');
+      for (final field in {
+        'spell-roll-modifier': '11',
+        'spell-damage': '6d12',
+        'spell-damage-type': 'Fire',
+      }.entries) {
+        final f = find.byKey(ValueKey(field.key));
+        await t.ensureVisible(f);
+        await t.enterText(f, field.value);
+      }
+      await t.ensureVisible(find.byKey(const ValueKey('spell-pinned')));
+      await t.tap(find.byKey(const ValueKey('spell-pinned')));
+      await t.pumpAndSettle();
+      await tap(t, 'Browse Beta 5 spells');
+      await t.enterText(
+        find.byKey(const ValueKey('reference-spell-search')),
+        reference,
+      );
+      await t.pumpAndSettle();
+      await tap(t, reference);
+      await tap(t, 'Use spell details');
+      await t.tap(find.byKey(const ValueKey('save-spell')));
+      await t.pumpAndSettle();
+      expect(result!.spell.name, reference);
+      expect(result!.spell.rollModifier, isNull);
+      expect(
+        result!.spell.damageFormula,
+        reference == 'Ice Storm' ? '2d10' : null,
+      );
+      expect(
+        result!.spell.damageType,
+        reference == 'Ice Storm' ? 'bludgeoning' : null,
+      );
+      expect(result!.spell.isIceStorm, reference == 'Ice Storm');
+      expect(result!.pinned, isFalse);
+    });
+  }
 
   test(
     'all 339 references preserve actual original casting and rules text',
@@ -131,7 +140,13 @@ void main() {
             expect(spell.summary, contains(raw[key] as String));
           }
         }
-        expect(spell.damageFormula, isNull);
+        final expectedDamage = switch (spell.name) {
+          'Ice Storm' => '2d10',
+          'Insect Plague' => '4d10',
+          'Wall of Fire' => '5d8',
+          _ => null,
+        };
+        expect(spell.damageFormula, expectedDamage, reason: spell.name);
         expect(spell.rollModifier, isNull);
         expect(spell.deriveAttackModifier, isFalse);
         expect(spell.prepared, isFalse);

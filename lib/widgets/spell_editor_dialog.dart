@@ -191,23 +191,21 @@ class _SpellEditorDialogState extends State<SpellEditorDialog> {
       castingDetails['Range']!.text = spell.range ?? '';
       castingDetails['Duration']!.text = spell.duration ?? '';
       castingDetails['Components']!.text = spell.components ?? '';
-      // The reference includes effects that cannot safely be represented by
-      // this editor's single damage roll. Do not retain a previous draft's
-      // automation or imply that the new spell is already prepared.
+      // Replace the previous draft with the selected spell's supported rules.
       prepared = false;
       pinned = false;
-      rollModifierController.clear();
-      damageController.clear();
-      damageTypeController.clear();
-      castingAbility = null;
-      deriveAttackModifier = false;
-      scaleCantripDamage = false;
-      additionalDicePerSlotLevel = 0;
-      addCastingModifierToDamage = false;
-      savingThrowAbility = null;
-      halfDamageOnSave = false;
-      repeatableEffect = false;
-      rollEffectOnCast = false;
+      rollModifierController.text = spell.rollModifier?.toString() ?? '';
+      damageController.text = spell.damageFormula ?? '';
+      damageTypeController.text = spell.damageType ?? '';
+      castingAbility = spell.castingAbility;
+      deriveAttackModifier = spell.deriveAttackModifier;
+      scaleCantripDamage = spell.scaleCantripDamage;
+      additionalDicePerSlotLevel = spell.additionalDicePerSlotLevel;
+      addCastingModifierToDamage = spell.addCastingModifierToDamage;
+      savingThrowAbility = spell.savingThrowAbility;
+      halfDamageOnSave = spell.halfDamageOnSave;
+      repeatableEffect = spell.repeatableEffect;
+      rollEffectOnCast = spell.rollEffectOnCast;
     });
   }
 
