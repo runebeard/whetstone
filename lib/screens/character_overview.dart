@@ -6254,6 +6254,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? kitName,
     bool stabilize = false,
     bool? asBonusAction,
+    bool asHasteAction = false,
   }) async {
     bool eligible() =>
         mounted &&
@@ -6345,17 +6346,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final mode = currentMode;
     final combat = mode == CharacterMode.combat;
-    bool canPay(CombatActionCost cost) =>
-        !combat ||
-        (cost == CombatActionCost.bonusAction
-            ? hasFastHands && !usedCombatActions.contains(cost)
-            : canUseNonMagicAction);
-    final normal = asBonusAction != true && canPay(CombatActionCost.action);
+    bool canPay(CombatActionCost cost) => switch (cost) {
+      CombatActionCost.hasteAction => canUseHasteAction,
+      CombatActionCost.bonusAction =>
+        combat && hasFastHands && !usedCombatActions.contains(cost),
+      CombatActionCost.action => !combat || canUseNonMagicAction,
+      CombatActionCost.reaction => false,
+    };
+    final normal =
+        !asHasteAction &&
+        asBonusAction != true &&
+        canPay(CombatActionCost.action);
+    final haste = asHasteAction && canPay(CombatActionCost.hasteAction);
     final fast =
         combat &&
+        !asHasteAction &&
         asBonusAction != false &&
         canPay(CombatActionCost.bonusAction);
-    if (!normal && !fast) {
+    if (!normal && !fast && !haste) {
       explain('No eligible Utilize action is available.');
       return;
     }
@@ -6385,6 +6393,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () =>
                   Navigator.pop(context, CombatActionCost.bonusAction),
               child: const Text('Use kit · Fast Hands'),
+            ),
+          if (haste)
+            FilledButton(
+              onPressed: () =>
+                  Navigator.pop(context, CombatActionCost.hasteAction),
+              child: const Text('Use kit · Haste action'),
             ),
         ],
       ),
@@ -6419,7 +6433,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       if (combat) {
-        if (cost == CombatActionCost.bonusAction) {
+        if (cost == CombatActionCost.bonusAction ||
+            cost == CombatActionCost.hasteAction) {
           usedCombatActions.add(cost);
         } else if (actionSurge == ActionSurgeState.available) {
           actionSurge = ActionSurgeState.spent;
@@ -7015,7 +7030,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         'Haste · Target',
         'Confirm one willing creature within 30 ft. The target doubles Speed, '
             'gains +2 AC and Advantage on Dexterity saves while you concentrate. '
-            'Resolve the extra action and other creatures at the table.',
+            'Track your extra action in combat. Resolve other creatures at the table.',
       );
       if (!mounted ||
           hasteTarget == null ||
@@ -7316,7 +7331,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           SessionEventType.combat,
           'Haste cast',
           detail: hasteTarget
-              ? 'Track your doubled Speed, +2 AC, Dexterity save Advantage and combat lethargy here. Resolve your extra Attack (one attack), Dash, Disengage, Hide, or Utilize action at the table.'
+              ? 'Track your doubled Speed, +2 AC, Dexterity save Advantage and combat lethargy here. Use Haste action for one attack, Dash, Disengage, Hide, or Utilize.'
               : 'Track the target’s Speed, AC, saves, extra action and lethargy at the table.',
         );
       }
@@ -9780,6 +9795,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asBonusAction = false,
     bool asFlurry = false,
     bool asReaction = false,
+    bool asHasteAction = false,
   }) async {
     final monk = character.martialArtsDieSides > 0;
     bool canUse() =>
@@ -9787,7 +9803,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         currentMode == CharacterMode.combat &&
         activeWildShape == null &&
         characterState.canConcentrate &&
-        (asReaction
+        (asHasteAction
+            ? canUseHasteAction
+            : asReaction
             ? canRetaliate
             : asFlurry
             ? flurryAttacksRemaining > 0
@@ -9861,7 +9879,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || choice == null || !canUse()) return;
-    if (asReaction) {
+    if (asHasteAction) {
+      setCombatActionUsed(CombatActionCost.hasteAction, true);
+    } else if (asReaction) {
       spendRetaliationReaction();
     } else if (asFlurry) {
       setState(() => flurryAttacksRemaining--);
@@ -10042,7 +10062,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool retaliation = false,
     bool? beastTargetAdvantageChoice,
     bool imbueWithSacredWeapon = false,
+    bool asHasteAction = false,
   }) async {
+    if (asHasteAction && (action is! Weapon || !canUseHasteAction)) return;
     if (imbueWithSacredWeapon &&
         (action is! Weapon ||
             !canImbueSacredWeapon ||
@@ -10060,11 +10082,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final ownWeaponAttack =
         action is Weapon && !asReaction && currentMode == CharacterMode.combat;
-    bool canMakeWeaponAttack() =>
-        !ownWeaponAttack ||
-        (beastAttack && pendingBeastMultiattack.isNotEmpty
-            ? (pendingBeastMultiattack[action.id] ?? 0) > 0
-            : canUseAttackAction || hasPactWeaponAttack(action));
+    bool canMakeWeaponAttack() => asHasteAction
+        ? canUseHasteAction
+        : !ownWeaponAttack ||
+              (beastAttack && pendingBeastMultiattack.isNotEmpty
+                  ? (pendingBeastMultiattack[action.id] ?? 0) > 0
+                  : canUseAttackAction || hasPactWeaponAttack(action));
     if (!canMakeWeaponAttack()) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -10139,7 +10162,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (imbueWithSacredWeapon) activateSacredWeapon(action as Weapon);
     var multiattackAttack = false;
-    if (ownWeaponAttack) {
+    if (asHasteAction) {
+      setCombatActionUsed(CombatActionCost.hasteAction, true);
+    } else if (ownWeaponAttack) {
       if (!canMakeWeaponAttack()) return;
       multiattackAttack = beastAttack && pendingBeastMultiattack.isNotEmpty;
       if (multiattackAttack) {
@@ -10237,7 +10262,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted) return;
     }
-    if (action case Weapon(mastery: final mastery?)) {
+    if (action case Weapon(
+      mastery: final mastery?,
+    ) when !asHasteAction || mastery != WeaponMastery.cleave) {
       await resolveWeaponMastery(action, mastery, roll);
     }
     if (action is Weapon &&
@@ -10246,10 +10273,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !roll.isNaturalOne) {
       await resolveBeastCharge(action, roll);
     }
-    if (action is Weapon && !asReaction && !multiattackAttack) {
+    if (action is Weapon &&
+        !asReaction &&
+        !multiattackAttack &&
+        !asHasteAction) {
       await resolveNick(action);
     }
-    if (action is Weapon && ownWeaponAttack) {
+    if (action is Weapon && ownWeaponAttack && !asHasteAction) {
       await resolveHordeBreaker(action);
     }
     final hitEffect = activeWildShape?.hitEffectFor(action.id);
@@ -18844,15 +18874,67 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'thievestools',
   );
 
+  bool get canUseHasteAction =>
+      currentMode == CharacterMode.combat &&
+      characterState.hasSelfHasteFor(character) &&
+      !usedCombatActions.contains(CombatActionCost.hasteAction);
+
+  Future<void> chooseHasteAction() async {
+    if (!canUseHasteAction) return;
+    final attacks = characterInCombat.weapons;
+    final choice = await showDialog<Object>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Use Haste action'),
+        children: [
+          for (final weapon in attacks)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, weapon),
+              child: Text('Attack · ${weapon.name}'),
+            ),
+          for (final option in [
+            if (activeWildShape == null) 'Unarmed Strike',
+            'Dash',
+            'Disengage',
+            'Hide',
+            'Utilize',
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Text(option),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !canUseHasteAction) return;
+    switch (choice) {
+      case Weapon():
+        if (characterInCombat.weapons.any((weapon) => weapon.id == choice.id)) {
+          await rollAttack(choice, asHasteAction: true);
+        }
+      case 'Unarmed Strike':
+        await useUnarmedStrike(asHasteAction: true);
+      case final String action:
+        await chooseCombatAction(preset: action, asHasteAction: true);
+    }
+  }
+
   Future<void> chooseCombatAction({
     String? preset,
     bool asBonusAction = false,
     bool fastHands = false,
     bool retreatDash = false,
+    bool asHasteAction = false,
   }) async {
     bool canUse() =>
         characterState.canConcentrate &&
-        (asBonusAction
+        (asHasteAction
+            ? canUseHasteAction
+            : asBonusAction
             ? (retreatDash
                       ? hasExpeditiousRetreat && speedBlockingCondition == null
                       : fastHands
@@ -18867,7 +18949,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final bonusActionName = character.levelInClass('Rogue') >= 2
         ? 'Cunning Action'
         : 'Nimble Escape';
-    final prefix = retreatDash
+    final prefix = asHasteAction
+        ? 'Haste · '
+        : retreatDash
         ? 'Expeditious Retreat · '
         : fastHands
         ? 'Fast Hands · '
@@ -19054,6 +19138,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           kitName: actionDetail,
           stabilize: true,
           asBonusAction: asBonusAction,
+          asHasteAction: asHasteAction,
         );
         return;
       }
@@ -19190,7 +19275,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     setState(() {
-      if (asBonusAction) {
+      if (asHasteAction) {
+        usedCombatActions.add(CombatActionCost.hasteAction);
+      } else if (asBonusAction) {
         usedCombatActions.add(CombatActionCost.bonusAction);
       } else if (actionSurge == ActionSurgeState.available) {
         actionSurge = ActionSurgeState.spent;
@@ -19231,7 +19318,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     recordSessionEvent(
       SessionEventType.combat,
-      asBonusAction ? '$prefix$choice' : '$choice used',
+      asBonusAction || asHasteAction ? '$prefix$choice' : '$choice used',
       detail: plan ?? actionDetail,
     );
     if (actionSkill != null) {
@@ -21127,6 +21214,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : null,
       readiedAction: readiedAction,
       onChooseCombatAction: chooseCombatAction,
+      onChooseHasteAction: characterState.hasSelfHasteFor(character)
+          ? chooseHasteAction
+          : null,
       sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
       savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,
       tavernBrawlerPushUsedThisTurn: tavernBrawlerPushUsedThisTurn,

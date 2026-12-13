@@ -16,7 +16,8 @@ import '../content/wild_shape_forms.dart';
 enum CombatActionCost {
   action('Action'),
   bonusAction('Bonus Action'),
-  reaction('Reaction');
+  reaction('Reaction'),
+  hasteAction('Haste action');
 
   const CombatActionCost(this.label);
   final String label;

@@ -9,6 +9,7 @@ import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/form_condition_state.dart';
+import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/models/turn_movement.dart';
@@ -549,6 +550,99 @@ void main() {
     await helpers.tap(tester, find.text('Next Turn'));
     allowance(30);
     expect(session.characterState.canConcentrate, isTrue);
+  });
+
+  testWidgets('Haste grants one independent restricted action each turn', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell('Haste', id: 'action-haste');
+    final c = seedCharacters.first.copyWith(
+      walkingSpeedOverride: 30,
+      spells: [spell],
+    );
+    final weapon = c.weapons.first;
+    var session = CharacterSession(
+      characterState: CharacterState.fromCharacter(c).copyWith(
+        concentrationSpellId: spell.id,
+        concentrationTarget: 'Self',
+        concentrationTurnsRemaining: 10,
+      ),
+      inventory: const [
+        InventoryItem(
+          name: "Healer's Kit",
+          quantity: 1,
+          weightPerItem: 3,
+          category: ItemCategory.tool,
+        ),
+      ],
+      archivedInventory: [],
+      isInCombat: true,
+      usedCombatActions: const {CombatActionCost.action},
+    );
+    final dice = RecordedDice([12, 15]);
+    await lucky.show(tester, c, session, dice, (s) => session = s);
+    final hasteAction = find.widgetWithText(OutlinedButton, 'Use Haste action');
+    Future<void> choose(String text) async {
+      await helpers.tap(tester, hasteAction);
+      await helpers.tap(
+        tester,
+        find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.text(text),
+        ),
+      );
+    }
+
+    await choose('Cancel');
+    expect(session.usedCombatActions, {CombatActionCost.action});
+
+    await choose('Attack · ${weapon.name}');
+    expect(dice.requestedSides, [20]);
+    expect(session.attackActionAttacksRemaining, 0);
+    expect(session.usedCombatActions, {
+      CombatActionCost.action,
+      CombatActionCost.hasteAction,
+    });
+
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, c, saved, dice, (s) => session = s);
+    expect(tester.widget<OutlinedButton>(hasteAction).onPressed, isNull);
+    await helpers.tap(tester, find.text('Next Turn'));
+    await choose('Dash');
+    allowance(120);
+    expect(session.usedCombatActions, {CombatActionCost.hasteAction});
+    await dash(tester, 60);
+    allowance(180);
+    expect(session.usedCombatActions, {
+      CombatActionCost.action,
+      CombatActionCost.hasteAction,
+    });
+
+    await helpers.tap(tester, find.text('Next Turn'));
+    await choose('Hide');
+    expect(dice.requestedSides, [20, 20]);
+    expect(session.usedCombatActions, {CombatActionCost.hasteAction});
+    expect(session.timeline.first.title, contains('Haste · Hide'));
+
+    await helpers.tap(tester, find.text('Next Turn'));
+    await choose('Utilize');
+    await helpers.tap(tester, find.text("Healer's Kit").last);
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.characterState.healerKitUsesRemaining, 10);
+    expect(session.usedCombatActions, isEmpty);
+    await choose('Utilize');
+    await helpers.tap(tester, find.text("Healer's Kit").last);
+    await helpers.tap(tester, find.text('Use kit · Haste action'));
+    expect(session.characterState.healerKitUsesRemaining, 9);
+    expect(session.usedCombatActions, {CombatActionCost.hasteAction});
+
+    await helpers.tap(tester, find.text('Next Turn'));
+    await choose('Disengage');
+    expect(
+      session.characterState.activeConditions,
+      contains(disengagingCondition),
+    );
+    expect(session.usedCombatActions, {CombatActionCost.hasteAction});
   });
 
   testWidgets('Jump spends movement once per turn and expires', (tester) async {
