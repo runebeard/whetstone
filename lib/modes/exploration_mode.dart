@@ -176,7 +176,9 @@ class ExplorationModeView extends StatelessWidget {
             characterState: characterState,
             formArmourClass: formArmourClass,
             magicArmourClass: characterState.mageArmorClassFor(character),
-            armourClassBonus: characterState.shieldOfFaithBonusFor(character),
+            armourClassBonus: characterState.concentrationArmourBonusFor(
+              character,
+            ),
             conditionProtections: (state) =>
                 state.paladinConditionAurasFor(character),
             walkingSpeed: walkingSpeed,

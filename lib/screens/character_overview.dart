@@ -157,6 +157,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       : formConditionsState?.conditions ?? const <String>{};
 
   String? get speedBlockingCondition {
+    if (characterState.hasTimedCondition(hasteLethargyCondition)) {
+      return hasteLethargyCondition;
+    }
     return movementActorConditions
         .where(
           const {
@@ -204,7 +207,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   int adjustedMovementSpeed(int base) => movementBlocked
       ? 0
-      : (base + movementSpeedAdjustment).clamp(0, FormCardStats.limit);
+      : ((base + movementSpeedAdjustment) *
+                (characterState.hasSelfHasteFor(character) ? 2 : 1))
+            .clamp(0, FormCardStats.limit);
 
   int get movementReferenceSpeed => adjustedMovementSpeed(
     movementFormStats?.walkingSpeed ?? character.baseWalkingSpeed,
@@ -1185,7 +1190,28 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
-  void updateCharacterState(CharacterState updatedState) {
+  void updateCharacterState(
+    CharacterState updatedState, {
+    bool completedRest = false,
+    bool advancingTurn = false,
+  }) {
+    if (!completedRest &&
+        currentMode == CharacterMode.combat &&
+        characterState.hasSelfHasteFor(character) &&
+        (!updatedState.hasSelfHasteFor(character) ||
+            updatedState.concentrationSpellId !=
+                characterState.concentrationSpellId)) {
+      updatedState = updatedState.copyWith(
+        activeConditions: {
+          ...updatedState.activeConditions,
+          hasteLethargyCondition,
+        },
+        conditionTurns: {
+          ...updatedState.conditionTurns,
+          hasteLethargyCondition: advancingTurn ? 1 : 2,
+        },
+      );
+    }
     final preventedConditions = updatedState
         .paladinConditionAurasFor(character)
         .keys
@@ -4068,7 +4094,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               Ability.charisma,
             }.contains(check.ability)) ||
         (check.ability == Ability.dexterity &&
-            characterState.activeConditions.contains(dodgingCondition)) ||
+            (characterState.activeConditions.contains(dodgingCondition) ||
+                characterState.hasSelfHasteFor(character))) ||
         (characterState.isRaging && check.ability == Ability.strength);
     final originalMode = prospectiveD20Mode(hasAdvantage: hasAdvantage);
     final roll = rollCheck(
@@ -6982,6 +7009,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
         enhancementTarget = 'Self · ${ability.label}';
       }
     }
+    bool? hasteTarget;
+    if (spell.isHaste && character.attackModifierFor(spell) == null) {
+      hasteTarget = await chooseSpellSelfTarget(
+        'Haste · Target',
+        'Confirm one willing creature within 30 ft. The target doubles Speed, '
+            'gains +2 AC and Advantage on Dexterity saves while you concentrate. '
+            'Resolve the extra action and other creatures at the table.',
+      );
+      if (!mounted ||
+          hasteTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     bool? shieldOfFaithTarget;
     String? protectionTarget;
     if ((spell.isProtectionFromEnergy ||
@@ -7256,7 +7297,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             useFreeCast &&
             scrollName == null;
         final concentrationTarget =
-            shieldOfFaithTarget == true || selfShadowCast
+            shieldOfFaithTarget == true || hasteTarget == true || selfShadowCast
             ? 'Self'
             : climbTarget ??
                   enhancementTarget ??
@@ -7270,6 +7311,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (hasteTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Haste cast',
+          detail: hasteTarget
+              ? 'Track your doubled Speed, +2 AC, Dexterity save Advantage and combat lethargy here. Resolve your extra Attack (one attack), Dash, Disengage, Hide, or Utilize action at the table.'
+              : 'Track the target’s Speed, AC, saves, extra action and lethargy at the table.',
+        );
+      }
       if (climbTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
@@ -7898,7 +7948,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isInvisibility ||
               spell.isPassWithoutTrace
         ? 600
-        : spell.isTreeStride || spell.areaControlSave != null
+        : spell.isHaste || spell.isTreeStride || spell.areaControlSave != null
         ? 10
         : spell.isProtectionFromEvilAndGood ||
               spell.isNearDetection ||
@@ -16161,7 +16211,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     peerlessSkillRoll = null;
     darkLuckRoll = null;
     pendingClericVitalitySpellId = null;
-    updateCharacterState(plan.updatedState.endGazeOfTwoMinds());
+    updateCharacterState(
+      plan.updatedState.endGazeOfTwoMinds(),
+      completedRest: true,
+    );
     recordSessionEvent(
       SessionEventType.rest,
       '${restType.label} completed',
@@ -19381,7 +19434,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       }
     }
-    if (!identical(updated, characterState)) updateCharacterState(updated);
+    if (!identical(updated, characterState)) {
+      updateCharacterState(updated, advancingTurn: true);
+    }
     advanceBeastSwallowTurn();
     rechargeBeastAbilities();
     recordSessionEvent(SessionEventType.combat, 'Round $combatRound began');
@@ -19431,6 +19486,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       steadyAimCondition,
       smiteOfProtectionCondition,
       shieldSpellCondition,
+      hasteLethargyCondition,
     };
     if (ended.activeConditions.any(turnEffects.contains)) {
       ended = ended.copyWith(

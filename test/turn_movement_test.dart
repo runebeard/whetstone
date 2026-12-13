@@ -456,6 +456,101 @@ void main() {
     expect(session.characterState.resourceValues[spellSlotId(2)], 1);
   });
 
+  testWidgets(
+    'Haste doubles Speed until concentration ends, then blocks movement',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Haste',
+        id: 'test-haste',
+      ).withPrepared(true);
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 5,
+        walkingSpeedOverride: 30,
+        spells: [spell],
+        initiallyPinnedActionKeys: {spell.actionKey},
+        resources: fullCasterSlots(5),
+      );
+      var session = lucky.sessionFor(c, combat: true);
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (s) => session = s,
+      );
+      Future<void> openCast() async {
+        await helpers.tap(tester, find.text(spell.name).first);
+        await helpers.tap(tester, find.text('Cast'));
+      }
+
+      await openCast();
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.characterState.resourceValues[spellSlotId(3)], 2);
+      allowance(30);
+
+      await openCast();
+      await helpers.tap(tester, find.text('Yourself'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      expect(session.characterState.concentrationTurnsRemaining, 10);
+      expect(session.characterState.concentrationArmourBonusFor(c), 2);
+      allowance(60);
+
+      final saved = CharacterSession.fromJson(session.toJson());
+      final dice = RecordedDice([3, 17]);
+      await lucky.show(tester, c, saved, dice, (s) => session = s);
+      allowance(60);
+      await helpers.tap(tester, find.byTooltip('Dexterity saving throw'));
+      expect(dice.requestedSides, [20, 20]);
+      expect(
+        session.timeline.first.title,
+        'Dexterity Save: ${17 + c.savingThrowFor(Ability.dexterity).modifier}',
+      );
+      await helpers.tap(tester, find.byTooltip('Concentration: Haste'));
+      await helpers.tap(tester, find.text('End Concentration'));
+      expect(session.characterState.concentrationArmourBonusFor(c), 0);
+      expect(session.characterState.canConcentrate, isFalse);
+      expect(session.characterState.conditionTurns[hasteLethargyCondition], 2);
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      allowance(0);
+
+      await helpers.tap(tester, find.text('Next Turn'));
+      allowance(0);
+      await helpers.tap(tester, find.text('Next Turn'));
+      allowance(30);
+      expect(session.characterState.canConcentrate, isTrue);
+    },
+  );
+
+  testWidgets('Haste expiry at the turn boundary blocks the next turn only', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell('Haste', id: 'expiring-haste');
+    final c = seedCharacters.first.copyWith(
+      walkingSpeedOverride: 30,
+      spells: [spell],
+    );
+    var session = CharacterSession(
+      characterState: CharacterState.fromCharacter(c).copyWith(
+        concentrationSpellId: spell.id,
+        concentrationTarget: 'Self',
+        concentrationTurnsRemaining: 1,
+      ),
+      inventory: [],
+      archivedInventory: [],
+      isInCombat: true,
+    );
+    await lucky.show(tester, c, session, RecordedDice([]), (s) => session = s);
+    allowance(60);
+    await helpers.tap(tester, find.text('Next Turn'));
+    expect(session.characterState.concentrationSpellId, isNull);
+    expect(session.characterState.conditionTurns[hasteLethargyCondition], 1);
+    allowance(0);
+    await helpers.tap(tester, find.text('Next Turn'));
+    allowance(30);
+    expect(session.characterState.canConcentrate, isTrue);
+  });
+
   testWidgets('Jump spends movement once per turn and expires', (tester) async {
     final spell = beta5ReferenceSpell(
       'Jump',

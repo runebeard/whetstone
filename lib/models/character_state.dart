@@ -11,6 +11,7 @@ const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
 const ragingCondition = 'Raging';
 const recklessAttackCondition = 'Reckless Attack';
 const dodgingCondition = 'Dodging';
+const hasteLethargyCondition = 'Haste Lethargy';
 const dashingCondition = 'Dashing';
 const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';
@@ -603,6 +604,15 @@ class CharacterState {
         : 0;
   }
 
+  bool hasSelfHasteFor(Character character) =>
+      canConcentrate &&
+      !isRaging &&
+      concentrationTarget == 'Self' &&
+      activeConcentrationSpellFor(character)?.isHaste == true;
+
+  int concentrationArmourBonusFor(Character character) =>
+      hasSelfHasteFor(character) ? 2 : shieldOfFaithBonusFor(character);
+
   int damageAfterResistance(
     int amount,
     IncomingDamageType type, {
@@ -643,6 +653,7 @@ class CharacterState {
       !activeConditions.any(
         const {
           'Incapacitated',
+          hasteLethargyCondition,
           'Paralyzed',
           'Petrified',
           'Stunned',
