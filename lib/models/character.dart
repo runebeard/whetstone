@@ -139,12 +139,16 @@ class Character {
   bool get hasRangerArchery => rangerArchery && levelInClass('Ranger') >= 2;
   // This existing saved confirmation also applies to Fast Movement.
   final bool rovingWithoutHeavyArmour;
+  final bool heavyArmourConfirmed;
   final bool monkUnarmoredConfirmed;
   bool get hasRoving => levelInClass('Ranger') >= 6;
-  int get rovingSpeedBonus => hasRoving && rovingWithoutHeavyArmour ? 10 : 0;
+  int get rovingSpeedBonus =>
+      hasRoving && rovingWithoutHeavyArmour && !heavyArmourConfirmed ? 10 : 0;
   bool get hasFastMovement => levelInClass('Barbarian') >= 5;
   int get fastMovementSpeedBonus =>
-      hasFastMovement && rovingWithoutHeavyArmour ? 10 : 0;
+      hasFastMovement && rovingWithoutHeavyArmour && !heavyArmourConfirmed
+      ? 10
+      : 0;
   String get movementArmourFeature => switch ((hasRoving, hasFastMovement)) {
     (true, true) => 'Roving and Fast Movement',
     (true, false) => 'Roving',
@@ -221,6 +225,7 @@ class Character {
     this.hunterDefense,
     this.rangerArchery = false,
     this.rovingWithoutHeavyArmour = false,
+    this.heavyArmourConfirmed = false,
     this.monkUnarmoredConfirmed = false,
     this.druidicWarriorCantrips = const {},
     this.blessedWarriorCantrips = const {},
@@ -286,6 +291,7 @@ class Character {
     HunterDefense? hunterDefense,
     bool? rangerArchery,
     bool? rovingWithoutHeavyArmour,
+    bool? heavyArmourConfirmed,
     bool? monkUnarmoredConfirmed,
     Set<String>? druidicWarriorCantrips,
     Set<String>? blessedWarriorCantrips,
@@ -359,6 +365,7 @@ class Character {
       rangerArchery: rangerArchery ?? this.rangerArchery,
       rovingWithoutHeavyArmour:
           rovingWithoutHeavyArmour ?? this.rovingWithoutHeavyArmour,
+      heavyArmourConfirmed: heavyArmourConfirmed ?? this.heavyArmourConfirmed,
       monkUnarmoredConfirmed:
           monkUnarmoredConfirmed ?? this.monkUnarmoredConfirmed,
       druidicWarriorCantrips:
@@ -390,6 +397,7 @@ class Character {
       'hunterDefense': ?hunterDefense?.name,
       if (rangerArchery) 'rangerArchery': true,
       if (rovingWithoutHeavyArmour) 'rovingWithoutHeavyArmour': true,
+      if (heavyArmourConfirmed) 'heavyArmourConfirmed': true,
       if (monkUnarmoredConfirmed) 'monkUnarmoredConfirmed': true,
       if (druidicWarriorCantrips.isNotEmpty)
         'druidicWarriorCantrips': druidicWarriorCantrips.toList(),
@@ -557,6 +565,7 @@ class Character {
       rangerArchery: json['rangerArchery'] as bool? ?? false,
       rovingWithoutHeavyArmour:
           json['rovingWithoutHeavyArmour'] as bool? ?? false,
+      heavyArmourConfirmed: json['heavyArmourConfirmed'] == true,
       monkUnarmoredConfirmed: json['monkUnarmoredConfirmed'] as bool? ?? false,
       druidicWarriorCantrips:
           ((json['druidicWarriorCantrips'] as List?) ?? const [])

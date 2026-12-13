@@ -797,6 +797,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .normalizeDragonCompanion(character)
         .normalizeSpellDamageTypes(character)
         .normalizeWildShape(character);
+    if (character.heavyArmourConfirmed) {
+      characterState = characterState.endRage();
+    }
     characterState = normalizePactWeapon(characterState);
     characterState = normalizeGiftOfTheProtectors(characterState);
     characterState = normalizeOriginTimedTraits(character, characterState);
@@ -1299,10 +1302,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ..remove(dodgingCondition),
       );
     }
-    final rageEnds = hasPersistentRage
-        ? updatedState.currentHp <= 0 ||
-              updatedState.activeConditions.contains('Unconscious')
-        : !updatedState.canConcentrate;
+    final rageEnds =
+        character.heavyArmourConfirmed ||
+        (hasPersistentRage
+            ? updatedState.currentHp <= 0 ||
+                  updatedState.activeConditions.contains('Unconscious')
+            : !updatedState.canConcentrate);
     if (rageEnds) {
       updatedState = updatedState.endRage();
     }
@@ -15608,6 +15613,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void startRage(Map<String, int> resourceValues) {
+    if (character.heavyArmourConfirmed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Remove Heavy armor before starting Rage.'),
+        ),
+      );
+      return;
+    }
     if (!characterState.canConcentrate ||
         characterState.isRaging ||
         currentMode != CharacterMode.combat) {
@@ -21044,6 +21057,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       },
       onCombatActionChanged: setCombatActionUsed,
       onNextTurn: advanceCombatTurn,
+      onReviewRageArmour: character.levelInClass('Barbarian') > 0
+          ? reviewMovementArmour
+          : null,
       onRageEnemySave: characterState.isRaging && !hasPersistentRage
           ? recordRageEnemySave
           : null,
@@ -22062,13 +22078,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> reviewMovementArmour() async {
-    final feature = character.movementArmourFeature;
+    final hasMovementFeature = character.hasRoving || character.hasFastMovement;
+    final hasRage = character.levelInClass('Barbarian') > 0;
+    final feature = hasMovementFeature
+        ? character.movementArmourFeature
+        : 'Rage';
     final choice = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('$feature · Armor'),
         content: Text(
-          'Confirm which armor you are wearing. $feature increases Speed while you wear no Heavy armor.',
+          'Confirm which armor you are wearing. '
+          '${hasMovementFeature ? '$feature increases Speed while you wear no Heavy armor. ' : ''}'
+          '${hasRage ? 'Wearing Heavy armor prevents Rage and ends an active Rage.' : ''}',
         ),
         actions: [
           TextButton(
@@ -22088,13 +22110,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted ||
         choice == null ||
-        !(character.hasRoving || character.hasFastMovement) ||
-        choice == character.rovingWithoutHeavyArmour) {
+        !(hasMovementFeature || hasRage) ||
+        (choice == character.rovingWithoutHeavyArmour &&
+            character.heavyArmourConfirmed == !choice)) {
       return;
     }
-    final updated = character.copyWith(rovingWithoutHeavyArmour: choice);
+    final updated = character.copyWith(
+      rovingWithoutHeavyArmour: choice,
+      heavyArmourConfirmed: !choice,
+    );
     setState(() => character = updated);
     widget.onCharacterChanged(updated);
+    if (!choice && characterState.isRaging) {
+      updateCharacterState(characterState.endRage());
+    }
     recordSessionEvent(
       SessionEventType.condition,
       '$feature armor reviewed',
@@ -22207,7 +22236,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onEpicBoon: availableEpicBoons(character).isEmpty ? null : chooseEpicBoon,
       onBoonOfFate: canUseBoonOfFate ? useBoonOfFate : null,
       onStrokeOfLuck: canUseStrokeOfLuck ? useStrokeOfLuck : null,
-      onMovementArmour: character.hasRoving || character.hasFastMovement
+      onMovementArmour:
+          character.hasRoving ||
+              character.hasFastMovement ||
+              character.levelInClass('Barbarian') > 0
           ? reviewMovementArmour
           : null,
       onRangerTraining: pendingRangerTraining(character) == null

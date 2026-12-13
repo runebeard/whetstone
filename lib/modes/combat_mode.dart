@@ -79,6 +79,7 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onEndRage;
   final VoidCallback? onExtendRage;
   final VoidCallback? onRageEnemySave;
+  final VoidCallback? onReviewRageArmour;
   final String? readiedAction;
   final Widget? movementCard;
   final VoidCallback? onChooseCombatAction;
@@ -218,6 +219,7 @@ class CombatModeView extends StatelessWidget {
     this.onEndRage,
     this.onExtendRage,
     this.onRageEnemySave,
+    this.onReviewRageArmour,
     this.readiedAction,
     this.movementCard,
     this.onChooseCombatAction,
@@ -561,6 +563,11 @@ class CombatModeView extends StatelessWidget {
                   ? null
                   : onExtendRage,
               child: const Text('Extend Rage'),
+            ),
+          if (onReviewRageArmour != null)
+            TextButton(
+              onPressed: onReviewRageArmour,
+              child: const Text('Rage · Review armor'),
             ),
           if (onRageEnemySave != null)
             OutlinedButton(

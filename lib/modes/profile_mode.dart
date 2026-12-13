@@ -352,8 +352,12 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onMovementArmour,
               child: Text(
-                '${character.movementArmourFeature} · '
-                '${character.rovingWithoutHeavyArmour ? 'No Heavy armor' : 'Review armor'}',
+                '${character.hasRoving || character.hasFastMovement ? character.movementArmourFeature : 'Rage'} · '
+                '${character.heavyArmourConfirmed
+                    ? 'Heavy armor'
+                    : character.rovingWithoutHeavyArmour
+                    ? 'No Heavy armor'
+                    : 'Review armor'}',
               ),
             ),
           if (onDruidicWarrior != null)
