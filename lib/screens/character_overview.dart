@@ -672,7 +672,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool hurlThroughHellUsedThisTurn = false;
   bool pactFamiliarAttackUsedThisTurn = false;
   bool levelledSpellCastThisTurn = false;
-  bool moonbeamStartedThisTurn = false;
+  bool concentrationStartedThisTurn = false;
   bool callLightningStorm = false;
   bool quickenedSpellUsedThisTurn = false;
   bool apotheosisUsedThisTurn = false;
@@ -878,7 +878,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           characterState.activeConditions.contains(innateSorceryCondition);
       levelledSpellCastThisTurn =
           widget.initialSession.levelledSpellCastThisTurn;
-      moonbeamStartedThisTurn = widget.initialSession.moonbeamStartedThisTurn;
+      concentrationStartedThisTurn =
+          widget.initialSession.concentrationStartedThisTurn;
       quickenedSpellUsedThisTurn =
           widget.initialSession.quickenedSpellUsedThisTurn;
       frenzyUsedThisTurn = widget.initialSession.frenzyUsedThisTurn;
@@ -1185,7 +1186,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         hurlThroughHellUsedThisTurn: hurlThroughHellUsedThisTurn,
         pactFamiliarAttackUsedThisTurn: pactFamiliarAttackUsedThisTurn,
         levelledSpellCastThisTurn: levelledSpellCastThisTurn,
-        moonbeamStartedThisTurn: moonbeamStartedThisTurn,
+        concentrationStartedThisTurn: concentrationStartedThisTurn,
         callLightningStorm:
             activeConcentrationSpell?.isCallLightning == true &&
             callLightningStorm,
@@ -2125,6 +2126,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The webs create Difficult Terrain and lightly obscure the area. A Restrained creature can take an action to escape with a Strength (Athletics) check against the cast DC.',
             if (spell.isStinkingCloud)
               'The cloud heavily obscures a 20-ft.-radius Sphere. End concentration if strong wind disperses it.',
+            if (spell.isGustOfWind)
+              'The wind fills a 60-ft. by 10-ft. Line. Moving toward you in the Line costs twice the distance. Resolve dispersed vapors and extinguished flames at the table.',
             if (spell.isMoonbeam)
               'The beam is a 5-ft.-radius, 40-ft.-high Cylinder. Each affected creature can make the save once per turn.',
             if (spell.isCallLightning)
@@ -2209,6 +2212,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'area-save'),
               child: Text('Record ${spell.name} save'),
+            ),
+          if (spell.isGustOfWind)
+            TextButton(
+              onPressed: canRedirectGust(spell)
+                  ? () => Navigator.pop(context, 'redirect-gust')
+                  : null,
+              child: const Text('Redirect gust'),
             ),
           if (spell.isWeb)
             TextButton(
@@ -2344,6 +2354,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await rollBurningWebDamage(spell);
       return;
     }
+    if (action == 'redirect-gust') {
+      await redirectGust(spell);
+      return;
+    }
     if (action == 'moonbeam-damage') {
       await rollConcentratedAreaDamage(spell);
       return;
@@ -2377,6 +2391,50 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.canConcentrate &&
       (currentMode != CharacterMode.combat ||
           !usedCombatActions.contains(CombatActionCost.action));
+
+  bool canRedirectGust(Spell spell) =>
+      currentMode == CharacterMode.combat &&
+      characterState.canConcentrate &&
+      characterState.concentrationSpellId == spell.id &&
+      !concentrationStartedThisTurn &&
+      !usedCombatActions.contains(CombatActionCost.bonusAction);
+
+  Future<void> redirectGust(Spell spell) async {
+    if (!canRedirectGust(spell)) return;
+    final round = combatRound;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Redirect Gust of Wind'),
+        content: const Text(
+          'Confirm the new direction at the table. Changing direction costs '
+          'one Bonus Action.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Spend Bonus Action'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        combatRound != round ||
+        !canRedirectGust(spell)) {
+      return;
+    }
+    setCombatActionUsed(CombatActionCost.bonusAction, true);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Gust of Wind redirected',
+      detail: 'Bonus Action spent. Use the new direction for later saves.',
+    );
+  }
 
   Future<void> rollBurningWebDamage(Spell spell) async {
     if (!characterState.canConcentrate) return;
@@ -2421,7 +2479,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool canMoveMoonbeam(Spell spell) =>
       currentMode == CharacterMode.combat &&
-      !moonbeamStartedThisTurn &&
+      !concentrationStartedThisTurn &&
       canRepeatConcentratedAttack(spell);
 
   Future<void> moveMoonbeam(Spell spell) async {
@@ -7877,9 +7935,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         final dc = scrollName == null
             ? characterForPhysicalChecks.spellSaveDc(spell)
             : spell.scrollSaveDc;
-        final trigger = spell.isStinkingCloud
-            ? 'when a creature starts its turn inside the cloud.'
-            : 'on first entry on a turn or when a creature starts its turn in the area.';
+        final trigger = switch (spell) {
+          Spell(isGustOfWind: true) =>
+            'for creatures in the Line when cast or that end their turn there.',
+          Spell(isStinkingCloud: true) =>
+            'when a creature starts its turn inside the cloud.',
+          _ =>
+            'on first entry on a turn or when a creature starts its turn in the area.',
+        };
         recordSessionEvent(
           SessionEventType.combat,
           '${spell.name} cast',
@@ -7887,6 +7950,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               '${spell.areaControlSave!.label} save${dc == null ? '' : ' DC $dc'} '
               '$trigger${unanchoredWeb ? ' Unsupported webs collapse at the start of your next turn.' : ''}',
         );
+        if (spell.isGustOfWind) await resolveCircleControlSave(spell, dc);
         return;
       }
       if (spell.isMoonbeam || spell.isCallLightning || spell.isSunbeam) {
@@ -8480,11 +8544,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
         'The creature is Restrained while in the webs or until it breaks free.',
       Spell(isStinkingCloud: true) =>
         'The creature is Poisoned until the end of this turn and cannot take an action or Bonus Action while Poisoned this way.',
+      Spell(isGustOfWind: true) =>
+        'Push the creature 15 ft. directly away from you along the Line.',
       _ => '',
     };
+    final trigger = switch (spell) {
+      Spell(isGustOfWind: true) =>
+        'Confirm the creature is in the Line at casting or ended its turn there.',
+      Spell(isStinkingCloud: true) =>
+        'Confirm the creature started its turn inside the cloud.',
+      _ =>
+        'Confirm the creature entered the area for the first time this turn or started its turn there.',
+    };
     final guidance = triggered
-        ? '${spell.isStinkingCloud ? 'Confirm the creature started its turn inside the cloud.' : 'Confirm the creature entered the area for the first time this turn or started its turn there.'} '
-              'Use the save DC from the cast entry if listed. On failure: $failure'
+        ? '$trigger Use the save DC from the cast entry if listed. On failure: $failure'
         : spell.summary;
     final outcome = await showDialog<bool>(
       context: context,
@@ -8569,8 +8642,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool unanchoredWeb = false,
   }) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
-    moonbeamStartedThisTurn =
-        spell.isMoonbeam && currentMode == CharacterMode.combat;
+    concentrationStartedThisTurn =
+        (spell.isMoonbeam || spell.isGustOfWind) &&
+        currentMode == CharacterMode.combat;
     callLightningStorm = spell.isCallLightning && existingStorm;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
@@ -17162,7 +17236,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingPreciseHunterTarget = null;
     luckyAdvantageArmed = false;
     levelledSpellCastThisTurn = false;
-    moonbeamStartedThisTurn = false;
+    concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
     apotheosisArmed = false;
@@ -18813,7 +18887,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
-    moonbeamStartedThisTurn = false;
+    concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
     apotheosisArmed = false;
@@ -20527,7 +20601,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
-    moonbeamStartedThisTurn = false;
+    concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
     apotheosisArmed = false;
@@ -20647,7 +20721,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
-    moonbeamStartedThisTurn = false;
+    concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
     apotheosisArmed = false;

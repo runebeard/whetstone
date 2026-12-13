@@ -73,7 +73,7 @@ class CharacterSession {
   final bool hurlThroughHellUsedThisTurn;
   final bool pactFamiliarAttackUsedThisTurn;
   final bool levelledSpellCastThisTurn;
-  final bool moonbeamStartedThisTurn;
+  final bool concentrationStartedThisTurn;
   final bool callLightningStorm;
   final bool quickenedSpellUsedThisTurn;
   final bool apotheosisUsedThisTurn;
@@ -142,7 +142,7 @@ class CharacterSession {
     this.hurlThroughHellUsedThisTurn = false,
     this.pactFamiliarAttackUsedThisTurn = false,
     this.levelledSpellCastThisTurn = false,
-    this.moonbeamStartedThisTurn = false,
+    this.concentrationStartedThisTurn = false,
     this.callLightningStorm = false,
     this.quickenedSpellUsedThisTurn = false,
     this.apotheosisUsedThisTurn = false,
@@ -379,8 +379,8 @@ class CharacterSession {
         'hurlThroughHellUsedThisTurn': true,
       if (isInCombat && pactFamiliarAttackUsedThisTurn)
         'pactFamiliarAttackUsedThisTurn': true,
-      if (isInCombat && moonbeamStartedThisTurn)
-        'moonbeamStartedThisTurn': true,
+      if (isInCombat && concentrationStartedThisTurn)
+        'concentrationStartedThisTurn': true,
       if (callLightningStorm) 'callLightningStorm': true,
       if (isInCombat && levelledSpellCastThisTurn)
         'levelledSpellCastThisTurn': true,
@@ -490,7 +490,10 @@ class CharacterSession {
               .toSet(),
       levelledSpellCastThisTurn:
           json['levelledSpellCastThisTurn'] as bool? ?? false,
-      moonbeamStartedThisTurn: json['moonbeamStartedThisTurn'] == true,
+      concentrationStartedThisTurn:
+          (json['concentrationStartedThisTurn'] ??
+              json['moonbeamStartedThisTurn']) ==
+          true,
       callLightningStorm: json['callLightningStorm'] == true,
       quickenedSpellUsedThisTurn:
           json['quickenedSpellUsedThisTurn'] as bool? ?? false,

@@ -5,6 +5,7 @@ class Spell extends CharacterAction {
   static Ability? areaControlSaveFor(String name) =>
       switch (normalizedName(name)) {
         'entangle' => Ability.strength,
+        'gust of wind' => Ability.strength,
         'faerie fire' || 'sleet storm' || 'web' => Ability.dexterity,
         'stinking cloud' => Ability.constitution,
         _ => null,
@@ -13,7 +14,7 @@ class Spell extends CharacterAction {
   Ability? get areaControlSave {
     final spellName = normalizedName(name);
     final expectedLevel = switch (spellName) {
-      'web' => 2,
+      'web' || 'gust of wind' => 2,
       'sleet storm' || 'stinking cloud' => 3,
       _ => 1,
     };
@@ -80,7 +81,11 @@ class Spell extends CharacterAction {
   bool get isStinkingCloud =>
       normalizedName(name) == 'stinking cloud' && areaControlSave != null;
 
-  bool get hasTriggeredAreaSave => isSleetStorm || isWeb || isStinkingCloud;
+  bool get isGustOfWind =>
+      normalizedName(name) == 'gust of wind' && areaControlSave != null;
+
+  bool get hasTriggeredAreaSave =>
+      isSleetStorm || isWeb || isStinkingCloud || isGustOfWind;
 
   bool get _hasIceStormIdentity =>
       level == 4 && !concentration && normalizedName(name) == 'ice storm';

@@ -14,6 +14,66 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('Gust of Wind holds its direction until the next turn', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Gust of Wind',
+      id: 'gust-of-wind',
+      castingAbility: Ability.wisdom,
+    ).withPrepared(true);
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Druid',
+      level: 3,
+      spells: [spell],
+      resources: fullCasterSlots(3),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(character, combat: true);
+    final dice = SequenceDiceRoller([]);
+    await lucky.show(tester, character, session, dice, (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining('Strength saving throw'),
+      ),
+      findsOneWidget,
+    );
+    await helpers.tap(tester, find.text('Failed save'));
+    expect(session.timeline.first.detail, contains('15 ft.'));
+    expect(session.characterState.concentrationTurnsRemaining, 10);
+    expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+    final concentration = find.byTooltip('Concentration: Gust of Wind');
+    final redirect = find.widgetWithText(TextButton, 'Redirect gust');
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, character, saved, dice, (s) => session = s);
+    await helpers.tap(tester, concentration);
+    expect(tester.widget<TextButton>(redirect).onPressed, isNull);
+    await helpers.tap(tester, find.text('Close'));
+    await helpers.tap(tester, find.text('Next Turn'));
+    await helpers.tap(tester, concentration);
+    await helpers.tap(tester, redirect);
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.usedCombatActions, isEmpty);
+
+    await helpers.tap(tester, concentration);
+    await helpers.tap(tester, redirect);
+    await helpers.tap(tester, find.text('Spend Bonus Action'));
+    expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+    expect(session.timeline.first.title, 'Gust of Wind redirected');
+    await helpers.tap(tester, concentration);
+    expect(tester.widget<TextButton>(redirect).onPressed, isNull);
+    await helpers.tap(tester, find.text('Record Gust of Wind save'));
+    await helpers.tap(tester, find.text('Successful save'));
+    expect(session.timeline.first.detail, contains('Successful save'));
+    expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+    expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+    expect(dice.index, 0);
+  });
+
   for (final supported in [false, true]) {
     testWidgets(
       'Web tracks support and eligible outcomes supported=$supported',
@@ -347,10 +407,13 @@ void main() {
       expect(session.timeline.first.title, 'Moonbeam Damage: 6');
       expect(session.characterState.concentrationSlotLevel, 3);
       expect(session.characterState.concentrationTurnsRemaining, 10);
-      expect(session.moonbeamStartedThisTurn, isTrue);
+      expect(session.concentrationStartedThisTurn, isTrue);
       expect(session.usedCombatActions, {CombatActionCost.action});
 
-      final saved = CharacterSession.fromJson(session.toJson());
+      final legacy = session.toJson()
+        ..remove('concentrationStartedThisTurn')
+        ..['moonbeamStartedThisTurn'] = true;
+      final saved = CharacterSession.fromJson(legacy);
       await lucky.show(
         tester,
         character,
