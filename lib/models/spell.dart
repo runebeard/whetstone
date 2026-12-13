@@ -91,6 +91,29 @@ class Spell extends CharacterAction {
   bool get isGustOfWind =>
       normalizedName(name) == 'gust of wind' && areaControlSave != null;
 
+  bool get isCounterspell =>
+      level == 3 &&
+      !concentration &&
+      !ritual &&
+      damageFormula == null &&
+      normalizedName(name) == 'counterspell' &&
+      (savingThrowAbility == null ||
+          savingThrowAbility == Ability.constitution) &&
+      (castingTime == null ||
+          castingTime!.trim().toLowerCase().startsWith('reaction'));
+
+  bool get isDispelMagic =>
+      level == 3 &&
+      !concentration &&
+      !ritual &&
+      damageFormula == null &&
+      normalizedName(name) == 'dispel magic' &&
+      (castingTime == null ||
+          const {
+            'action',
+            '1 action',
+          }.contains(castingTime!.trim().toLowerCase()));
+
   bool get hasTriggeredAreaSave =>
       isSleetStorm || isWeb || isStinkingCloud || isGustOfWind;
 

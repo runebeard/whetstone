@@ -21,7 +21,9 @@ Spell beta5ReferenceSpell(
     level: data['level'] as int,
     prepared: false,
     castingAbility: castingAbility,
-    savingThrowAbility: Spell.areaControlSaveFor(name),
+    savingThrowAbility: name == 'Counterspell'
+        ? Ability.constitution
+        : Spell.areaControlSaveFor(name),
     concentration: data['concentration'] as bool,
     ritual: ritual ?? data['ritual'] as bool,
     castingTime: castingTime ?? data['castingTime'] as String,

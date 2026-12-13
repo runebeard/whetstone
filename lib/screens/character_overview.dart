@@ -3793,6 +3793,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     var canCast = result == 'cast';
+    var resolvedScrollAbility = scrollAbility;
     if (result == 'roll') {
       final ability =
           scrollAbility ??
@@ -3833,6 +3834,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !canSpendSpellAction(spell, fromScroll: true)) {
         return;
       }
+      resolvedScrollAbility = ability;
       canCast =
           rollCheck(
             '${spell.name} Scroll Check',
@@ -3843,7 +3845,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
           checkDc;
     }
     if (canCast) {
-      await castSpell(spell, scrollName: scrollName);
+      await castSpell(
+        spell,
+        scrollName: scrollName,
+        scrollCastingAbility: resolvedScrollAbility,
+      );
     } else if (spendInventoryItem(scrollName)) {
       trackSpellAction(spell, newCast: false);
       recordSessionEvent(
@@ -6218,6 +6224,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (currentMode != CharacterMode.combat) return null;
     if (interveningSpellId == spell.id) return CombatActionCost.action;
     if (quickeningSpellId == spell.id) return CombatActionCost.bonusAction;
+    if (spell.isCounterspell) return CombatActionCost.reaction;
+    if (spell.isDispelMagic) return CombatActionCost.action;
     return switch (spell.castingTime?.trim().toLowerCase()) {
       'action' || '1 action' => CombatActionCost.action,
       'bonus action' || '1 bonus action' => CombatActionCost.bonusAction,
@@ -7157,6 +7165,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asRitual = false,
     bool useFreeCast = false,
     String? scrollName,
+    Ability? scrollCastingAbility,
   }) async {
     if ((spell.isMysticArcanum || spell.isInvocationSpell) &&
         scrollName == null) {
@@ -7854,6 +7863,45 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    final counterspell =
+        spell.isCounterspell && character.attackModifierFor(spell) == null;
+    if (counterspell) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Counterspell · Confirm casting'),
+          scrollable: true,
+          content: const Text(
+            'Confirm that you can see a creature within 60 ft. casting a '
+            'spell with Verbal, Somatic, or Material components.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirm casting'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          confirmed != true ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
+    List<int>? dispelLevels;
+    if (spell.isDispelMagic && character.attackModifierFor(spell) == null) {
+      dispelLevels = await chooseDispelLevels();
+      if (!mounted ||
+          dispelLevels == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     if (character.attackModifierFor(spell) != null) {
       await rollAttack(
         spell,
@@ -7936,6 +7984,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (counterspell) {
+        await resolveCounterspell(spell, fromScroll: scrollName != null);
+        return;
+      }
+      if (dispelLevels != null) {
+        await resolveDispelMagic(
+          spell,
+          slotLevel ?? spell.level,
+          dispelLevels,
+          scrollCastingAbility: scrollCastingAbility,
+        );
+        return;
+      }
       if (spell.hasTriggeredAreaSave) {
         final dc = scrollName == null
             ? characterForPhysicalChecks.spellSaveDc(spell)
@@ -8536,6 +8597,176 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail:
           'Level $slotLevel · ${useFreeCast ? 'Free cast' : 'Spell slot spent'}',
     );
+  }
+
+  Future<void> resolveCounterspell(
+    Spell spell, {
+    required bool fromScroll,
+  }) async {
+    final dc = fromScroll
+        ? spell.scrollSaveDc
+        : characterForPhysicalChecks.spellSaveDc(spell);
+    final outcome = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Counterspell · Constitution save'),
+        content: Text(
+          'Record the casting creature’s ${dc == null ? '' : 'DC $dc '}Constitution saving throw.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve at table'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Failed save'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Successful save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Counterspell',
+      detail: switch (outcome) {
+        false =>
+          'Failed save. The spell fails and its casting action is spent. The interrupted creature keeps its spell slot.',
+        true => 'Successful save. The spell continues.',
+        null => 'Resolve the target’s save at the table.',
+      },
+    );
+  }
+
+  Future<List<int>?> chooseDispelLevels() {
+    var input = '';
+    return showDialog<List<int>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) {
+          final entered = input
+              .split(',')
+              .map((level) => int.tryParse(level.trim()))
+              .toList();
+          final valid = entered.every(
+            (level) => level != null && level >= 0 && level <= 9,
+          );
+          return AlertDialog(
+            title: const Text('Dispel Magic · Ongoing spells'),
+            scrollable: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Confirm one creature, object, or magical effect within '
+                  '120 ft. Enter one level per active spell on that target. '
+                  'Use 0 for a cantrip.',
+                ),
+                TextField(
+                  decoration: InputDecoration(
+                    labelText: 'Spell levels separated by commas',
+                    hintText: '3, 5',
+                    errorText: input.isEmpty || valid
+                        ? null
+                        : 'Enter spell levels from 0 to 9',
+                  ),
+                  maxLength: 100,
+                  onChanged: (value) => refresh(() => input = value),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, const <int>[]),
+                child: const Text('Resolve at table'),
+              ),
+              FilledButton(
+                onPressed: valid
+                    ? () => Navigator.pop(context, entered.nonNulls.toList())
+                    : null,
+                child: const Text('Confirm spell levels'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Future<void> resolveDispelMagic(
+    Spell spell,
+    int slotLevel,
+    List<int> levels, {
+    Ability? scrollCastingAbility,
+  }) async {
+    if (levels.isEmpty) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Dispel Magic cast',
+        detail:
+            'Level $slotLevel. Resolve the target’s ongoing spells at the table.',
+      );
+      return;
+    }
+    var ability = scrollCastingAbility ?? spell.castingAbility;
+    if (ability == null && levels.any((level) => level > slotLevel)) {
+      final choices = scrollCastingClasses(
+        character,
+        spell,
+      ).map((entry) => quickCastingAbility(entry.type)).nonNulls.toSet();
+      if (choices.length == 1) {
+        ability = choices.single;
+      } else if (choices.length > 1) {
+        ability = await showDialog<Ability>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('Dispel Magic · Casting ability'),
+            children: [
+              for (final choice in choices)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, choice),
+                  child: Text(choice.label),
+                ),
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Resolve checks at table'),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+    if (!mounted) return;
+    for (final level in levels) {
+      if (level <= slotLevel || ability == null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Dispel Magic · Level $level',
+          detail: level <= slotLevel
+              ? 'The spell ends automatically.'
+              : 'Resolve a DC ${10 + level} spellcasting ability check at the table.',
+        );
+        continue;
+      }
+      final dc = 10 + level;
+      rollCheck(
+        'Dispel Magic · Level $level',
+        characterForPhysicalChecks.abilityModifierFor(ability),
+        checkAbility: ability,
+        describe: (roll) => roll.total >= dc
+            ? 'DC $dc · Spell ends'
+            : 'DC $dc · Spell continues',
+      );
+    }
   }
 
   Future<void> resolveCircleControlSave(Spell spell, int? dc) async {

@@ -1002,7 +1002,9 @@ class Character {
   int? spellSaveDc(Spell spell) {
     final ability = spell.castingAbility;
     if (ability == null ||
-        (spell.savingThrowAbility == null && spell.areaControlSave == null)) {
+        (spell.savingThrowAbility == null &&
+            spell.areaControlSave == null &&
+            !spell.isCounterspell)) {
       return null;
     }
     return 8 +

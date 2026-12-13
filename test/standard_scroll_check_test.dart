@@ -43,7 +43,7 @@ void main() {
           ],
           archivedInventory: [],
         );
-        final dice = SequenceDiceRoller([10]);
+        final dice = SequenceDiceRoller([10, 12]);
         await tester.pumpWidget(
           MaterialApp(
             home: CharacterOverview(
@@ -84,6 +84,14 @@ void main() {
           await helpers.tap(tester, find.text('Cast from Scroll'));
           expect(dice.index, 0);
         }
+        await tester.enterText(find.byType(TextField), wizard == 3 ? '6' : '3');
+        await tester.pumpAndSettle();
+        await helpers.tap(tester, find.text('Confirm spell levels'));
+        expect(
+          session.timeline.first.detail,
+          contains(wizard == 3 ? 'DC 16 · Spell ends' : 'ends automatically'),
+        );
+        expect(dice.index, wizard == 3 ? 2 : 0);
         expect(session.inventory.single.quantity, 0);
         expect(session.characterState.resourceValues[spellSlotId(3)], 3);
       },

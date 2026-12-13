@@ -9,8 +9,105 @@ import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/character_overview.dart';
 
 import 'draconic_spell_grants_test.dart' as helpers;
+import 'lucky_feat_test.dart' as lucky;
+import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('Counterspell spends the Reaction after a confirmed trigger', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Counterspell',
+      id: 'counterspell',
+      castingAbility: Ability.intelligence,
+    ).withPrepared(true);
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Wizard',
+      level: 5,
+      spells: [spell],
+      resources: fullCasterSlots(5),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(character, combat: true);
+    final dice = SequenceDiceRoller([]);
+    await lucky.show(tester, character, session, dice, (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.usedCombatActions, isEmpty);
+    expect(session.characterState.resourceValues[spellSlotId(3)], 2);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Confirm casting'));
+    await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+    expect(
+      find.textContaining(
+        'DC ${character.spellSaveDc(spell)} Constitution saving throw.',
+      ),
+      findsOneWidget,
+    );
+    await helpers.tap(tester, find.text('Failed save'));
+    expect(session.timeline.first.detail, contains('keeps its spell slot'));
+    expect(session.usedCombatActions, {CombatActionCost.reaction});
+    expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+    expect(dice.index, 0);
+  });
+
+  testWidgets(
+    'Dispel Magic uses the paid tier and checks higher spell levels',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Dispel Magic',
+        id: 'dispel-magic',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final original = seedCharacters.first;
+      final character = original.copyWith(
+        characterClass: 'Wizard',
+        level: 9,
+        abilityScores: {...original.abilityScores, Ability.intelligence: 16},
+        spells: [spell],
+        resources: fullCasterSlots(9),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([14, 2]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      final field = find.byType(TextField);
+      final confirm = find.widgetWithText(FilledButton, 'Confirm spell levels');
+      await tester.enterText(field, '3, 11');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+      await tester.enterText(field, '2, 5, 7, 8');
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, confirm);
+      await helpers.tap(tester, find.text('Level 5 · 1 remaining'));
+
+      expect(
+        session.timeline.where(
+          (event) => event.detail?.contains('ends automatically') ?? false,
+        ),
+        hasLength(2),
+      );
+      expect(
+        session.timeline.any(
+          (event) => event.detail?.contains('DC 17 · Spell ends') ?? false,
+        ),
+        isTrue,
+      );
+      expect(
+        session.timeline.first.detail,
+        contains('DC 18 · Spell continues'),
+      );
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(3)], 3);
+      expect(session.characterState.resourceValues[spellSlotId(5)], 0);
+      expect(dice.index, 2);
+    },
+  );
+
   for (final (name, save, effect) in [
     ('Entangle', Ability.strength, 'Restrained'),
     ('Faerie Fire', Ability.dexterity, 'Invisible'),
