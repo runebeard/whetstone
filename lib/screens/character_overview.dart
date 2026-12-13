@@ -641,6 +641,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   String? interveningSpellId;
   bool cleaveUsedThisTurn = false;
   bool nickUsedThisTurn = false;
+  String? lightAttackWeaponId;
   bool sneakAttackUsedThisTurn = false;
   bool savageAttackerUsedThisTurn = false;
   bool tavernBrawlerPushUsedThisTurn = false;
@@ -905,6 +906,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       cleaveUsedThisTurn = widget.initialSession.cleaveUsedThisTurn;
       nickUsedThisTurn = widget.initialSession.nickUsedThisTurn;
+      lightAttackWeaponId = widget.initialSession.lightAttackWeaponId;
       sneakAttackUsedThisTurn = widget.initialSession.sneakAttackUsedThisTurn;
       savageAttackerUsedThisTurn =
           widget.initialSession.savageAttackerUsedThisTurn;
@@ -1135,6 +1137,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         pendingClericVitalitySpellId: pendingClericVitalitySpellId,
         cleaveUsedThisTurn: cleaveUsedThisTurn,
         nickUsedThisTurn: nickUsedThisTurn,
+        lightAttackWeaponId: lightAttackWeaponId,
         sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
         savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,
         tavernBrawlerPushUsedThisTurn: tavernBrawlerPushUsedThisTurn,
@@ -10244,6 +10247,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (action is Weapon && characterState.isRaging && !asReaction) {
       extendRage();
     }
+    if (ownWeaponAttack && action.isLight) {
+      lightAttackWeaponId = action.id;
+    }
     final threshold = action is Weapon ? character.weaponCriticalThreshold : 20;
     final aimed = consumeSteadyAimAdvantage();
     if (retaliation) spendRetaliationReaction();
@@ -10814,6 +10820,68 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  List<Weapon> get lightExtraWeapons {
+    final opener = lightAttackWeaponId;
+    if (opener == null ||
+        currentMode != CharacterMode.combat ||
+        nickUsedThisTurn ||
+        usedCombatActions.contains(CombatActionCost.bonusAction) ||
+        !characterState.canConcentrate) {
+      return const [];
+    }
+    return characterInCombat.weapons
+        .where((weapon) => weapon.id != opener && weapon.isLight)
+        .toList();
+  }
+
+  Future<void> useLightExtraAttack() async {
+    final options = lightExtraWeapons;
+    if (options.isEmpty) return;
+    final selectedId = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Light weapon · Bonus Action attack'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Choose a different Light weapon you are able to wield. '
+              'Confirm that you have not used the Light property’s extra attack this turn.',
+            ),
+          ),
+          for (final weapon in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, weapon.id),
+              child: Text(weapon.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || selectedId == null) return;
+    final target = await choosePreciseHunterExtraTarget('Light weapon');
+    if (!mounted || target == null) return;
+    final weapon = lightExtraWeapons
+        .where((w) => w.id == selectedId)
+        .firstOrNull;
+    if (weapon == null) return;
+    if (weapon.ammunitionName case final name?) {
+      if (!spendInventoryItem(name)) return;
+    }
+    setState(() {
+      nickUsedThisTurn = true;
+      usedCombatActions.add(CombatActionCost.bonusAction);
+    });
+    await rollMasteryExtraAttack(
+      weapon,
+      'Light weapon',
+      confirmedMarkTarget: target.$1,
+    );
+  }
+
   Future<void> resolveNick(Weapon original) async {
     if (!mounted ||
         currentMode != CharacterMode.combat ||
@@ -10995,9 +11063,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : null;
     final attack = rollCheck(
       '${weapon.name} $mastery Attack',
-      (fullWeaponDamage
-              ? character.attackModifierFor(weapon) ?? weapon.attackModifier
-              : weapon.attackModifier) +
+      (character.attackModifierFor(weapon) ?? weapon.attackModifier) +
           sacredWeaponAttackBonus(weapon),
       strengthAttack: weapon.usesStrength,
       peerlessEligible: true,
@@ -17958,6 +18024,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;
       nickUsedThisTurn = false;
+      lightAttackWeaponId = null;
       sneakAttackUsedThisTurn = false;
       savageAttackerUsedThisTurn = false;
       tavernBrawlerPushUsedThisTurn = false;
@@ -19614,6 +19681,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;
       nickUsedThisTurn = false;
+      lightAttackWeaponId = null;
       sneakAttackUsedThisTurn = false;
       savageAttackerUsedThisTurn = false;
       tavernBrawlerPushUsedThisTurn = false;
@@ -19738,6 +19806,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       pendingClericVitalitySpellId = null;
       cleaveUsedThisTurn = false;
       nickUsedThisTurn = false;
+      lightAttackWeaponId = null;
       sneakAttackUsedThisTurn = false;
       savageAttackerUsedThisTurn = false;
       tavernBrawlerPushUsedThisTurn = false;
@@ -21355,6 +21424,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onChooseHasteAction: characterState.hasSelfHasteFor(character)
           ? chooseHasteAction
           : null,
+      onLightExtraAttack: lightExtraWeapons.isEmpty
+          ? null
+          : useLightExtraAttack,
       hasteActionSpent: hasteActionSpent,
       sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
       savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,

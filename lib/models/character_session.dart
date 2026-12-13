@@ -52,6 +52,7 @@ class CharacterSession {
   final String? pendingClericVitalitySpellId;
   final bool cleaveUsedThisTurn;
   final bool nickUsedThisTurn;
+  final String? lightAttackWeaponId;
   final bool sneakAttackUsedThisTurn;
   final bool savageAttackerUsedThisTurn;
   final bool tavernBrawlerPushUsedThisTurn;
@@ -116,6 +117,7 @@ class CharacterSession {
     this.pendingClericVitalitySpellId,
     this.cleaveUsedThisTurn = false,
     this.nickUsedThisTurn = false,
+    this.lightAttackWeaponId,
     this.sneakAttackUsedThisTurn = false,
     this.savageAttackerUsedThisTurn = false,
     this.tavernBrawlerPushUsedThisTurn = false,
@@ -340,6 +342,7 @@ class CharacterSession {
         'divineStrikeUsedThisTurn': true,
       if (isInCombat && cleaveUsedThisTurn) 'cleaveUsedThisTurn': true,
       if (isInCombat && nickUsedThisTurn) 'nickUsedThisTurn': true,
+      if (isInCombat) 'lightAttackWeaponId': ?lightAttackWeaponId,
       if (isInCombat && sneakAttackUsedThisTurn)
         'sneakAttackUsedThisTurn': true,
       if (isInCombat && savageAttackerUsedThisTurn)
@@ -504,6 +507,7 @@ class CharacterSession {
           json['pendingClericVitalitySpellId'] as String?,
       cleaveUsedThisTurn: json['cleaveUsedThisTurn'] as bool? ?? false,
       nickUsedThisTurn: json['nickUsedThisTurn'] as bool? ?? false,
+      lightAttackWeaponId: json['lightAttackWeaponId'] as String?,
       sneakAttackUsedThisTurn:
           json['sneakAttackUsedThisTurn'] as bool? ?? false,
       savageAttackerUsedThisTurn:

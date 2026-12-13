@@ -461,6 +461,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       divineStrikeUsedThisTurn: session.divineStrikeUsedThisTurn,
       cleaveUsedThisTurn: session.cleaveUsedThisTurn,
       nickUsedThisTurn: session.nickUsedThisTurn,
+      lightAttackWeaponId: session.lightAttackWeaponId,
       sneakAttackUsedThisTurn: session.sneakAttackUsedThisTurn,
       savageAttackerUsedThisTurn: session.savageAttackerUsedThisTurn,
       tavernBrawlerPushUsedThisTurn: session.tavernBrawlerPushUsedThisTurn,

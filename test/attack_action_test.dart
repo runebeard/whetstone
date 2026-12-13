@@ -1,14 +1,136 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/sample_characters.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
+import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/weapon.dart';
 import 'package:whetstone/screens/character_overview.dart';
 
+import 'draconic_spell_grants_test.dart' as helpers;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('Light extra attack consumes a Bonus Action and one bolt', (
+    tester,
+  ) async {
+    final original = seedCharacters.first;
+    final character = original.copyWith(
+      characterClass: 'Ranger',
+      level: 5,
+      rangerArchery: true,
+      abilityScores: {...original.abilityScores, Ability.dexterity: 16},
+      weapons: const [
+        Weapon(
+          id: 'light-dagger',
+          name: 'Dagger',
+          attackModifier: 6,
+          damage: '1d4 + 3',
+          damageFormula: '1d4+3',
+        ),
+        Weapon(
+          id: 'light-crossbow',
+          name: 'Hand Crossbow',
+          attackModifier: 6,
+          damage: '1d6 + 3',
+          damageFormula: '1d6+3',
+          ammunitionName: 'Bolt',
+        ),
+      ],
+    );
+    var session = CharacterSession(
+      characterState: CharacterState.fromCharacter(character),
+      inventory: const [
+        InventoryItem(
+          name: 'Bolt',
+          quantity: 1,
+          weightPerItem: 0,
+          category: ItemCategory.consumable,
+        ),
+      ],
+      archivedInventory: [],
+      isInCombat: true,
+    );
+    final dice = SequenceDiceRoller([10, 12, 4, 11]);
+    var generation = 0;
+    Future<void> show() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            key: ValueKey(generation++),
+            character: character,
+            initialSession: session,
+            onSessionChanged: (value) => session = value,
+            onCharacterChanged: (_) {},
+            diceRoller: dice,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final extra = find.widgetWithText(
+      OutlinedButton,
+      'Light weapon · Bonus Action attack',
+    );
+    final dagger = find.byKey(
+      const ValueKey('attack-attacks-weapon:light-dagger'),
+    );
+    await show();
+    expect(extra, findsNothing);
+    await helpers.tap(tester, dagger);
+    expect(session.attackActionAttacksRemaining, 1);
+    expect(session.lightAttackWeaponId, 'light-dagger');
+
+    session = CharacterSession.fromJson(session.toJson());
+    await show();
+    await helpers.tap(tester, extra);
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.inventory.single.quantity, 1);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    await helpers.tap(tester, extra);
+    await helpers.tap(
+      tester,
+      find.descendant(
+        of: find.byType(SimpleDialog),
+        matching: find.text('Hand Crossbow'),
+      ),
+    );
+    expect(
+      session.timeline.first.title,
+      'Hand Crossbow Light weapon Attack: 20',
+    );
+    await helpers.tap(tester, find.text('Hit · Roll Light weapon Damage'));
+    expect(
+      session.timeline.first.title,
+      'Hand Crossbow Light weapon Damage: 4',
+    );
+    expect(session.inventory.single.quantity, 0);
+    expect(session.attackActionAttacksRemaining, 1);
+    expect(session.usedCombatActions, {
+      CombatActionCost.action,
+      CombatActionCost.bonusAction,
+    });
+    expect(session.nickUsedThisTurn, isTrue);
+    expect(extra, findsNothing);
+
+    await helpers.tap(tester, find.text('Next Turn'));
+    expect(session.lightAttackWeaponId, isNull);
+    await helpers.tap(tester, dagger);
+    await helpers.tap(tester, extra);
+    await helpers.tap(
+      tester,
+      find.descendant(
+        of: find.byType(SimpleDialog),
+        matching: find.text('Hand Crossbow'),
+      ),
+    );
+    expect(dice.index, 4);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    expect(session.nickUsedThisTurn, isFalse);
+  });
+
   test('Extra Attack uses individual class levels and does not stack', () {
     final base = seedCharacters.first;
     for (final name in ['Barbarian', 'Monk', 'Paladin', 'Ranger']) {
