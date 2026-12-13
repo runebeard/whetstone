@@ -1,3 +1,4 @@
+import 'ability.dart';
 import 'character_action.dart';
 
 enum WeaponCategory {
@@ -94,6 +95,10 @@ class Weapon extends CharacterAction {
   final String? range;
   final String? versatileDamageFormula;
   final bool usesStrength;
+  final Ability? attackAbilityOverride;
+  Ability get attackAbility =>
+      attackAbilityOverride ??
+      (usesStrength ? Ability.strength : Ability.dexterity);
   final String? ammunitionName;
   final WeaponCategory? category;
   final WeaponMastery? mastery;
@@ -200,6 +205,7 @@ class Weapon extends CharacterAction {
     this.range,
     this.versatileDamageFormula,
     this.usesStrength = false,
+    this.attackAbilityOverride,
     this.ammunitionName,
     this.category,
     this.mastery,
@@ -218,6 +224,7 @@ class Weapon extends CharacterAction {
     range: range,
     versatileDamageFormula: versatileDamageFormula,
     usesStrength: usesStrength,
+    attackAbilityOverride: attackAbilityOverride,
     ammunitionName: ammunitionName,
     category: category,
     mastery: value,

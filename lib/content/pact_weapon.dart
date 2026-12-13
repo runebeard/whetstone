@@ -79,6 +79,7 @@ Weapon? resolvePactWeapon(Character character, PactWeaponBond bond) {
     damageType: type,
     versatileDamageFormula: adjusted(base.versatileDamageFormula),
     usesStrength: !bond.useCharisma && normalUsesStrength,
+    attackAbilityOverride: bond.useCharisma ? Ability.charisma : null,
     range: base.range,
     ammunitionName: base.ammunitionName,
     category: base.category,

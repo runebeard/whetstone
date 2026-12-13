@@ -30,6 +30,58 @@ Character warlockWithBlade() {
 }
 
 void main() {
+  testWidgets('pact weapon mastery uses the selected attack ability', (
+    tester,
+  ) async {
+    const hammer = Weapon(
+      id: 'mastered-warhammer',
+      name: 'Warhammer',
+      attackModifier: 3,
+      damage: '1d8 + 1 Bludgeoning',
+      damageFormula: '1d8 + 1',
+      damageType: 'Bludgeoning',
+      category: WeaponCategory.martialMelee,
+      mastery: WeaponMastery.topple,
+      usesStrength: true,
+    );
+    final character = warlockWithBlade().copyWith(weapons: [hammer]);
+    final initial = CharacterSession.fromCharacter(character);
+    for (final (useCharisma, dc) in [(true, 13), (false, 11)]) {
+      var session = CharacterSession(
+        characterState: initial.characterState.copyWith(
+          pactWeaponBond: PactWeaponBond(
+            weaponName: hammer.name,
+            ownedWeaponId: hammer.id,
+            useCharisma: useCharisma,
+          ),
+        ),
+        inventory: initial.inventory,
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            diceRoller: SequenceDiceRoller([10]),
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(
+        tester,
+        find.byKey(const ValueKey('attack-attacks-weapon:mastered-warhammer')),
+      );
+      expect(find.textContaining('DC $dc Constitution save'), findsOneWidget);
+      await tap(tester, find.text('Skip'));
+      expect(session.usedCombatActions, {CombatActionCost.action});
+    }
+  });
+
   test('the bond changes a stable weapon without changing its saved card', () {
     const original = Weapon(
       id: 'magic-longbow',

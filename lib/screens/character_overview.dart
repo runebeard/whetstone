@@ -3220,7 +3220,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> castFromScroll(Spell spell, String scrollName) async {
-    if (!canSpendSpellAction(spell, fromScroll: true)) return;
+    final canCastNow = canSpendSpellAction(spell, fromScroll: true);
+    final copyName = wizardScrollCopyName(spell);
+    if (!canCastNow && copyName == null) return;
     final standard = standardScrollCheck(spell);
     final requiresCheck = standard?.$2;
     final scrollAbility = standard == null
@@ -3230,7 +3232,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Cast ${spell.name} from a scroll?'),
+        title: Text(
+          canCastNow
+              ? 'Cast ${spell.name} from a scroll?'
+              : 'Use ${spell.name} scroll?',
+        ),
         content: Text(
           'Confirm this scroll contains ${spell.name}. '
           '${requiresCheck == true
@@ -3245,30 +3251,39 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          if (requiresCheck != false && !spell.isCantrip)
+          if (canCastNow && requiresCheck != false && !spell.isCantrip)
             TextButton(
               onPressed: () => Navigator.pop(context, 'failed'),
               child: const Text('Failed check'),
             ),
-          if (requiresCheck != false && !spell.isCantrip)
+          if (canCastNow && requiresCheck != false && !spell.isCantrip)
             TextButton(
               onPressed: () => Navigator.pop(context, 'roll'),
               child: const Text('Roll Ability Check'),
             ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, 'cast'),
-            child: Text(
-              requiresCheck == true
-                  ? 'Check already passed'
-                  : 'Cast from Scroll',
+          if (copyName != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'copy'),
+              child: const Text('Copy into Spellbook'),
             ),
-          ),
+          if (canCastNow)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'cast'),
+              child: Text(
+                requiresCheck == true
+                    ? 'Check already passed'
+                    : 'Cast from Scroll',
+              ),
+            ),
         ],
       ),
     );
-    if (!mounted ||
-        result == null ||
-        !canSpendSpellAction(spell, fromScroll: true)) {
+    if (!mounted || result == null) return;
+    if (result == 'copy') {
+      await copyWizardScroll(spell, scrollName);
+      return;
+    }
+    if (!canSpendSpellAction(spell, fromScroll: true)) {
       return;
     }
     var canCast = result == 'cast';
@@ -3316,6 +3331,113 @@ class _CharacterOverviewState extends State<CharacterOverview>
         detail: spell.name,
       );
     }
+  }
+
+  String? wizardScrollCopyName(Spell spell) {
+    if (currentMode == CharacterMode.combat ||
+        !characterState.canConcentrate ||
+        spell.isCantrip ||
+        character.spells.any(
+          (entry) =>
+              Spell.normalizedName(entry.name) ==
+              Spell.normalizedName(spell.name),
+        )) {
+      return null;
+    }
+    final wizardLevel = character.levelInClass('Wizard');
+    final highest =
+        spellSlotsForClass(
+          'Wizard',
+          wizardLevel,
+        ).map(spellSlotLevel).nonNulls.lastOrNull ??
+        0;
+    if (spell.level > highest) return null;
+    final reference = beta5SpellReferenceData.entries
+        .where(
+          (entry) =>
+              Spell.normalizedName(entry.key) ==
+              Spell.normalizedName(spell.name),
+        )
+        .firstOrNull;
+    if (reference == null ||
+        reference.value['level'] != spell.level ||
+        !(reference.value['classes'] as List).contains('Wizard')) {
+      return null;
+    }
+    return reference.key;
+  }
+
+  Future<void> copyWizardScroll(Spell spell, String scrollName) async {
+    final name = wizardScrollCopyName(spell);
+    if (name == null) return;
+    final cost = 50 * spell.level;
+    final dc = 10 + spell.level;
+    final purse = CurrencyPurse.fromInventory(inventory);
+    final payment = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Copy $name into Spellbook'),
+        scrollable: true,
+        content: Text(
+          'Confirm you have ${2 * spell.level} hours and $cost GP of transcription materials. '
+          'Make a DC $dc Intelligence (Arcana) check. The scroll is destroyed either way. '
+          'A successful copy adds the spell unprepared.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'table'),
+            child: const Text('Materials paid at table · Roll Arcana'),
+          ),
+          if (purse.copperValue >= BigInt.from(cost * 100))
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'purse'),
+              child: Text('Pay $cost GP · Roll Arcana'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        payment == null ||
+        wizardScrollCopyName(spell) != name ||
+        !inventory.any(
+          (item) => matchesAmmunition(item, scrollName) && item.quantity > 0,
+        )) {
+      return;
+    }
+    if (payment == 'purse') {
+      final balance = CurrencyPurse.fromInventory(inventory);
+      final adjusted = balance.spendCopper(cost * 100)?.replaceCoins(inventory);
+      if (adjusted == null) return;
+      setState(() => inventory = adjusted);
+    }
+    if (!spendInventoryItem(scrollName)) return;
+    final arcana = standardSkills.firstWhere((skill) => skill.id == 'arcana');
+    final roll = rollSkillCheck(
+      characterForPhysicalChecks.checkFor(arcana),
+      label: '$name · Scroll transcription',
+      describe: (roll) =>
+          'Arcana DC $dc · ${roll.total >= dc ? 'Copied' : 'Failed'}',
+    );
+    final succeeded = roll.total >= dc;
+    if (succeeded) {
+      saveSpellChanges([
+        ...character.spells,
+        beta5ReferenceSpell(name, castingAbility: Ability.intelligence),
+      ], characterState.pinnedActionKeys);
+    }
+    recordSessionEvent(
+      SessionEventType.inventory,
+      succeeded
+          ? '$name copied into Spellbook'
+          : '$name scroll transcription failed',
+      detail:
+          'Arcana ${roll.total} vs. DC $dc. Scroll destroyed. '
+          '${payment == 'purse' ? '$cost GP paid from Purse.' : 'Materials confirmed at the table.'}',
+    );
   }
 
   Future<void> trackSpellSummon(Spell spell) async {
@@ -10394,8 +10516,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await resolveCleave(weapon, roll);
       return;
     }
-    final ability = weapon.usesStrength ? Ability.strength : Ability.dexterity;
-    final modifier = character.abilityModifierFor(ability);
+    final modifier = character.abilityModifierFor(weapon.attackAbility);
     final grazeDamage = modifier > 0 ? modifier : 0;
     final toppleDc = 8 + modifier + character.proficiencyBonus;
     final effect = switch (mastery) {
@@ -10793,8 +10914,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (radiant == null) return;
       if (radiant) damageType = 'Radiant';
     }
-    final ability = weapon.usesStrength ? Ability.strength : Ability.dexterity;
-    final modifier = character.abilityModifierFor(ability);
+    final modifier = character.abilityModifierFor(weapon.attackAbility);
     if (modifier > 0) expression = expression.withModifierBonus(-modifier);
     if (attack.naturalRoll >= character.weaponCriticalThreshold) {
       expression = expression.withCriticalHitDice();
@@ -19421,6 +19541,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       Navigator.pop(context, true);
                     },
                     style: IconButton.styleFrom(backgroundColor: Colors.green),
+                    tooltip: 'Begin Combat',
                     icon: const Icon(Icons.check),
                   ),
 
@@ -19431,6 +19552,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       Navigator.pop(context, false);
                     },
                     style: IconButton.styleFrom(backgroundColor: Colors.red),
+                    tooltip: 'Cancel',
                     icon: const Icon(Icons.close),
                   ),
                 ],

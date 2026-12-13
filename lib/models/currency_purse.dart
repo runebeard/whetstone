@@ -76,8 +76,17 @@ class CurrencyPurse {
   CurrencyPurse withCount(CoinDenomination coin, int amount) =>
       CurrencyPurse._({..._counts, coin: BigInt.from(amount)});
 
-  CurrencyPurse consolidate() {
-    var remaining = copperValue;
+  CurrencyPurse consolidate() => CurrencyPurse._fromCopperValue(copperValue);
+
+  CurrencyPurse? spendCopper(int cost) {
+    if (cost < 0) return null;
+    final remaining = copperValue - BigInt.from(cost);
+    return remaining.isNegative
+        ? null
+        : CurrencyPurse._fromCopperValue(remaining);
+  }
+
+  factory CurrencyPurse._fromCopperValue(BigInt remaining) {
     final amounts = <CoinDenomination, BigInt>{};
     for (final coin in CoinDenomination.values) {
       final value = BigInt.from(coin.copperValue);
