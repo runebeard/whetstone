@@ -191,6 +191,8 @@ class ExplorationModeView extends StatelessWidget {
             adjustIncomingDamage: adjustIncomingDamage,
             resolveDamage: resolveDamage,
           ),
+          if (characterState.hasTimedCondition(darkvisionSpellCondition))
+            const Text('Darkvision spell · 150 ft.'),
           ?formReferenceCard,
           const SizedBox(height: 16),
           if (onMonkDefense != null)

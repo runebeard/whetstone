@@ -124,6 +124,7 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Preserve spent slots during advancement, including migration from single-class Pact Magic. Verify short-rest and long-rest recovery for both pools.
 
 - [x] Restore self-target Heroism. Confirm the target before spending a cast, suppress Frightened while concentrating, and grant the known casting ability modifier as temporary HP at the start of each turn when it improves the current pool. Preserve larger pools, ordinary HP and already granted temporary HP when the effect ends. Other creatures and the temporary HP from spell scrolls remain table-managed. Eleven focused Heroism and aura checks passed with clean analysis. Heroism appears in the Beta 5 spell catalog. [2024 Heroism rules](https://www.dndbeyond.com/spells/2619151-heroism)
+- [x] Restore the self-target Darkvision spell’s 150-foot range in exploration and combat. Save the eight-hour timer without concentration and account for elapsed turn and rest time. Track the spell separately from innate senses. Other creatures and what the character can see remain table-managed. Twenty-two focused spell and rest checks passed with clean analysis. Darkvision appears in the Beta 5 spell catalog. [2024 Darkvision rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions#Darkvision)
 
 ## 5. Scrolls, free casts, and summons
 

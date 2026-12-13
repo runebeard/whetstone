@@ -13,6 +13,64 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('Darkvision tracks only the self target and accounts for rests', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Darkvision',
+      id: 'test-darkvision',
+    ).withPrepared(true);
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Druid',
+      level: 3,
+      spells: [spell],
+      initiallyPinnedActionKeys: {spell.actionKey},
+      resources: fullCasterSlots(3),
+    );
+    var session = lucky.sessionFor(character, combat: true);
+    Future<void> show(CharacterSession initial) => lucky.show(
+      tester,
+      character,
+      initial,
+      SequenceDiceRoller([]),
+      (value) => session = value,
+    );
+    await show(session);
+    Future<void> cast(String target, int remaining) async {
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text(target));
+      await helpers.tap(tester, find.text('Level 2 · $remaining remaining'));
+    }
+
+    const banner = 'Darkvision spell · 150 ft.';
+    await cast('Another creature', 2);
+    expect(find.text(banner), findsNothing);
+    expect(session.characterState.concentrationSpellId, isNull);
+    await helpers.tap(tester, find.text('Next Turn'));
+    await cast('Yourself', 1);
+    expect(find.text(banner), findsOneWidget);
+    expect(
+      session.characterState.conditionTurns[darkvisionSpellCondition],
+      4800,
+    );
+    expect(session.characterState.concentrationSpellId, isNull);
+    await show(CharacterSession.fromJson(session.toJson()));
+    expect(find.text(banner), findsOneWidget);
+    final short = RestPlan.forCharacter(
+      character: character,
+      currentState: session.characterState,
+      type: RestType.shortRest,
+    ).updatedState;
+    expect(short.conditionTurns[darkvisionSpellCondition], 4200);
+    final long = RestPlan.forCharacter(
+      character: character,
+      currentState: short,
+      type: RestType.longRest,
+    ).updatedState;
+    expect(long.hasTimedCondition(darkvisionSpellCondition), isFalse);
+  });
+
   testWidgets('Shield of Faith raises only the confirmed self target’s AC', (
     tester,
   ) async {

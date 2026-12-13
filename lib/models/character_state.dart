@@ -12,6 +12,7 @@ const ragingCondition = 'Raging';
 const recklessAttackCondition = 'Reckless Attack';
 const dodgingCondition = 'Dodging';
 const hasteLethargyCondition = 'Haste Lethargy';
+const darkvisionSpellCondition = 'Darkvision';
 const dashingCondition = 'Dashing';
 const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';

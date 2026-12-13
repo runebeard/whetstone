@@ -7135,6 +7135,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
       Spell.normalizedName(spell.name),
       spell.level,
     )) {
+      ('darkvision', 2) => (
+        condition: darkvisionSpellCondition,
+        baseTurns: 4800,
+        prompt:
+            'Confirm one willing creature you touch. It gains Darkvision out to 150 ft. for 8 hours.',
+        self: 'Yourself',
+        others: 'Another creature',
+        ownEffect:
+            'Your Darkvision reaches 150 ft. while this spell is active.',
+        otherEffect: 'Track 150 ft. of Darkvision for the target at the table.',
+      ),
       ('longstrider', 1) => (
         condition: longstriderCondition,
         baseTurns: 600,

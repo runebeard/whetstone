@@ -511,6 +511,8 @@ class CombatModeView extends StatelessWidget {
                 : D20Mode.normal,
           ),
           ?formReferenceCard,
+          if (characterState.hasTimedCondition(darkvisionSpellCondition))
+            const Text('Darkvision spell · 150 ft.'),
           if (character.savingThrowBonus > 0)
             Text(
               'Aura of Protection +${character.savingThrowBonus} to saves · ${character.levelInClass('Paladin') >= 18 ? 30 : 10}-foot Emanation. Track allies at the table.',
