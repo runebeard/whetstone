@@ -36,6 +36,8 @@ class CharacterSession {
   final Map<String, int> vexTargets;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects;
   final String? armedVexTarget;
+  final Map<String, int> studiedAttackTargets;
+  final String? armedStudiedAttackTarget;
   final int combatRound;
   final int? combatInitiative;
   final String? readiedAction;
@@ -101,6 +103,8 @@ class CharacterSession {
     this.vexTargets = const {},
     this.targetMasteryEffects = const {},
     this.armedVexTarget,
+    this.studiedAttackTargets = const {},
+    this.armedStudiedAttackTarget,
     this.combatRound = 1,
     this.combatInitiative,
     this.readiedAction,
@@ -329,6 +333,11 @@ class CharacterSession {
         },
       if (isInCombat && vexTargets.containsKey(armedVexTarget))
         'armedVexTarget': ?armedVexTarget,
+      if (isInCombat && studiedAttackTargets.isNotEmpty)
+        'studiedAttackTargets': studiedAttackTargets,
+      if (isInCombat &&
+          studiedAttackTargets.containsKey(armedStudiedAttackTarget))
+        'armedStudiedAttackTarget': ?armedStudiedAttackTarget,
       if (isInCombat) 'actionSurge': ?actionSurge?.name,
       if (isInCombat && wildResurgenceUsedThisTurn)
         'wildResurgenceUsedThisTurn': true,
@@ -431,17 +440,18 @@ class CharacterSession {
 
   factory CharacterSession.fromJson(Map<String, Object?> json) {
     final combatRound = ((json['combatRound'] as int?) ?? 1).clamp(1, 999999);
-    final rawVex = json['vexTargets'];
-    final vex = <String, int>{
+    Map<String, int> attackTargets(Object? raw) => {
       if (json['isInCombat'] == true &&
-          rawVex is Map &&
-          rawVex.length <= maximumVexTargets)
-        for (final entry in rawVex.entries)
+          raw is Map &&
+          raw.length <= maximumVexTargets)
+        for (final entry in raw.entries)
           if (validVexTarget(entry.key) &&
               entry.value is int &&
               (entry.value == combatRound || entry.value == combatRound + 1))
             entry.key as String: entry.value as int,
     };
+    final vex = attackTargets(json['vexTargets']);
+    final studied = attackTargets(json['studiedAttackTargets']);
     Set<String> beastUses(String key) {
       final raw = json[key];
       if (raw is! List || raw.length > 16 || raw.any((id) => id is! String)) {
@@ -491,6 +501,11 @@ class CharacterSession {
       ),
       armedVexTarget: vex.containsKey(json['armedVexTarget'])
           ? json['armedVexTarget'] as String
+          : null,
+      studiedAttackTargets: studied,
+      armedStudiedAttackTarget:
+          studied.containsKey(json['armedStudiedAttackTarget'])
+          ? json['armedStudiedAttackTarget'] as String
           : null,
       combatInitiative: json['combatInitiative'] as int?,
       wildResurgenceUsedThisTurn:

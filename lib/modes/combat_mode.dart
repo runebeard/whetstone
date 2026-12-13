@@ -86,6 +86,9 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onChooseHasteAction;
   final VoidCallback? onLightExtraAttack;
   final VoidCallback? onTacticalMaster;
+  final VoidCallback? onRecordStudiedMiss;
+  final VoidCallback? onChooseStudiedTarget;
+  final String? armedStudiedAttackTarget;
   final bool hasteActionSpent;
   final VoidCallback? onCunningAction;
   final String cunningActionLabel;
@@ -230,6 +233,9 @@ class CombatModeView extends StatelessWidget {
     this.onChooseHasteAction,
     this.onLightExtraAttack,
     this.onTacticalMaster,
+    this.onRecordStudiedMiss,
+    this.onChooseStudiedTarget,
+    this.armedStudiedAttackTarget,
     this.hasteActionSpent = false,
     this.onCunningAction,
     this.cunningActionLabel = 'Cunning Action',
@@ -615,6 +621,20 @@ class CombatModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onTacticalMaster,
               child: const Text('Tactical Master'),
+            ),
+          if (onRecordStudiedMiss != null)
+            OutlinedButton(
+              onPressed: onRecordStudiedMiss,
+              child: const Text('Studied Attacks · Record miss'),
+            ),
+          if (onChooseStudiedTarget != null)
+            OutlinedButton(
+              onPressed: onChooseStudiedTarget,
+              child: Text(
+                armedStudiedAttackTarget == null
+                    ? 'Studied Attacks · Choose target'
+                    : 'Studied Attacks · Clear $armedStudiedAttackTarget',
+              ),
             ),
           if (onBeastMultiattack != null) ...[
             OutlinedButton(

@@ -447,6 +447,8 @@ class _CharacterVaultState extends State<CharacterVault> {
       vexTargets: session.vexTargets,
       targetMasteryEffects: session.targetMasteryEffects,
       armedVexTarget: session.armedVexTarget,
+      studiedAttackTargets: session.studiedAttackTargets,
+      armedStudiedAttackTarget: session.armedStudiedAttackTarget,
       combatInitiative: session.combatInitiative,
       readiedAction: session.readiedAction,
       readiedEffect: session.readiedEffect,

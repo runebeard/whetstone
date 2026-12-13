@@ -697,6 +697,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool luckyAdvantageArmed = false;
   String? pendingPreciseHunterTarget;
   final Map<String, int> vexTargets = {};
+  final Map<String, int> studiedAttackTargets = {};
+  String? armedStudiedAttackTarget;
+  CheckRoll? pendingStudiedAttack;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects = {};
   String? armedVexTarget;
   late Character character;
@@ -845,6 +848,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
           entry.key: {...entry.value},
       });
       armedVexTarget = widget.initialSession.armedVexTarget;
+      if (character.levelInClass('Fighter') >= 13) {
+        studiedAttackTargets.addAll(widget.initialSession.studiedAttackTargets);
+        armedStudiedAttackTarget =
+            widget.initialSession.armedStudiedAttackTarget;
+      }
       apotheosisUsedThisTurn = widget.initialSession.apotheosisUsedThisTurn;
       apotheosisArmed =
           widget.initialSession.apotheosisArmed &&
@@ -1123,6 +1131,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             entry.key: {...entry.value},
         },
         armedVexTarget: armedVexTarget,
+        studiedAttackTargets: Map.unmodifiable(studiedAttackTargets),
+        armedStudiedAttackTarget: armedStudiedAttackTarget,
         combatInitiative: combatInitiative,
         readiedAction: readiedAction,
         readiedEffect: readiedEffect,
@@ -10537,18 +10547,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return result;
   }
 
-  Future<String?> enterMasteryTarget(WeaponMastery mastery) {
+  Future<String?> enterAttackTarget(String feature, {String? description}) {
     var input = '';
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Track ${mastery.label} target'),
-        content: TextField(
-          maxLength: 60,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Target name'),
-          onChanged: (value) => input = value.trim(),
-          onSubmitted: (_) => Navigator.pop(context, input),
+        title: Text('Track $feature target'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (description != null) Text(description),
+            TextField(
+              maxLength: 60,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Target name'),
+              onChanged: (value) => input = value.trim(),
+              onSubmitted: (_) => Navigator.pop(context, input),
+            ),
+          ],
         ),
         actions: [
           TextButton(
@@ -10566,7 +10583,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> trackVexTarget() async {
     final round = combatRound;
-    final target = await enterMasteryTarget(WeaponMastery.vex);
+    final target = await enterAttackTarget(WeaponMastery.vex.label);
     if (!mounted ||
         currentMode != CharacterMode.combat ||
         combatRound != round ||
@@ -10589,7 +10606,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> trackShortMasteryEffect(WeaponMastery mastery) async {
     final round = combatRound;
-    final target = await enterMasteryTarget(mastery);
+    final target = await enterAttackTarget(mastery.label);
     if (!mounted ||
         currentMode != CharacterMode.combat ||
         combatRound != round ||
@@ -10706,19 +10723,74 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<void> chooseVexTarget() async {
-    if (currentMode != CharacterMode.combat || vexTargets.isEmpty) return;
-    if (armedVexTarget != null) {
-      setState(() => armedVexTarget = null);
+  String? matchingAttackTarget(Map<String, int> targets, String? label) =>
+      label == null
+      ? null
+      : targets.keys
+            .where((target) => target.toLowerCase() == label.toLowerCase())
+            .firstOrNull;
+
+  bool get canStudyAttacks =>
+      currentMode == CharacterMode.combat &&
+      character.levelInClass('Fighter') >= 13;
+
+  Future<void> recordStudiedMiss() async {
+    final attack = pendingStudiedAttack;
+    if (!canStudyAttacks || attack == null) return;
+    final target = await enterAttackTarget(
+      'Studied Attacks',
+      description:
+          'Confirm ${attack.label} (${attack.total}) missed this creature after any modifiers.',
+    );
+    if (!mounted ||
+        !canStudyAttacks ||
+        !identical(pendingStudiedAttack, attack) ||
+        target == null ||
+        !CharacterSession.validVexTarget(target)) {
+      return;
+    }
+    final label = matchingAttackTarget(studiedAttackTargets, target) ?? target;
+    if (!studiedAttackTargets.containsKey(label) &&
+        studiedAttackTargets.length >= CharacterSession.maximumVexTargets) {
+      return;
+    }
+    setState(() {
+      studiedAttackTargets[label] = combatRound + 1;
+      pendingStudiedAttack = null;
+    });
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Studied Attacks · $label',
+      detail:
+          'Advantage on your next attack against this target before the end of your next turn.',
+    );
+  }
+
+  Future<void> chooseAttackAdvantageTarget({bool studied = false}) async {
+    final targets = studied ? studiedAttackTargets : vexTargets;
+    if (currentMode != CharacterMode.combat ||
+        targets.isEmpty ||
+        (studied && !canStudyAttacks)) {
+      return;
+    }
+    if ((studied ? armedStudiedAttackTarget : armedVexTarget) != null) {
+      setState(() {
+        if (studied) {
+          armedStudiedAttackTarget = null;
+        } else {
+          armedVexTarget = null;
+        }
+      });
       publishSession();
       return;
     }
+    final feature = studied ? 'Studied Attacks' : 'Vex';
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Vex · Confirm next attack target'),
+        title: Text('$feature · Confirm next attack target'),
         children: [
-          for (final target in vexTargets.keys)
+          for (final target in targets.keys)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, target),
               child: Text(target),
@@ -10732,10 +10804,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted ||
         currentMode != CharacterMode.combat ||
-        !vexTargets.containsKey(choice)) {
+        (studied && !canStudyAttacks) ||
+        !targets.containsKey(choice)) {
       return;
     }
-    setState(() => armedVexTarget = choice);
+    setState(() {
+      armedVexTarget = studied ? null : choice;
+      armedStudiedAttackTarget = studied ? choice : null;
+    });
     publishSession();
   }
 
@@ -12289,20 +12365,31 @@ class _CharacterOverviewState extends State<CharacterOverview>
         activeWildShape?.bloodiedFury == true &&
         characterState.canConcentrate &&
         characterState.currentHp * 2 <= characterState.maxHp;
-    final vexTarget =
-        attackRoll &&
-            currentMode == CharacterMode.combat &&
-            vexTargets.containsKey(armedVexTarget)
-        ? armedVexTarget
+    final confirmedAttackTarget =
+        attackRoll && currentMode == CharacterMode.combat
+        ? preciseTarget ??
+              armedVexTarget ??
+              (canStudyAttacks ? armedStudiedAttackTarget : null)
+        : null;
+    final vexTarget = matchingAttackTarget(vexTargets, confirmedAttackTarget);
+    final studiedTarget = canStudyAttacks
+        ? matchingAttackTarget(studiedAttackTargets, confirmedAttackTarget)
         : null;
     if (vexTarget != null) {
       vexTargets.remove(vexTarget);
-      armedVexTarget = null;
+      if (armedVexTarget == vexTarget) armedVexTarget = null;
+    }
+    if (studiedTarget != null) {
+      studiedAttackTargets.remove(studiedTarget);
+      if (armedStudiedAttackTarget == studiedTarget) {
+        armedStudiedAttackTarget = null;
+      }
     }
     hasAdvantage =
         hasAdvantage ||
         preciseTarget != null ||
         vexTarget != null ||
+        studiedTarget != null ||
         bloodiedFury;
     pendingClericVitalitySpellId = null;
     tacticalMindCheck = null;
@@ -12386,12 +12473,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       peerlessSkillRoll = roll;
     }
     final critical = roll.naturalRoll >= criticalThreshold;
+    pendingStudiedAttack = attackRoll && !critical && canStudyAttacks
+        ? roll
+        : null;
     final operator = modifier >= 0 ? '+' : '-';
     addRollNotice(
       title: label,
       calculation: [
         if (preciseTarget != null) 'Precise Hunter · $preciseTarget ·',
         if (vexTarget != null) 'Vex · $vexTarget ·',
+        if (studiedTarget != null) 'Studied Attacks · $studiedTarget ·',
         if (bloodiedFury) 'Bloodied Fury ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
         if (luckyAttempt)
@@ -16472,6 +16563,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     resetTurnMovement();
     brutalStrike = BrutalStrikeState.available;
     vexTargets.clear();
+    studiedAttackTargets.clear();
+    armedStudiedAttackTarget = null;
+    pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     armedVexTarget = null;
     if (restType == RestType.longRest) usedBeastDailyAbilities = {};
@@ -18116,6 +18210,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void beginCombat() {
     vexTargets.clear();
+    studiedAttackTargets.clear();
+    armedStudiedAttackTarget = null;
+    pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
@@ -19816,6 +19913,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       nextRollMode = D20Mode.normal;
       combatRound++;
       vexTargets.removeWhere((_, expires) => expires < combatRound);
+      studiedAttackTargets.removeWhere((_, expires) => expires < combatRound);
+      if (!studiedAttackTargets.containsKey(armedStudiedAttackTarget)) {
+        armedStudiedAttackTarget = null;
+      }
+      pendingStudiedAttack = null;
       targetMasteryEffects.clear();
       if (!vexTargets.containsKey(armedVexTarget)) armedVexTarget = null;
       usedCombatActions.clear();
@@ -19902,6 +20004,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void endCombat() {
     vexTargets.clear();
+    studiedAttackTargets.clear();
+    armedStudiedAttackTarget = null;
+    pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
@@ -21580,6 +21685,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onTacticalMaster: tacticalMasterWeapons.isEmpty
           ? null
           : useTacticalMaster,
+      onRecordStudiedMiss: canStudyAttacks && pendingStudiedAttack != null
+          ? recordStudiedMiss
+          : null,
+      onChooseStudiedTarget: canStudyAttacks && studiedAttackTargets.isNotEmpty
+          ? () => chooseAttackAdvantageTarget(studied: true)
+          : null,
+      armedStudiedAttackTarget: armedStudiedAttackTarget,
       hasteActionSpent: hasteActionSpent,
       sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
       savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,
@@ -22895,7 +23007,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 icon: Icon(
                   armedVexTarget == null ? Icons.adjust : Icons.track_changes,
                 ),
-                onPressed: chooseVexTarget,
+                onPressed: chooseAttackAdvantageTarget,
               ),
             if (eligiblePreciseHunterTarget != null)
               IconButton(
