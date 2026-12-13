@@ -74,6 +74,7 @@ class CharacterSession {
   final bool pactFamiliarAttackUsedThisTurn;
   final bool levelledSpellCastThisTurn;
   final bool moonbeamStartedThisTurn;
+  final bool callLightningStorm;
   final bool quickenedSpellUsedThisTurn;
   final bool apotheosisUsedThisTurn;
   final bool apotheosisArmed;
@@ -142,6 +143,7 @@ class CharacterSession {
     this.pactFamiliarAttackUsedThisTurn = false,
     this.levelledSpellCastThisTurn = false,
     this.moonbeamStartedThisTurn = false,
+    this.callLightningStorm = false,
     this.quickenedSpellUsedThisTurn = false,
     this.apotheosisUsedThisTurn = false,
     this.apotheosisArmed = false,
@@ -379,6 +381,7 @@ class CharacterSession {
         'pactFamiliarAttackUsedThisTurn': true,
       if (isInCombat && moonbeamStartedThisTurn)
         'moonbeamStartedThisTurn': true,
+      if (callLightningStorm) 'callLightningStorm': true,
       if (isInCombat && levelledSpellCastThisTurn)
         'levelledSpellCastThisTurn': true,
       if (isInCombat && quickenedSpellUsedThisTurn)
@@ -488,6 +491,7 @@ class CharacterSession {
       levelledSpellCastThisTurn:
           json['levelledSpellCastThisTurn'] as bool? ?? false,
       moonbeamStartedThisTurn: json['moonbeamStartedThisTurn'] == true,
+      callLightningStorm: json['callLightningStorm'] == true,
       quickenedSpellUsedThisTurn:
           json['quickenedSpellUsedThisTurn'] as bool? ?? false,
       apotheosisUsedThisTurn: json['apotheosisUsedThisTurn'] as bool? ?? false,

@@ -70,6 +70,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'moonbeam';
 
+  bool get isCallLightning =>
+      level == 3 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'call lightning';
+
   bool get isHeroism =>
       level == 1 &&
       concentration &&

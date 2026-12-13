@@ -483,6 +483,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       pactFamiliarAttackUsedThisTurn: session.pactFamiliarAttackUsedThisTurn,
       levelledSpellCastThisTurn: session.levelledSpellCastThisTurn,
       moonbeamStartedThisTurn: session.moonbeamStartedThisTurn,
+      callLightningStorm: session.callLightningStorm,
       quickenedSpellUsedThisTurn: session.quickenedSpellUsedThisTurn,
       apotheosisUsedThisTurn: session.apotheosisUsedThisTurn,
       apotheosisArmed: session.apotheosisArmed,

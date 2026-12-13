@@ -13,6 +13,90 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final storm in [false, true]) {
+    testWidgets(
+      'Call Lightning keeps its upcast and storm damage after reload · storm=$storm',
+      (tester) async {
+        final spell = beta5ReferenceSpell(
+          'Call Lightning',
+          id: 'test-call-lightning',
+          castingAbility: Ability.wisdom,
+        ).withPrepared(true);
+        final character = seedCharacters.first.copyWith(
+          characterClass: 'Druid',
+          level: 7,
+          spells: [spell],
+          resources: fullCasterSlots(7),
+          initiallyPinnedActionKeys: {spell.actionKey},
+        );
+        var session = lucky.sessionFor(character, combat: true);
+        final dicePerBolt = storm ? 5 : 4;
+        final dice = SequenceDiceRoller(List.filled(dicePerBolt * 2, 2));
+        await lucky.show(
+          tester,
+          character,
+          session,
+          dice,
+          (value) => session = value,
+        );
+        Future<void> startCast() async {
+          await helpers.tap(tester, find.text(spell.name).first);
+          await helpers.tap(tester, find.text('Cast'));
+        }
+
+        await startCast();
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(session.usedCombatActions, isEmpty);
+        expect(session.characterState.resourceValues[spellSlotId(4)], 1);
+        await startCast();
+        await helpers.tap(
+          tester,
+          find.text(storm ? 'Control existing storm' : 'Create a cloud'),
+        );
+        await helpers.tap(tester, find.text('Level 4 · 1 remaining'));
+        await helpers.tap(tester, find.text('Save failed'));
+        expect(
+          session.timeline.first.title,
+          'Call Lightning Damage: ${dicePerBolt * 2}',
+        );
+        expect(session.characterState.concentrationTurnsRemaining, 100);
+        expect(session.callLightningStorm, storm);
+
+        final saved = CharacterSession.fromJson(session.toJson());
+        await lucky.show(
+          tester,
+          character,
+          saved,
+          dice,
+          (value) => session = value,
+        );
+        final concentration = find.byTooltip('Concentration: Call Lightning');
+        final repeat = find.widgetWithText(TextButton, 'Call another bolt');
+        await helpers.tap(tester, concentration);
+        expect(tester.widget<TextButton>(repeat).onPressed, isNull);
+        await helpers.tap(tester, find.text('Close'));
+        await helpers.tap(tester, find.text('Next Turn'));
+        await helpers.tap(tester, concentration);
+        await helpers.tap(tester, repeat);
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(dice.index, dicePerBolt);
+        expect(session.usedCombatActions, isEmpty);
+
+        await helpers.tap(tester, concentration);
+        await helpers.tap(tester, repeat);
+        await helpers.tap(tester, find.text('Save succeeded'));
+        expect(
+          session.timeline.first.title,
+          'Call Lightning Damage: $dicePerBolt',
+        );
+        expect(dice.index, dicePerBolt * 2);
+        expect(session.characterState.resourceValues[spellSlotId(4)], 0);
+        expect(session.characterState.concentrationTurnsRemaining, 99);
+        expect(session.usedCombatActions, {CombatActionCost.action});
+      },
+    );
+  }
+
   testWidgets(
     'Moonbeam keeps its upcast damage and spends a later Magic action to move',
     (tester) async {
