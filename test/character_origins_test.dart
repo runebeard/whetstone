@@ -67,6 +67,67 @@ Character baseline(CharacterOrigin? origin) => seedCharacters.first.copyWith(
 );
 
 void main() {
+  for (final action in ['confirm', 'cancel', 'incapacitated']) {
+    testWidgets('Alert uses the recorded first Initiative · $action', (
+      tester,
+    ) async {
+      final character = baseline(
+        makeOrigin(background: 'criminal'),
+      ).copyWith(initiativeModifier: 2);
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(character).copyWith(
+          activeConditions: action == 'incapacitated' ? {'Incapacitated'} : {},
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+        usedCombatActions: {CombatActionCost.reaction},
+      );
+      final dice = SequenceDiceRoller([10, 11]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+            diceRoller: dice,
+          ),
+        ),
+      );
+      await helpers.tap(tester, find.text('⚡ Init'));
+      await helpers.tap(tester, find.text('Record Initiative'));
+      final swap = find.widgetWithText(FilledButton, 'Swap Initiative');
+      if (action == 'incapacitated') {
+        expect(swap, findsNothing);
+      } else if (action == 'cancel') {
+        await helpers.tap(tester, find.text('Keep Initiative'));
+      } else {
+        final name = find.byType(TextField).first;
+        final initiative = find.byType(TextField).last;
+        await tester.enterText(name, 'Laurel');
+        await tester.enterText(initiative, '-');
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(swap).onPressed, isNull);
+        await tester.enterText(initiative, '-2');
+        await tester.pumpAndSettle();
+        await helpers.tap(tester, swap);
+        expect(session.timeline.first.title, 'Alert · Initiative swapped');
+        expect(session.timeline.first.detail, contains('Laurel: -2 → 12'));
+      }
+      expect(session.combatInitiative, action == 'confirm' ? -2 : 12);
+      expect(
+        CharacterSession.fromJson(session.toJson()).combatInitiative,
+        session.combatInitiative,
+      );
+      expect(session.usedCombatActions, {CombatActionCost.reaction});
+      expect(dice.index, 1);
+      await helpers.tap(tester, find.text('⚡ Init'));
+      await helpers.tap(tester, find.text('Record Initiative'));
+      expect(swap, findsNothing);
+    });
+  }
+
   for (final adjustDexterity in [false, true]) {
     testWidgets(
       'recording a legacy origin preserves manual Initiative adjustDexterity=$adjustDexterity',

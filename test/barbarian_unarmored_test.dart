@@ -11,9 +11,10 @@ void main() {
     testWidgets(
       'Barbarian defense combat=$combat shield=$shield replaces AC and preserves live state',
       (tester) async {
-        final character = seedCharacters.first.copyWith(
+        var character = seedCharacters.first.copyWith(
           characterClass: 'Barbarian',
           level: 5,
+          heavyArmourConfirmed: true,
           abilityScores: {
             ...seedCharacters.first.abilityScores,
             Ability.dexterity: 14,
@@ -34,7 +35,7 @@ void main() {
             key: ValueKey(session.characterState.armourClass),
             character: character,
             initialSession: session,
-            onCharacterChanged: (_) {},
+            onCharacterChanged: (value) => character = value,
             onSessionChanged: (v) => session = v,
           ),
         );
@@ -55,6 +56,7 @@ void main() {
         await tester.tap(find.text('Cancel'));
         await tester.pumpAndSettle();
         expect(session.characterState.armourClass, 18);
+        expect(character.heavyArmourConfirmed, isTrue);
         await open();
         if (shield) {
           await tester.tap(find.text('Wielding a Shield · +2 AC'));
@@ -64,6 +66,8 @@ void main() {
         await tester.tap(find.text('Unarmored · Apply AC $ac'));
         await tester.pumpAndSettle();
         expect(session.characterState.armourClass, ac);
+        expect(character.heavyArmourConfirmed, isFalse);
+        expect(character.fastMovementSpeedBonus, 10);
         expect(session.characterState.currentHp, character.currentHp);
         expect(session.characterState.resourceValues['custom'], 0);
         expect(

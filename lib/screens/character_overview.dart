@@ -187,7 +187,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final longstriderBonus =
         characterState.hasTimedCondition(longstriderCondition) ? 10 : 0;
     final monkBonus =
-        activeWildShape == null && character.monkUnarmoredConfirmed
+        activeWildShape == null &&
+            character.monkUnarmoredConfirmed &&
+            !character.heavyArmourConfirmed
         ? character.monkUnarmoredMovement
         : 0;
     return originBonus +
@@ -8866,6 +8868,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  void recordUnarmoredConfirmation({required bool shield}) {
+    final movementConfirmed =
+        character.rovingWithoutHeavyArmour ||
+        character.hasRoving ||
+        character.hasFastMovement;
+    final monkConfirmed = character.levelInClass('Monk') > 0 && !shield;
+    if (!character.heavyArmourConfirmed &&
+        character.rovingWithoutHeavyArmour == movementConfirmed &&
+        character.monkUnarmoredConfirmed == monkConfirmed) {
+      return;
+    }
+    final updated = character.copyWith(
+      heavyArmourConfirmed: false,
+      rovingWithoutHeavyArmour: movementConfirmed,
+      monkUnarmoredConfirmed: monkConfirmed,
+    );
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+  }
+
   Future<void> useBarbarianDefense() async {
     bool eligible() =>
         character.levelInClass('Barbarian') >= 1 && activeWildShape == null;
@@ -8885,7 +8907,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               Text(
                 'Confirm you are wearing no armor. Base AC: 10 + $dexterity Dexterity + $constitution Constitution = $base. '
                 'This replaces your tracked AC and does not stack with another base AC formula. Confirm other bonuses separately. '
-                '${character.hasFastMovement ? 'Confirm armor for Fast Movement in Profile. ' : ''}'
+                '${character.hasFastMovement ? 'This also confirms your armor for Fast Movement. ' : ''}'
                 'Recalculate when equipment or ability scores change.',
               ),
               CheckboxListTile(
@@ -8909,6 +8931,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || armourClass == null || !eligible()) return;
+    recordUnarmoredConfirmation(shield: shield);
     updateCharacterState(characterState.copyWith(armourClass: armourClass));
     recordSessionEvent(
       SessionEventType.condition,
@@ -8960,6 +8983,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || ac == null || !eligible()) return;
+    recordUnarmoredConfirmation(shield: shield);
     updateCharacterState(characterState.copyWith(armourClass: ac));
     recordSessionEvent(
       SessionEventType.condition,
@@ -9079,12 +9103,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         character.levelInClass('Monk') < 1) {
       return;
     }
-    if (character.monkUnarmoredConfirmed != apply) {
-      final updated = character.copyWith(monkUnarmoredConfirmed: apply);
+    if (!apply) {
+      final updated = character.copyWith(monkUnarmoredConfirmed: false);
       setState(() => character = updated);
       widget.onCharacterChanged(updated);
-    }
-    if (!apply) {
       recordSessionEvent(
         SessionEventType.condition,
         'Monk Unarmored Movement ended',
@@ -9092,6 +9114,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
+    recordUnarmoredConfirmation(shield: false);
     updateCharacterState(characterState.copyWith(armourClass: ac));
     recordSessionEvent(
       SessionEventType.condition,
@@ -18015,6 +18038,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Initiative recorded',
       detail: '$total',
     );
+    if (firstInitiative &&
+        character.origin?.hasFeat('alert') == true &&
+        characterState.canConcentrate &&
+        combatRound == 1) {
+      await offerAlertInitiativeSwap(total);
+    }
+    if (!mounted || currentMode != CharacterMode.combat) return;
     if (firstInitiative) await recoverMonkOnInitiative();
     if (!mounted || currentMode != CharacterMode.combat) return;
     if (firstInitiative &&
@@ -18102,6 +18132,72 @@ class _CharacterOverviewState extends State<CharacterOverview>
           rage.id: rage.maximum,
         },
       ),
+    );
+  }
+
+  Future<void> offerAlertInitiativeSwap(int total) async {
+    var ally = '';
+    int? allyInitiative;
+    final swap = await showDialog<(String, int)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Alert · Initiative Swap'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Your Initiative is $total. Confirm one willing ally in this '
+                'combat who is not Incapacitated. They receive your original Initiative.',
+              ),
+              TextField(
+                decoration: const InputDecoration(labelText: 'Ally name'),
+                maxLength: 60,
+                onChanged: (value) => setDialogState(() => ally = value.trim()),
+              ),
+              TextField(
+                decoration: const InputDecoration(labelText: 'Ally Initiative'),
+                keyboardType: const TextInputType.numberWithOptions(
+                  signed: true,
+                ),
+                onChanged: (value) => setDialogState(
+                  () => allyInitiative = int.tryParse(value.trim()),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Keep Initiative'),
+            ),
+            FilledButton(
+              onPressed: ally.isEmpty || allyInitiative == null
+                  ? null
+                  : () => Navigator.pop(context, (ally, allyInitiative!)),
+              child: const Text('Swap Initiative'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted ||
+        swap == null ||
+        currentMode != CharacterMode.combat ||
+        combatRound != 1 ||
+        combatInitiative != total ||
+        !characterState.canConcentrate ||
+        character.origin?.hasFeat('alert') != true) {
+      return;
+    }
+    final (name, allyTotal) = swap;
+    setState(() => combatInitiative = allyTotal);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Alert · Initiative swapped',
+      detail:
+          '${character.name}: $total → $allyTotal · $name: $allyTotal → $total',
     );
   }
 
@@ -22301,12 +22397,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         choice == null ||
         !(hasMovementFeature || hasRage) ||
         (choice == character.rovingWithoutHeavyArmour &&
-            character.heavyArmourConfirmed == !choice)) {
+            character.heavyArmourConfirmed == !choice &&
+            (choice || !character.monkUnarmoredConfirmed))) {
       return;
     }
     final updated = character.copyWith(
       rovingWithoutHeavyArmour: choice,
       heavyArmourConfirmed: !choice,
+      monkUnarmoredConfirmed: choice && character.monkUnarmoredConfirmed,
     );
     setState(() => character = updated);
     widget.onCharacterChanged(updated);
