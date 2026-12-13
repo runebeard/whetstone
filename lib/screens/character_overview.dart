@@ -11,7 +11,13 @@ import '../content/class_spells.dart';
 import '../content/beta5_spell_reference.dart';
 import '../content/inventory_scroll_spells.dart';
 import '../widgets/beta5_spell_reference_picker.dart';
-import '../content/quick_create.dart' show quickCastingAbility;
+import '../content/quick_create.dart'
+    show
+        druidCatalogPreparation,
+        druidPreparedSpellPrefix,
+        quickCastingAbility,
+        quickSpellCount,
+        quickSpellOptions;
 import '../content/epic_boon_grants.dart';
 import '../content/origin_grants.dart';
 import '../content/origin_timed_traits.dart';
@@ -17371,6 +17377,145 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ? const []
       : paladinAdvancementSpellOptions(character, character.spells);
 
+  List<String> get druidRestSpellOptions {
+    final level = character.levelInClass('Druid');
+    if (level < 1) return [];
+    return quickSpellOptions(
+      BuiltInClass.druid,
+      character.origin,
+      1,
+      startingLevel: level,
+    );
+  }
+
+  Future<void> changeDruidPreparationsAfterRest() async {
+    final catalog = druidRestSpellOptions;
+    if (catalog.isEmpty) return;
+    final baseline = character;
+    final supported = catalog.map(Spell.normalizedName).toSet();
+    final singleClass =
+        character.characterClass == 'Druid' &&
+        character.additionalClassLevels.isEmpty;
+    final current = <String, Spell>{
+      for (final spell in baseline.spells)
+        if (spell.prepared &&
+            !spell.isClassGrant &&
+            supported.contains(Spell.normalizedName(spell.name)) &&
+            (spell.id.startsWith(druidPreparedSpellPrefix) ||
+                (singleClass &&
+                    (spell.castingAbility == null ||
+                        spell.castingAbility == Ability.wisdom))))
+          Spell.normalizedName(spell.name): spell,
+    };
+    final currentIds = current.values.map((spell) => spell.id).toSet();
+    final lockedNames = baseline.spells
+        .where((spell) => !currentIds.contains(spell.id))
+        .map((spell) => Spell.normalizedName(spell.name))
+        .toSet();
+    final choices = {
+      for (final name in catalog)
+        if (!lockedNames.contains(Spell.normalizedName(name)) ||
+            current.containsKey(Spell.normalizedName(name)))
+          Spell.normalizedName(name): name,
+    };
+    final limit = quickSpellCount(
+      BuiltInClass.druid,
+      startingLevel: character.levelInClass('Druid'),
+    );
+    final picked = {...current.keys};
+    var query = '';
+    final selected = await showDialog<Set<String>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) {
+          final visible = choices.entries
+              .where((entry) => entry.key.contains(query))
+              .toList();
+          return AlertDialog(
+            title: const Text('Prepare Druid spells'),
+            content: SizedBox(
+              width: 400,
+              height: math.min(420.0, MediaQuery.sizeOf(context).height * 0.48),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${picked.length} of $limit prepared'),
+                  TextField(
+                    decoration: const InputDecoration(
+                      labelText: 'Search Druid spells',
+                    ),
+                    onChanged: (value) =>
+                        refresh(() => query = Spell.normalizedName(value)),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: visible.length,
+                      itemBuilder: (context, index) {
+                        final entry = visible[index];
+                        final checked = picked.contains(entry.key);
+                        final info =
+                            originSpellMetadata[entry.value] ??
+                            beta5SpellReferenceData[entry.value];
+                        return CheckboxListTile(
+                          title: Text(entry.value),
+                          subtitle: Text('Level ${info?['level']}'),
+                          value: checked,
+                          onChanged: checked || picked.length < limit
+                              ? (value) => refresh(() {
+                                  if (value == true) {
+                                    picked.add(entry.key);
+                                  } else {
+                                    picked.remove(entry.key);
+                                  }
+                                })
+                              : null,
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Keep current spells'),
+              ),
+              FilledButton(
+                onPressed: picked.length == limit
+                    ? () => Navigator.pop(context, Set<String>.of(picked))
+                    : null,
+                child: const Text('Save preparations'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        !identical(character, baseline) ||
+        (selected.length == current.length &&
+            selected.every(current.containsKey))) {
+      return;
+    }
+    final added = selected.difference(current.keys.toSet());
+    final retained = selected.intersection(current.keys.toSet());
+    final removedIds = {
+      for (final entry in current.entries)
+        if (!retained.contains(entry.key)) entry.value.id,
+    };
+    saveSpellChanges([
+      ...baseline.spells.where((spell) => !removedIds.contains(spell.id)),
+      for (final key in added) druidCatalogPreparation(choices[key]!),
+    ], characterState.pinnedActionKeys);
+    recordSessionEvent(
+      SessionEventType.rest,
+      'Druid preparations changed',
+      detail: '${added.length} added and ${removedIds.length} replaced.',
+    );
+  }
+
   Future<void> changePreparedSpellAfterRest(
     String className, {
     required List<Spell> Function(Character) preparedChoices,
@@ -17465,6 +17610,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         characterState.currentHp > 0 &&
         characterState.currentHp < characterState.maxHp;
     var useSorcerousRestoration = false;
+    var reviewDruidPreparation = false;
     final counts = await showDialog<Map<int, int>>(
       context: context,
       builder: (context) => RestConfirmationDialog(
@@ -17495,6 +17641,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ),
         onSorcerousRestorationChanged: (value) =>
             useSorcerousRestoration = value,
+        onDruidPreparationChanged:
+            restType == RestType.longRest && druidRestSpellOptions.isNotEmpty
+            ? (value) => reviewDruidPreparation = value
+            : null,
         canChangeMastery: canChangeMastery,
         canChooseDruidLand:
             restType == RestType.longRest && landDruidLevel >= 3,
@@ -17563,6 +17713,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (canRecoverSlots && mounted) await useNaturalRecovery();
     if (restType == RestType.longRest && mounted) {
       await changeHighElfCantripAfterRest();
+      if (mounted && reviewDruidPreparation) {
+        await changeDruidPreparationsAfterRest();
+      }
       if (mounted) {
         await changePreparedSpellAfterRest(
           'Ranger',

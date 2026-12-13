@@ -194,6 +194,27 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
       _ => 0,
     };
 
+const druidPreparedSpellPrefix = 'whetstone:quick:druid:spell:';
+
+int druidCatalogSpellLevel(String name) =>
+    (originSpellMetadata[name] ?? beta5SpellReferenceData[name])!['level']
+        as int;
+
+Spell druidCatalogPreparation(String name) {
+  final id =
+      '$druidPreparedSpellPrefix${Spell.normalizedName(name).replaceAll(' ', '-')}';
+  final spell = originSpellMetadata.containsKey(name)
+      ? originSpell(
+          'druid',
+          name,
+          Ability.wisdom,
+          id: id,
+          summary: 'Druid spell · Wisdom.',
+        )
+      : beta5ReferenceSpell(name, id: id, castingAbility: Ability.wisdom);
+  return spell.withPrepared(true);
+}
+
 int quickWizardPreparedSpellCount(int startingLevel) => const [
   0,
   4,
