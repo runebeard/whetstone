@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/weapon.dart';
@@ -9,6 +10,99 @@ import 'draconic_spell_grants_test.dart' show tap;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final route in ['Ready', 'Haste', 'Retaliation']) {
+    testWidgets('Tactical Master on $route preserves its own action budget', (
+      tester,
+    ) async {
+      final haste = beta5ReferenceSpell('Haste', id: 'tactical-haste');
+      final retaliating = route == 'Retaliation';
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Fighter',
+        level: retaliating ? 19 : 9,
+        additionalClassLevels: retaliating ? {'Barbarian': 10} : {},
+        subclasses: retaliating ? {'Barbarian': 'Path of the Berserker'} : {},
+        spells: [haste],
+        weapons: const [
+          Weapon(
+            id: 'mace',
+            name: 'Mace',
+            attackModifier: 6,
+            damage: '1d6',
+            damageFormula: '1d6',
+            mastery: WeaponMastery.sap,
+          ),
+        ],
+      );
+      var session = CharacterSession(
+        characterState: CharacterSession.fromCharacter(c).characterState
+            .copyWith(
+              concentrationSpellId: route == 'Haste' ? haste.id : null,
+              concentrationTarget: route == 'Haste' ? 'Self' : null,
+              concentrationTurnsRemaining: route == 'Haste' ? 10 : null,
+            ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+        usedCombatActions: {CombatActionCost.action},
+        readiedAction: route == 'Ready' ? 'When the gate opens' : null,
+        readiedEffect: route == 'Ready' ? 'weapon:mace' : null,
+      );
+      final dice = SequenceDiceRoller([12]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: c,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+            diceRoller: dice,
+          ),
+        ),
+      );
+      Future<void> open() async {
+        await tap(
+          tester,
+          find.text(switch (route) {
+            'Ready' => 'Tactical Master · Trigger',
+            'Haste' => 'Use Haste action',
+            _ => 'Retaliation · Reaction',
+          }),
+        );
+        if (route != 'Ready') {
+          await tap(
+            tester,
+            find.descendant(
+              of: find.byType(SimpleDialog),
+              matching: find.text('Tactical Master · Mace'),
+            ),
+          );
+        }
+      }
+
+      await open();
+      await tap(tester, find.text('Cancel'));
+      expect(dice.index, 0);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.hasteActionSpent, isFalse);
+      if (route == 'Ready') {
+        expect(session.readiedAction, 'When the gate opens');
+      }
+
+      await open();
+      await tap(tester, find.text('Push'));
+      await tap(tester, find.text('Attack hit'));
+      expect(session.timeline.first.title, 'Mace · Push');
+      expect(dice.index, 1);
+      expect(session.usedCombatActions, {
+        CombatActionCost.action,
+        if (route != 'Haste') CombatActionCost.reaction,
+      });
+      expect(session.hasteActionSpent, route == 'Haste');
+      expect(session.attackActionAttacksRemaining, 0);
+      expect(session.readiedAction, isNull);
+    });
+  }
+
   for (final fighterLevel in [8, 9]) {
     testWidgets('Tactical Master uses Fighter class level $fighterLevel', (
       tester,

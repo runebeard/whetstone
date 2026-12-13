@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/sample_characters.dart';
@@ -11,6 +12,66 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Spike Growth uses travel distance, survives reload, and spends only the cast',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Spike Growth',
+        id: 'spikes',
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 3,
+        spells: [spell],
+        resources: fullCasterSlots(3),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([1, 4, 1, 2, 3, 4]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+      expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+
+      final concentration = find.byTooltip('Concentration: Spike Growth');
+      Future<void> openDamage() async {
+        await helpers.tap(tester, concentration);
+        expect(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.textContaining('Difficult Terrain'),
+          ),
+          findsOneWidget,
+        );
+        await helpers.tap(tester, find.text('Roll Spike Growth damage'));
+      }
+
+      await openDamage();
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(dice.index, 0);
+      await openDamage();
+      await helpers.tap(tester, find.text('Save'));
+      expect(session.timeline.first.title, 'Spike Growth Damage: 5');
+      expect(dice.index, 2);
+
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      await openDamage();
+      await tester.enterText(find.byType(TextField), '12');
+      await helpers.tap(tester, find.text('Save'));
+      expect(session.timeline.first.title, 'Spike Growth Damage: 10');
+      expect(session.timeline.first.detail, contains('Piercing'));
+      expect(dice.index, 6);
+      expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('End Concentration'));
+      expect(concentration, findsNothing);
+    },
+  );
+
   testWidgets('the creature ward gives Advantage on a confirmed repeat save', (
     tester,
   ) async {

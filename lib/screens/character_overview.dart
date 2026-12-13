@@ -2094,6 +2094,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ?detectionNotes,
             if (spell.isPassWithoutTrace)
               'Your Dexterity (Stealth) checks gain +10. Confirm other chosen creatures within 30 ft. and any tracks at the table.',
+            if (spell.isSpikeGrowth)
+              'The 20-ft. radius is Difficult Terrain. Confirm the path through the spikes and any Search check at the table.',
             if (detectionNotes != null)
               'Stone, dirt, or wood 1 ft. thick, metal 1 in. thick, or a thin sheet of lead blocks detection.',
           ].join('\n'),
@@ -2162,6 +2164,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'repeat'),
               child: const Text('Roll Repeat Effect'),
+            ),
+          if (spell.isSpikeGrowth)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'spike-growth'),
+              child: const Text('Roll Spike Growth damage'),
             ),
           if (isHuntersMark(spell))
             TextButton(
@@ -2251,6 +2258,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await rollDamage(spell, repeatingEffect: true);
       return;
     }
+    if (action == 'spike-growth') {
+      await rollSpikeGrowthDamage(spell);
+      return;
+    }
     if (action == 'end') {
       updateCharacterState(characterState.copyWith(clearConcentration: true));
       return;
@@ -2272,6 +2283,42 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.canConcentrate &&
       (currentMode != CharacterMode.combat ||
           !usedCombatActions.contains(CombatActionCost.action));
+
+  Future<void> rollSpikeGrowthDamage(Spell spell) async {
+    final state = characterState;
+    if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
+    final distance = await showDialog<int>(
+      context: context,
+      builder: (context) => const StatEditDialog(
+        title: 'Feet the creature traveled through spikes',
+        initialValue: 5,
+      ),
+    );
+    if (!mounted || distance == null || !identical(state, characterState)) {
+      return;
+    }
+    final segments = distance ~/ 5;
+    if (segments == 0 || distance > TurnMovement.limit) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Enter at least 5 ft. through the spikes. Use separate entries for very long paths.',
+          ),
+        ),
+      );
+      return;
+    }
+    final expression = DiceExpression(diceCount: segments * 2, dieSides: 4);
+    final damage = expression.roll('Spike Growth', diceRoller);
+    addRollNotice(
+      title: 'Spike Growth Damage',
+      calculation: '${expression.notation} = ${damage.total}',
+      total: damage.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'Piercing · $distance ft. traveled · $segments complete 5-ft. segments.',
+    );
+  }
 
   Future<void> inspectMagicAura(Spell spell) async {
     if (!canInspectMagicAura(spell)) return;
@@ -8040,6 +8087,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? 10
         : spell.isProtectionFromEvilAndGood ||
               spell.isNearDetection ||
+              spell.isSpikeGrowth ||
               isFlySpell(spell) ||
               isExpeditiousRetreat(spell) ||
               (spell.level == 1 &&
@@ -9800,7 +9848,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               (form?.hasAttack(weapon.id) == true && !weapon.isRanged),
         )
         .toList();
-    final choice = await showDialog<String>(
+    final choice = await showDialog<(String, bool)>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Retaliation · Confirm triggering damage'),
@@ -9812,14 +9860,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
               '${form == null ? 'Choose a melee weapon or Unarmed Strike.' : 'Confirm your form is physically capable of this response. Only its current melee attack is available.'}',
             ),
           ),
-          for (final weapon in weapons)
+          for (final weapon in weapons) ...[
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, weapon.actionKey),
+              onPressed: () =>
+                  Navigator.pop(context, (weapon.actionKey, false)),
               child: Text('Retaliate with ${weapon.name}'),
             ),
+            if (hasTacticalMaster && weapon.mastery != null)
+              SimpleDialogOption(
+                onPressed: () =>
+                    Navigator.pop(context, (weapon.actionKey, true)),
+                child: Text('Tactical Master · ${weapon.name}'),
+              ),
+          ],
           if (form == null)
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, 'unarmed'),
+              onPressed: () => Navigator.pop(context, ('unarmed', false)),
               child: const Text('Retaliate with Unarmed Strike'),
             ),
           SimpleDialogOption(
@@ -9830,19 +9886,32 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || choice == null || !canRetaliate) return;
+    final (key, tactical) = choice;
+    final weapon = weapons
+        .where((weapon) => weapon.actionKey == key)
+        .firstOrNull;
+    WeaponMastery? mastery;
+    if (tactical && weapon != null) {
+      mastery = await chooseTacticalMastery(weapon);
+      if (!mounted || mastery == null || !hasTacticalMaster || !canRetaliate) {
+        return;
+      }
+    }
     if (!await confirmWeaponReactionTurn('Retaliation attack') ||
         !mounted ||
         !canRetaliate) {
       return;
     }
-    if (choice == 'unarmed') {
+    if (key == 'unarmed') {
       await useUnarmedStrike(asReaction: true);
     } else {
-      final weapon = weapons
-          .where((weapon) => weapon.actionKey == choice)
-          .firstOrNull;
       if (weapon == null || !characterInCombat.weapons.contains(weapon)) return;
-      await rollAttack(weapon, asReaction: true, retaliation: true);
+      await rollAttack(
+        weapon,
+        asReaction: true,
+        retaliation: true,
+        tacticalMastery: mastery,
+      );
     }
   }
 
@@ -10141,13 +10210,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get hasTacticalMaster =>
+      currentMode == CharacterMode.combat &&
+      character.levelInClass('Fighter') >= 9 &&
+      activeWildShape == null &&
+      characterState.canConcentrate;
+
   List<Weapon> get tacticalMasterWeapons {
-    if (currentMode != CharacterMode.combat ||
-        character.levelInClass('Fighter') < 9 ||
-        activeWildShape != null ||
-        !characterState.canConcentrate) {
-      return const [];
-    }
+    if (!hasTacticalMaster) return const [];
     return characterInCombat.weapons
         .where(
           (weapon) =>
@@ -10181,28 +10251,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ),
           );
     if (!mounted || weapon == null || combatRound != round) return;
-    final choice = await showDialog<WeaponMastery>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('Tactical Master · ${weapon.name}'),
-        children: [
-          for (final mastery in [
-            WeaponMastery.push,
-            WeaponMastery.sap,
-            WeaponMastery.slow,
-          ])
-            if (mastery != weapon.mastery)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, mastery),
-                child: Text(mastery.label),
-              ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
+    final choice = await chooseTacticalMastery(weapon);
     if (!mounted || choice == null || combatRound != round) return;
     final currentWeapon = tacticalMasterWeapons
         .where((option) => option.id == weapon.id)
@@ -10210,6 +10259,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (currentWeapon == null) return;
     await rollAttack(currentWeapon, tacticalMastery: choice);
   }
+
+  Future<WeaponMastery?> chooseTacticalMastery(Weapon weapon) =>
+      showDialog<WeaponMastery>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('Tactical Master · ${weapon.name}'),
+          children: [
+            for (final mastery in [
+              WeaponMastery.push,
+              WeaponMastery.sap,
+              WeaponMastery.slow,
+            ])
+              if (mastery != weapon.mastery)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, mastery),
+                  child: Text(mastery.label),
+                ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
 
   Future<void> rollAttack(
     CharacterAction action, {
@@ -19332,11 +19405,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => SimpleDialog(
         title: const Text('Use Haste action'),
         children: [
-          for (final weapon in attacks)
+          for (final weapon in attacks) ...[
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, weapon),
               child: Text('Attack · ${weapon.name}'),
             ),
+            if (hasTacticalMaster && weapon.mastery != null)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, (weapon: weapon)),
+                child: Text('Tactical Master · ${weapon.name}'),
+              ),
+          ],
           for (final option in [
             if (activeWildShape == null) 'Unarmed Strike',
             'Dash',
@@ -19360,6 +19439,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
       case Weapon():
         if (characterInCombat.weapons.any((weapon) => weapon.id == choice.id)) {
           await rollAttack(choice, asHasteAction: true);
+        }
+      case (weapon: final Weapon weapon):
+        final mastery = await chooseTacticalMastery(weapon);
+        if (mounted &&
+            mastery != null &&
+            hasTacticalMaster &&
+            canUseHasteAction &&
+            characterInCombat.weapons.any((option) => option.id == weapon.id)) {
+          await rollAttack(
+            weapon,
+            asHasteAction: true,
+            tacticalMastery: mastery,
+          );
         }
       case 'Unarmed Strike':
         await useUnarmedStrike(asHasteAction: true);
@@ -19784,7 +19876,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
-  Future<void> triggerReadiedAction() async {
+  Future<void> triggerReadiedAction({bool tactical = false}) async {
     final plan = readiedAction;
     if (plan == null ||
         !characterState.canConcentrate ||
@@ -19831,6 +19923,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final weapon = characterInCombat.weapons
         .where((weapon) => weapon.actionKey == effect)
         .firstOrNull;
+    WeaponMastery? mastery;
+    if (tactical) {
+      if (!hasTacticalMaster || weapon == null || weapon.mastery == null) {
+        return;
+      }
+      mastery = await chooseTacticalMastery(weapon);
+      if (!mounted ||
+          mastery == null ||
+          !hasTacticalMaster ||
+          readiedAction != plan ||
+          readiedEffect != effect ||
+          !characterInCombat.weapons.any(
+            (option) => option.actionKey == effect,
+          ) ||
+          usedCombatActions.contains(CombatActionCost.reaction)) {
+        return;
+      }
+    }
     if (effect?.startsWith('weapon:') == true && weapon == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -19883,6 +19993,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         weapon,
         asReaction: true,
         beastTargetAdvantageChoice: beastTargetAdvantage,
+        tacticalMastery: mastery,
       );
     }
   }
@@ -21780,6 +21891,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : null,
       beastMultiattackSaveAvailable: canReplaceBeastMultiattackAttack,
       onTriggerReadiedAction: triggerReadiedAction,
+      onTriggerReadiedTacticalAttack:
+          hasTacticalMaster &&
+              characterInCombat.weapons.any(
+                (weapon) =>
+                    weapon.actionKey == readiedEffect && weapon.mastery != null,
+              )
+          ? () => triggerReadiedAction(tactical: true)
+          : null,
       combatInitiative: combatInitiative,
       onInitiativeRecorded: recordCombatInitiative,
       beforeInitiativeRecord: hasDarkOnesOwnLuck

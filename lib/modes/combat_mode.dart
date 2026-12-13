@@ -155,6 +155,7 @@ class CombatModeView extends StatelessWidget {
   final bool tavernBrawlerPushUsedThisTurn;
   final VoidCallback? onNewSneakAttackTurn;
   final VoidCallback? onTriggerReadiedAction;
+  final VoidCallback? onTriggerReadiedTacticalAttack;
   final ValueChanged<CharacterAction> onTogglePinned;
   final int Function(CharacterAction)? extraAttackBonusFor;
   final ValueChanged<SavingThrowCheck> onSavingThrowTap;
@@ -302,6 +303,7 @@ class CombatModeView extends StatelessWidget {
     this.tavernBrawlerPushUsedThisTurn = false,
     this.onNewSneakAttackTurn,
     this.onTriggerReadiedAction,
+    this.onTriggerReadiedTacticalAttack,
     required this.onTogglePinned,
     this.extraAttackBonusFor,
     required this.onSavingThrowTap,
@@ -958,6 +960,13 @@ class CombatModeView extends StatelessWidget {
                     : onTriggerReadiedAction,
                 child: const Text('Trigger'),
               ),
+            ),
+          if (onTriggerReadiedTacticalAttack != null)
+            OutlinedButton(
+              onPressed: usedCombatActions.contains(CombatActionCost.reaction)
+                  ? null
+                  : onTriggerReadiedTacticalAttack,
+              child: const Text('Tactical Master · Trigger'),
             ),
           buildActionSection('Attacks', attacks, showRollControls: true),
           buildActionSection('Actions', pinnedFeatures),
