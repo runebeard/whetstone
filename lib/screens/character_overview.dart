@@ -672,6 +672,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool hurlThroughHellUsedThisTurn = false;
   bool pactFamiliarAttackUsedThisTurn = false;
   bool levelledSpellCastThisTurn = false;
+  bool moonbeamStartedThisTurn = false;
   bool quickenedSpellUsedThisTurn = false;
   bool apotheosisUsedThisTurn = false;
   bool apotheosisArmed = false;
@@ -873,6 +874,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           characterState.activeConditions.contains(innateSorceryCondition);
       levelledSpellCastThisTurn =
           widget.initialSession.levelledSpellCastThisTurn;
+      moonbeamStartedThisTurn = widget.initialSession.moonbeamStartedThisTurn;
       quickenedSpellUsedThisTurn =
           widget.initialSession.quickenedSpellUsedThisTurn;
       frenzyUsedThisTurn = widget.initialSession.frenzyUsedThisTurn;
@@ -1179,6 +1181,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         hurlThroughHellUsedThisTurn: hurlThroughHellUsedThisTurn,
         pactFamiliarAttackUsedThisTurn: pactFamiliarAttackUsedThisTurn,
         levelledSpellCastThisTurn: levelledSpellCastThisTurn,
+        moonbeamStartedThisTurn: moonbeamStartedThisTurn,
         quickenedSpellUsedThisTurn: quickenedSpellUsedThisTurn,
         apotheosisUsedThisTurn: apotheosisUsedThisTurn,
         apotheosisArmed: apotheosisArmed,
@@ -2108,6 +2111,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Your Dexterity (Stealth) checks gain +10. Confirm other chosen creatures within 30 ft. and any tracks at the table.',
             if (spell.isSpikeGrowth)
               'The 20-ft. radius is Difficult Terrain. Confirm the path through the spikes and any Search check at the table.',
+            if (spell.isMoonbeam)
+              'The beam is a 5-ft.-radius, 40-ft.-high Cylinder. Each affected creature can make the save once per turn.',
             if (detectionNotes != null)
               'Stone, dirt, or wood 1 ft. thick, metal 1 in. thick, or a thin sheet of lead blocks detection.',
           ].join('\n'),
@@ -2182,6 +2187,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'spike-growth'),
               child: const Text('Roll Spike Growth damage'),
             ),
+          if (spell.isMoonbeam) ...[
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'moonbeam-damage'),
+              child: const Text('Roll Moonbeam damage'),
+            ),
+            TextButton(
+              onPressed: canMoveMoonbeam(spell)
+                  ? () => Navigator.pop(context, 'moonbeam-move')
+                  : null,
+              child: const Text('Move Moonbeam'),
+            ),
+          ],
           if (isHuntersMark(spell))
             TextButton(
               onPressed: () => Navigator.pop(context, 'mark-damage'),
@@ -2274,6 +2291,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await rollSpikeGrowthDamage(spell);
       return;
     }
+    if (action == 'moonbeam-damage') {
+      await rollMoonbeamDamage(spell);
+      return;
+    }
+    if (action == 'moonbeam-move') {
+      await moveMoonbeam(spell);
+      return;
+    }
     if (action == 'end') {
       updateCharacterState(characterState.copyWith(clearConcentration: true));
       return;
@@ -2295,6 +2320,91 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.canConcentrate &&
       (currentMode != CharacterMode.combat ||
           !usedCombatActions.contains(CombatActionCost.action));
+
+  bool canMoveMoonbeam(Spell spell) =>
+      currentMode == CharacterMode.combat &&
+      !moonbeamStartedThisTurn &&
+      characterState.canConcentrate &&
+      characterState.concentrationSpellId == spell.id &&
+      !usedCombatActions.contains(CombatActionCost.action);
+
+  Future<void> moveMoonbeam(Spell spell) async {
+    if (!canMoveMoonbeam(spell)) return;
+    final round = combatRound;
+    final distance = await showDialog<int>(
+      context: context,
+      builder: (_) => const StatEditDialog(
+        title: 'Move Moonbeam · Feet (1–60)',
+        initialValue: 60,
+      ),
+    );
+    if (!mounted ||
+        distance == null ||
+        combatRound != round ||
+        !canMoveMoonbeam(spell)) {
+      return;
+    }
+    if (distance > 60) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Moonbeam can move up to 60 ft.')),
+      );
+      return;
+    }
+    setCombatActionUsed(CombatActionCost.action, true);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Moonbeam moved · $distance ft.',
+      detail:
+          'Magic action spent. Apply the beam to eligible creatures at the table.',
+    );
+    await rollMoonbeamDamage(spell);
+  }
+
+  Future<void> rollMoonbeamDamage(Spell spell, {int? dc}) async {
+    final state = characterState;
+    if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
+    final failed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Moonbeam · Constitution save'),
+        content: Text(
+          '${dc == null ? 'Use the save DC from this casting.' : 'Save DC $dc.'} '
+          'Confirm the beam affects this creature and it has yet to make this save this turn.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Save succeeded'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save failed'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || failed == null || !identical(state, characterState)) return;
+    final expression = DiceExpression(
+      diceCount: (state.concentrationSlotLevel ?? 2).clamp(2, 9),
+      dieSides: 10,
+    );
+    final damage = expression.roll('Moonbeam', diceRoller);
+    final applied = failed ? damage.total : damage.total ~/ 2;
+    addRollNotice(
+      title: 'Moonbeam Damage',
+      calculation:
+          '${expression.notation} · ${damage.dice.join(' + ')} = ${damage.total}',
+      total: applied,
+      tone: RollNoticeTone.damage,
+      detail: failed
+          ? 'Radiant · Failed save. A shape-shifted creature reverts and can’t shape-shift in the beam.'
+          : 'Radiant · Successful save, half damage.',
+    );
+  }
 
   Future<void> rollSpikeGrowthDamage(Spell spell) async {
     final state = characterState;
@@ -7537,6 +7647,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (spell.isMoonbeam) {
+        final dc = scrollName == null
+            ? characterForPhysicalChecks.spellSaveDc(spell)
+            : spell.scrollSaveDc;
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Moonbeam cast',
+          detail:
+              'Constitution save${dc == null ? '' : ' DC $dc'}. Confirm the beam’s position at the table.',
+        );
+        await rollMoonbeamDamage(spell, dc: dc);
+        return;
+      }
       if (heroismTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
@@ -8174,6 +8297,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void startSpellConcentration(Spell spell, {int? slotLevel}) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
+    moonbeamStartedThisTurn =
+        spell.isMoonbeam && currentMode == CharacterMode.combat;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
         : spell.isProtectionFromEnergy ||
@@ -8185,6 +8310,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? 600
         : spell.isHaste ||
               spell.isHeroism ||
+              spell.isMoonbeam ||
               spell.isTreeStride ||
               spell.areaControlSave != null
         ? 10
@@ -16750,6 +16876,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingPreciseHunterTarget = null;
     luckyAdvantageArmed = false;
     levelledSpellCastThisTurn = false;
+    moonbeamStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
     apotheosisArmed = false;
@@ -18400,6 +18527,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
+    moonbeamStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
     apotheosisArmed = false;
@@ -20113,6 +20241,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
+    moonbeamStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
     apotheosisArmed = false;
@@ -20232,6 +20361,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
+    moonbeamStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
     apotheosisArmed = false;

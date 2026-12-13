@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/sample_characters.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell_slots.dart';
@@ -12,6 +13,74 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Moonbeam keeps its upcast damage and spends a later Magic action to move',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Moonbeam',
+        id: 'test-moonbeam',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([3, 4, 5, 2, 3, 7]);
+      await lucky.show(
+        tester,
+        character,
+        session,
+        dice,
+        (value) => session = value,
+      );
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      await helpers.tap(tester, find.text('Save succeeded'));
+      expect(session.timeline.first.title, 'Moonbeam Damage: 6');
+      expect(session.characterState.concentrationSlotLevel, 3);
+      expect(session.characterState.concentrationTurnsRemaining, 10);
+      expect(session.moonbeamStartedThisTurn, isTrue);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(
+        tester,
+        character,
+        saved,
+        dice,
+        (value) => session = value,
+      );
+      final concentration = find.byTooltip('Concentration: Moonbeam');
+      final move = find.widgetWithText(TextButton, 'Move Moonbeam');
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(move).onPressed, isNull);
+      await helpers.tap(tester, find.text('Close'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, move);
+      await tester.enterText(find.byType(TextField), '61');
+      await helpers.tap(tester, find.text('Save'));
+      expect(session.usedCombatActions, isEmpty);
+      expect(dice.index, 3);
+
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, move);
+      await helpers.tap(tester, find.text('Save'));
+      await helpers.tap(tester, find.text('Save failed'));
+      expect(session.timeline.first.title, 'Moonbeam Damage: 12');
+      expect(session.timeline.first.detail, contains('shape-shifted'));
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      expect(session.characterState.concentrationTurnsRemaining, 9);
+      expect(dice.index, 6);
+    },
+  );
+
   testWidgets(
     'Spike Growth uses travel distance, survives reload, and spends only the cast',
     (tester) async {
