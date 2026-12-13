@@ -82,6 +82,18 @@ class Spell extends CharacterAction {
 
   bool get hasTriggeredAreaSave => isSleetStorm || isWeb || isStinkingCloud;
 
+  bool get _hasIceStormIdentity =>
+      level == 4 && !concentration && normalizedName(name) == 'ice storm';
+  bool get _hasReferenceAttribution =>
+      summary.contains('SRD 5.2.1 · Wizards of the Coast LLC · CC BY 4.0');
+
+  bool get isIceStorm =>
+      _hasIceStormIdentity &&
+      (isCircleGrant || _hasReferenceAttribution) &&
+      damageFormula == '2d10' &&
+      damageType?.toLowerCase() == 'bludgeoning' &&
+      savingThrowAbility == Ability.dexterity;
+
   bool get isMoonbeam =>
       level == 2 &&
       concentration &&
@@ -308,30 +320,54 @@ class Spell extends CharacterAction {
       };
 
   bool get isCantrip => level == 0;
-  Spell withPrepared(bool value) => Spell(
+  Spell withPrepared(bool value) => _copyPrepared(value);
+
+  Spell recoverReferenceDamage() {
+    if (!_hasIceStormIdentity ||
+        damageFormula != null ||
+        rollModifier != null ||
+        deriveAttackModifier ||
+        (savingThrowAbility != null &&
+            savingThrowAbility != Ability.dexterity) ||
+        !_hasReferenceAttribution) {
+      return this;
+    }
+    return _copyPrepared(prepared, recoverIceStorm: true);
+  }
+
+  Spell _copyPrepared(bool value, {bool recoverIceStorm = false}) => Spell(
     id: id,
     name: name,
     level: level,
     prepared: value,
-    summary: summary,
+    summary: recoverIceStorm
+        ? summary.replaceFirst(
+            'Resolve effects at the table; this template does not add automatic damage or healing.',
+            'Roll both damage types after the target’s save. Confirm terrain at the table.',
+          )
+        : summary,
     concentration: concentration,
     repeatableEffect: repeatableEffect,
-    rollEffectOnCast: rollEffectOnCast,
+    rollEffectOnCast: recoverIceStorm || rollEffectOnCast,
     ritual: ritual,
     castingAbility: castingAbility,
     deriveAttackModifier: deriveAttackModifier,
     scaleCantripDamage: scaleCantripDamage,
-    additionalDicePerSlotLevel: additionalDicePerSlotLevel,
+    additionalDicePerSlotLevel: recoverIceStorm
+        ? 1
+        : additionalDicePerSlotLevel,
     addCastingModifierToDamage: addCastingModifierToDamage,
-    savingThrowAbility: savingThrowAbility,
-    halfDamageOnSave: halfDamageOnSave,
+    savingThrowAbility: recoverIceStorm
+        ? Ability.dexterity
+        : savingThrowAbility,
+    halfDamageOnSave: recoverIceStorm || halfDamageOnSave,
     castingTime: castingTime,
     range: range,
     duration: duration,
     components: components,
     rollModifier: rollModifier,
-    damageFormula: damageFormula,
-    damageType: damageType,
+    damageFormula: recoverIceStorm ? '2d10' : damageFormula,
+    damageType: recoverIceStorm ? 'bludgeoning' : damageType,
   );
   bool get isAvailableInCombat => isCantrip || prepared;
 

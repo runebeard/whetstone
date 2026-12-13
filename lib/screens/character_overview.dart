@@ -5887,7 +5887,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             Metamagic.extendedTurns(spell.duration) != null) &&
         (option != Metamagic.transmuted ||
             (Metamagic.transmutedType(spell.damageType) != null &&
-                !(spell.isCircleGrant && spell.name == 'Ice Storm'))) &&
+                !spell.isIceStorm)) &&
         (option != Metamagic.twinned || Metamagic.supportsTwinned(spell)) &&
         (!{Metamagic.careful, Metamagic.heightened}.contains(option) ||
             spell.savingThrowAbility != null) &&
@@ -12493,8 +12493,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var expression = critical
         ? baseExpression.withCriticalHitDice()
         : baseExpression;
-    final iceStorm =
-        action is Spell && action.isCircleGrant && action.name == 'Ice Storm';
+    final iceStorm = action is Spell && action.isIceStorm;
     final affinityBonus = action is Spell
         ? await confirmElementalAffinityBonus(
             action,
@@ -12521,7 +12520,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       roll = await maybeEmpowerSpellDamage(action, roll);
       if (!mounted) return;
     }
-    if (action is Spell && action.isCircleGrant && action.name == 'Ice Storm') {
+    if (iceStorm) {
       final cold = const DiceExpression(
         diceCount: 4,
         dieSides: 6,
@@ -12536,7 +12535,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         title: 'Ice Storm Damage',
         calculation: '$bludgeoningDamage bludgeoning + $coldDamage cold',
         total: bludgeoningDamage + coldDamage,
-        detail: 'Apply each damage type’s resistance separately.',
+        detail:
+            'Apply each damage type’s resistance separately. Hail creates Difficult Terrain until the end of your next turn.',
         tone: RollNoticeTone.damage,
       );
       return;

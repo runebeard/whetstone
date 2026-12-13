@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character.dart';
@@ -18,6 +19,65 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets(
+    'Ice Storm recovers an older catalog entry and upcasts only hail',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Ice Storm',
+        id: 'wizard-ice-storm',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      expect(spell.isIceStorm, isTrue);
+      final baseCharacter = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 9,
+        spells: [spell],
+        resources: fullCasterSlots(9),
+      );
+      final legacy = baseCharacter.toJson();
+      final olderSpells = legacy['spells'] as List<Object?>;
+      final olderSpell = olderSpells.single as Map<String, Object?>;
+      for (final key in [
+        'damageFormula',
+        'damageType',
+        'rollEffectOnCast',
+        'savingThrowAbility',
+        'halfDamageOnSave',
+        'additionalDicePerSlotLevel',
+      ]) {
+        olderSpell.remove(key);
+      }
+      final character = Character.fromJson(legacy);
+      expect(character.spells.single.id, spell.id);
+      expect(character.spells.single.isIceStorm, isTrue);
+      var session = CharacterSession.fromCharacter(character);
+      final dice = SequenceDiceRoller([3, 4, 8, 1, 2, 3, 3]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+            diceRoller: dice,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Spellbook'));
+      await tap(tester, find.text(spell.name));
+      await tap(tester, find.text('Cast'));
+      await tap(tester, find.text('Level 5 · 1 remaining'));
+      await tap(tester, find.text('Successful save'));
+      expect(session.timeline.first.title, 'Ice Storm Damage: 11');
+      expect(session.timeline.first.detail, contains('7 bludgeoning + 4 cold'));
+      expect(session.timeline.first.detail, contains('Difficult Terrain'));
+      expect(session.characterState.resourceValues[spellSlotId(4)], 3);
+      expect(session.characterState.resourceValues[spellSlotId(5)], 0);
+      expect(dice.index, 7);
+    },
+  );
+
   for (final half in [false, true]) {
     testWidgets(
       'Cold affinity adds only to Ice Storm cold component before half=$half',

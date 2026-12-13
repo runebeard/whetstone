@@ -4,9 +4,7 @@ import 'beta5_spell_reference_data.dart';
 
 export 'beta5_spell_reference_data.dart';
 
-/// A text-and-casting-details template, with no inferred damage automation.
-/// Preserve the original rules text rather than approximating unsupported
-/// projectile, healing, delayed, or additional effects with one damage roll.
+/// Preserve the original rules text and apply supported reference effects.
 Spell beta5ReferenceSpell(
   String name, {
   String? id,
@@ -44,5 +42,5 @@ Spell beta5ReferenceSpell(
           'https://www.dndbeyond.com/srd · '
           'https://creativecommons.org/licenses/by/4.0/',
     ].join('\n\n'),
-  );
+  ).recoverReferenceDamage();
 }

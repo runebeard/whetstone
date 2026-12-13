@@ -738,7 +738,7 @@ class Character {
           rollModifier: spell['rollModifier'] as int?,
           damageFormula: spell['damageFormula'] as String?,
           damageType: spell['damageType'] as String?,
-        );
+        ).recoverReferenceDamage();
       }).toList(),
       initiallyPinnedActionKeys:
           (json['initiallyPinnedActionKeys'] as List<Object?>)
