@@ -2119,6 +2119,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Your Dexterity (Stealth) checks gain +10. Confirm other chosen creatures within 30 ft. and any tracks at the table.',
             if (spell.isSpikeGrowth)
               'The 20-ft. radius is Difficult Terrain. Confirm the path through the spikes and any Search check at the table.',
+            if (spell.isSleetStorm)
+              'The 20-ft.-radius, 40-ft.-high Cylinder is Heavily Obscured. The ground is Difficult Terrain and exposed flames go out.',
             if (spell.isMoonbeam)
               'The beam is a 5-ft.-radius, 40-ft.-high Cylinder. Each affected creature can make the save once per turn.',
             if (spell.isCallLightning)
@@ -2198,6 +2200,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'spike-growth'),
               child: const Text('Roll Spike Growth damage'),
+            ),
+          if (spell.isSleetStorm)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'sleet-storm'),
+              child: const Text('Record Sleet Storm save'),
             ),
           if (spell.isMoonbeam) ...[
             TextButton(
@@ -2315,6 +2322,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'spike-growth') {
       await rollSpikeGrowthDamage(spell);
+      return;
+    }
+    if (action == 'sleet-storm') {
+      if (characterState.concentrationSpellId == spell.id &&
+          characterState.canConcentrate) {
+        await resolveCircleControlSave(spell, null);
+      }
       return;
     }
     if (action == 'moonbeam-damage') {
@@ -7756,6 +7770,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (spell.isSleetStorm) {
+        final dc = scrollName == null
+            ? characterForPhysicalChecks.spellSaveDc(spell)
+            : spell.scrollSaveDc;
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Sleet Storm cast',
+          detail:
+              'Dexterity save${dc == null ? '' : ' DC $dc'} on first entry '
+              'on a turn or when a creature starts its turn in the storm.',
+        );
+        return;
+      }
       if (spell.isMoonbeam || spell.isCallLightning || spell.isSunbeam) {
         final dc = scrollName == null
             ? characterForPhysicalChecks.spellSaveDc(spell)
@@ -8337,8 +8364,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> resolveCircleControlSave(Spell spell, int? dc) async {
+    final sleetStorm = spell.isSleetStorm;
     final ability = spell.savingThrowAbility ?? spell.areaControlSave;
     if (ability == null) return;
+    final guidance = sleetStorm
+        ? 'Confirm that the creature is entering for the first time this turn '
+              'or starting its turn inside the storm. Use the save DC from '
+              'the cast entry if listed. On failure, the creature falls Prone '
+              'and loses concentration.'
+        : spell.summary;
     final outcome = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -8346,7 +8380,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         scrollable: true,
         content: Text(
           '${dc == null ? '' : 'DC $dc '}${ability.label} saving throw.\n\n'
-          '${spell.summary}\n${saveEffectFor(spell)?.guidance ?? ''}',
+          '$guidance\n${saveEffectFor(spell)?.guidance ?? ''}',
         ),
         actions: [
           TextButton(
@@ -8370,6 +8404,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted) return;
+    if (sleetStorm &&
+        (outcome == null ||
+            characterState.concentrationSpellId != spell.id ||
+            !characterState.canConcentrate)) {
+      return;
+    }
     recordSessionEvent(
       SessionEventType.combat,
       '${spell.name} target save',
@@ -8379,7 +8419,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
               : outcome
               ? 'Successful save'
               : 'Failed save'}'
-          '${dc == null ? '' : ' · DC $dc'} ${ability.label}. ${spell.summary} ${saveEffectFor(spell)?.guidance ?? ''}',
+          '${dc == null ? '' : ' · DC $dc'} ${ability.label}. '
+          '${sleetStorm ? (outcome == false ? 'The creature falls Prone and loses concentration.' : 'The storm causes no loss of concentration and does not knock the creature Prone.') : spell.summary} '
+          '${saveEffectFor(spell)?.guidance ?? ''}',
     );
   }
 

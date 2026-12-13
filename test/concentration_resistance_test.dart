@@ -5,6 +5,7 @@ import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/rest.dart';
+import 'package:whetstone/models/spell.dart';
 import 'package:whetstone/models/spell_slots.dart';
 
 import 'draconic_spell_grants_test.dart' as helpers;
@@ -13,6 +14,58 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('Sleet Storm records eligible saves after a reload', (
+    tester,
+  ) async {
+    // This older prepared entry lacks a saved saving-throw ability.
+    const spell = Spell(
+      id: 'sleet-storm',
+      name: 'Sleet Storm',
+      level: 3,
+      prepared: true,
+      concentration: true,
+      castingAbility: Ability.wisdom,
+      castingTime: 'Action',
+      summary: '',
+    );
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Druid',
+      level: 5,
+      spells: [spell],
+      resources: fullCasterSlots(5),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(character, combat: true);
+    final dice = SequenceDiceRoller([]);
+    await lucky.show(tester, character, session, dice, (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+    expect(session.timeline.first.title, 'Sleet Storm cast');
+    expect(session.timeline.first.detail, contains('Dexterity save DC'));
+    expect(session.characterState.concentrationTurnsRemaining, 10);
+    expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, character, saved, dice, (s) => session = s);
+    final concentration = find.byTooltip('Concentration: Sleet Storm');
+    final recordSave = find.text('Record Sleet Storm save');
+    await helpers.tap(tester, concentration);
+    await helpers.tap(tester, recordSave);
+    await helpers.tap(tester, find.text('Resolve at Table'));
+    expect(session.timeline.first.title, 'Sleet Storm cast');
+    await helpers.tap(tester, concentration);
+    await helpers.tap(tester, recordSave);
+    await helpers.tap(tester, find.text('Failed save'));
+    expect(session.timeline.first.title, 'Sleet Storm target save');
+    expect(session.timeline.first.detail, contains('falls Prone'));
+    expect(session.timeline.first.detail, contains('loses concentration'));
+    expect(session.characterState.concentrationSpellId, spell.id);
+    expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    expect(dice.index, 0);
+  });
+
   testWidgets(
     'Sunbeam repeats a fixed 6d8 line with the existing concentration',
     (tester) async {

@@ -5,12 +5,12 @@ class Spell extends CharacterAction {
   static Ability? areaControlSaveFor(String name) =>
       switch (normalizedName(name)) {
         'entangle' => Ability.strength,
-        'faerie fire' => Ability.dexterity,
+        'faerie fire' || 'sleet storm' => Ability.dexterity,
         _ => null,
       };
 
   Ability? get areaControlSave =>
-      level == 1 &&
+      (level == 1 && normalizedName(name) != 'sleet storm' || isSleetStorm) &&
           concentration &&
           damageFormula == null &&
           (savingThrowAbility == null ||
@@ -63,6 +63,13 @@ class Spell extends CharacterAction {
       concentration &&
       damageFormula == null &&
       normalizedName(name) == 'spike growth';
+
+  bool get isSleetStorm =>
+      level == 3 &&
+      concentration &&
+      damageFormula == null &&
+      (savingThrowAbility == null || savingThrowAbility == Ability.dexterity) &&
+      normalizedName(name) == 'sleet storm';
 
   bool get isMoonbeam =>
       level == 2 &&

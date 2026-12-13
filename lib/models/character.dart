@@ -1001,7 +1001,10 @@ class Character {
 
   int? spellSaveDc(Spell spell) {
     final ability = spell.castingAbility;
-    if (ability == null || spell.savingThrowAbility == null) return null;
+    if (ability == null ||
+        (spell.savingThrowAbility == null && spell.areaControlSave == null)) {
+      return null;
+    }
     return 8 +
         proficiencyBonus +
         abilityModifierFor(ability) +
