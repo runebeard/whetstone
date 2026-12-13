@@ -328,7 +328,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return {
       for (final mode in MovementMode.values)
         if ((!prone || mode == MovementMode.crawling) &&
-            (!mode.isJump || activeWildShape == null) &&
             (mode != MovementMode.flying || (alternate[mode.label] ?? 0) > 0))
           mode: allowanceFor(alternate[mode.label]),
     };
@@ -371,6 +370,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  int movementJumpLimit(MovementMode mode, bool running) {
+    final form = activeWildShape;
+    if (form?.standingLeap case final leap?) {
+      return mode == MovementMode.longJump ? leap.long : leap.high;
+    }
+    final runningLeap = form?.runningLongJump;
+    if (mode == MovementMode.longJump && running && runningLeap != null) {
+      return runningLeap;
+    }
+    final strength = form?.strength ?? character.scoreFor(Ability.strength);
+    return mode.jumpLimit(
+      strength: strength,
+      modifier: form == null
+          ? character.abilityModifierFor(Ability.strength)
+          : strength ~/ 2 - 5,
+      running: running,
+    );
+  }
+
   Future<void> recordMovementSegment() async {
     if (currentMode != CharacterMode.combat || movementBlocked) return;
     final modes = movementSegmentAllowances;
@@ -382,8 +400,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       context: context,
       builder: (_) => RecordTurnMovementDialog(
         modes: modes,
-        jumpStrength: character.scoreFor(Ability.strength),
-        jumpStrengthModifier: character.abilityModifierFor(Ability.strength),
+        jumpLimitFor: movementJumpLimit,
+        beastForm: activeWildShape != null,
         ignoresDifficultTerrain: characterState.hasTimedCondition(
           freedomOfMovementCondition,
         ),
@@ -398,13 +416,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final (mode, feet, difficult, running) = selection;
-    if (mode.isJump &&
-        feet >
-            mode.jumpLimit(
-              strength: character.scoreFor(Ability.strength),
-              modifier: character.abilityModifierFor(Ability.strength),
-              running: running,
-            )) {
+    if (mode.isJump && feet > movementJumpLimit(mode, running)) {
       return;
     }
     final allowance = movementSegmentAllowances[mode];
@@ -2459,11 +2471,89 @@ class _CharacterOverviewState extends State<CharacterOverview>
       (currentMode != CharacterMode.combat ||
           !usedCombatActions.contains(CombatActionCost.reaction));
 
-  Future<int?> adjustIncomingDamage(int damage) async {
-    if (!hasEvasion &&
-        !canUseUncannyDodge &&
-        !canUseMonkReaction &&
-        !canUseStoneEndurance) {
+  Future<void> recordFall() async {
+    if (currentMode != CharacterMode.combat || activeWildShape != null) return;
+    final round = combatRound;
+    final feet = await showDialog<int>(
+      context: context,
+      builder: (context) => const StatEditDialog(
+        title: 'Feet fallen before landing',
+        initialValue: 10,
+      ),
+    );
+    if (!mounted ||
+        feet == null ||
+        combatRound != round ||
+        currentMode != CharacterMode.combat ||
+        activeWildShape != null) {
+      return;
+    }
+    if (characterState.hasTimedCondition(featherFallCondition)) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {...characterState.activeConditions}
+            ..remove(featherFallCondition),
+          conditionTurns: {...characterState.conditionTurns}
+            ..remove(featherFallCondition),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Fall · $feet ft.',
+        detail: 'Feather Fall prevented the damage and ended on landing.',
+      );
+      return;
+    }
+    final dice = math.min(20, feet ~/ 10);
+    if (dice == 0) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Fall · $feet ft.',
+        detail: 'No falling damage.',
+      );
+      return;
+    }
+    final expression = DiceExpression(diceCount: dice, dieSides: 6);
+    final damage = expression.roll('Falling', diceRoller);
+    final adjusted = await adjustIncomingDamage(damage.total, falling: true);
+    if (!mounted ||
+        adjusted == null ||
+        currentMode != CharacterMode.combat ||
+        combatRound != round ||
+        activeWildShape != null) {
+      return;
+    }
+    final applied = characterState.damageAfterResistance(
+      adjusted,
+      IncomingDamageType.bludgeoning,
+      additionalResistances: characterState.classResistancesFor(character),
+    );
+    if (applied > 0) {
+      final damaged = characterState.takeDamage(applied);
+      final resolved = await resolveDamageSurvival(damaged, applied);
+      if (!mounted) return;
+      updateCharacterState(
+        resolved.copyWith(
+          activeConditions: {...resolved.activeConditions, 'Prone'},
+        ),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Fall · $feet ft.',
+      detail:
+          '${expression.notation} rolled ${damage.total} · $applied Bludgeoning damage'
+          '${applied > 0 ? ' · Landed Prone' : ' · Avoided falling damage'}',
+    );
+    if (applied > 0) await promptConcentrationAfterDamage(applied);
+  }
+
+  Future<int?> adjustIncomingDamage(int damage, {bool falling = false}) async {
+    final offerEvasion = !falling && hasEvasion;
+    final offerDodge = !falling && canUseUncannyDodge;
+    final offerMonk =
+        canUseMonkReaction && (!falling || character.levelInClass('Monk') >= 4);
+    if (!offerEvasion && !offerDodge && !offerMonk && !canUseStoneEndurance) {
       return damage;
     }
     var save = 'none';
@@ -2483,7 +2573,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   'Incoming damage: $damage. Use the amount before class reductions; '
                   'resistance is applied afterward. Choose no reduction if these features were already applied.',
                 ),
-                if (hasEvasion)
+                if (offerEvasion)
                   DropdownButtonFormField<String>(
                     key: ValueKey('evasion-$save'),
                     initialValue: save,
@@ -2523,7 +2613,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       }
                     }),
                   ),
-                if (canUseUncannyDodge)
+                if (offerDodge)
                   CheckboxListTile(
                     title: const Text('Uncanny Dodge'),
                     subtitle: const Text(
@@ -2540,7 +2630,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                             }
                           }),
                   ),
-                if (canUseMonkReaction)
+                if (offerMonk)
                   DropdownButtonFormField<int>(
                     key: ValueKey('monk-reduction-$monkReduction'),
                     initialValue: monkReduction,
@@ -2556,15 +2646,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      DropdownMenuItem(
-                        value: 1,
-                        child: Text(
-                          character.levelInClass('Monk') >= 13
-                              ? 'Deflect Energy · attack hit'
-                              : 'Deflect Attacks · hit includes physical damage',
-                          overflow: TextOverflow.ellipsis,
+                      if (!falling)
+                        DropdownMenuItem(
+                          value: 1,
+                          child: Text(
+                            character.levelInClass('Monk') >= 13
+                                ? 'Deflect Energy · attack hit'
+                                : 'Deflect Attacks · hit includes physical damage',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                      ),
                       if (character.levelInClass('Monk') >= 4)
                         const DropdownMenuItem(
                           value: 2,
@@ -2601,7 +2692,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                             }
                           }),
                   ),
-                if (canUseMonkReaction)
+                if (offerMonk && !falling)
                   Text(
                     character.levelInClass('Monk') >= 13
                         ? 'Deflect Energy requires an attack hit of any damage type. Slow Fall requires falling damage. Confirm the trigger at the table; each uses one Reaction.'
@@ -7202,6 +7293,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ownEffect:
             'Your Darkvision reaches 150 ft. while this spell is active.',
         otherEffect: 'Track 150 ft. of Darkvision for the target at the table.',
+      ),
+      ('feather fall', 1) => (
+        condition: featherFallCondition,
+        baseTurns: 10,
+        prompt:
+            'Confirm that you or a visible creature within 60 ft. is falling. Choose up to five falling creatures within range.',
+        self: 'Include yourself',
+        others: 'Other falling creatures only',
+        ownEffect:
+            'Your descent slows to 60 ft. per round. Use Record a fall when you land to finish your effect without taking falling damage.',
+        otherEffect:
+            'Track the other creatures’ descent and safe landing at the table.',
       ),
       ('see invisibility', 2) => (
         condition: seeInvisibilityCondition,
@@ -21729,6 +21832,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         actor: movementActorLabel,
         blockedBy: speedBlockingCondition,
         onEditSpent: editMovementSpent,
+        onRecordFall: activeWildShape == null ? recordFall : null,
         standCost: movementActorConditions.contains('Prone')
             ? standUpMovementCost
             : null,

@@ -38,6 +38,167 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  for (final (form, jump, standing, running) in [
+    ('Frog', 'Long Jump', 10, null),
+    ('Giant Toad', 'High Jump', 10, null),
+    ('Lion', 'Long Jump', 8, 25),
+    ('Wolf', 'Long Jump', 7, null),
+  ]) {
+    testWidgets('$form uses its own leap and shared movement allowance', (
+      tester,
+    ) async {
+      final c = tiger.druid(8).copyWith(abilityScores: {Ability.strength: 20});
+      var session = beasts.formSession(c, form);
+      await lucky.show(
+        tester,
+        c,
+        session,
+        RecordedDice([]),
+        (value) => session = value,
+      );
+      final save = find.widgetWithText(FilledButton, 'Save movement');
+      Future<void> open(String kind) async {
+        await helpers.tap(tester, find.text('Record movement'));
+        await helpers.tap(
+          tester,
+          find.byType(DropdownButtonFormField<MovementMode>),
+        );
+        await helpers.tap(tester, find.text(kind).last);
+      }
+
+      if (running != null) {
+        await open('Walking');
+        await tester.enterText(find.byType(TextField), '10');
+        await helpers.tap(tester, save);
+      }
+      await open(jump);
+      expect(find.text('Maximum form jump: $standing ft.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '${standing + 1}');
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      if (running != null) {
+        await helpers.tap(
+          tester,
+          find.text('At least 10 ft. on foot immediately before jumping'),
+        );
+        expect(find.text('Maximum form jump: $running ft.'), findsOneWidget);
+      }
+      await tester.enterText(find.byType(TextField), '${running ?? standing}');
+      await helpers.tap(tester, save);
+      final reloaded = CharacterSession.fromJson(session.toJson());
+      expect(
+        reloaded.turnMovement!.spentFeet,
+        running == null ? standing : 10 + running,
+      );
+      expect(reloaded.characterState.wildShapeForm, form);
+      expect(reloaded.usedCombatActions, isEmpty);
+    });
+  }
+
+  testWidgets('Feather Fall spends a Reaction and prevents damage on landing', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Feather Fall',
+      id: 'test-feather-fall',
+    ).withPrepared(true);
+    final c = seedCharacters.first.copyWith(
+      characterClass: 'Wizard',
+      level: 1,
+      spells: [spell],
+      initiallyPinnedActionKeys: {spell.actionKey},
+      resources: fullCasterSlots(1),
+    );
+    var session = lucky.sessionFor(c, combat: true);
+    final dice = RecordedDice([]);
+    await lucky.show(tester, c, session, dice, (value) => session = value);
+    Future<void> confirmCast() async {
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+    }
+
+    await confirmCast();
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(session.usedCombatActions, isEmpty);
+    expect(session.characterState.resourceValues[spellSlotId(1)], 2);
+    await confirmCast();
+    await helpers.tap(tester, find.text('Include yourself'));
+    await helpers.tap(tester, find.text('Level 1 · 2 remaining'));
+    expect(session.characterState.conditionTurns[featherFallCondition], 10);
+    expect(session.usedCombatActions, {CombatActionCost.reaction});
+    expect(session.characterState.concentrationSpellId, isNull);
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, c, saved, dice, (value) => session = value);
+    await helpers.tap(tester, find.text('Record a fall'));
+    await tester.enterText(find.byType(TextField), '60');
+    await helpers.tap(tester, find.text('Save'));
+    expect(dice.requestedSides, isEmpty);
+    expect(session.characterState.currentHp, c.currentHp);
+    expect(session.characterState.activeConditions, isNot(contains('Prone')));
+    expect(
+      session.characterState.hasTimedCondition(featherFallCondition),
+      isFalse,
+    );
+    expect(session.timeline.first.detail, contains('Feather Fall prevented'));
+    expect(session.characterState.resourceValues[spellSlotId(1)], 1);
+    expect(session.usedCombatActions, {CombatActionCost.reaction});
+  });
+
+  for (final slowFall in [false, true]) {
+    testWidgets(
+      'Record a fall handles damage and Prone · Slow Fall=$slowFall',
+      (tester) async {
+        final c = seedCharacters.first.copyWith(
+          characterClass: slowFall ? 'Monk' : 'Fighter',
+          level: 4,
+          currentHp: 60,
+          maxHp: 60,
+        );
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(
+            c,
+          ).copyWith(temporaryHp: 4),
+          inventory: [],
+          archivedInventory: [],
+          isInCombat: true,
+        );
+        final dice = RecordedDice(List.filled(slowFall ? 3 : 20, 1));
+        await lucky.show(tester, c, session, dice, (value) => session = value);
+        final fall = find.text('Record a fall');
+        await helpers.tap(tester, fall);
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(dice.requestedSides, isEmpty);
+        await helpers.tap(tester, fall);
+        await tester.enterText(find.byType(TextField), slowFall ? '30' : '210');
+        await helpers.tap(tester, find.text('Save'));
+        if (slowFall) {
+          await helpers.tap(tester, find.byType(DropdownButtonFormField<int>));
+          expect(find.textContaining('Deflect Attacks'), findsNothing);
+          await helpers.tap(
+            tester,
+            find.text('Slow Fall · falling damage').last,
+          );
+          await helpers.tap(tester, find.text('Apply damage'));
+        }
+        expect(dice.requestedSides, List.filled(slowFall ? 3 : 20, 6));
+        expect(session.characterState.currentHp, slowFall ? 60 : 44);
+        expect(session.characterState.temporaryHp, slowFall ? 4 : 0);
+        expect(
+          session.characterState.activeConditions.contains('Prone'),
+          !slowFall,
+        );
+        expect(session.usedCombatActions, {
+          if (slowFall) CombatActionCost.reaction,
+        });
+        expect(session.turnMovement?.spentFeet ?? 0, 0);
+        expect(
+          session.timeline.first.title,
+          slowFall ? 'Fall · 30 ft.' : 'Fall · 210 ft.',
+        );
+      },
+    );
+  }
+
   testWidgets(
     'jump limits use Strength and charge distance to the shared budget',
     (tester) async {

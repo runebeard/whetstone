@@ -14,6 +14,7 @@ const dodgingCondition = 'Dodging';
 const hasteLethargyCondition = 'Haste Lethargy';
 const darkvisionSpellCondition = 'Darkvision';
 const seeInvisibilityCondition = 'See Invisibility';
+const featherFallCondition = 'Feather Fall';
 const dashingCondition = 'Dashing';
 const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';

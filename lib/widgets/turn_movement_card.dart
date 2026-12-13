@@ -10,6 +10,7 @@ class TurnMovementCard extends StatelessWidget {
   final VoidCallback? onEdit;
   final VoidCallback onEditSpent;
   final VoidCallback? onRecordMovement;
+  final VoidCallback? onRecordFall;
   final int? standCost;
   final VoidCallback? onStand;
   final VoidCallback? onDash;
@@ -31,6 +32,7 @@ class TurnMovementCard extends StatelessWidget {
     required this.onEdit,
     required this.onEditSpent,
     this.onRecordMovement,
+    this.onRecordFall,
     this.standCost,
     this.onStand,
     this.onDash,
@@ -94,6 +96,11 @@ class TurnMovementCard extends StatelessWidget {
                 OutlinedButton(
                   onPressed: onRecordMovement,
                   child: const Text('Record movement'),
+                ),
+              if (onRecordFall != null)
+                TextButton(
+                  onPressed: onRecordFall,
+                  child: const Text('Record a fall'),
                 ),
               TextButton(
                 onPressed: onEditSpent,
@@ -223,14 +230,14 @@ class RecordTurnMovementDialog extends StatefulWidget {
     super.key,
     required this.modes,
     required this.ignoresDifficultTerrain,
-    required this.jumpStrength,
-    required this.jumpStrengthModifier,
+    required this.jumpLimitFor,
+    this.beastForm = false,
   });
 
   final Map<MovementMode, MovementAllowance> modes;
   final bool ignoresDifficultTerrain;
-  final int jumpStrength;
-  final int jumpStrengthModifier;
+  final int Function(MovementMode, bool) jumpLimitFor;
+  final bool beastForm;
 
   @override
   State<RecordTurnMovementDialog> createState() =>
@@ -252,11 +259,7 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
     );
     final cost = feet * multiplier;
     final jumpLimit = mode.isJump
-        ? mode.jumpLimit(
-            strength: widget.jumpStrength,
-            modifier: widget.jumpStrengthModifier,
-            running: runningStart,
-          )
+        ? widget.jumpLimitFor(mode, runningStart)
         : null;
     final withinJumpLimit = jumpLimit == null || feet <= jumpLimit;
     return AlertDialog(
@@ -302,7 +305,11 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
               onChanged: (value) =>
                   setState(() => runningStart = value ?? false),
             ),
-            Text('Maximum standard jump: $jumpLimit ft.'),
+            Text(
+              widget.beastForm
+                  ? 'Maximum form jump: $jumpLimit ft.'
+                  : 'Maximum standard jump: $jumpLimit ft.',
+            ),
             const Text(
               'Record the approach separately. Resolve obstacles, landing and feature bonuses at the table.',
             ),

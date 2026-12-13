@@ -77,6 +77,8 @@ class WildShapeForm {
   final BeastInkCloud? inkCloud;
   final bool rampage;
   final BeastSwallow? swallow;
+  final ({int long, int high})? standingLeap;
+  final int? runningLongJump;
 
   const WildShapeForm({
     required this.name,
@@ -114,6 +116,8 @@ class WildShapeForm {
     this.inkCloud,
     this.rampage = false,
     this.swallow,
+    this.standingLeap,
+    this.runningLongJump,
   });
 
   int? get climbingSpeed =>
@@ -240,6 +244,7 @@ Map<String, int> validBeastMultiattack({
 const suggestedWildShapeForms = [
   WildShapeForm(
     name: 'Giant Frog',
+    standingLeap: (long: 20, high: 10),
     armourClass: 11,
     speed: '30 ft., swim 30 ft.',
     strength: 12,
@@ -273,6 +278,7 @@ const suggestedWildShapeForms = [
   ),
   WildShapeForm(
     name: 'Giant Toad',
+    standingLeap: (long: 20, high: 10),
     minimumDruidLevel: 8,
     armourClass: 11,
     speed: '30 ft., swim 30 ft.',
@@ -471,6 +477,7 @@ const suggestedWildShapeForms = [
   ),
   WildShapeForm(
     name: 'Frog',
+    standingLeap: (long: 10, high: 5),
     armourClass: 11,
     speed: '20 ft., swim 20 ft.',
     strength: 1,
@@ -509,6 +516,7 @@ const suggestedWildShapeForms = [
   ),
   WildShapeForm(
     name: 'Lion',
+    runningLongJump: 25,
     minimumDruidLevel: 8,
     armourClass: 12,
     speed: '50 ft.',

@@ -264,6 +264,7 @@ class RestPlan {
         longstriderCondition,
         darkvisionSpellCondition,
         seeInvisibilityCondition,
+        featherFallCondition,
         hasteLethargyCondition,
         jumpSpellCondition,
         waterBreathingCondition,

@@ -523,6 +523,8 @@ class CombatModeView extends StatelessWidget {
           ?formReferenceCard,
           if (characterState.hasTimedCondition(darkvisionSpellCondition))
             const Text('Darkvision spell · 150 ft.'),
+          if (characterState.hasTimedCondition(featherFallCondition))
+            const Text('Feather Fall · Descend up to 60 ft. per round.'),
           if (characterState.hasTimedCondition(seeInvisibilityCondition))
             const Text(
               'See Invisibility · See invisible creatures and objects.',
