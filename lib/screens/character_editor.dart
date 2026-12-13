@@ -403,6 +403,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
       hunterPrey: previous?.hunterPrey,
       hunterDefense: previous?.hunterDefense,
       rangerArchery: previous?.rangerArchery ?? false,
+      twoWeaponFightingClass: previous?.twoWeaponFightingClass,
       rovingWithoutHeavyArmour: previous?.rovingWithoutHeavyArmour ?? false,
       heavyArmourConfirmed: previous?.heavyArmourConfirmed ?? false,
       monkUnarmoredConfirmed: previous?.monkUnarmoredConfirmed ?? false,

@@ -57,6 +57,8 @@ Character chooseBlessedWarrior(Character character, Set<String> choices) {
   final changed = choices.difference(character.blessedWarriorCantrips).length;
   final replacements = blessedWarriorReplacements(character);
   if (level < 2 ||
+      (character.hasTwoWeaponFighting &&
+          character.twoWeaponFightingClass == 'Paladin') ||
       choices.length != 2 ||
       !choices.every(blessedWarriorOptions.contains) ||
       (existing && (changed > 1 || (changed == 1 && replacements == 0)))) {

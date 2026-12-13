@@ -43,6 +43,7 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onDruidicWarrior;
   final VoidCallback? onBlessedWarrior;
   final VoidCallback? onRangerArchery;
+  final VoidCallback? onTwoWeaponFighting;
   final VoidCallback? onMetamagic;
   final VoidCallback? onEditWalkingSpeed;
   final VoidCallback? onEditBiography;
@@ -83,6 +84,7 @@ class ProfileModeView extends StatelessWidget {
     this.onDruidicWarrior,
     this.onBlessedWarrior,
     this.onRangerArchery,
+    this.onTwoWeaponFighting,
     this.onMetamagic,
     this.onEditWalkingSpeed,
     this.onEditBiography,
@@ -374,6 +376,13 @@ class ProfileModeView extends StatelessWidget {
                     ? 'Archery · Fighting Style active'
                     : 'Archery · Choose Fighting Style',
               ),
+            ),
+          if (character.hasTwoWeaponFighting)
+            Text('Two-Weapon Fighting · ${character.twoWeaponFightingClass}')
+          else if (onTwoWeaponFighting != null)
+            OutlinedButton(
+              onPressed: onTwoWeaponFighting,
+              child: const Text('Choose Two-Weapon Fighting'),
             ),
           if (onHunterPrey != null)
             OutlinedButton(

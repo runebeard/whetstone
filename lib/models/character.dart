@@ -137,6 +137,18 @@ class Character {
   final HunterDefense? hunterDefense;
   final bool rangerArchery;
   bool get hasRangerArchery => rangerArchery && levelInClass('Ranger') >= 2;
+  final String? twoWeaponFightingClass;
+  List<String> get twoWeaponFightingOptions => [
+    if (levelInClass('Fighter') >= 1) 'Fighter',
+    if (levelInClass('Ranger') >= 2 &&
+        !rangerArchery &&
+        druidicWarriorCantrips.isEmpty)
+      'Ranger',
+    if (levelInClass('Paladin') >= 2 && blessedWarriorCantrips.isEmpty)
+      'Paladin',
+  ];
+  bool get hasTwoWeaponFighting =>
+      twoWeaponFightingOptions.contains(twoWeaponFightingClass);
   // This existing saved confirmation also applies to Fast Movement.
   final bool rovingWithoutHeavyArmour;
   final bool heavyArmourConfirmed;
@@ -224,6 +236,7 @@ class Character {
     this.hunterPrey,
     this.hunterDefense,
     this.rangerArchery = false,
+    this.twoWeaponFightingClass,
     this.rovingWithoutHeavyArmour = false,
     this.heavyArmourConfirmed = false,
     this.monkUnarmoredConfirmed = false,
@@ -290,6 +303,7 @@ class Character {
     HunterPrey? hunterPrey,
     HunterDefense? hunterDefense,
     bool? rangerArchery,
+    String? twoWeaponFightingClass,
     bool? rovingWithoutHeavyArmour,
     bool? heavyArmourConfirmed,
     bool? monkUnarmoredConfirmed,
@@ -363,6 +377,8 @@ class Character {
       hunterPrey: hunterPrey ?? this.hunterPrey,
       hunterDefense: hunterDefense ?? this.hunterDefense,
       rangerArchery: rangerArchery ?? this.rangerArchery,
+      twoWeaponFightingClass:
+          twoWeaponFightingClass ?? this.twoWeaponFightingClass,
       rovingWithoutHeavyArmour:
           rovingWithoutHeavyArmour ?? this.rovingWithoutHeavyArmour,
       heavyArmourConfirmed: heavyArmourConfirmed ?? this.heavyArmourConfirmed,
@@ -396,6 +412,7 @@ class Character {
       'hunterPrey': ?hunterPrey?.name,
       'hunterDefense': ?hunterDefense?.name,
       if (rangerArchery) 'rangerArchery': true,
+      'twoWeaponFightingClass': ?twoWeaponFightingClass,
       if (rovingWithoutHeavyArmour) 'rovingWithoutHeavyArmour': true,
       if (heavyArmourConfirmed) 'heavyArmourConfirmed': true,
       if (monkUnarmoredConfirmed) 'monkUnarmoredConfirmed': true,
@@ -563,6 +580,7 @@ class Character {
       id: json['id'] as String,
       name: json['name'] as String,
       rangerArchery: json['rangerArchery'] as bool? ?? false,
+      twoWeaponFightingClass: json['twoWeaponFightingClass'] as String?,
       rovingWithoutHeavyArmour:
           json['rovingWithoutHeavyArmour'] as bool? ?? false,
       heavyArmourConfirmed: json['heavyArmourConfirmed'] == true,

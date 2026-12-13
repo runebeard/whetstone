@@ -47,6 +47,7 @@ Character chooseDruidicWarrior(
   required bool replacementAvailable,
 }) {
   if (c.rangerArchery ||
+      (c.hasTwoWeaponFighting && c.twoWeaponFightingClass == 'Ranger') ||
       c.levelInClass('Ranger') < 2 ||
       names.length != 2 ||
       !names.every(druidicWarriorOptions.contains) ||

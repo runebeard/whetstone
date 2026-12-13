@@ -10878,6 +10878,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     await rollMasteryExtraAttack(
       weapon,
       'Light weapon',
+      isLightAttack: true,
       confirmedMarkTarget: target.$1,
     );
   }
@@ -10944,6 +10945,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     await rollMasteryExtraAttack(
       selected,
       'Nick',
+      isLightAttack: true,
       confirmedMarkTarget: target.$1,
     );
   }
@@ -11054,6 +11056,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     Weapon weapon,
     String mastery, {
     bool fullWeaponDamage = false,
+    bool isLightAttack = false,
     String? confirmedMarkTarget,
   }) async {
     pendingPreciseHunterTarget =
@@ -11119,7 +11122,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (radiant) damageType = 'Radiant';
     }
     final modifier = character.abilityModifierFor(weapon.attackAbility);
-    if (modifier > 0) expression = expression.withModifierBonus(-modifier);
+    if (modifier > 0 && !(isLightAttack && character.hasTwoWeaponFighting)) {
+      expression = expression.withModifierBonus(-modifier);
+    }
     if (attack.naturalRoll >= character.weaponCriticalThreshold) {
       expression = expression.withCriticalHitDice();
     }
@@ -21547,6 +21552,50 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> chooseTwoWeaponFighting() async {
+    final options = character.twoWeaponFightingOptions;
+    if (options.isEmpty || character.hasTwoWeaponFighting) return;
+    final chosenClass = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Two-Weapon Fighting'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Choose the class granting this Fighting Style. The Light '
+              'property’s extra attack keeps the weapon’s normal ability '
+              'modifier to damage, including when you use Nick.',
+            ),
+          ),
+          for (final name in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, name),
+              child: Text(name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        chosenClass == null ||
+        character.hasTwoWeaponFighting ||
+        !character.twoWeaponFightingOptions.contains(chosenClass)) {
+      return;
+    }
+    final updated = character.copyWith(twoWeaponFightingClass: chosenClass);
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Fighting Style · Two-Weapon Fighting',
+      detail: chosenClass,
+    );
+  }
+
   Future<void> chooseArcheryStyle() async {
     if (character.levelInClass('Ranger') < 2 ||
         character.druidicWarriorCantrips.isNotEmpty) {
@@ -22558,7 +22607,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       giftOfTheDepthsSwimSpeed: activeWildShape == null && hasGiftOfTheDepths
           ? movementReferenceSpeed
           : null,
-      onBlessedWarrior: character.levelInClass('Paladin') >= 2
+      onTwoWeaponFighting: character.twoWeaponFightingOptions.isEmpty
+          ? null
+          : chooseTwoWeaponFighting,
+      onBlessedWarrior:
+          character.levelInClass('Paladin') >= 2 &&
+              !(character.hasTwoWeaponFighting &&
+                  character.twoWeaponFightingClass == 'Paladin')
           ? chooseBlessedWarriorCantrips
           : null,
       onHunterPrey: character.hasHunterSubclass ? chooseHunterPrey : null,
@@ -22566,12 +22621,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? chooseHunterDefense
           : null,
       onDruidicWarrior:
-          character.levelInClass('Ranger') >= 2 && !character.rangerArchery
+          character.levelInClass('Ranger') >= 2 &&
+              !character.rangerArchery &&
+              !(character.hasTwoWeaponFighting &&
+                  character.twoWeaponFightingClass == 'Ranger')
           ? chooseDruidicWarriorCantrips
           : null,
       onRangerArchery:
           character.levelInClass('Ranger') >= 2 &&
-              character.druidicWarriorCantrips.isEmpty
+              character.druidicWarriorCantrips.isEmpty &&
+              !(character.hasTwoWeaponFighting &&
+                  character.twoWeaponFightingClass == 'Ranger')
           ? chooseArcheryStyle
           : null,
       onWeaponMastery: hasOpenWeaponMastery ? chooseStartingMastery : null,

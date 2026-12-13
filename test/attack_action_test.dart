@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/ability.dart';
+import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/inventory_item.dart';
@@ -12,123 +13,177 @@ import 'draconic_spell_grants_test.dart' as helpers;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
-  testWidgets('Light extra attack consumes a Bonus Action and one bolt', (
+  for (final withStyle in [false, true]) {
+    testWidgets(
+      'Light extra attack consumes a Bonus Action and one bolt style=$withStyle',
+      (tester) async {
+        final original = seedCharacters.first;
+        final chosen = original.copyWith(
+          characterClass: 'Ranger',
+          level: withStyle ? 6 : 5,
+          additionalClassLevels: withStyle ? {'Fighter': 1} : {},
+          rangerArchery: true,
+          twoWeaponFightingClass: withStyle ? 'Fighter' : null,
+          abilityScores: {...original.abilityScores, Ability.dexterity: 16},
+          weapons: const [
+            Weapon(
+              id: 'light-dagger',
+              name: 'Dagger',
+              attackModifier: 6,
+              damage: '1d4 + 3',
+              damageFormula: '1d4+3',
+            ),
+            Weapon(
+              id: 'light-crossbow',
+              name: 'Hand Crossbow',
+              attackModifier: 6,
+              damage: '1d6 + 3',
+              damageFormula: '1d6+3',
+              ammunitionName: 'Bolt',
+            ),
+          ],
+        );
+        final character = Character.fromJson(chosen.toJson());
+        expect(character.hasTwoWeaponFighting, withStyle);
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(character),
+          inventory: const [
+            InventoryItem(
+              name: 'Bolt',
+              quantity: 1,
+              weightPerItem: 0,
+              category: ItemCategory.consumable,
+            ),
+          ],
+          archivedInventory: [],
+          isInCombat: true,
+        );
+        final dice = SequenceDiceRoller([10, 12, 4, 11]);
+        var generation = 0;
+        Future<void> show() async {
+          await tester.pumpWidget(
+            MaterialApp(
+              home: CharacterOverview(
+                key: ValueKey(generation++),
+                character: character,
+                initialSession: session,
+                onSessionChanged: (value) => session = value,
+                onCharacterChanged: (_) {},
+                diceRoller: dice,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        final extra = find.widgetWithText(
+          OutlinedButton,
+          'Light weapon · Bonus Action attack',
+        );
+        final dagger = find.byKey(
+          const ValueKey('attack-attacks-weapon:light-dagger'),
+        );
+        await show();
+        expect(extra, findsNothing);
+        await helpers.tap(tester, dagger);
+        expect(session.attackActionAttacksRemaining, 1);
+        expect(session.lightAttackWeaponId, 'light-dagger');
+
+        session = CharacterSession.fromJson(session.toJson());
+        await show();
+        await helpers.tap(tester, extra);
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(session.inventory.single.quantity, 1);
+        expect(session.usedCombatActions, {CombatActionCost.action});
+        await helpers.tap(tester, extra);
+        await helpers.tap(
+          tester,
+          find.descendant(
+            of: find.byType(SimpleDialog),
+            matching: find.text('Hand Crossbow'),
+          ),
+        );
+        expect(
+          session.timeline.first.title,
+          'Hand Crossbow Light weapon Attack: 20',
+        );
+        await helpers.tap(tester, find.text('Hit · Roll Light weapon Damage'));
+        expect(
+          session.timeline.first.title,
+          'Hand Crossbow Light weapon Damage: ${withStyle ? 7 : 4}',
+        );
+        expect(session.inventory.single.quantity, 0);
+        expect(session.attackActionAttacksRemaining, 1);
+        expect(session.usedCombatActions, {
+          CombatActionCost.action,
+          CombatActionCost.bonusAction,
+        });
+        expect(session.nickUsedThisTurn, isTrue);
+        expect(extra, findsNothing);
+
+        await helpers.tap(tester, find.text('Next Turn'));
+        expect(session.lightAttackWeaponId, isNull);
+        await helpers.tap(tester, dagger);
+        await helpers.tap(tester, extra);
+        await helpers.tap(
+          tester,
+          find.descendant(
+            of: find.byType(SimpleDialog),
+            matching: find.text('Hand Crossbow'),
+          ),
+        );
+        expect(dice.index, 4);
+        expect(session.usedCombatActions, {CombatActionCost.action});
+        expect(session.nickUsedThisTurn, isFalse);
+      },
+    );
+  }
+
+  testWidgets('Two-Weapon Fighting uses an available class style choice', (
     tester,
   ) async {
-    final original = seedCharacters.first;
-    final character = original.copyWith(
+    var character = seedCharacters.first.copyWith(
       characterClass: 'Ranger',
-      level: 5,
+      level: 3,
+      additionalClassLevels: {'Fighter': 1},
       rangerArchery: true,
-      abilityScores: {...original.abilityScores, Ability.dexterity: 16},
-      weapons: const [
-        Weapon(
-          id: 'light-dagger',
-          name: 'Dagger',
-          attackModifier: 6,
-          damage: '1d4 + 3',
-          damageFormula: '1d4+3',
-        ),
-        Weapon(
-          id: 'light-crossbow',
-          name: 'Hand Crossbow',
-          attackModifier: 6,
-          damage: '1d6 + 3',
-          damageFormula: '1d6+3',
-          ammunitionName: 'Bolt',
-        ),
-      ],
     );
-    var session = CharacterSession(
-      characterState: CharacterState.fromCharacter(character),
-      inventory: const [
-        InventoryItem(
-          name: 'Bolt',
-          quantity: 1,
-          weightPerItem: 0,
-          category: ItemCategory.consumable,
+    final session = CharacterSession.fromCharacter(character);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          character: character,
+          initialSession: session,
+          onSessionChanged: (_) {},
+          onCharacterChanged: (value) => character = value,
         ),
-      ],
-      archivedInventory: [],
-      isInCombat: true,
-    );
-    final dice = SequenceDiceRoller([10, 12, 4, 11]);
-    var generation = 0;
-    Future<void> show() async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: CharacterOverview(
-            key: ValueKey(generation++),
-            character: character,
-            initialSession: session,
-            onSessionChanged: (value) => session = value,
-            onCharacterChanged: (_) {},
-            diceRoller: dice,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-    }
-
-    final extra = find.widgetWithText(
-      OutlinedButton,
-      'Light weapon · Bonus Action attack',
-    );
-    final dagger = find.byKey(
-      const ValueKey('attack-attacks-weapon:light-dagger'),
-    );
-    await show();
-    expect(extra, findsNothing);
-    await helpers.tap(tester, dagger);
-    expect(session.attackActionAttacksRemaining, 1);
-    expect(session.lightAttackWeaponId, 'light-dagger');
-
-    session = CharacterSession.fromJson(session.toJson());
-    await show();
-    await helpers.tap(tester, extra);
-    await helpers.tap(tester, find.text('Cancel'));
-    expect(session.inventory.single.quantity, 1);
-    expect(session.usedCombatActions, {CombatActionCost.action});
-    await helpers.tap(tester, extra);
-    await helpers.tap(
-      tester,
-      find.descendant(
-        of: find.byType(SimpleDialog),
-        matching: find.text('Hand Crossbow'),
       ),
     );
+    await helpers.tap(tester, find.text('Profile'));
+    final choose = find.text('Choose Two-Weapon Fighting');
+    await helpers.tap(tester, choose);
+    final dialog = find.byType(SimpleDialog);
     expect(
-      session.timeline.first.title,
-      'Hand Crossbow Light weapon Attack: 20',
+      find.descendant(of: dialog, matching: find.text('Ranger')),
+      findsNothing,
     );
-    await helpers.tap(tester, find.text('Hit · Roll Light weapon Damage'));
-    expect(
-      session.timeline.first.title,
-      'Hand Crossbow Light weapon Damage: 4',
-    );
-    expect(session.inventory.single.quantity, 0);
-    expect(session.attackActionAttacksRemaining, 1);
-    expect(session.usedCombatActions, {
-      CombatActionCost.action,
-      CombatActionCost.bonusAction,
-    });
-    expect(session.nickUsedThisTurn, isTrue);
-    expect(extra, findsNothing);
-
-    await helpers.tap(tester, find.text('Next Turn'));
-    expect(session.lightAttackWeaponId, isNull);
-    await helpers.tap(tester, dagger);
-    await helpers.tap(tester, extra);
     await helpers.tap(
       tester,
-      find.descendant(
-        of: find.byType(SimpleDialog),
-        matching: find.text('Hand Crossbow'),
-      ),
+      find.descendant(of: dialog, matching: find.text('Cancel')),
     );
-    expect(dice.index, 4);
-    expect(session.usedCombatActions, {CombatActionCost.action});
-    expect(session.nickUsedThisTurn, isFalse);
+    expect(character.hasTwoWeaponFighting, isFalse);
+    await helpers.tap(tester, choose);
+    await helpers.tap(
+      tester,
+      find.descendant(of: dialog, matching: find.text('Fighter')),
+    );
+    expect(find.text('Two-Weapon Fighting · Fighter'), findsOneWidget);
+    expect(character.hasRangerArchery, isTrue);
+    expect(character.hasTwoWeaponFighting, isTrue);
+    expect(
+      character.copyWith(additionalClassLevels: {}).hasTwoWeaponFighting,
+      isFalse,
+    );
   });
 
   test('Extra Attack uses individual class levels and does not stack', () {

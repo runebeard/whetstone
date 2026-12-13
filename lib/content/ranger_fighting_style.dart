@@ -6,6 +6,8 @@ Character chooseRangerArchery(
 }) {
   if (character.levelInClass('Ranger') < 2 ||
       character.druidicWarriorCantrips.isNotEmpty ||
+      (character.hasTwoWeaponFighting &&
+          character.twoWeaponFightingClass == 'Ranger') ||
       !confirmedBaseModifiers) {
     throw ArgumentError(
       'Confirm this Ranger Fighting Style choice and review base weapon modifiers.',
