@@ -2316,15 +2316,16 @@ void main() {
     expect(session.usedCombatActions, {CombatActionCost.action});
     await nextTurn();
     await choose('Study');
-    await tester.tap(find.text('Arcana'));
+    await tester.tap(find.text('Investigation'));
     await tester.pumpAndSettle();
-    expect(session.timeline.first.title, 'Study · Arcana: 17');
+    expect(session.timeline.first.title, 'Study · Investigation: 17');
     expect(session.usedCombatActions, {CombatActionCost.action});
     await nextTurn();
     await choose('Influence');
     await tester.tap(find.text('Persuasion'));
     await tester.pumpAndSettle();
     expect(session.timeline.first.title, 'Influence · Persuasion: 12');
+    expect(session.usedCombatActions, {CombatActionCost.action});
     await nextTurn();
     await choose('Utilize');
     await tester.tap(find.text('Rope'));

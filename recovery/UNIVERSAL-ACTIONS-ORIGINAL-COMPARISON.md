@@ -38,3 +38,24 @@ Broad universal-action parity remains open.
 
 
 Cleanup: ended the synthetic combat session. Final fresh capture retains Exploring, HP 44/44, AC 16, initiative +7, Speed 30 ft and no conditions. No HP/inventory/spell/companion changes were made. Ordinary synthetic combat/action timeline entries remain. Font scale is 1.0; the owned emulator was closed after verification.
+
+## Follow-up — 13 December 2026
+
+Reopened the installed Beta 5 package, version `0.1.0-beta.5` and version code
+`9`, on the same dedicated emulator and checked the two previously unsampled
+rolls on the same synthetic Ranger.
+
+| Original action | Observed result |
+| --- | --- |
+| Study → Investigation | d20 9 + 0 = 9. Action used. |
+| Influence → Persuasion | d20 5 − 1 = 4 on the next turn. Action used. |
+
+The Flutter regression exercises the same two skill choices and checks both
+Action costs. The rebuilt Dash card now also has a separate regression for the
+observed 30 → 60 ft. allowance, repeat rejection and turn reset.
+
+The original synthetic Ranger returned to exploration at 44/44 HP with no
+active conditions. The emulator was shut down and raw captures retained
+locally. The observed universal-action list is covered. Broader attack and
+class-feature action checks, map positions and target effects remain open or
+table-managed.
