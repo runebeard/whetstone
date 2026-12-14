@@ -8401,7 +8401,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
-    if (character.attackModifierFor(spell) != null) {
+    if (character.attackModifierFor(spell) != null ||
+        ((spell.isEldritchBlast || spell.isScorchingRay) &&
+            scrollName != null)) {
       await rollAttack(
         spell,
         asRitual: asRitual,
@@ -11867,6 +11869,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       }
       trackSpellAction(action);
+      if (action.isEldritchBlast || action.isScorchingRay) {
+        await resolveSpellProjectiles(
+          action,
+          modifier,
+          slotLevel: slotLevel,
+          fromScroll: scrollName != null,
+        );
+        return;
+      }
     }
     pendingAttackSlot = slotLevel == null
         ? null
@@ -12009,6 +12020,127 @@ class _CharacterOverviewState extends State<CharacterOverview>
         character.clericCantripVitalityFor(action) > 0) {
       pendingClericVitalitySpellId = action.id;
       publishSession();
+    }
+  }
+
+  Future<void> resolveSpellProjectiles(
+    Spell spell,
+    int modifier, {
+    required int? slotLevel,
+    required bool fromScroll,
+  }) async {
+    pendingAttackSlot = null;
+    pendingCriticalActionKey = null;
+    final ray = spell.isScorchingRay;
+    final attacks = ray
+        ? (slotLevel ?? spell.level).clamp(2, 9) + 1
+        : fromScroll
+        ? 1
+        : switch (character.level) {
+            >= 17 => 4,
+            >= 11 => 3,
+            >= 5 => 2,
+            _ => 1,
+          };
+    final damage =
+        DiceExpression.tryParse(character.damageFormulaFor(spell) ?? '') ??
+        (ray
+            ? const DiceExpression(diceCount: 2, dieSides: 6)
+            : const DiceExpression(diceCount: 1, dieSides: 10));
+    final round = combatRound;
+    final mode = currentMode;
+    bool stillCasting() =>
+        mounted &&
+        currentMode == mode &&
+        combatRound == round &&
+        characterState.canConcentrate;
+    for (var index = 1; index <= attacks; index++) {
+      final label =
+          '${spell.name} · ${ray ? 'Ray' : 'Beam'} $index of $attacks';
+      if (index > 1) {
+        final rollMode = await showDialog<D20Mode>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text(label),
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(24, 4, 24, 8),
+                child: Text(
+                  'Choose the same target or a different creature within range.',
+                ),
+              ),
+              for (final mode in D20Mode.values)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, mode),
+                  child: Text('Roll · ${mode.label}'),
+                ),
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('End casting'),
+              ),
+            ],
+          ),
+        );
+        if (rollMode == null || !stillCasting()) return;
+        setState(() => nextRollMode = rollMode);
+      }
+      var attackMode = D20Mode.normal;
+      var attackDice = <int>[];
+      var roll = rollCheck(
+        '$label Attack',
+        modifier,
+        attackRoll: true,
+        peerlessEligible: true,
+        hasAdvantage:
+            consumeSteadyAimAdvantage() ||
+            (!fromScroll &&
+                characterForPhysicalChecks.benefitsFromInnateSorcery(spell)),
+        onD20Rolled: (mode, dice) {
+          attackMode = mode;
+          attackDice = dice;
+        },
+      );
+      if (!fromScroll) {
+        roll = await maybeSeekSpellAttack(spell, roll, attackMode, attackDice);
+        if (!stillCasting()) return;
+      }
+      if (roll.isNaturalOne) continue;
+      if (roll.isNaturalTwenty) offerRemarkableAthleteMovement();
+      final hit =
+          roll.isNaturalTwenty ||
+          await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: Text(label),
+                  content: Text(
+                    'Attack total ${roll.total}. Compare it to this target’s AC.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Miss'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Hit · Roll damage'),
+                    ),
+                  ],
+                ),
+              ) ==
+              true;
+      if (!stillCasting()) return;
+      if (!hit) continue;
+      final expression = roll.isNaturalTwenty
+          ? damage.withCriticalHitDice()
+          : damage;
+      final result = expression.roll(spell.name, diceRoller);
+      addRollNotice(
+        title: '$label Damage',
+        calculation: '${expression.notation} · ${result.dice.join(' + ')}',
+        total: math.max(0, result.total),
+        detail: ray ? 'Fire damage' : 'Force damage',
+        tone: RollNoticeTone.damage,
+      );
     }
   }
 

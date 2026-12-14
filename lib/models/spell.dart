@@ -68,6 +68,22 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'spider climb';
 
+  bool get isEldritchBlast =>
+      isCantrip &&
+      !concentration &&
+      savingThrowAbility == null &&
+      !scaleCantripDamage &&
+      (damageFormula == null || damageFormula == '1d10') &&
+      normalizedName(name) == 'eldritch blast';
+
+  bool get isScorchingRay =>
+      level == 2 &&
+      !concentration &&
+      savingThrowAbility == null &&
+      additionalDicePerSlotLevel == 0 &&
+      (damageFormula == null || damageFormula == '2d6') &&
+      normalizedName(name) == 'scorching ray';
+
   bool get isLevitate =>
       level == 2 &&
       concentration &&

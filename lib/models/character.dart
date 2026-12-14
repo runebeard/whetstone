@@ -734,7 +734,12 @@ class Character {
           range: spell['range'] as String?,
           duration: spell['duration'] as String?,
           components: spell['components'] as String?,
-          summary: spell['summary'] as String,
+          summary: spell['id'] == 'whetstone:quick:warlock:spell:eldritch-blast'
+              ? (spell['summary'] as String).replaceFirst(
+                  'At levels 5/11/17, resolve the additional beams at the table; this entry tracks one beam.',
+                  'Additional beams unlock at character levels 5, 11 and 17.',
+                )
+              : spell['summary'] as String,
           rollModifier: spell['rollModifier'] as int?,
           damageFormula: spell['damageFormula'] as String?,
           damageType: spell['damageType'] as String?,
@@ -795,6 +800,17 @@ class Character {
       castingAbility: final ability?,
     )) {
       return proficiencyBonus + abilityModifierFor(ability);
+    }
+    if (action is Spell &&
+        (action.isEldritchBlast || action.isScorchingRay) &&
+        action.rollModifier == null) {
+      final ability =
+          action.castingAbility ??
+          (action.isEldritchBlast && levelInClass('Warlock') > 0
+              ? Ability.charisma
+              : null);
+      if (ability != null)
+        return proficiencyBonus + abilityModifierFor(ability);
     }
     return action.rollModifier;
   }
@@ -923,7 +939,11 @@ class Character {
           )?.withModifierBonus(bonus).notation ??
           formula;
     }
-    final formula = action.damageFormula;
+    final formula = action is Spell && action.isEldritchBlast
+        ? action.damageFormula ?? '1d10'
+        : action is Spell && action.isScorchingRay
+        ? action.damageFormula ?? '2d6'
+        : action.damageFormula;
     if (action is! Spell || formula == null) return formula;
 
     final scales = action.isCantrip && action.scaleCantripDamage;

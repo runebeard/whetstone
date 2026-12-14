@@ -852,7 +852,7 @@ Character buildQuickCharacter({
           ability,
           id: spellId(name),
           summary:
-              '${selected.label} spell · ${ability.label}. Resolve published targeting, components and effects at the table. ${name == 'Eldritch Blast' ? 'Each beam is a separate attack for 1d10 Force. At levels 5/11/17, resolve the additional beams at the table; this entry tracks one beam.' : ''}',
+              '${selected.label} spell · ${ability.label}. Resolve published targeting, components and effects at the table. ${name == 'Eldritch Blast' ? 'Make a separate attack for each beam. Each hit deals 1d10 Force.' : ''}',
         )
       : beta5ReferenceSpell(name, id: spellId(name), castingAbility: ability);
   final draconicHpBonus =
