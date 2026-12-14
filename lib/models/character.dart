@@ -809,8 +809,9 @@ class Character {
           (action.isEldritchBlast && levelInClass('Warlock') > 0
               ? Ability.charisma
               : null);
-      if (ability != null)
+      if (ability != null) {
         return proficiencyBonus + abilityModifierFor(ability);
+      }
     }
     return action.rollModifier;
   }

@@ -12050,11 +12050,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final round = combatRound;
     final mode = currentMode;
     bool stillCasting() =>
-        mounted &&
         currentMode == mode &&
         combatRound == round &&
         characterState.canConcentrate;
     for (var index = 1; index <= attacks; index++) {
+      if (!mounted || !stillCasting()) return;
       final label =
           '${spell.name} · ${ray ? 'Ray' : 'Beam'} $index of $attacks';
       if (index > 1) {
@@ -12081,7 +12081,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ],
           ),
         );
-        if (rollMode == null || !stillCasting()) return;
+        if (!mounted || rollMode == null || !stillCasting()) return;
         setState(() => nextRollMode = rollMode);
       }
       var attackMode = D20Mode.normal;
@@ -12102,7 +12102,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!fromScroll) {
         roll = await maybeSeekSpellAttack(spell, roll, attackMode, attackDice);
-        if (!stillCasting()) return;
+        if (!mounted || !stillCasting()) return;
       }
       if (roll.isNaturalOne) continue;
       if (roll.isNaturalTwenty) offerRemarkableAthleteMovement();
@@ -12128,7 +12128,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 ),
               ) ==
               true;
-      if (!stillCasting()) return;
+      if (!mounted || !stillCasting()) return;
       if (!hit) continue;
       final expression = roll.isNaturalTwenty
           ? damage.withCriticalHitDice()
