@@ -2124,6 +2124,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isBanishment)
+              'On an early end, affected creatures return to their original spaces or the nearest unoccupied space. After a full minute, Aberrations, Celestials, Elementals, Fey and Fiends instead go to a plane chosen by the GM.',
             if (spell.isPassWithoutTrace)
               'Your Dexterity (Stealth) checks gain +10. Confirm other chosen creatures within 30 ft. and any tracks at the table.',
             if (spell.isSpikeGrowth)
@@ -2279,6 +2281,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'guardians-damage'),
               child: const Text('Record Spirit Guardians save'),
             ),
+          if (spell.isSpiritualWeapon)
+            TextButton(
+              onPressed: canMoveSpiritualWeapon(spell)
+                  ? () => Navigator.pop(context, 'spiritual-weapon')
+                  : null,
+              child: const Text('Use Spiritual Weapon'),
+            ),
           if (spell.isFlamingSphere) ...[
             TextButton(
               onPressed: () => Navigator.pop(context, 'sphere-damage'),
@@ -2414,6 +2423,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'moonbeam-move') {
       await moveMoonbeam(spell);
+      return;
+    }
+    if (action == 'spiritual-weapon') {
+      await useSpiritualWeapon(spell, initialAttack: false);
       return;
     }
     if (action == 'sphere-move') {
@@ -2612,6 +2625,127 @@ class _CharacterOverviewState extends State<CharacterOverview>
     await rollConcentratedAreaDamage(spell, sphereRam: true);
   }
 
+  bool canMoveSpiritualWeapon(Spell spell) =>
+      currentMode == CharacterMode.combat &&
+      characterState.canConcentrate &&
+      characterState.concentrationSpellId == spell.id &&
+      !concentrationStartedThisTurn &&
+      !usedCombatActions.contains(CombatActionCost.bonusAction);
+
+  Future<void> useSpiritualWeapon(
+    Spell spell, {
+    required bool initialAttack,
+  }) async {
+    final state = characterState;
+    if (state.concentrationSpellId != spell.id ||
+        !state.canConcentrate ||
+        (!initialAttack && !canMoveSpiritualWeapon(spell))) {
+      return;
+    }
+    final round = combatRound;
+    final mode = currentMode;
+    final attack = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Spiritual Weapon'),
+        content: Text(
+          initialAttack
+              ? 'Place the weapon within 60 ft. You can attack one creature within 5 ft. of it.'
+              : 'You can move the weapon up to 20 ft. and attack one creature within 5 ft. of it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(initialAttack ? 'Skip attack' : 'Cancel'),
+          ),
+          if (!initialAttack)
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Move only'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll spell attack'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        attack == null ||
+        !identical(characterState, state) ||
+        combatRound != round ||
+        currentMode != mode ||
+        (!initialAttack && !canMoveSpiritualWeapon(spell))) {
+      return;
+    }
+    if (!initialAttack) {
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Spiritual Weapon used',
+        detail: 'Bonus Action spent. Confirm movement at the table.',
+      );
+    }
+    if (!attack) return;
+    final caster = characterForPhysicalChecks;
+    final modifier = caster.abilityModifierFor(
+      spell.castingAbility ?? Ability.wisdom,
+    );
+    final fromScroll =
+        state.concentrationFromScroll || spell.isInventoryScrollReference;
+    final roll = rollCheck(
+      'Spiritual Weapon Attack',
+      fromScroll ? spell.scrollAttackBonus : caster.proficiencyBonus + modifier,
+      attackRoll: true,
+    );
+    if (roll.isNaturalOne) return;
+    final hit =
+        roll.isNaturalTwenty ||
+        await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text('Spiritual Weapon · Attack ${roll.total}'),
+                content: const Text(
+                  'Compare the attack total to the target’s AC.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Miss'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Hit · Roll damage'),
+                  ),
+                ],
+              ),
+            ) ==
+            true;
+    if (!mounted ||
+        !hit ||
+        currentMode != mode ||
+        combatRound != round ||
+        characterState.concentrationSpellId != spell.id) {
+      return;
+    }
+    var dice = DiceExpression(
+      diceCount: (state.concentrationSlotLevel ?? spell.level).clamp(2, 9) - 1,
+      dieSides: 8,
+      modifier: modifier,
+    );
+    if (roll.isNaturalTwenty) dice = dice.withCriticalHitDice();
+    final damage = dice.roll(spell.name, diceRoller);
+    final total = math.max(0, damage.total);
+    addRollNotice(
+      title: 'Spiritual Weapon Damage',
+      calculation:
+          '${dice.notation} · ${damage.dice.join(' + ')} ${modifier >= 0 ? '+$modifier' : modifier} = $total',
+      total: total,
+      detail: 'Force damage',
+      tone: RollNoticeTone.damage,
+    );
+  }
+
   Future<void> rollConcentratedAreaDamage(
     Spell spell, {
     int? dc,
@@ -2637,6 +2771,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       updateCharacterState(state.copyWith(concentrationDamageType: chosen));
       state = characterState;
     }
+    dc ??= state.concentrationFromScroll || spell.isInventoryScrollReference
+        ? spell.scrollSaveDc
+        : characterForPhysicalChecks.spellSaveDc(spell);
     final saveAbility = switch (spell) {
       Spell(isSpiritGuardians: true) => 'Wisdom',
       Spell(isCallLightning: true) ||
@@ -8159,6 +8296,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           existingStorm: existingStorm,
           unanchoredWeb: unanchoredWeb,
           damageType: guardiansDamage,
+          fromScroll: scrollName != null,
         );
         final selfShadowCast =
             spell.id == WarlockInvocation.oneWithShadows.spellId &&
@@ -8215,6 +8353,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
               '$trigger${unanchoredWeb ? ' Unsupported webs collapse at the start of your next turn.' : ''}',
         );
         if (spell.isGustOfWind) await resolveCircleControlSave(spell, dc);
+        return;
+      }
+      if (spell.isBanishment) {
+        await resolveBanishment(spell);
+        return;
+      }
+      if (spell.isSpiritualWeapon) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Spiritual Weapon cast',
+          detail: 'Place the spectral weapon within 60 ft.',
+        );
+        await useSpiritualWeapon(spell, initialAttack: true);
         return;
       }
       if (spell.isSpiritGuardians) {
@@ -8992,6 +9143,84 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  Future<void> resolveBanishment(Spell spell) async {
+    final state = characterState;
+    final targets =
+        (state.concentrationSlotLevel ?? spell.level).clamp(4, 9) - 3;
+    final dc = state.concentrationFromScroll || spell.isInventoryScrollReference
+        ? spell.scrollSaveDc
+        : characterForPhysicalChecks.spellSaveDc(spell);
+    final saveEffect = saveEffectFor(spell);
+    final banished = <String>[];
+    var successfulSaves = 0;
+    var resolvedAtTable = false;
+    for (var index = 1; index <= targets; index++) {
+      var target = '';
+      final failed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Banishment · Target $index of $targets'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${dc == null ? 'Confirm the' : 'DC $dc'} Charisma save. Choose a creature you can see within 30 ft.',
+              ),
+              if (saveEffect != null) Text(saveEffect.guidance),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Target name (optional)',
+                ),
+                maxLength: 60,
+                textCapitalization: TextCapitalization.words,
+                onChanged: (value) => target = value.trim(),
+              ),
+            ],
+          ),
+          scrollable: true,
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(index == 1 ? 'Resolve at table' : 'Done'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Save succeeded'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save failed'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || !identical(state, characterState)) return;
+      if (failed == null) {
+        resolvedAtTable = index == 1;
+        break;
+      }
+      if (failed) {
+        banished.add(target.isEmpty ? 'Target $index' : target);
+      } else {
+        successfulSaves++;
+      }
+    }
+    final names = banished.join(', ');
+    if (banished.isNotEmpty) {
+      updateCharacterState(state.copyWith(concentrationTarget: names));
+    } else if (!resolvedAtTable) {
+      updateCharacterState(state.copyWith(clearConcentration: true));
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Banishment cast',
+      detail: resolvedAtTable
+          ? 'Resolve up to $targets Charisma saves at the table.'
+          : '${banished.isEmpty ? 'No creatures banished.' : '$names incapacitated and banished until the spell ends.'} '
+                '$successfulSaves successful ${successfulSaves == 1 ? 'save' : 'saves'}.',
+    );
+  }
+
   Future<void> resolveCircleControlSave(Spell spell, int? dc) async {
     final triggered = spell.hasTriggeredAreaSave;
     final ability = spell.savingThrowAbility ?? spell.areaControlSave;
@@ -9100,10 +9329,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool existingStorm = false,
     bool unanchoredWeb = false,
     IncomingDamageType? damageType,
+    bool fromScroll = false,
   }) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
     concentrationStartedThisTurn =
-        (spell.isMoonbeam || spell.isGustOfWind) &&
+        (spell.isMoonbeam || spell.isGustOfWind || spell.isSpiritualWeapon) &&
         currentMode == CharacterMode.combat;
     callLightningStorm = spell.isCallLightning && existingStorm;
     final turns = isHuntersMark(spell)
@@ -9123,6 +9353,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isSunbeam ||
               spell.isWallOfFire ||
               spell.isFlamingSphere ||
+              spell.isSpiritualWeapon ||
+              spell.isBanishment ||
               spell.isTreeStride ||
               spell.areaControlSave != null
         ? 10
@@ -9190,6 +9422,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           .copyWith(
             concentrationSpellId: spell.id,
             concentrationDamageType: damageType,
+            concentrationFromScroll: fromScroll,
             extendedConcentration: extendingSpell(spell),
             concentrationSlotLevel: applyingMetamagic(spell, Metamagic.twinned)
                 ? Metamagic.twinnedEffectiveLevel(
@@ -11447,7 +11680,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       if (action.concentration) {
-        startSpellConcentration(action, slotLevel: slotLevel);
+        startSpellConcentration(
+          action,
+          slotLevel: slotLevel,
+          fromScroll: scrollName != null,
+        );
       }
       trackSpellAction(action);
     }
@@ -13128,7 +13365,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       pendingAttackSlot = null;
       pendingCriticalActionKey = null;
       if (action.concentration) {
-        startSpellConcentration(action, slotLevel: slotLevel);
+        startSpellConcentration(
+          action,
+          slotLevel: slotLevel,
+          fromScroll: scrollName != null,
+        );
       }
       if (noInitialTarget) {
         recordSessionEvent(
@@ -21413,6 +21654,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       readiedAction = null;
       readiedEffect = null;
     });
+    if (activeConcentrationSpell?.isBanishment == true &&
+        characterState.concentrationTurnsRemaining ==
+            (characterState.extendedConcentration ? 11 : 1)) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Banishment · One minute reached',
+        detail:
+            'Resolve return positions when the spell ends. Banished Aberrations, Celestials, Elementals, Fey and Fiends go to a plane chosen by the GM.',
+      );
+    }
     var updated = characterState
         .advanceConcentrationTurn()
         .advanceConditionTurn();

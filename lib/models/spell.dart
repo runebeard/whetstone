@@ -193,6 +193,22 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'spirit guardians';
 
+  bool get isBanishment =>
+      level == 4 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'banishment';
+
+  bool get isSpiritualWeapon =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'spiritual weapon';
+
   bool get isSunbeam =>
       level == 6 &&
       concentration &&

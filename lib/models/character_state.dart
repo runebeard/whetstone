@@ -159,6 +159,7 @@ class CharacterState {
   final int? concentrationSlotLevel;
   final String? concentrationTarget;
   final IncomingDamageType? concentrationDamageType;
+  final bool concentrationFromScroll;
   final int? concentrationTurnsRemaining;
   final bool extendedConcentration;
   final int deathSaveSuccesses;
@@ -207,6 +208,7 @@ class CharacterState {
     this.concentrationSlotLevel,
     this.concentrationTarget,
     this.concentrationDamageType,
+    this.concentrationFromScroll = false,
     this.concentrationTurnsRemaining,
     this.extendedConcentration = false,
     required this.deathSaveSuccesses,
@@ -304,6 +306,7 @@ class CharacterState {
       'concentrationSlotLevel': ?concentrationSlotLevel,
       'concentrationTarget': ?concentrationTarget,
       'concentrationDamageType': ?concentrationDamageType?.name,
+      if (concentrationFromScroll) 'concentrationFromScroll': true,
       'concentrationTurnsRemaining': ?concentrationTurnsRemaining,
       'deathSaveSuccesses': deathSaveSuccesses,
       'deathSaveFailures': deathSaveFailures,
@@ -397,6 +400,7 @@ class CharacterState {
               ?.cast<String, String>() ??
           const {},
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
+      concentrationFromScroll: json['concentrationFromScroll'] == true,
       concentrationTarget: json['concentrationTarget'] as String?,
       concentrationDamageType: switch (json['concentrationDamageType']) {
         'radiant' => IncomingDamageType.radiant,
@@ -870,6 +874,7 @@ class CharacterState {
     int? concentrationSlotLevel,
     String? concentrationTarget,
     IncomingDamageType? concentrationDamageType,
+    bool? concentrationFromScroll,
     int? concentrationTurnsRemaining,
     bool? extendedConcentration,
     bool clearConcentration = false,
@@ -987,6 +992,12 @@ class CharacterState {
                         concentrationSpellId == this.concentrationSpellId
                     ? this.concentrationTarget
                     : null),
+      concentrationFromScroll:
+          !clearConcentration &&
+          (concentrationFromScroll ??
+              (this.concentrationFromScroll &&
+                  (concentrationSpellId == null ||
+                      concentrationSpellId == this.concentrationSpellId))),
       concentrationDamageType: clearConcentration
           ? null
           : concentrationDamageType ??

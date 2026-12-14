@@ -5,6 +5,7 @@ import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
+import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell.dart';
 import 'package:whetstone/models/spell_slots.dart';
@@ -15,6 +16,181 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Spiritual Weapon retains its upcast repeat attack after reload',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Spiritual Weapon',
+        id: 'spiritual-weapon',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Cleric',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      final modifier = character.abilityModifierFor(Ability.wisdom);
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([20, 1, 2, 3, 4, 11]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      await helpers.tap(tester, find.text('Skip attack'));
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.concentrationTurnsRemaining, 10);
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      expect(dice.index, 0);
+      final concentration = find.byTooltip('Concentration: Spiritual Weapon');
+      final use = find.widgetWithText(TextButton, 'Use Spiritual Weapon');
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(use).onPressed, isNull);
+      await helpers.tap(tester, find.text('Close'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, use);
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, use);
+      await helpers.tap(tester, find.text('Roll spell attack'));
+      expect(
+        session.timeline.first.title,
+        'Spiritual Weapon Damage: ${10 + modifier}',
+      );
+      expect(session.timeline.first.detail, contains('Force'));
+      expect(dice.index, 5);
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, use);
+      await helpers.tap(tester, find.text('Roll spell attack'));
+      await helpers.tap(tester, find.text('Miss'));
+      expect(dice.index, 6);
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+    },
+  );
+
+  testWidgets(
+    'Spiritual Weapon scroll retains its attack bonus without using slots',
+    (tester) async {
+      const scroll = 'Spell Scroll: Spiritual Weapon';
+      final spell = beta5ReferenceSpell(
+        'Spiritual Weapon',
+        id: 'prepared-spiritual-weapon',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Cleric',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(character),
+        archivedInventory: [],
+        inventory: [
+          const InventoryItem(
+            name: scroll,
+            quantity: 1,
+            weightPerItem: 0,
+            category: ItemCategory.consumable,
+          ),
+        ],
+      );
+      final dice = SequenceDiceRoller([10, 8]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text('Spellbook'));
+      await tester.ensureVisible(find.text(spell.name));
+      await tester.longPress(find.text(spell.name));
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Cast from Scroll'));
+      await helpers.tap(tester, find.text('Cast from Scroll'));
+      await helpers.tap(tester, find.text('Skip attack'));
+      expect(session.inventory.single.quantity, 0);
+      expect(session.characterState.concentrationSpellId, spell.id);
+      expect(session.characterState.concentrationFromScroll, isTrue);
+      final saved = CharacterSession.fromJson({
+        ...session.toJson(),
+        'isInCombat': true,
+      });
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      final concentration = find.byTooltip('Concentration: Spiritual Weapon');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Use Spiritual Weapon'));
+      await helpers.tap(tester, find.text('Roll spell attack'));
+      expect(
+        find.text('Spiritual Weapon · Attack ${10 + spell.scrollAttackBonus}'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Hit · Roll damage'));
+      expect(dice.index, 2);
+      expect(session.characterState.resourceValues[spellSlotId(2)], 3);
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('End Concentration'));
+      expect(session.characterState.concentrationFromScroll, isFalse);
+    },
+  );
+
+  testWidgets('Banishment remembers failed upcast targets until one minute', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Banishment',
+      id: 'banishment',
+      castingAbility: Ability.wisdom,
+    ).withPrepared(true);
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Cleric',
+      level: 9,
+      spells: [spell],
+      resources: fullCasterSlots(9),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(character, combat: true);
+    final dice = SequenceDiceRoller([]);
+    await lucky.show(tester, character, session, dice, (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Level 5 · 1 remaining'));
+    expect(find.text('Banishment · Target 1 of 2'), findsOneWidget);
+    expect(
+      find.textContaining('DC ${character.spellSaveDc(spell)} Charisma'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextField), 'Fey scout');
+    await helpers.tap(tester, find.text('Save failed'));
+    expect(find.text('Banishment · Target 2 of 2'), findsOneWidget);
+    await helpers.tap(tester, find.text('Save succeeded'));
+    expect(session.characterState.concentrationTurnsRemaining, 10);
+    expect(session.characterState.concentrationTarget, 'Fey scout');
+    expect(session.characterState.resourceValues[spellSlotId(5)], 0);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    expect(session.timeline.first.detail, contains('1 successful save'));
+
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, character, saved, dice, (s) => session = s);
+    await helpers.tap(tester, find.byTooltip('Concentration: Banishment'));
+    expect(find.textContaining('Target: Fey scout'), findsOneWidget);
+    await helpers.tap(tester, find.text('Close'));
+    for (var turn = 0; turn < 10; turn++) {
+      await helpers.tap(tester, find.text('Next Turn'));
+    }
+    expect(session.characterState.concentrationSpellId, isNull);
+    expect(
+      session.timeline.any(
+        (event) => event.title == 'Banishment · One minute reached',
+      ),
+      isTrue,
+    );
+    expect(dice.index, 0);
+  });
+
   testWidgets(
     'Spirit Guardians persists the chosen damage type and casting tier',
     (tester) async {
