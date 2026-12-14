@@ -37,7 +37,7 @@ void main() {
         final character = seedCharacters.first.copyWith(
           characterClass: type.label,
           level: 3,
-          subclasses: {type.label: type.basicRulesSubclass!},
+          subclasses: {type.label: type.basicRulesSubclass},
           spells: [previous, originCantrip],
           druidCantripIds: {if (type == BuiltInClass.druid) previous.id},
           clericCantripIds: {if (type == BuiltInClass.cleric) previous.id},

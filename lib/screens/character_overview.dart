@@ -16555,8 +16555,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<bool> manageKnownWildShapeForms({bool afterLongRest = false}) async {
     final level = character.levelInClass('Druid');
-    if (level < 2 || (afterLongRest && !canReplaceKnownFormAtRest))
+    if (level < 2 || (afterLongRest && !canReplaceKnownFormAtRest)) {
       return false;
+    }
     final previous = character.knownWildShapeForms ?? const [];
     final selected = await showDialog<List<String>>(
       context: context,
