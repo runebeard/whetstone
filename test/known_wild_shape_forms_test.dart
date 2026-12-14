@@ -75,6 +75,46 @@ Future<void> show(
 }
 
 void main() {
+  testWidgets(
+    'Long Rest optionally replaces exactly one known Wild Shape form',
+    (tester) async {
+      var character = tiger.druid(2).copyWith(knownWildShapeForms: four);
+      var session = CharacterSession.fromCharacter(character);
+      await show(
+        tester,
+        character,
+        session,
+        (value) => character = value,
+        (value) => session = value,
+      );
+      Future<void> openRest() async {
+        await helpers.tap(tester, find.text('Long Rest'));
+        await helpers.tap(tester, find.text('Replace a known Wild Shape form'));
+      }
+
+      await openRest();
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(character.knownWildShapeForms, four);
+      expect(save, findsNothing);
+      await openRest();
+      await helpers.tap(tester, find.text('Take Long Rest'));
+      expect(tester.widget<FilledButton>(save).onPressed, isNull);
+      await choose(tester, 'Cat');
+      await tester.enterText(search, 'Frog');
+      await tester.pumpAndSettle();
+      final frog = find.byKey(const ValueKey('known-form-Frog'));
+      expect(tester.widget<CheckboxListTile>(frog).onChanged, isNull);
+      await choose(tester, 'Spider');
+      await helpers.tap(tester, save);
+
+      expect(
+        Character.fromJson(character.toJson()).knownWildShapeForms,
+        unorderedEquals(['Frog', 'Rat', 'Spider', 'Wolf']),
+      );
+      expect(session.usedCombatActions, isEmpty);
+    },
+  );
+
   test(
     'new Quick Create Druids begin managed setup while other classes do not',
     () {

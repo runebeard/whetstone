@@ -14,6 +14,7 @@ class RestConfirmationDialog extends StatefulWidget {
   final ValueChanged<bool>? onSorcerousRestorationChanged;
   final List<BuiltInClass> preparationClasses;
   final void Function(BuiltInClass, bool)? onPreparationChanged;
+  final ValueChanged<bool>? onKnownFormReplacementChanged;
 
   const RestConfirmationDialog({
     super.key,
@@ -27,6 +28,7 @@ class RestConfirmationDialog extends StatefulWidget {
     this.onSorcerousRestorationChanged,
     this.preparationClasses = const [],
     this.onPreparationChanged,
+    this.onKnownFormReplacementChanged,
   });
 
   @override
@@ -37,6 +39,7 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
   final hitDice = <int, int>{};
   bool useSorcerousRestoration = false;
   final reviewPreparations = <BuiltInClass>{};
+  bool replaceKnownForm = false;
   RestPlan get plan => widget.plan;
   bool get canConfirm =>
       plan.hasChanges ||
@@ -45,6 +48,7 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
       widget.canUseNaturalRecovery ||
       widget.canChooseDruidLand ||
       reviewPreparations.isNotEmpty ||
+      replaceKnownForm ||
       widget.additionalBenefits.isNotEmpty ||
       widget.sorcerousRestorationAmount > 0;
 
@@ -73,6 +77,8 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
                   ? 'You can choose your Circle of the Land terrain.'
                   : widget.preparationClasses.isNotEmpty
                   ? 'You can change your prepared spells.'
+                  : widget.onKnownFormReplacementChanged != null
+                  ? 'You can replace a known Wild Shape form.'
                   : widget.sorcerousRestorationAmount > 0
                   ? 'You can recover Sorcery Points with Sorcerous Restoration.'
                   : widget.additionalBenefits.isNotEmpty
@@ -121,6 +127,16 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
                   widget.onSorcerousRestorationChanged?.call(
                     useSorcerousRestoration,
                   );
+                },
+              ),
+            if (!isShortRest && widget.onKnownFormReplacementChanged != null)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Replace a known Wild Shape form'),
+                value: replaceKnownForm,
+                onChanged: (value) {
+                  setState(() => replaceKnownForm = value ?? false);
+                  widget.onKnownFormReplacementChanged!(replaceKnownForm);
                 },
               ),
             for (final die in dice)

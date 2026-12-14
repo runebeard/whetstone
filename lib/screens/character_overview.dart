@@ -16529,14 +16529,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<bool> manageKnownWildShapeForms() async {
+  bool get canReplaceKnownFormAtRest {
     final level = character.levelInClass('Druid');
-    if (level < 2) return false;
+    final saved = character.knownWildShapeForms;
+    if (level < 2 || saved == null) return false;
+    return saved.length == wildShapeKnownFormLimit(level) &&
+        eligibleKnownWildShapeForms(saved, level).length == saved.length;
+  }
+
+  Future<bool> manageKnownWildShapeForms({bool afterLongRest = false}) async {
+    final level = character.levelInClass('Druid');
+    if (level < 2 || (afterLongRest && !canReplaceKnownFormAtRest))
+      return false;
+    final previous = character.knownWildShapeForms ?? const [];
     final selected = await showDialog<List<String>>(
       context: context,
       builder: (_) => WildShapeKnownFormsDialog(
         druidLevel: level,
-        initialForms: character.knownWildShapeForms ?? const [],
+        initialForms: previous,
+        afterLongRest: afterLongRest,
       ),
     );
     if (!mounted ||
@@ -16546,6 +16557,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final eligible = eligibleKnownWildShapeForms(selected, level);
     if (eligible.length != wildShapeKnownFormLimit(level)) return false;
+    if (afterLongRest &&
+        (!identical(previous, character.knownWildShapeForms) ||
+            eligible.where((name) => !previous.contains(name)).length != 1)) {
+      return false;
+    }
     final updated = character.copyWith(knownWildShapeForms: eligible);
     setState(() => character = updated);
     widget.onCharacterChanged(updated);
@@ -17872,6 +17888,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         characterState.currentHp < characterState.maxHp;
     var useSorcerousRestoration = false;
     final reviewPreparations = <BuiltInClass>{};
+    var replaceKnownForm = false;
     final counts = await showDialog<Map<int, int>>(
       context: context,
       builder: (context) => RestConfirmationDialog(
@@ -17914,6 +17931,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             reviewPreparations.remove(type);
           }
         },
+        onKnownFormReplacementChanged:
+            restType == RestType.longRest && canReplaceKnownFormAtRest
+            ? (value) => replaceKnownForm = value
+            : null,
         canChangeMastery: canChangeMastery,
         canChooseDruidLand:
             restType == RestType.longRest && landDruidLevel >= 3,
@@ -17985,6 +18006,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       for (final type in reviewPreparations) {
         if (!mounted) return;
         await changeClassPreparationsAfterRest(type);
+      }
+      if (mounted && replaceKnownForm) {
+        await manageKnownWildShapeForms(afterLongRest: true);
       }
       if (mounted) {
         await changePreparedSpellAfterRest(
