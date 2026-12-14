@@ -8,8 +8,73 @@ import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/screens/character_overview.dart';
+import 'draconic_spell_grants_test.dart' show tap;
+import 'lucky_feat_test.dart' as lucky;
+import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final enemy in [false, true]) {
+    testWidgets(
+      'Intimidating Presence extends Rage only for a confirmed enemy save $enemy',
+      (tester) async {
+        const subclass = 'Path of the Berserker';
+        final character = seedCharacters.first.copyWith(
+          characterClass: 'Barbarian',
+          level: 14,
+          subclasses: const {'Barbarian': subclass},
+          resources: BuiltInClass.barbarian.classResources(
+            14,
+            charismaModifier: 0,
+            subclass: subclass,
+          ),
+        );
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(character).copyWith(
+            activeConditions: {ragingCondition},
+            conditionTurns: {ragingCondition: 1},
+            rageTurnsElapsed: 3,
+            resourceValues: {
+              intimidatingPresenceResourceId: 1,
+              rageResourceId: 2,
+            },
+          ),
+          inventory: [],
+          archivedInventory: [],
+          isInCombat: true,
+        );
+        final dice = SequenceDiceRoller([]);
+        await lucky.show(tester, character, session, dice, (s) => session = s);
+        final action = find.widgetWithText(
+          OutlinedButton,
+          'Intimidating Presence',
+        );
+        await tap(tester, action);
+        await tap(tester, find.text('Cancel'));
+        expect(session.characterState.conditionTurns[ragingCondition], 1);
+        expect(session.usedCombatActions, isEmpty);
+        await tap(tester, action);
+        await tap(
+          tester,
+          find.text(
+            enemy ? 'Unleash presence · Enemy saves' : 'Unleash presence',
+          ),
+        );
+        expect(
+          session.characterState.conditionTurns[ragingCondition],
+          enemy ? 2 : 1,
+        );
+        expect(session.characterState.rageTurnsElapsed, 3);
+        expect(session.characterState.resourceValues[rageResourceId], 2);
+        expect(
+          session.characterState.resourceValues[intimidatingPresenceResourceId],
+          0,
+        );
+        expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+        expect(dice.index, 0);
+      },
+    );
+  }
+
   test('Presence is Berserker fourteen and recovers on Long Rest only', () {
     for (final (level, subclass, exists) in [
       (13, 'Path of the Berserker', false),

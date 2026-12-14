@@ -9934,6 +9934,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!intimidatingPresenceAvailable) return;
     final presence = resourceWithId(intimidatingPresenceResourceId)!;
     final restore = remainingUses(presence) == 0;
+    final round = combatRound;
+    bool canExtendRage() =>
+        !restore && characterState.isRaging && !hasPersistentRage;
     final dc =
         8 +
         characterForPhysicalChecks.abilityModifierFor(Ability.strength) +
@@ -9946,10 +9949,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ? 'Restore Intimidating Presence'
               : 'Intimidating Presence · Confirm targets',
         ),
+        scrollable: true,
         content: Text(
           restore
               ? 'Spend one Rage use to restore Intimidating Presence. This costs no action and does not activate or end Rage. Use the feature separately after restoring it.'
-              : 'Choose creatures in a 30-foot Emanation from you. Spend your Bonus Action and one Intimidating Presence use. Each chosen creature makes a DC $dc Wisdom saving throw. On failure, it is Frightened for 1 minute, repeating the save at the end of each of its turns to end the effect on success. Resolve eligibility, saves, conditions and expiry at the table.',
+              : 'Choose creatures in a 30-foot Emanation from you. Spend your Bonus Action and one Intimidating Presence use. Each chosen creature makes a DC $dc Wisdom saving throw. On failure, it is Frightened for 1 minute, repeating the save at the end of each of its turns to end the effect on success. Resolve eligibility, saves, conditions and expiry at the table.'
+                    '${canExtendRage() ? ' Confirm if at least one enemy must save on this turn to extend your Rage.' : ''}',
         ),
         actions: [
           TextButton(
@@ -9957,16 +9962,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
             child: const Text('Cancel'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(context, false),
             child: Text(
               restore ? 'Spend one Rage · Restore use' : 'Unleash presence',
             ),
           ),
+          if (canExtendRage())
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Unleash presence · Enemy saves'),
+            ),
         ],
       ),
     );
     if (!mounted ||
-        confirmed != true ||
+        confirmed == null ||
+        round != combatRound ||
         !intimidatingPresenceAvailable ||
         (remainingUses(presence) == 0) != restore) {
       return;
@@ -9989,6 +10000,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         detail: 'One Rage use spent · No action spent.',
       );
     } else {
+      final extendsRage = confirmed && canExtendRage();
       usedCombatActions.add(CombatActionCost.bonusAction);
       updateCharacterState(
         characterState.copyWith(
@@ -9996,13 +10008,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ...characterState.resourceValues,
             presence.id: remainingUses(presence) - 1,
           },
+          conditionTurns: extendsRage
+              ? {...characterState.conditionTurns, ragingCondition: 2}
+              : null,
         ),
       );
       recordSessionEvent(
         SessionEventType.combat,
         'Intimidating Presence',
         detail:
-            'Bonus Action and one use spent · Chosen creatures within 30 feet make DC $dc Wisdom saves. Frightened for 1 minute on failure; repeat at the end of each target turn. Resolve target effects at the table.',
+            'Bonus Action and one use spent · Chosen creatures within 30 feet make DC $dc Wisdom saves. Frightened for 1 minute on failure, with a repeat save at the end of each target turn. '
+            '${extendsRage ? 'Rage extended by enemy save. ' : ''}Resolve target effects at the table.',
       );
     }
   }
