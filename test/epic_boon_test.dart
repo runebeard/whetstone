@@ -192,7 +192,13 @@ void main() {
       initiallyPinnedActionKeys: {missile.actionKey},
     );
     var session = CharacterSession.fromCharacter(character);
-    final dice = SequenceDiceRoller([1, 4]);
+    final dice = SequenceDiceRoller([
+      1, // Recall the level 1 slot.
+      ...List.filled(3, 1),
+      4, // Fail to recall the level 2 slot.
+      ...List.filled(4, 1),
+      ...List.filled(7, 1), // The level 5 slot gets no recall roll.
+    ]);
     Future<void> open({required bool combat}) async {
       await tester.pumpWidget(const SizedBox());
       session = CharacterSession(
@@ -246,6 +252,6 @@ void main() {
       expect(session.usedCombatActions, {CombatActionCost.action});
       await helpers.tap(tester, find.text('Next Turn'));
     }
-    expect(dice.index, 2);
+    expect(dice.index, 16);
   });
 }
