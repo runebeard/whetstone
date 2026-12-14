@@ -194,24 +194,41 @@ int quickSpellCount(BuiltInClass selected, {int startingLevel = 1}) =>
       _ => 0,
     };
 
-const druidPreparedSpellPrefix = 'whetstone:quick:druid:spell:';
+const fullPreparationClasses = [BuiltInClass.druid, BuiltInClass.cleric];
 
-int druidCatalogSpellLevel(String name) =>
+String preparedCatalogSpellPrefix(BuiltInClass type) =>
+    'whetstone:quick:${type.name}:spell:';
+
+int preparedCatalogSpellLevel(String name) =>
     (originSpellMetadata[name] ?? beta5SpellReferenceData[name])!['level']
         as int;
 
-Spell druidCatalogPreparation(String name) {
+List<String> preparedCatalogOptions(BuiltInClass type, Character character) {
+  final level = character.levelInClass(type.label);
+  if (level < 1) return [];
+  return quickSpellOptions(
+    type,
+    character.origin,
+    1,
+    startingLevel: level,
+    includeLifeDomainSpells: character.subclasses['Cleric'] != 'Life Domain',
+    includeFullCatalog: true,
+  );
+}
+
+Spell preparedCatalogSpell(BuiltInClass type, String name) {
+  final ability = quickCastingAbility(type);
   final id =
-      '$druidPreparedSpellPrefix${Spell.normalizedName(name).replaceAll(' ', '-')}';
+      '${preparedCatalogSpellPrefix(type)}${Spell.normalizedName(name).replaceAll(' ', '-')}';
   final spell = originSpellMetadata.containsKey(name)
       ? originSpell(
-          'druid',
+          type.name,
           name,
-          Ability.wisdom,
+          ability,
           id: id,
-          summary: 'Druid spell · Wisdom.',
+          summary: '${type.label} spell · ${ability.label}.',
         )
-      : beta5ReferenceSpell(name, id: id, castingAbility: Ability.wisdom);
+      : beta5ReferenceSpell(name, id: id, castingAbility: ability);
   return spell.withPrepared(true);
 }
 
@@ -371,6 +388,8 @@ List<String> quickSpellOptions(
   CharacterOrigin? origin,
   int level, {
   int startingLevel = 1,
+  bool includeLifeDomainSpells = false,
+  bool includeFullCatalog = false,
 }) {
   final highestLevel = level == 1
       ? spellSlotsForClass(
@@ -392,7 +411,7 @@ List<String> quickSpellOptions(
         startingLevel,
         devotion: true,
       ).map(Spell.normalizedName),
-    if (selected == BuiltInClass.cleric)
+    if (selected == BuiltInClass.cleric && !includeLifeDomainSpells)
       for (final entry in Spell.lifeDomainGrants.entries)
         if (entry.value.$1 <= startingLevel) entry.key,
     if (selected == BuiltInClass.sorcerer)
@@ -409,7 +428,8 @@ List<String> quickSpellOptions(
     ],
   };
   final catalog = {
-    if (selected == BuiltInClass.bard && startingLevel >= 10 && level == 1)
+    if (includeFullCatalog ||
+        (selected == BuiltInClass.bard && startingLevel >= 10 && level == 1))
       ...beta5SpellReferenceData,
     if (highestLevel >= 4)
       for (final entry in beta5SpellReferenceData.entries)

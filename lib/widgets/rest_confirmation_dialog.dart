@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/rest.dart';
+import '../models/built_in_class.dart';
 
 class RestConfirmationDialog extends StatefulWidget {
   final RestPlan plan;
@@ -11,7 +12,8 @@ class RestConfirmationDialog extends StatefulWidget {
   final Map<int, int> availableHitDice;
   final int sorcerousRestorationAmount;
   final ValueChanged<bool>? onSorcerousRestorationChanged;
-  final ValueChanged<bool>? onDruidPreparationChanged;
+  final List<BuiltInClass> preparationClasses;
+  final void Function(BuiltInClass, bool)? onPreparationChanged;
 
   const RestConfirmationDialog({
     super.key,
@@ -23,7 +25,8 @@ class RestConfirmationDialog extends StatefulWidget {
     this.availableHitDice = const {},
     this.sorcerousRestorationAmount = 0,
     this.onSorcerousRestorationChanged,
-    this.onDruidPreparationChanged,
+    this.preparationClasses = const [],
+    this.onPreparationChanged,
   });
 
   @override
@@ -33,7 +36,7 @@ class RestConfirmationDialog extends StatefulWidget {
 class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
   final hitDice = <int, int>{};
   bool useSorcerousRestoration = false;
-  bool reviewDruidPreparation = false;
+  final reviewPreparations = <BuiltInClass>{};
   RestPlan get plan => widget.plan;
   bool get canConfirm =>
       plan.hasChanges ||
@@ -41,7 +44,7 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
       widget.canChangeMastery ||
       widget.canUseNaturalRecovery ||
       widget.canChooseDruidLand ||
-      reviewDruidPreparation ||
+      reviewPreparations.isNotEmpty ||
       widget.additionalBenefits.isNotEmpty ||
       widget.sorcerousRestorationAmount > 0;
 
@@ -68,8 +71,8 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
                   ? 'You can recover spell slots with Natural Recovery.'
                   : widget.canChooseDruidLand
                   ? 'You can choose your Circle of the Land terrain.'
-                  : widget.onDruidPreparationChanged != null
-                  ? 'You can change your prepared Druid spells.'
+                  : widget.preparationClasses.isNotEmpty
+                  ? 'You can change your prepared spells.'
                   : widget.sorcerousRestorationAmount > 0
                   ? 'You can recover Sorcery Points with Sorcerous Restoration.'
                   : widget.additionalBenefits.isNotEmpty
@@ -87,16 +90,24 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
                 Text('• $benefit'),
             ],
             const SizedBox(height: 12),
-            if (!isShortRest && widget.onDruidPreparationChanged != null)
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Review prepared Druid spells'),
-                value: reviewDruidPreparation,
-                onChanged: (value) {
-                  setState(() => reviewDruidPreparation = value ?? false);
-                  widget.onDruidPreparationChanged!(reviewDruidPreparation);
-                },
-              ),
+            if (!isShortRest)
+              for (final type in widget.preparationClasses)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Review prepared ${type.label} spells'),
+                  value: reviewPreparations.contains(type),
+                  onChanged: (value) {
+                    final selected = value == true;
+                    setState(() {
+                      if (selected) {
+                        reviewPreparations.add(type);
+                      } else {
+                        reviewPreparations.remove(type);
+                      }
+                    });
+                    widget.onPreparationChanged?.call(type, selected);
+                  },
+                ),
             if (isShortRest && widget.sorcerousRestorationAmount > 0)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,

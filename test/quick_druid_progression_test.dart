@@ -24,7 +24,7 @@ void main() {
   testWidgets(
     'A Druid level adds eligible preparations without replacing existing spells',
     (tester) async {
-      final existing = druidCatalogPreparation('Goodberry');
+      final existing = preparedCatalogSpell(BuiltInClass.druid, 'Goodberry');
       final druid = seedCharacters.first.copyWith(
         characterClass: 'Druid',
         level: 4,

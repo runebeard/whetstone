@@ -8,6 +8,7 @@ import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/quick_character_creator.dart';
 import 'package:whetstone/screens/character_overview.dart';
+import 'package:whetstone/screens/character_advancement.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_create_level_three_test.dart' as three;
 import 'quick_create_level_two_test.dart' as routes;
@@ -16,6 +17,115 @@ import 'quick_create_test.dart' as quick;
 const cleric = BuiltInClass.cleric;
 
 void main() {
+  testWidgets(
+    'Life Cleric preparation preserves domain spells during rest and advancement',
+    (tester) async {
+      final origin = quickOrigin(cleric);
+      final initial = buildQuickCharacter(
+        selected: cleric,
+        origin: origin,
+        scores: quickScores(cleric),
+        skills: quickClassSkills(cleric, origin),
+        cantrips: quickDefaultSpells(cleric, origin, 0, 3),
+        spells: quickDefaultSpells(cleric, origin, 1, 6, startingLevel: 3),
+        startingLevel: 3,
+        subclass: 'Life Domain',
+        name: 'Life Cleric',
+        id: 'prepared-life-cleric',
+      );
+      var current = initial;
+      final domain = initial.spells
+          .where((spell) => spell.isLifeDomainGrant)
+          .map((spell) => spell.id)
+          .toSet();
+      final ordinary = initial.spells
+          .where(
+            (spell) => spell.prepared && spell.level > 0 && !spell.isClassGrant,
+          )
+          .toList();
+      final fresh = preparedCatalogOptions(cleric, initial).firstWhere(
+        (name) => !initial.spells.any((spell) => spell.name == name),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: initial,
+            initialSession: CharacterSession.fromCharacter(initial),
+            onCharacterChanged: (value) => current = value,
+            onSessionChanged: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Long Rest'));
+      await helpers.tap(tester, find.text('Review prepared Cleric spells'));
+      await helpers.tap(tester, find.text('Take Long Rest'));
+      final search = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      for (final name in [ordinary.first.name, fresh]) {
+        await tester.enterText(search, name);
+        await tester.pumpAndSettle();
+        await helpers.tap(tester, find.widgetWithText(CheckboxListTile, name));
+      }
+      await helpers.tap(tester, find.text('Save preparations'));
+      expect(
+        current.spells.any((spell) => spell.id == ordinary.first.id),
+        isFalse,
+      );
+      expect(
+        current.spells
+            .singleWhere((spell) => spell.name == fresh)
+            .castingAbility,
+        Ability.wisdom,
+      );
+      expect(
+        current.spells
+            .where((spell) => spell.isLifeDomainGrant)
+            .map((spell) => spell.id)
+            .toSet(),
+        domain,
+      );
+
+      Character? advanced;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: current),
+        (value) => advanced = value,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '5',
+      );
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await quick.scrollTap(tester, find.text('Choose Cleric spell'));
+      expect(find.text('Mass Healing Word · Level 3'), findsNothing);
+      final spell = find.text('Spirit Guardians · Level 3');
+      await tester.scrollUntilVisible(
+        spell,
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await helpers.tap(tester, spell);
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      expect(advanced?.levelInClass('Cleric'), 5);
+      expect(
+        advanced?.spells
+            .singleWhere((spell) => spell.name == 'Spirit Guardians')
+            .prepared,
+        isTrue,
+      );
+      expect(
+        advanced?.spells.where((spell) => domain.contains(spell.id)).length,
+        domain.length,
+      );
+    },
+  );
+
   testWidgets(
     'level-eight Life Cleric has fourth-level slots and can finish Blessed Strikes from Profile',
     (tester) async {

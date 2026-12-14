@@ -7,8 +7,10 @@ import '../content/origin_spell_metadata.dart';
 import '../content/paladin_spells.dart';
 import '../content/quick_create.dart'
     show
-        druidCatalogPreparation,
-        druidCatalogSpellLevel,
+        fullPreparationClasses,
+        preparedCatalogOptions,
+        preparedCatalogSpell,
+        preparedCatalogSpellLevel,
         quickSpellCount,
         quickSpellOptions;
 import '../content/ranger_spells.dart';
@@ -65,7 +67,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   final originSpellReplacements = <String, String>{};
   final rangerSpellSelections = <String>{};
   final paladinSpellSelections = <String>{};
-  final druidSpellSelections = <String>{};
+  final preparationSelections = {
+    for (final type in fullPreparationClasses) type: <String>{},
+  };
   final bardSpellSelections = <String>{};
   final bardDiscoveries = <String>{};
   (Spell, Spell)? arcanumReplacement;
@@ -190,34 +194,34 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         .clamp(0, 15);
   }
 
-  int druidSpellGain(Character projected) {
+  int preparedSpellGain(BuiltInClass type, Character projected) {
     if (projected.level <= widget.character.level || projected.level > 20) {
       return 0;
     }
-    final before = widget.character.levelInClass('Druid');
-    final after = projected.levelInClass('Druid');
-    return (quickSpellCount(BuiltInClass.druid, startingLevel: after) -
-            quickSpellCount(BuiltInClass.druid, startingLevel: before))
+    final before = widget.character.levelInClass(type.label);
+    final after = projected.levelInClass(type.label);
+    return (quickSpellCount(type, startingLevel: after) -
+            quickSpellCount(type, startingLevel: before))
         .clamp(0, 22);
   }
 
-  List<String> druidSpellOptions(Character projected) {
+  List<String> preparedSpellOptions(BuiltInClass type, Character projected) {
     final excluded = {
       ...spells.map((spell) => spell.name),
       ...originSpellReplacements.values,
       ...rangerSpellSelections,
       ...paladinSpellSelections,
+      for (final entry in preparationSelections.entries)
+        if (entry.key != type) ...entry.value,
       ...bardSpellSelections,
       ...bardDiscoveries,
       if (discoveryReplacement case (_, final next)) next.name,
       if (bardSpellReplacement case (_, final next)) next.name,
       if (arcanumReplacement case (_, final next)) next.name,
     }.map(Spell.normalizedName).toSet();
-    return quickSpellOptions(
-      BuiltInClass.druid,
-      projected.origin,
-      1,
-      startingLevel: projected.levelInClass('Druid'),
+    return preparedCatalogOptions(
+      type,
+      projected,
     ).where((name) => !excluded.contains(Spell.normalizedName(name))).toList();
   }
 
@@ -244,7 +248,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       ...originSpellReplacements.values,
       ...rangerSpellSelections,
       ...paladinSpellSelections,
-      ...druidSpellSelections,
+      for (final selected in preparationSelections.values) ...selected,
       ...bardDiscoveries,
       if (discoveryReplacement case (_, final next)) next.name,
       if (arcanumReplacement case (_, final next)) next.name,
@@ -299,7 +303,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         ...spells.map((s) => s.name),
         ...rangerSpellSelections,
         ...paladinSpellSelections,
-        ...druidSpellSelections,
+        for (final selected in preparationSelections.values) ...selected,
         ...bardSpellSelections,
         if (bardSpellReplacement case (_, final next)) next.name,
         ...originSpellGrants(projected).map((grant) => grant.$2),
@@ -722,12 +726,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       return;
     }
     final eligibleBardSpells = bardSpellOptions(projected);
-    if (druidSpellSelections.length > druidSpellGain(projected) ||
-        !druidSpellSelections.every(druidSpellOptions(projected).contains)) {
-      showProgressionMessage(
-        'Review the Druid spells selected for the new class level.',
-      );
-      return;
+    for (final entry in preparationSelections.entries) {
+      if (entry.value.length > preparedSpellGain(entry.key, projected) ||
+          !entry.value.every(
+            preparedSpellOptions(entry.key, projected).contains,
+          )) {
+        showProgressionMessage(
+          'Review the ${entry.key.label} spells selected for the new class level.',
+        );
+        return;
+      }
     }
     final bardSwap = bardSpellReplacement;
     if (bardSpellSelections.length > bardSpellGain(projected) ||
@@ -840,7 +848,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               for (final spell in spells) replacements[spell.id] ?? spell,
               ...rangerSpellSelections.map(rangerAdvancementSpell),
               ...paladinSpellSelections.map(paladinAdvancementSpell),
-              ...druidSpellSelections.map(druidCatalogPreparation),
+              for (final entry in preparationSelections.entries)
+                for (final name in entry.value)
+                  preparedCatalogSpell(entry.key, name),
               ...bardSpellSelections.map(bardAdvancementSpell),
               ...bardDiscoveries.map(magicalDiscoverySpell),
             ],
@@ -960,7 +970,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       subclasses: subclasses,
     );
     final paladinGain = paladinSpellGain(projected);
-    final druidGain = druidSpellGain(projected);
+    final preparationGains = {
+      for (final type in fullPreparationClasses)
+        type: preparedSpellGain(type, projected),
+    };
     final bardGain = bardSpellGain(projected);
     final discoveryGain = bardDiscoveryGain(projected);
     final eligibleSubclasses = eligibleSubclassClasses(
@@ -1280,18 +1293,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   paladinSpellLevel,
                 ),
               ),
-            if (druidGain > 0 || druidSpellSelections.isNotEmpty)
-              classSpellControls(
-                'Druid',
-                druidSpellSelections,
-                druidGain,
-                () => chooseClassSpell(
-                  'Druid',
-                  druidSpellSelections,
-                  druidSpellOptions(projected),
-                  druidCatalogSpellLevel,
+            for (final entry in preparationGains.entries)
+              if (entry.value > 0 ||
+                  preparationSelections[entry.key]!.isNotEmpty)
+                classSpellControls(
+                  entry.key.label,
+                  preparationSelections[entry.key]!,
+                  entry.value,
+                  () => chooseClassSpell(
+                    entry.key.label,
+                    preparationSelections[entry.key]!,
+                    preparedSpellOptions(entry.key, projected),
+                    preparedCatalogSpellLevel,
+                  ),
                 ),
-              ),
             if (bardGain > 0 || bardSpellSelections.isNotEmpty)
               classSpellControls('Bard', bardSpellSelections, bardGain, () {
                 final canAddSecret =
