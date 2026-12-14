@@ -437,7 +437,11 @@ class CharacterSession {
       final values = entry.value;
       if (!validVexTarget(entry.key) || values is! List<Object?>) continue;
       final known = {
-        for (final type in const [WeaponMastery.sap, WeaponMastery.slow])
+        for (final type in const [
+          WeaponMastery.sap,
+          WeaponMastery.slow,
+          WeaponMastery.topple,
+        ])
           if (values.contains(type.name)) type,
       };
       if (known.isNotEmpty) effects[entry.key] = known;

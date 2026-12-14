@@ -7,9 +7,73 @@ import 'package:whetstone/models/weapon.dart';
 import 'package:whetstone/screens/character_overview.dart';
 
 import 'draconic_spell_grants_test.dart' show tap;
+import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('A named Topple target stays Prone until explicitly cleared', (
+    tester,
+  ) async {
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Fighter',
+      level: 5,
+      weapons: const [
+        Weapon(
+          id: 'staff',
+          name: 'Quarterstaff',
+          attackModifier: 5,
+          damage: '1d6',
+          damageFormula: '1d6',
+          mastery: WeaponMastery.topple,
+        ),
+      ],
+    );
+    var session = CharacterSession(
+      characterState: CharacterSession.fromCharacter(character).characterState,
+      inventory: [],
+      archivedInventory: [],
+      isInCombat: true,
+      targetMasteryEffects: const {
+        'Gatekeeper': {WeaponMastery.sap, WeaponMastery.slow},
+      },
+    );
+    final dice = SequenceDiceRoller([13]);
+    await lucky.show(tester, character, session, dice, (s) => session = s);
+    await tap(
+      tester,
+      find.byKey(const ValueKey('attack-attacks-weapon:staff')),
+    );
+    await tap(tester, find.text('Hit and force save'));
+    await tester.enterText(find.byType(TextField), 'gatekeeper');
+    await tap(tester, find.text('Save failed · Prone'));
+    expect(session.targetMasteryEffects, {
+      'Gatekeeper': {
+        WeaponMastery.sap,
+        WeaponMastery.slow,
+        WeaponMastery.topple,
+      },
+    });
+
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, character, saved, dice, (s) => session = s);
+    await tap(tester, find.text('Next Turn'));
+    expect(session.targetMasteryEffects, {
+      'Gatekeeper': {WeaponMastery.topple},
+    });
+    final targets = find.widgetWithText(OutlinedButton, 'Mastery targets');
+    await tap(tester, targets);
+    expect(find.text('Topple · Prone'), findsOneWidget);
+    await tap(tester, find.text('Clear Prone for Gatekeeper'));
+    await tap(tester, find.text('Cancel'));
+    expect(session.targetMasteryEffects['Gatekeeper'], {WeaponMastery.topple});
+    await tap(tester, targets);
+    await tap(tester, find.text('Clear Prone for Gatekeeper'));
+    await tap(tester, find.text('Confirm Prone ended'));
+    expect(session.targetMasteryEffects, isEmpty);
+    expect(session.usedCombatActions, isEmpty);
+    expect(dice.index, 1);
+  });
+
   for (final route in ['Ready', 'Haste', 'Retaliation']) {
     testWidgets('Tactical Master on $route preserves its own action budget', (
       tester,

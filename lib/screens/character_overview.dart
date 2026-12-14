@@ -11737,6 +11737,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !CharacterSession.validVexTarget(target)) {
       return;
     }
+    recordTargetMastery(mastery, target);
+  }
+
+  void recordTargetMastery(WeaponMastery mastery, String target) {
     final canonical =
         targetMasteryEffects.keys
             .where((name) => name.toLowerCase() == target.toLowerCase())
@@ -11752,9 +11756,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     recordSessionEvent(
       SessionEventType.combat,
       '${mastery.label} · $canonical',
-      detail: mastery == WeaponMastery.sap
-          ? 'Disadvantage on its next attack before the start of your next turn.'
-          : 'Speed reduced by 10 ft. until the start of your next turn.',
+      detail: switch (mastery) {
+        WeaponMastery.sap =>
+          'Disadvantage on its next attack before the start of your next turn.',
+        WeaponMastery.slow =>
+          'Speed reduced by 10 ft. until the start of your next turn.',
+        _ => 'Prone until confirmed otherwise.',
+      },
     );
   }
 
@@ -11763,7 +11771,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final round = combatRound;
-    final chosen = await showDialog<String>(
+    final chosen = await showDialog<(String, WeaponMastery)>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Mastery targets'),
@@ -11771,7 +11779,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             child: Text(
-              'These effects expire at the start of your next turn. Resolve enemy movement and attacks at the table.',
+              'Sap and Slow expire at the start of your next turn. Record when a prone target stands up.',
             ),
           ),
           for (final entry in targetMasteryEffects.entries)
@@ -11789,8 +11797,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   if (entry.value.contains(WeaponMastery.sap)) ...[
                     const Text('Sap · Disadvantage on its next attack'),
                     TextButton(
-                      onPressed: () => Navigator.pop(context, entry.key),
+                      onPressed: () => Navigator.pop(context, (
+                        entry.key,
+                        WeaponMastery.sap,
+                      )),
                       child: Text('Record ${entry.key} attack'),
+                    ),
+                  ],
+                  if (entry.value.contains(WeaponMastery.topple)) ...[
+                    const Text('Topple · Prone'),
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, (
+                        entry.key,
+                        WeaponMastery.topple,
+                      )),
+                      child: Text('Clear Prone for ${entry.key}'),
                     ),
                   ],
                 ],
@@ -11806,15 +11827,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted ||
         chosen == null ||
         combatRound != round ||
-        targetMasteryEffects[chosen]?.contains(WeaponMastery.sap) != true) {
+        targetMasteryEffects[chosen.$1]?.contains(chosen.$2) != true) {
       return;
     }
+    final (target, mastery) = chosen;
+    final sap = mastery == WeaponMastery.sap;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('$chosen · Sap'),
-        content: const Text(
-          'Confirm this was the target’s next attack. Apply Disadvantage to its roll at the table.',
+        title: Text('$target · ${mastery.label}'),
+        content: Text(
+          sap
+              ? 'Confirm this was the target’s next attack. Apply Disadvantage to its roll at the table.'
+              : 'Confirm the creature stood up or is no longer Prone.',
         ),
         actions: [
           TextButton(
@@ -11823,7 +11848,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirm attack'),
+            child: Text(sap ? 'Confirm attack' : 'Confirm Prone ended'),
           ),
         ],
       ),
@@ -11832,17 +11857,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
         confirmed != true ||
         combatRound != round ||
         currentMode != CharacterMode.combat ||
-        targetMasteryEffects[chosen]?.contains(WeaponMastery.sap) != true) {
+        targetMasteryEffects[target]?.contains(mastery) != true) {
       return;
     }
     setState(() {
-      final effects = targetMasteryEffects[chosen]!..remove(WeaponMastery.sap);
-      if (effects.isEmpty) targetMasteryEffects.remove(chosen);
+      final effects = targetMasteryEffects[target]!..remove(mastery);
+      if (effects.isEmpty) targetMasteryEffects.remove(target);
     });
     recordSessionEvent(
       SessionEventType.combat,
-      'Sap consumed · $chosen',
-      detail: 'The recorded attack had Disadvantage.',
+      sap ? 'Sap consumed · $target' : 'Prone ended · $target',
+      detail: sap ? 'The recorded attack had Disadvantage.' : null,
     );
   }
 
@@ -12026,13 +12051,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     if (mastery == WeaponMastery.topple) {
+      final round = combatRound;
+      var target = '';
       final failed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Topple saving throw'),
-          content: Text(
-            'The target makes a DC $toppleDc Constitution save. '
-            'Resolve its roll and any immunities at the table.',
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'The target makes a DC $toppleDc Constitution save. '
+                'Resolve its roll and any immunities at the table.',
+              ),
+              if (currentMode == CharacterMode.combat)
+                TextField(
+                  decoration: const InputDecoration(
+                    labelText: 'Prone target name (optional)',
+                  ),
+                  maxLength: 60,
+                  onChanged: (value) => target = value.trim(),
+                ),
+            ],
           ),
           actions: [
             TextButton(
@@ -12050,7 +12092,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ],
         ),
       );
-      if (!mounted || failed == null) return;
+      if (!mounted || failed == null || combatRound != round) return;
       recordSessionEvent(
         SessionEventType.combat,
         '${weapon.name} · Topple ${failed ? 'failed save' : 'successful save'}',
@@ -12058,6 +12100,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ? 'The target falls Prone (DC $toppleDc Constitution save).'
             : 'The target stays standing (DC $toppleDc Constitution save).',
       );
+      if (failed &&
+          currentMode == CharacterMode.combat &&
+          CharacterSession.validVexTarget(target)) {
+        recordTargetMastery(WeaponMastery.topple, target);
+      }
     }
   }
 
@@ -21292,7 +21339,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         armedStudiedAttackTarget = null;
       }
       pendingStudiedAttack = null;
-      targetMasteryEffects.clear();
+      for (final effects in targetMasteryEffects.values) {
+        effects.removeAll(const {WeaponMastery.sap, WeaponMastery.slow});
+      }
+      targetMasteryEffects.removeWhere((_, effects) => effects.isEmpty);
       if (!vexTargets.containsKey(armedVexTarget)) armedVexTarget = null;
       usedCombatActions.clear();
       hasteActionSpent = false;
