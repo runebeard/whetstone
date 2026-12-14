@@ -158,6 +158,7 @@ class CharacterState {
   final Map<String, SpellSaveEffect> spellSaveEffects;
   final int? concentrationSlotLevel;
   final String? concentrationTarget;
+  final IncomingDamageType? concentrationDamageType;
   final int? concentrationTurnsRemaining;
   final bool extendedConcentration;
   final int deathSaveSuccesses;
@@ -205,6 +206,7 @@ class CharacterState {
     this.spellSaveEffects = const {},
     this.concentrationSlotLevel,
     this.concentrationTarget,
+    this.concentrationDamageType,
     this.concentrationTurnsRemaining,
     this.extendedConcentration = false,
     required this.deathSaveSuccesses,
@@ -301,6 +303,7 @@ class CharacterState {
         ),
       'concentrationSlotLevel': ?concentrationSlotLevel,
       'concentrationTarget': ?concentrationTarget,
+      'concentrationDamageType': ?concentrationDamageType?.name,
       'concentrationTurnsRemaining': ?concentrationTurnsRemaining,
       'deathSaveSuccesses': deathSaveSuccesses,
       'deathSaveFailures': deathSaveFailures,
@@ -395,6 +398,11 @@ class CharacterState {
           const {},
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
       concentrationTarget: json['concentrationTarget'] as String?,
+      concentrationDamageType: switch (json['concentrationDamageType']) {
+        'radiant' => IncomingDamageType.radiant,
+        'necrotic' => IncomingDamageType.necrotic,
+        _ => null,
+      },
       concentrationTurnsRemaining: json['concentrationTurnsRemaining'] as int?,
       deathSaveSuccesses: json['deathSaveSuccesses'] as int,
       deathSaveFailures: json['deathSaveFailures'] as int,
@@ -861,6 +869,7 @@ class CharacterState {
     Map<String, SpellSaveEffect>? spellSaveEffects,
     int? concentrationSlotLevel,
     String? concentrationTarget,
+    IncomingDamageType? concentrationDamageType,
     int? concentrationTurnsRemaining,
     bool? extendedConcentration,
     bool clearConcentration = false,
@@ -977,6 +986,13 @@ class CharacterState {
                 (concentrationSpellId == null ||
                         concentrationSpellId == this.concentrationSpellId
                     ? this.concentrationTarget
+                    : null),
+      concentrationDamageType: clearConcentration
+          ? null
+          : concentrationDamageType ??
+                (concentrationSpellId == null ||
+                        concentrationSpellId == this.concentrationSpellId
+                    ? this.concentrationDamageType
                     : null),
       concentrationSlotLevel: clearConcentration
           ? null

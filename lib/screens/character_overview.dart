@@ -2150,6 +2150,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The beam is a 5-ft.-radius, 40-ft.-high Cylinder. Each affected creature can make the save once per turn.',
             if (spell.isCallLightning)
               '${callLightningStorm ? 'Existing storm · +1d10. ' : ''}Confirm a visible point beneath the cloud and creatures within 5 ft. of it.',
+            if (spell.isConjureAnimals)
+              'Confirm the pack’s space at the table. When you move on your turn, you may move the pack up to 30 ft. You have Advantage on Strength saves within 5 ft. of the pack.',
+            if (spell.isFlamingSphere)
+              'The 5-ft.-diameter sphere sheds bright light for 20 ft. and dim light for 20 ft. more. Confirm objects it ignites and obstacles at the table.',
+            if (spell.isSpiritGuardians)
+              'Speed is halved for affected creatures in your 15-ft. Emanation. Confirm which creatures are unaffected at the table.'
+                  '${characterState.concentrationDamageType == null ? '' : ' It deals ${characterState.concentrationDamageType!.label} damage.'}',
             if (spell.isSunbeam)
               'The mote sheds sunlight: bright within 30 ft., then dim for another 30 ft.',
             if (detectionNotes != null)
@@ -2262,6 +2269,28 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   : null,
               child: const Text('Call another bolt'),
             ),
+          if (spell.isConjureAnimals)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'pack-damage'),
+              child: const Text('Record pack save'),
+            ),
+          if (spell.isSpiritGuardians)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'guardians-damage'),
+              child: const Text('Record Spirit Guardians save'),
+            ),
+          if (spell.isFlamingSphere) ...[
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'sphere-damage'),
+              child: const Text('Record Flaming Sphere save'),
+            ),
+            TextButton(
+              onPressed: canMoveFlamingSphere(spell)
+                  ? () => Navigator.pop(context, 'sphere-move')
+                  : null,
+              child: const Text('Move Flaming Sphere'),
+            ),
+          ],
           if (spell.isSunbeam)
             TextButton(
               onPressed: canRepeatConcentratedAttack(spell)
@@ -2376,12 +2405,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await redirectGust(spell);
       return;
     }
-    if (action == 'moonbeam-damage') {
+    if (action == 'moonbeam-damage' ||
+        action == 'pack-damage' ||
+        action == 'sphere-damage' ||
+        action == 'guardians-damage') {
       await rollConcentratedAreaDamage(spell);
       return;
     }
     if (action == 'moonbeam-move') {
       await moveMoonbeam(spell);
+      return;
+    }
+    if (action == 'sphere-move') {
+      await moveFlamingSphere(spell);
       return;
     }
     if (action == 'repeat-magic') {
@@ -2538,12 +2574,51 @@ class _CharacterOverviewState extends State<CharacterOverview>
       (currentMode != CharacterMode.combat ||
           !usedCombatActions.contains(CombatActionCost.action));
 
+  bool canMoveFlamingSphere(Spell spell) =>
+      currentMode == CharacterMode.combat &&
+      characterState.canConcentrate &&
+      characterState.concentrationSpellId == spell.id &&
+      !usedCombatActions.contains(CombatActionCost.bonusAction);
+
+  Future<void> moveFlamingSphere(Spell spell) async {
+    if (!canMoveFlamingSphere(spell)) return;
+    final round = combatRound;
+    final feet = await showDialog<int>(
+      context: context,
+      builder: (context) => const StatEditDialog(
+        title: 'Move Flaming Sphere · Feet (1–30)',
+        initialValue: 30,
+      ),
+    );
+    if (!mounted ||
+        feet == null ||
+        combatRound != round ||
+        !canMoveFlamingSphere(spell)) {
+      return;
+    }
+    if (feet < 1 || feet > 30) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Flaming Sphere can move 1–30 ft.')),
+      );
+      return;
+    }
+    setCombatActionUsed(CombatActionCost.bonusAction, true);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Flaming Sphere moved · $feet ft.',
+      detail:
+          'Bonus Action spent. Resolve movement and obstacles at the table.',
+    );
+    await rollConcentratedAreaDamage(spell, sphereRam: true);
+  }
+
   Future<void> rollConcentratedAreaDamage(
     Spell spell, {
     int? dc,
     bool repeatMagic = false,
+    bool sphereRam = false,
   }) async {
-    final state = characterState;
+    var state = characterState;
     if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
     if (repeatMagic && !canRepeatConcentratedAttack(spell)) return;
     final round = combatRound;
@@ -2551,7 +2626,33 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final moonbeam = spell.isMoonbeam;
     final sunbeam = spell.isSunbeam;
     final lightning = spell.isCallLightning;
-    final targetPrompt = moonbeam
+    final pack = spell.isConjureAnimals;
+    final sphere = spell.isFlamingSphere;
+    final guardians = spell.isSpiritGuardians;
+    if (guardians && state.concentrationDamageType == null) {
+      final chosen = await chooseSpiritGuardiansDamage();
+      if (!mounted || chosen == null || !identical(state, characterState)) {
+        return;
+      }
+      updateCharacterState(state.copyWith(concentrationDamageType: chosen));
+      state = characterState;
+    }
+    final saveAbility = switch (spell) {
+      Spell(isSpiritGuardians: true) => 'Wisdom',
+      Spell(isCallLightning: true) ||
+      Spell(isConjureAnimals: true) ||
+      Spell(isFlamingSphere: true) => 'Dexterity',
+      _ => 'Constitution',
+    };
+    final targetPrompt = guardians
+        ? 'Confirm an affected creature. The Emanation entered its space, or it entered or ended its turn in the area. Each creature can save once per turn.'
+        : sphere
+        ? (sphereRam
+              ? 'Record a save only if the sphere moved into a creature’s space. It stops moving for this turn.'
+              : 'Confirm the creature ended its turn within 5 ft. of the sphere.')
+        : pack
+        ? 'Confirm a visible creature is within 10 ft. of the moving pack, just entered that area, or ended its turn there. Each creature can save once per turn.'
+        : moonbeam
         ? 'Confirm the beam affects this creature and it has yet to make this save this turn.'
         : sunbeam
         ? 'Confirm the creature is in the 5-ft.-wide, 60-ft.-long line.'
@@ -2559,12 +2660,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final failed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          '${spell.name} · ${lightning ? 'Dexterity' : 'Constitution'} save',
-        ),
+        title: Text('${spell.name} · $saveAbility save'),
+        scrollable: true,
         content: Text(
           '${dc == null ? 'Use the save DC from this casting.' : 'Save DC $dc.'} '
-          '$targetPrompt Apply the same roll to other creatures using their own saves.',
+          '$targetPrompt${pack || sphere ? '' : ' Apply the same roll to other creatures using their own saves.'}',
         ),
         actions: [
           TextButton(
@@ -2593,6 +2693,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (repeatMagic && mode == CharacterMode.combat) {
       setCombatActionUsed(CombatActionCost.action, true);
     }
+    if (pack && !failed) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Conjure Animals target save',
+        detail: 'Successful Dexterity save. No damage.',
+      );
+      return;
+    }
     final expression = DiceExpression(
       diceCount: sunbeam
           ? 6
@@ -2601,10 +2709,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   9,
                 ) +
                 (lightning && callLightningStorm ? 1 : 0),
-      dieSides: sunbeam ? 8 : 10,
+      dieSides: sphere ? 6 : (sunbeam || guardians ? 8 : 10),
     );
     final damage = expression.roll(spell.name, diceRoller);
     final applied = failed ? damage.total : damage.total ~/ 2;
+    final damageType = switch (spell) {
+      Spell(isSpiritGuardians: true) => state.concentrationDamageType!.label,
+      Spell(isFlamingSphere: true) => 'Fire',
+      Spell(isConjureAnimals: true) => 'Slashing',
+      Spell(isCallLightning: true) => 'Lightning',
+      _ => 'Radiant',
+    };
     addRollNotice(
       title: '${spell.name} Damage',
       calculation:
@@ -2612,12 +2727,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
       total: applied,
       tone: RollNoticeTone.damage,
       detail:
-          '${lightning ? 'Lightning' : 'Radiant'} · '
+          '$damageType · '
           '${failed ? 'Failed save.' : 'Successful save, half damage.'}'
           '${failed && moonbeam ? ' A shape-shifted creature reverts and can’t shape-shift in the beam.' : ''}'
           '${failed && sunbeam ? ' The creature is Blinded until the start of your next turn.' : ''}',
     );
   }
+
+  Future<IncomingDamageType?> chooseSpiritGuardiansDamage() =>
+      showDialog<IncomingDamageType>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Spirit Guardians · Damage type'),
+          children: [
+            for (final type in const [
+              IncomingDamageType.radiant,
+              IncomingDamageType.necrotic,
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, type),
+                child: Text(type.label),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
 
   Future<void> rollSpikeGrowthDamage(Spell spell) async {
     final state = characterState;
@@ -4586,6 +4723,36 @@ class _CharacterOverviewState extends State<CharacterOverview>
       chosenBenefit = choice.isEmpty ? null : choice;
     }
     final conditionSources = conditionBenefits[chosenBenefit];
+    var nearConjuredPack = false;
+    if (check.ability == Ability.strength &&
+        characterState.canConcentrate &&
+        activeConcentrationSpell?.isConjureAnimals == true) {
+      final spellId = characterState.concentrationSpellId;
+      final nearby = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Conjure Animals · Strength save'),
+          content: const Text('Are you within 5 ft. of the spectral pack?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Ordinary save'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Within 5 ft.'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || nearby == null) return;
+      nearConjuredPack =
+          nearby && characterState.concentrationSpellId == spellId;
+    }
     final hasDangerSense =
         check.ability == Ability.dexterity &&
         character.levelInClass('Barbarian') >= 2 &&
@@ -4595,6 +4762,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final hasAdvantage =
         useHolyWard ||
         useCreatureWard ||
+        nearConjuredPack ||
         conditionSources != null ||
         hasDangerSense ||
         (character.origin?.speciesId == 'gnome' &&
@@ -4614,11 +4782,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
       hasAdvantage: hasAdvantage,
       checkAbility: check.ability,
       darkLuckEligible: true,
-      describe: useHolyWard || useCreatureWard || conditionSources != null
+      describe:
+          useHolyWard ||
+              useCreatureWard ||
+              nearConjuredPack ||
+              conditionSources != null
           ? (_) => [
               if (useHolyWard) 'Holy Ward · Fiend or Undead',
               if (useCreatureWard)
                 'Protection from Evil and Good · Existing effect',
+              if (nearConjuredPack)
+                'Conjure Animals · Within 5 ft. of the pack',
               if (conditionSources != null)
                 '${conditionSources.join(' and ')} · Avoid/end $chosenBenefit',
             ].join(' · ')
@@ -7533,6 +7707,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         enhancementTarget = 'Self · ${ability.label}';
       }
     }
+    IncomingDamageType? guardiansDamage;
+    if (spell.isSpiritGuardians) {
+      guardiansDamage = await chooseSpiritGuardiansDamage();
+      if (!mounted ||
+          guardiansDamage == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     var existingStorm = false;
     if (spell.isCallLightning && character.attackModifierFor(spell) == null) {
       final choice = await showDialog<bool>(
@@ -7975,6 +8158,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           slotLevel: slotLevel,
           existingStorm: existingStorm,
           unanchoredWeb: unanchoredWeb,
+          damageType: guardiansDamage,
         );
         final selfShadowCast =
             spell.id == WarlockInvocation.oneWithShadows.spellId &&
@@ -8031,6 +8215,31 @@ class _CharacterOverviewState extends State<CharacterOverview>
               '$trigger${unanchoredWeb ? ' Unsupported webs collapse at the start of your next turn.' : ''}',
         );
         if (spell.isGustOfWind) await resolveCircleControlSave(spell, dc);
+        return;
+      }
+      if (spell.isSpiritGuardians) {
+        final dc = scrollName == null
+            ? characterForPhysicalChecks.spellSaveDc(spell)
+            : spell.scrollSaveDc;
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Spirit Guardians cast',
+          detail:
+              '${guardiansDamage!.label}. Designate unaffected creatures at the table. Wisdom save${dc == null ? '' : ' DC $dc'}.',
+        );
+        return;
+      }
+      if (spell.isConjureAnimals || spell.isFlamingSphere) {
+        final dc = scrollName == null
+            ? characterForPhysicalChecks.spellSaveDc(spell)
+            : spell.scrollSaveDc;
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${spell.name} cast',
+          detail:
+              '${spell.isConjureAnimals ? 'Choose the pack’s animal form and a visible, unoccupied space within 60 ft.' : 'Place the sphere on unoccupied ground within 60 ft.'} '
+              'Dexterity save${dc == null ? '' : ' DC $dc'} for later triggers.',
+        );
         return;
       }
       if (spell.isMoonbeam || spell.isCallLightning || spell.isSunbeam) {
@@ -8890,6 +9099,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     int? slotLevel,
     bool existingStorm = false,
     bool unanchoredWeb = false,
+    IncomingDamageType? damageType,
   }) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
     concentrationStartedThisTurn =
@@ -8912,6 +9122,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isMoonbeam ||
               spell.isSunbeam ||
               spell.isWallOfFire ||
+              spell.isFlamingSphere ||
               spell.isTreeStride ||
               spell.areaControlSave != null
         ? 10
@@ -8919,6 +9130,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isNearDetection ||
               spell.isSpikeGrowth ||
               spell.isCallLightning ||
+              spell.isConjureAnimals ||
+              spell.isSpiritGuardians ||
               spell.isInsectPlague ||
               spell.isDarkness ||
               spell.isSilence ||
@@ -8976,6 +9189,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           .copyWith(clearConcentration: true)
           .copyWith(
             concentrationSpellId: spell.id,
+            concentrationDamageType: damageType,
             extendedConcentration: extendingSpell(spell),
             concentrationSlotLevel: applyingMetamagic(spell, Metamagic.twinned)
                 ? Metamagic.twinnedEffectiveLevel(

@@ -4,6 +4,7 @@ import 'package:whetstone/content/beta5_spell_reference.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell.dart';
 import 'package:whetstone/models/spell_slots.dart';
@@ -14,6 +15,162 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Spirit Guardians persists the chosen damage type and casting tier',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Spirit Guardians',
+        id: 'spirit-guardians',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Cleric',
+        level: 7,
+        spells: [spell],
+        resources: fullCasterSlots(7),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([3, 4, 6, 8]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      expect(session.characterState.resourceValues[spellSlotId(4)], 1);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Necrotic'));
+      await helpers.tap(tester, find.text('Level 4 · 1 remaining'));
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+      expect(
+        session.characterState.concentrationDamageType,
+        IncomingDamageType.necrotic,
+      );
+      expect(session.timeline.first.detail, contains('Wisdom save DC'));
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      final concentration = find.byTooltip('Concentration: Spirit Guardians');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Record Spirit Guardians save'));
+      await helpers.tap(tester, find.text('Save succeeded'));
+      expect(session.timeline.first.title, 'Spirit Guardians Damage: 10');
+      expect(session.timeline.first.detail, contains('Necrotic'));
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(4)], 0);
+      expect(dice.index, 4);
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('End Concentration'));
+      expect(session.characterState.concentrationDamageType, isNull);
+    },
+  );
+
+  testWidgets(
+    'Flaming Sphere spends the Bonus Action for movement and retains upcast damage',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Flaming Sphere',
+        id: 'flaming-sphere',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([4, 5, 6, 2, 3, 4]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      expect(session.characterState.concentrationTurnsRemaining, 10);
+      final concentration = find.byTooltip('Concentration: Flaming Sphere');
+      final move = find.widgetWithText(TextButton, 'Move Flaming Sphere');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, move);
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(dice.index, 0);
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, move);
+      await helpers.tap(tester, find.text('Save'));
+      await helpers.tap(tester, find.text('Save succeeded'));
+      expect(session.timeline.first.title, 'Flaming Sphere Damage: 7');
+      expect(session.timeline.first.detail, contains('Fire'));
+      expect(session.usedCombatActions, {
+        CombatActionCost.action,
+        CombatActionCost.bonusAction,
+      });
+
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(move).onPressed, isNull);
+      await helpers.tap(tester, find.text('Record Flaming Sphere save'));
+      await helpers.tap(tester, find.text('Save failed'));
+      expect(session.timeline.first.title, 'Flaming Sphere Damage: 9');
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      expect(dice.index, 6);
+    },
+  );
+
+  testWidgets('Conjure Animals tracks pack damage and confirmed nearby saves', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Conjure Animals',
+      id: 'conjured-pack',
+      castingAbility: Ability.wisdom,
+    ).withPrepared(true);
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Druid',
+      level: 7,
+      spells: [spell],
+      resources: fullCasterSlots(7),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(character, combat: true);
+    final dice = SequenceDiceRoller([4, 6, 8, 9, 2, 15]);
+    await lucky.show(tester, character, session, dice, (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Level 4 · 1 remaining'));
+    expect(session.characterState.concentrationTurnsRemaining, 100);
+    expect(session.timeline.first.detail, contains('Dexterity save DC'));
+    final saved = CharacterSession.fromJson(session.toJson());
+    await lucky.show(tester, character, saved, dice, (s) => session = s);
+
+    Future<void> recordPackSave(String outcome) async {
+      await helpers.tap(
+        tester,
+        find.byTooltip('Concentration: Conjure Animals'),
+      );
+      await helpers.tap(tester, find.text('Record pack save'));
+      await helpers.tap(tester, find.text(outcome));
+    }
+
+    await recordPackSave('Save succeeded');
+    expect(dice.index, 0);
+    expect(session.timeline.first.detail, contains('No damage'));
+    await recordPackSave('Save failed');
+    expect(session.timeline.first.title, 'Conjure Animals Damage: 27');
+    expect(session.timeline.first.detail, contains('Slashing'));
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    expect(session.characterState.resourceValues[spellSlotId(4)], 0);
+
+    final strength = find.byTooltip('Strength saving throw');
+    await helpers.tap(tester, strength);
+    await helpers.tap(tester, find.text('Cancel'));
+    expect(dice.index, 4);
+    await helpers.tap(tester, strength);
+    await helpers.tap(tester, find.text('Within 5 ft.'));
+    expect(dice.index, 6);
+    expect(session.timeline.first.detail, contains('Within 5 ft. of the pack'));
+  });
+
   for (final (name, slot, turns, note) in [
     ('Fog Cloud', 3, 600, '60-ft.-radius'),
     ('Darkness', 2, 100, '15-ft.-radius'),
