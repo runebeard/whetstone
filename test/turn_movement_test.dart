@@ -39,6 +39,122 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets(
+    'Self Levitate shares movement and preserves its vertical allowance',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Levitate',
+        id: 'levitate-self',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 3,
+        walkingSpeedOverride: 30,
+        spells: [spell],
+        resources: fullCasterSlots(3),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = RecordedDice([]);
+      await lucky.show(
+        tester,
+        character,
+        session,
+        dice,
+        (value) => session = value,
+      );
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Self'));
+      await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+      expect(session.characterState.concentrationTarget, 'Self');
+      final concentration = find.byTooltip('Concentration: Levitate');
+      final move = find.widgetWithText(TextButton, 'Change altitude');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, move);
+      await tester.enterText(find.byType(TextField), '-12');
+      await helpers.tap(tester, find.text('Save'));
+      expect(session.turnMovement?.spentFeet, 12);
+      expect(session.turnMovement?.levitateFeet, 12);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.timeline.first.title, 'Levitate · Lowered 12 ft.');
+
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(
+        tester,
+        character,
+        saved,
+        dice,
+        (value) => session = value,
+      );
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, move);
+      await helpers.tap(tester, find.text('Save'));
+      expect(session.turnMovement?.levitateFeet, 20);
+      expect(session.turnMovement?.spentFeet, 20);
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(move).onPressed, isNull);
+      await helpers.tap(tester, find.text('Close'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      expect(session.turnMovement?.levitateFeet ?? 0, 0);
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(move).onPressed, isNotNull);
+    },
+  );
+
+  testWidgets(
+    'Levitate requires a failed save and a later Magic action to move another creature',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Levitate',
+        id: 'levitate-other',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 3,
+        spells: [spell],
+        resources: fullCasterSlots(3),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      await lucky.show(
+        tester,
+        character,
+        session,
+        RecordedDice([]),
+        (value) => session = value,
+      );
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Unwilling creature'));
+      await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+      expect(
+        find.textContaining('DC ${character.spellSaveDc(spell)} Constitution'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Resolve later'));
+      final concentration = find.byTooltip('Concentration: Levitate');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Resolve Levitate save'));
+      await helpers.tap(tester, find.text('Save failed'));
+      final move = find.widgetWithText(TextButton, 'Change altitude');
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(move).onPressed, isNull);
+      await helpers.tap(tester, find.text('Close'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, move);
+      await helpers.tap(tester, find.text('Save'));
+      expect(session.turnMovement?.spentFeet ?? 0, 0);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+      expect(session.timeline.first.title, 'Levitate · Raised 20 ft.');
+    },
+  );
+
   for (final (form, jump, standing, running) in [
     ('Frog', 'Long Jump', 10, null),
     ('Giant Toad', 'High Jump', 10, null),

@@ -1008,7 +1008,8 @@ class Character {
             !spell.isConjureAnimals &&
             !spell.isFlamingSphere &&
             !spell.isSpiritGuardians &&
-            !spell.isBanishment)) {
+            !spell.isBanishment &&
+            !spell.isLevitate)) {
       return null;
     }
     return 8 +

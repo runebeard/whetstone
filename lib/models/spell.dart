@@ -68,6 +68,14 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'spider climb';
 
+  bool get isLevitate =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'levitate';
+
   bool get isHaste =>
       level == 3 &&
       concentration &&

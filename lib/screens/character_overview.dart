@@ -2124,6 +2124,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isLevitate)
+              'Move vertically without a surface. Crossing horizontally requires a fixed surface within reach. The target descends gently when the spell ends.',
             if (spell.isBanishment)
               'On an early end, affected creatures return to their original spaces or the nearest unoccupied space. After a full minute, Aberrations, Celestials, Elementals, Fey and Fiends instead go to a plane chosen by the GM.',
             if (spell.isPassWithoutTrace)
@@ -2281,6 +2283,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'guardians-damage'),
               child: const Text('Record Spirit Guardians save'),
             ),
+          if (spell.isLevitate) ...[
+            if (characterState.concentrationTarget == 'Unwilling creature')
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'levitate-save'),
+                child: const Text('Resolve Levitate save'),
+              )
+            else
+              TextButton(
+                onPressed: levitateMovementAvailable(spell) > 0
+                    ? () => Navigator.pop(context, 'levitate-move')
+                    : null,
+                child: const Text('Change altitude'),
+              ),
+          ],
           if (spell.isSpiritualWeapon)
             TextButton(
               onPressed: canMoveSpiritualWeapon(spell)
@@ -2423,6 +2439,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'moonbeam-move') {
       await moveMoonbeam(spell);
+      return;
+    }
+    if (action == 'levitate-save') {
+      await resolveLevitateSave(spell);
+      return;
+    }
+    if (action == 'levitate-move') {
+      await moveLevitatingTarget(spell);
       return;
     }
     if (action == 'spiritual-weapon') {
@@ -2623,6 +2647,115 @@ class _CharacterOverviewState extends State<CharacterOverview>
           'Bonus Action spent. Resolve movement and obstacles at the table.',
     );
     await rollConcentratedAreaDamage(spell, sphereRam: true);
+  }
+
+  int levitateMovementAvailable(Spell spell) {
+    final target = characterState.concentrationTarget;
+    if (!spell.isLevitate ||
+        currentMode != CharacterMode.combat ||
+        !characterState.canConcentrate ||
+        characterState.concentrationSpellId != spell.id ||
+        target == null ||
+        target == 'Unwilling creature') {
+      return 0;
+    }
+    if (target == 'Self') {
+      return math.min(
+        turnMovement.remainingFor(recordedWalkingSpeed),
+        20 - turnMovement.levitateFeet,
+      );
+    }
+    return canRepeatConcentratedAttack(spell) ? 20 : 0;
+  }
+
+  Future<void> moveLevitatingTarget(Spell spell) async {
+    final available = levitateMovementAvailable(spell);
+    if (available == 0) return;
+    final self = characterState.concentrationTarget == 'Self';
+    final state = characterState;
+    final movement = turnMovement;
+    final epoch = movementEpoch;
+    final feet = await showDialog<int>(
+      context: context,
+      builder: (_) => StatEditDialog(
+        title: self
+            ? 'Levitate · Change altitude by up to $available ft.'
+            : 'Levitate · Move up to 20 ft. within range (Magic action)',
+        initialValue: available,
+        allowNegative: true,
+      ),
+    );
+    if (!mounted ||
+        feet == null ||
+        !identical(state, characterState) ||
+        !identical(movement, turnMovement) ||
+        movementEpoch != epoch) {
+      return;
+    }
+    final distance = feet.abs();
+    if (distance > levitateMovementAvailable(spell)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Choose a distance of up to $available ft.')),
+      );
+      return;
+    }
+    if (self) {
+      setState(() => turnMovement = movement.spendLevitateMovement(distance));
+    } else {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Levitate · ${feet < 0 ? 'Lowered' : 'Raised'} $distance ft.',
+      detail: self
+          ? '$distance ft. of movement spent.'
+          : 'Magic action spent. Confirm the target stayed within range.',
+    );
+  }
+
+  Future<void> resolveLevitateSave(Spell spell) async {
+    final state = characterState;
+    final dc = state.concentrationFromScroll || spell.isInventoryScrollReference
+        ? spell.scrollSaveDc
+        : characterForPhysicalChecks.spellSaveDc(spell);
+    final succeeded = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Levitate · Constitution save'),
+        content: Text(
+          '${dc == null ? 'Confirm the' : 'DC $dc'} Constitution save. A creature that succeeds stays on the ground.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Save failed'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save succeeded'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || succeeded == null || !identical(state, characterState)) {
+      return;
+    }
+    updateCharacterState(
+      succeeded
+          ? state.copyWith(clearConcentration: true)
+          : state.copyWith(concentrationTarget: 'Affected creature'),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Levitate target save',
+      detail: succeeded
+          ? 'Successful save. The target is unaffected.'
+          : 'Failed save. The target rises up to 20 ft.',
+    );
   }
 
   bool canMoveSpiritualWeapon(Spell spell) =>
@@ -7793,6 +7926,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? levitateTarget;
+    if (spell.isLevitate && character.attackModifierFor(spell) == null) {
+      levitateTarget = spell.id == WarlockInvocation.ascendantStep.spellId
+          ? 'Self'
+          : await showDialog<String>(
+              context: context,
+              builder: (context) => SimpleDialog(
+                title: const Text('Levitate · Target within range'),
+                children: [
+                  for (final target in [
+                    'Self',
+                    'Willing creature',
+                    'Unwilling creature',
+                    'Loose object up to 500 lb.',
+                  ])
+                    SimpleDialogOption(
+                      onPressed: () => Navigator.pop(context, target),
+                      child: Text(target),
+                    ),
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                ],
+              ),
+            );
+      if (!mounted ||
+          levitateTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? climbTarget;
     if (spell.isSpiderClimb && character.attackModifierFor(spell) == null) {
       final self = await chooseSpellSelfTarget(
@@ -8308,7 +8473,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 selfShadowCast
             ? 'Self'
-            : climbTarget ??
+            : levitateTarget ??
+                  climbTarget ??
                   enhancementTarget ??
                   protectionTarget ??
                   markTarget;
@@ -8353,6 +8519,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
               '$trigger${unanchoredWeb ? ' Unsupported webs collapse at the start of your next turn.' : ''}',
         );
         if (spell.isGustOfWind) await resolveCircleControlSave(spell, dc);
+        return;
+      }
+      if (levitateTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Levitate cast',
+          detail: levitateTarget == 'Unwilling creature'
+              ? 'Resolve the target’s Constitution save.'
+              : '$levitateTarget rises up to 20 ft.',
+        );
+        if (levitateTarget == 'Unwilling creature') {
+          await resolveLevitateSave(spell);
+        }
         return;
       }
       if (spell.isBanishment) {
@@ -9368,6 +9547,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isDarkness ||
               spell.isSilence ||
               isFlySpell(spell) ||
+              spell.isLevitate ||
               isExpeditiousRetreat(spell) ||
               (spell.level == 1 &&
                   Spell.normalizedName(spell.name) == 'shield of faith')
