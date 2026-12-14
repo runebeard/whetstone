@@ -76,6 +76,15 @@ class Spell extends CharacterAction {
       (damageFormula == null || damageFormula == '1d10') &&
       normalizedName(name) == 'eldritch blast';
 
+  bool get isMagicMissile =>
+      level == 1 &&
+      !concentration &&
+      savingThrowAbility == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      damageFormula == null &&
+      normalizedName(name) == 'magic missile';
+
   bool get isScorchingRay =>
       level == 2 &&
       !concentration &&

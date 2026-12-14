@@ -13,6 +13,48 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Magic Missile upcast rolls simultaneous automatic hits by dart',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Magic Missile',
+        id: 'magic-missile-test',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([1, 2, 3, 4, 3]);
+      await lucky.show(
+        tester,
+        character,
+        session,
+        dice,
+        (value) => session = value,
+      );
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      expect(dice.index, 0);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      expect(session.characterState.resourceValues[spellSlotId(1)], 4);
+      expect(dice.index, 5);
+      expect(session.timeline.first.title, 'Magic Missile Damage: 18');
+      expect(session.timeline.first.detail, contains('2, 3, 4, 5, 4'));
+      expect(session.timeline.first.detail, contains('Shield'));
+    },
+  );
+
   testWidgets('An Eldritch Blast scroll rolls one beam at the scroll bonus', (
     tester,
   ) async {

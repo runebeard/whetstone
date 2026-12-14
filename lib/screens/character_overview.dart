@@ -8523,6 +8523,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (spell.isGustOfWind) await resolveCircleControlSave(spell, dc);
         return;
       }
+      if (spell.isMagicMissile) {
+        final darts = (slotLevel ?? spell.level).clamp(1, 9) + 2;
+        final expression = DiceExpression(
+          diceCount: darts,
+          dieSides: 4,
+          modifier: darts,
+        );
+        final roll = expression.roll(spell.name, diceRoller);
+        addRollNotice(
+          title: 'Magic Missile Damage',
+          calculation:
+              '${expression.notation} · ${roll.dice.join(' + ')} + $darts',
+          total: roll.total,
+          detail:
+              'Force damage by dart: ${roll.dice.map((die) => die + 1).join(', ')}. '
+              'Apply each dart to its chosen target. Shield can block this damage.',
+          tone: RollNoticeTone.damage,
+        );
+        return;
+      }
       if (levitateTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
