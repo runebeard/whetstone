@@ -11,6 +11,8 @@ import '../content/quick_create.dart'
         preparedCatalogOptions,
         preparedCatalogSpell,
         preparedCatalogSpellLevel,
+        preparedCatalogSpellPrefix,
+        quickCantripCount,
         quickSpellCount,
         quickSpellOptions;
 import '../content/ranger_spells.dart';
@@ -70,6 +72,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   final preparationSelections = {
     for (final type in fullPreparationClasses) type: <String>{},
   };
+  final cantripSelections = {
+    for (final type in fullPreparationClasses) type: <String>{},
+  };
+  final cantripReplacements = <BuiltInClass, (Spell, Spell)>{};
   final bardSpellSelections = <String>{};
   final bardDiscoveries = <String>{};
   (Spell, Spell)? arcanumReplacement;
@@ -225,6 +231,60 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     ).where((name) => !excluded.contains(Spell.normalizedName(name))).toList();
   }
 
+  bool gainsClassLevel(BuiltInClass type, Character projected) =>
+      projected.level > widget.character.level &&
+      projected.level <= 20 &&
+      projected.levelInClass(type.label) >
+          widget.character.levelInClass(type.label);
+
+  int cantripGain(BuiltInClass type, Character projected) {
+    if (!gainsClassLevel(type, projected)) return 0;
+    int count(Character build) => build.levelInClass(type.label) < 1
+        ? 0
+        : quickCantripCount(
+            type,
+            startingLevel: build.levelInClass(type.label),
+            divineOrder: build.divineOrder,
+            primalOrder: build.primalOrder,
+          );
+    return (count(projected) - count(widget.character)).clamp(0, 6);
+  }
+
+  List<String> cantripOptions(BuiltInClass type, Character projected) {
+    final excluded = {
+      ...spells.map((spell) => spell.name),
+      ...originSpellReplacements.values,
+      ...bardDiscoveries,
+      if (discoveryReplacement case (_, final next)) next.name,
+      for (final entry in cantripSelections.entries)
+        if (entry.key != type) ...entry.value,
+      for (final entry in cantripReplacements.entries)
+        if (entry.key != type) entry.value.$2.name,
+    }.map(Spell.normalizedName).toSet();
+    return preparedCatalogOptions(
+      type,
+      projected,
+      cantrips: true,
+    ).where((name) => !excluded.contains(Spell.normalizedName(name))).toList();
+  }
+
+  List<Spell> replaceableClassCantrips(BuiltInClass type, Character projected) {
+    if (!gainsClassLevel(type, projected)) return [];
+    final current = widget.character;
+    final owned = type == BuiltInClass.druid
+        ? current.druidCantripIds
+        : current.clericCantripIds;
+    final prefix = preparedCatalogSpellPrefix(type);
+    return spells
+        .where(
+          (spell) =>
+              spell.isCantrip &&
+              !spell.isClassGrant &&
+              (owned.contains(spell.id) || spell.id.startsWith(prefix)),
+        )
+        .toList();
+  }
+
   bool gainsBardLevel(Character projected) =>
       projected.level > widget.character.level &&
       projected.level <= 20 &&
@@ -304,6 +364,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         ...rangerSpellSelections,
         ...paladinSpellSelections,
         for (final selected in preparationSelections.values) ...selected,
+        for (final selected in cantripSelections.values) ...selected,
+        for (final (_, next) in cantripReplacements.values) next.name,
         ...bardSpellSelections,
         if (bardSpellReplacement case (_, final next)) next.name,
         ...originSpellGrants(projected).map((grant) => grant.$2),
@@ -711,6 +773,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       additionalClassLevels: allocation,
       origin: updatedOrigin,
       subclasses: subclasses,
+      divineOrder: divineOrder,
+      primalOrder: primalOrder,
     );
     if (paladinSpellSelections.isNotEmpty &&
         (paladinSpellSelections.length > paladinSpellGain(projected) ||
@@ -733,6 +797,25 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
           )) {
         showProgressionMessage(
           'Review the ${entry.key.label} spells selected for the new class level.',
+        );
+        return;
+      }
+    }
+    for (final type in fullPreparationClasses) {
+      final selected = cantripSelections[type]!;
+      final swap = cantripReplacements[type];
+      final options = cantripOptions(type, projected);
+      if (selected.length > cantripGain(type, projected) ||
+          !selected.every(options.contains) ||
+          (swap != null &&
+              (!replaceableClassCantrips(
+                    type,
+                    projected,
+                  ).any((spell) => spell.id == swap.$1.id) ||
+                  !options.contains(swap.$2.name) ||
+                  selected.contains(swap.$2.name)))) {
+        showProgressionMessage(
+          'Review the ${type.label} cantrips selected for the new class level.',
         );
         return;
       }
@@ -783,11 +866,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       return;
     }
     final pins = {...pinnedActionKeys};
-    final replacements = {
-      for (final (previous, next) in [swap, discovery, bardSwap].nonNulls)
-        previous.id: next,
+    final allSwaps = [
+      ...[swap, discovery, bardSwap].nonNulls,
+      ...cantripReplacements.values,
+    ];
+    final addedCantrips = {
+      for (final entry in cantripSelections.entries)
+        entry.key: [
+          for (final name in entry.value) preparedCatalogSpell(entry.key, name),
+        ],
     };
-    for (final (previous, next) in [swap, discovery, bardSwap].nonNulls) {
+    final replacements = {
+      for (final (previous, next) in allSwaps) previous.id: next,
+    };
+    for (final (previous, next) in allSwaps) {
       if (pins.remove(previous.actionKey)) pins.add(next.actionKey);
     }
     Navigator.pop(
@@ -808,7 +900,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               for (final spell in spells)
                 if (spell.isCantrip &&
                     current.clericCantripIds.contains(spell.id))
-                  spell.id,
+                  replacements[spell.id]?.id ?? spell.id,
+              ?cantripReplacements[BuiltInClass.cleric]?.$2.id,
+              ...addedCantrips[BuiltInClass.cleric]!.map((spell) => spell.id),
             },
             sorcererSpellIds: {
               for (final spell in spells)
@@ -819,7 +913,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               for (final spell in spells)
                 if (spell.isCantrip &&
                     current.druidCantripIds.contains(spell.id))
-                  spell.id,
+                  replacements[spell.id]?.id ?? spell.id,
+              ?cantripReplacements[BuiltInClass.druid]?.$2.id,
+              ...addedCantrips[BuiltInClass.druid]!.map((spell) => spell.id),
             },
             clearPrimalOrder:
                 BuiltInClass.named(current.characterClass) !=
@@ -853,6 +949,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   preparedCatalogSpell(entry.key, name),
               ...bardSpellSelections.map(bardAdvancementSpell),
               ...bardDiscoveries.map(magicalDiscoverySpell),
+              for (final selected in addedCantrips.values) ...selected,
             ],
             weapons: [...weapons],
             resources: updatedResources(level, allocation),
@@ -968,6 +1065,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       level: draftLevel,
       additionalClassLevels: classAllocation,
       subclasses: subclasses,
+      divineOrder: divineOrder,
+      primalOrder: primalOrder,
     );
     final paladinGain = paladinSpellGain(projected);
     final preparationGains = {
@@ -1307,6 +1406,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     preparedCatalogSpellLevel,
                   ),
                 ),
+            for (final type in fullPreparationClasses)
+              classCantripControls(type, projected),
             if (bardGain > 0 || bardSpellSelections.isNotEmpty)
               classSpellControls('Bard', bardSpellSelections, bardGain, () {
                 final canAddSecret =
@@ -1674,15 +1775,67 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     setState(() => weapons.removeAt(index));
   }
 
+  Widget classCantripControls(BuiltInClass type, Character projected) {
+    final selected = cantripSelections[type]!;
+    final gain = cantripGain(type, projected);
+    final replaceable = replaceableClassCantrips(type, projected);
+    final swap = cantripReplacements[type];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (gain > 0 || selected.isNotEmpty)
+          classSpellControls(
+            type.label,
+            selected,
+            gain,
+            () => chooseClassSpell(
+              type.label,
+              selected,
+              cantripOptions(
+                type,
+                projected,
+              ).where((name) => name != swap?.$2.name),
+              preparedCatalogSpellLevel,
+              kind: 'cantrip',
+            ),
+            kind: 'cantrip',
+          ),
+        if (swap case (final previous, final next))
+          InputChip(
+            label: Text('${previous.name} → ${next.name}'),
+            onDeleted: () => setState(() => cantripReplacements.remove(type)),
+          ),
+        if (replaceable.isNotEmpty)
+          OutlinedButton(
+            onPressed: () async {
+              final replacement = await chooseSpellReplacement(
+                '${type.label} cantrip',
+                replaceable,
+                (_) => cantripOptions(
+                  type,
+                  projected,
+                ).where((name) => !selected.contains(name)),
+                (name) => preparedCatalogSpell(type, name),
+              );
+              if (!mounted || replacement == null) return;
+              setState(() => cantripReplacements[type] = replacement);
+            },
+            child: Text('Replace one ${type.label} cantrip'),
+          ),
+      ],
+    );
+  }
+
   Widget classSpellControls(
     String className,
     Set<String> selections,
     int gain,
-    VoidCallback choose,
-  ) => Column(
+    VoidCallback choose, {
+    String kind = 'spell',
+  }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('$className spell choices · ${selections.length}/$gain'),
+      Text('$className $kind choices · ${selections.length}/$gain'),
       Wrap(
         spacing: 8,
         children: [
@@ -1696,7 +1849,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       if (selections.length < gain)
         OutlinedButton(
           onPressed: choose,
-          child: Text('Choose $className spell'),
+          child: Text('Choose $className $kind'),
         ),
     ],
   );
@@ -1719,15 +1872,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     String className,
     Set<String> selections,
     Iterable<String> eligible,
-    int Function(String) spellLevel,
-  ) async {
+    int Function(String) spellLevel, {
+    String kind = 'spell',
+  }) async {
     final options = eligible
         .where((name) => !selections.contains(name))
         .toList();
     final selected = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: Text('Choose a $className spell'),
+        title: Text('Choose a $className $kind'),
         children: [
           for (final name in options)
             SimpleDialogOption(

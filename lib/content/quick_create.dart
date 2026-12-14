@@ -203,13 +203,17 @@ int preparedCatalogSpellLevel(String name) =>
     (originSpellMetadata[name] ?? beta5SpellReferenceData[name])!['level']
         as int;
 
-List<String> preparedCatalogOptions(BuiltInClass type, Character character) {
+List<String> preparedCatalogOptions(
+  BuiltInClass type,
+  Character character, {
+  bool cantrips = false,
+}) {
   final level = character.levelInClass(type.label);
   if (level < 1) return [];
   return quickSpellOptions(
     type,
     character.origin,
-    1,
+    cantrips ? 0 : 1,
     startingLevel: level,
     includeLifeDomainSpells: character.subclasses['Cleric'] != 'Life Domain',
     includeFullCatalog: true,
@@ -229,7 +233,7 @@ Spell preparedCatalogSpell(BuiltInClass type, String name) {
           summary: '${type.label} spell · ${ability.label}.',
         )
       : beta5ReferenceSpell(name, id: id, castingAbility: ability);
-  return spell.withPrepared(true);
+  return spell.withPrepared(spell.level > 0);
 }
 
 int quickWizardPreparedSpellCount(int startingLevel) => const [

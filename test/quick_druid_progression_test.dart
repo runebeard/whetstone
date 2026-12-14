@@ -21,6 +21,78 @@ import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  for (final (type, oldName, addedName, replacementName) in [
+    (BuiltInClass.druid, 'Produce Flame', 'Shillelagh', 'Druidcraft'),
+    (BuiltInClass.cleric, 'Light', 'Thaumaturgy', 'Resistance'),
+  ]) {
+    testWidgets(
+      '${type.label} gains and replaces an owned cantrip on advancement',
+      (tester) async {
+        final previous = preparedCatalogSpell(type, oldName);
+        final originCantrip = beta5ReferenceSpell(
+          'Mage Hand',
+          id: 'unmanaged-mage-hand',
+          castingAbility: Ability.intelligence,
+        );
+        final character = seedCharacters.first.copyWith(
+          characterClass: type.label,
+          level: 3,
+          subclasses: {type.label: type.basicRulesSubclass!},
+          spells: [previous, originCantrip],
+          druidCantripIds: {if (type == BuiltInClass.druid) previous.id},
+          clericCantripIds: {if (type == BuiltInClass.cleric) previous.id},
+          resources: fullCasterSlots(3),
+          initiallyPinnedActionKeys: {previous.actionKey},
+        );
+        Character? saved;
+        await routes.open(
+          tester,
+          CharacterAdvancement(character: character),
+          (value) => saved = value,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('advancement-level')),
+          '4',
+        );
+        await quick.scrollTap(
+          tester,
+          find.text('Apply level-up HP and proficiency'),
+        );
+        await quick.scrollTap(
+          tester,
+          find.text('Choose ${type.label} cantrip'),
+        );
+        await helpers.tap(tester, find.text('$addedName · Level 0'));
+        await quick.scrollTap(
+          tester,
+          find.text('Replace one ${type.label} cantrip'),
+        );
+        expect(find.text('Mage Hand · Level 0'), findsNothing);
+        await helpers.tap(tester, find.text('$oldName · Level 0'));
+        await helpers.tap(tester, find.text(replacementName));
+        await quick.scrollTap(tester, find.text('Save Advancement'));
+
+        final advanced = Character.fromJson(saved!.toJson());
+        final replacement = advanced.spells.singleWhere(
+          (spell) => spell.name == replacementName,
+        );
+        final added = advanced.spells.singleWhere(
+          (spell) => spell.name == addedName,
+        );
+        final owned = type == BuiltInClass.druid
+            ? advanced.druidCantripIds
+            : advanced.clericCantripIds;
+        expect(owned, {replacement.id, added.id});
+        expect(replacement.castingAbility, Ability.wisdom);
+        expect(advanced.initiallyPinnedActionKeys, {replacement.actionKey});
+        expect(
+          advanced.spells.any((spell) => spell.id == originCantrip.id),
+          isTrue,
+        );
+      },
+    );
+  }
+
   testWidgets(
     'A Druid level adds eligible preparations without replacing existing spells',
     (tester) async {
