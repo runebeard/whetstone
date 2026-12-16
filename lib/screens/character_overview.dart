@@ -2129,10 +2129,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ?detectionNotes,
             if (spell.isLevitate)
               'Move vertically without a surface. Crossing horizontally requires a fixed surface within reach. The target descends gently when the spell ends.',
-            if (spell.tracksConcentrationTargets &&
+            if (spell.isSleep) ...[
+              if (characterState.concentrationAffectedTargets.difference(
+                    characterState.sleepingTargets,
+                  )
+                  case final pending when pending.isNotEmpty)
+                'Incapacitated: ${pending.join(', ')}',
+              if (characterState.sleepingTargets.isNotEmpty)
+                'Unconscious: ${characterState.sleepingTargets.join(', ')}',
+            ] else if (spell.tracksConcentrationTargets &&
                 characterState.concentrationAffectedTargets.isNotEmpty)
               '${spell.isHoldSpell ? 'Paralyzed' : 'Charmed and Incapacitated'}: '
                   '${characterState.concentrationAffectedTargets.join(', ')}',
+            if (spell.isEnsnaringStrike &&
+                characterState.concentrationAffectedTargets.isNotEmpty)
+              'Restrained: ${characterState.concentrationAffectedTargets.join(', ')}',
             if (spell.isBanishment)
               'On an early end, affected creatures return to their original spaces or the nearest unoccupied space. After a full minute, Aberrations, Celestials, Elementals, Fey and Fiends instead go to a plane chosen by the GM.',
             if (spell.isPassWithoutTrace)
@@ -2311,24 +2322,51 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   : null,
               child: const Text('Use Spiritual Weapon'),
             ),
-          if (spell.tracksConcentrationTargets)
+          if (spell.tracksConcentrationTargets &&
+              (!spell.isSleep ||
+                  characterState.concentrationAffectedTargets.isEmpty ||
+                  characterState.concentrationAffectedTargets
+                      .difference(characterState.sleepingTargets)
+                      .isNotEmpty))
             TextButton(
               onPressed: () => Navigator.pop(
                 context,
                 characterState.concentrationAffectedTargets.isEmpty
                     ? 'control-initial'
-                    : spell.isHoldSpell
-                    ? 'hold-save'
-                    : 'pattern-release',
+                    : spell.isHypnoticPattern
+                    ? 'control-release'
+                    : 'control-repeat-save',
               ),
               child: Text(
                 characterState.concentrationAffectedTargets.isEmpty
                     ? 'Record affected targets'
-                    : spell.isHoldSpell
-                    ? 'Record end-of-turn save'
-                    : 'End effect on a target',
+                    : spell.isHypnoticPattern
+                    ? 'End effect on a target'
+                    : 'Record end-of-turn save',
               ),
             ),
+          if (spell.isSleep &&
+              characterState.concentrationAffectedTargets.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'control-release'),
+              child: const Text('End effect on a target'),
+            ),
+          if (spell.isEnsnaringStrike)
+            if (characterState.concentrationAffectedTargets.isEmpty)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'ensnaring-save'),
+                child: const Text('Resolve Ensnaring Strike save'),
+              )
+            else ...[
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'ensnaring-damage'),
+                child: const Text('Roll start-of-turn vine damage'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'ensnaring-escape'),
+                child: const Text('Record escape attempt'),
+              ),
+            ],
           if (spell.isHeatMetal)
             TextButton(
               onPressed: canRepeatConcentrationBonusAction(spell)
@@ -2486,12 +2524,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await resolveInitialControlSaves(spell);
       return;
     }
-    if (action == 'pattern-release') {
-      await releaseFromHypnoticPattern(spell);
+    if (action == 'control-release') {
+      await releaseAfterWaking(spell);
       return;
     }
-    if (action == 'hold-save') {
-      await resolveRepeatHoldSave(spell);
+    if (action == 'control-repeat-save') {
+      await resolveRepeatControlSave(spell);
+      return;
+    }
+    if (action == 'ensnaring-save' || action == 'ensnaring-escape') {
+      await resolveEnsnaringStrikeCheck(
+        spell,
+        escape: action == 'ensnaring-escape',
+      );
+      return;
+    }
+    if (action == 'ensnaring-damage') {
+      await rollEnsnaringStrikeDamage(spell);
       return;
     }
     if (action == 'heat-metal-damage') {
@@ -8032,26 +8081,35 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
-    String? heatedObject;
-    if (spell.isHeatMetal) {
-      var objectName = '';
+    String? hitSpellTarget;
+    if (spell.isEnsnaringStrike || spell.isHeatMetal) {
+      final heatMetal = spell.isHeatMetal;
+      var targetName = '';
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Heat Metal · Choose an object'),
+          title: Text(
+            heatMetal
+                ? 'Heat Metal · Choose an object'
+                : 'Ensnaring Strike · Confirm weapon hit',
+          ),
           scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'Confirm you can see a manufactured metal object within range.',
+              Text(
+                heatMetal
+                    ? 'Confirm you can see a manufactured metal object within range.'
+                    : 'Confirm you just hit this creature with a weapon.',
               ),
               TextField(
-                decoration: const InputDecoration(
-                  labelText: 'Object name (optional)',
+                decoration: InputDecoration(
+                  labelText: heatMetal
+                      ? 'Object name (optional)'
+                      : 'Target name (optional)',
                 ),
                 maxLength: 60,
-                onChanged: (name) => objectName = name.trim(),
+                onChanged: (name) => targetName = name.trim(),
               ),
             ],
           ),
@@ -8062,7 +8120,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Confirm metal object'),
+              child: Text(
+                heatMetal ? 'Confirm metal object' : 'Confirm weapon hit',
+              ),
             ),
           ],
         ),
@@ -8072,7 +8132,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
         return;
       }
-      heatedObject = objectName.isEmpty ? 'Metal object' : objectName;
+      hitSpellTarget = targetName.isEmpty
+          ? (heatMetal ? 'Metal object' : 'Hit creature')
+          : targetName;
     }
     String? levitateTarget;
     if (spell.isLevitate && character.attackModifierFor(spell) == null) {
@@ -8623,7 +8685,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 selfShadowCast
             ? 'Self'
-            : heatedObject ??
+            : hitSpellTarget ??
                   levitateTarget ??
                   climbTarget ??
                   enhancementTarget ??
@@ -8672,11 +8734,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (spell.isGustOfWind) await resolveCircleControlSave(spell, dc);
         return;
       }
-      if (heatedObject != null) {
+      if (spell.isEnsnaringStrike) {
+        await resolveEnsnaringStrikeCheck(spell, escape: false);
+        return;
+      }
+      if (spell.isHeatMetal && hitSpellTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
           'Heat Metal cast',
-          detail: '$heatedObject becomes hot.',
+          detail: '$hitSpellTarget becomes hot.',
         );
         await rollHeatMetal(spell, repeating: false);
         return;
@@ -9506,6 +9572,106 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  Future<void> resolveEnsnaringStrikeCheck(
+    Spell spell, {
+    required bool escape,
+  }) async {
+    final state = characterState;
+    if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
+    final target = state.concentrationTarget ?? 'The creature';
+    final dc = controlSaveDc(spell, state);
+    final succeeded = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          escape
+              ? 'Ensnaring Strike · Escape check'
+              : 'Ensnaring Strike · Strength save',
+        ),
+        content: Text(
+          escape
+              ? 'Confirm the target or another creature within reach spent an action to attempt a '
+                    '${dc == null ? '' : 'DC $dc '}Strength (Athletics) check.'
+              : '$target makes a ${dc == null ? '' : 'DC $dc '}Strength save. '
+                    'Large or larger creatures have Advantage.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(escape ? 'Check failed' : 'Save failed'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(escape ? 'Escaped' : 'Save succeeded'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || succeeded == null || !identical(state, characterState))
+      return;
+    if (succeeded) {
+      updateCharacterState(state.copyWith(clearConcentration: true));
+    } else if (!escape) {
+      updateCharacterState(
+        state.copyWith(concentrationAffectedTargets: {target}),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Ensnaring Strike · ${escape ? 'Escape' : 'Strength save'}',
+      detail: succeeded
+          ? 'The vines release $target.'
+          : '$target is Restrained while concentration lasts.',
+    );
+  }
+
+  Future<void> rollEnsnaringStrikeDamage(Spell spell) async {
+    final state = characterState;
+    if (!state.canConcentrate ||
+        state.concentrationSpellId != spell.id ||
+        state.concentrationAffectedTargets.isEmpty) {
+      return;
+    }
+    final target = state.concentrationAffectedTargets.first;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ensnaring Strike · Vine damage'),
+        content: Text(
+          'Confirm $target started its turn while Restrained by the vines.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll Piercing damage'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !identical(state, characterState))
+      return;
+    final expression = DiceExpression(
+      diceCount: (state.concentrationSlotLevel ?? spell.level).clamp(1, 9),
+      dieSides: 6,
+    );
+    final damage = expression.roll(spell.name, diceRoller);
+    addRollNotice(
+      title: 'Ensnaring Strike Damage',
+      calculation: '${expression.notation} · ${damage.dice.join(' + ')}',
+      total: damage.total,
+      detail: 'Piercing damage · $target',
+      tone: RollNoticeTone.damage,
+    );
+  }
+
   int? controlSaveDc(Spell spell, CharacterState state) =>
       state.concentrationFromScroll || spell.isInventoryScrollReference
       ? spell.scrollSaveDc
@@ -9537,7 +9703,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             children: [
               Text(
                 '${dc == null ? 'Confirm the' : 'DC $dc'} Wisdom saving throw. '
-                '${spell.isHypnoticPattern ? 'Include a creature in the 30-ft. cube that saw the pattern. Confirm immunity to Charmed at the table.' : 'Choose a visible ${spell.level == 2 ? 'Humanoid' : 'creature'} within range.'}',
+                '${spell.isHypnoticPattern
+                    ? 'Include a creature in the 30-ft. cube that saw the pattern. Confirm immunity to Charmed at the table.'
+                    : spell.isSleep
+                    ? 'Choose a creature in the 5-ft.-radius Sphere. Creatures that cannot sleep or are immune to Exhaustion succeed automatically.'
+                    : 'Choose a visible ${spell.level == 2 ? 'Humanoid' : 'creature'} within range.'}',
               ),
               if (effect != null) Text(effect.guidance),
               TextField(
@@ -9607,13 +9777,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail: affected.isEmpty
           ? 'Successful save for every target.'
           : 'Failed save: ${affected.join(', ')}. '
-                '${spell.isHoldSpell ? 'Each is paralyzed and repeats the save at the end of its turn.' : 'Each is Charmed and Incapacitated with Speed 0.'}',
+                '${spell.isHoldSpell
+                    ? 'Each is paralyzed and repeats the save at the end of its turn.'
+                    : spell.isSleep
+                    ? 'Each is incapacitated and repeats the save at the end of its next turn.'
+                    : 'Each is Charmed and Incapacitated with Speed 0.'}',
     );
   }
 
-  Future<void> resolveRepeatHoldSave(Spell spell) async {
+  Future<void> resolveRepeatControlSave(Spell spell) async {
     final state = characterState;
     if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
+    final targets = state.concentrationAffectedTargets.difference(
+      state.sleepingTargets,
+    );
+    if (targets.isEmpty) return;
     final dc = controlSaveDc(spell, state);
     final result = await showDialog<(String, bool)>(
       context: context,
@@ -9626,7 +9804,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Record the ${dc == null ? '' : 'DC $dc '}Wisdom save for a creature ending its turn.',
             ),
           ),
-          for (final target in state.concentrationAffectedTargets) ...[
+          for (final target in targets) ...[
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, (target, true)),
               child: Text('$target · Save succeeded'),
@@ -9649,12 +9827,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final (target, succeeded) = result;
     if (succeeded) {
       releaseConcentrationTarget(state, target);
+    } else if (spell.isSleep) {
+      updateCharacterState(
+        state.copyWith(sleepingTargets: {...state.sleepingTargets, target}),
+      );
     }
     recordSessionEvent(
       SessionEventType.combat,
       '${spell.name} repeat save',
       detail: succeeded
-          ? 'Successful save. $target is no longer paralyzed.'
+          ? 'Successful save. The effect ends on $target.'
+          : spell.isSleep
+          ? 'Failed save. $target is now Unconscious.'
           : 'Failed save. $target remains paralyzed.',
     );
   }
@@ -9670,13 +9854,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<void> releaseFromHypnoticPattern(Spell spell) async {
+  Future<void> releaseAfterWaking(Spell spell) async {
     final state = characterState;
     if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
     final result = await showDialog<(String, bool)>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Hypnotic Pattern · End effect'),
+        title: Text('${spell.name} · End effect'),
         children: [
           for (final name in state.concentrationAffectedTargets) ...[
             SimpleDialogOption(
@@ -9700,9 +9884,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     releaseConcentrationTarget(state, target);
     recordSessionEvent(
       SessionEventType.combat,
-      'Hypnotic Pattern ended · $target',
+      '${spell.name} ended · $target',
       detail: damage
           ? 'Target took damage.'
+          : spell.isSleep
+          ? 'Someone within 5 ft. used an action to wake the target.'
           : 'Someone else used an action to shake the target awake.',
     );
   }
@@ -9923,6 +10109,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isSpiritualWeapon ||
               spell.isHeatMetal ||
               spell.tracksConcentrationTargets ||
+              spell.isEnsnaringStrike ||
               spell.isBanishment ||
               spell.isTreeStride ||
               spell.areaControlSave != null

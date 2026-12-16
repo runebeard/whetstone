@@ -223,7 +223,26 @@ class Spell extends CharacterAction {
       (savingThrowAbility == null || savingThrowAbility == Ability.wisdom) &&
       normalizedName(name) == 'hypnotic pattern';
 
-  bool get tracksConcentrationTargets => isHoldSpell || isHypnoticPattern;
+  bool get isEnsnaringStrike =>
+      level == 1 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      (savingThrowAbility == null || savingThrowAbility == Ability.strength) &&
+      normalizedName(name) == 'ensnaring strike';
+
+  bool get isSleep =>
+      level == 1 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      (savingThrowAbility == null || savingThrowAbility == Ability.wisdom) &&
+      normalizedName(name) == 'sleep';
+
+  bool get tracksConcentrationTargets =>
+      isHoldSpell || isHypnoticPattern || isSleep;
 
   bool get isHoldSpell =>
       concentration &&

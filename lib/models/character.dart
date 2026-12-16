@@ -1032,7 +1032,8 @@ class Character {
             !spell.isBanishment &&
             !spell.isLevitate &&
             !spell.isHeatMetal &&
-            !spell.tracksConcentrationTargets)) {
+            !spell.tracksConcentrationTargets &&
+            !spell.isEnsnaringStrike)) {
       return null;
     }
     return 8 +

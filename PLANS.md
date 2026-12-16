@@ -168,6 +168,10 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 - [x] Restore Hypnotic Pattern’s one-minute concentration and initial Wisdom saves. Keep named affected creatures across reload. Clearing one confirmed target after damage or an action to shake it awake leaves other affected targets in place. Confirm the cube, visibility, immunity and the source of each release at the table. [2024 spell rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions#HypnoticPattern)
 
+- [x] Restore Sleep’s initial Wisdom saves, Incapacitated state, and second save at the end of each affected creature’s next turn. Preserve Unconscious and pending targets across reload. Damage or a confirmed action within 5 ft. ends the effect on the chosen target. Confirm immunity and turn timing at the table. [2024 spell rules](https://www.dndbeyond.com/spells/2619064-sleep)
+
+- [x] Restore Ensnaring Strike after a confirmed weapon hit. Spend one Bonus Action and casting resource. Track the named Restrained target, upcast Piercing damage at the start of its turn, and successful Strength (Athletics) escapes. Confirm size-based Advantage and target turn timing at the table. [2024 spell rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions#EnsnaringStrike)
+
 ## 5. Scrolls, free casts, and summons
 
 - [x] Restore all 339 original bundled SRD spells as a searchable reference in Add Spell, with class/name search, level filtering, full rules/upgrade text, components/material costs, ritual and concentration flags. Preview before replacing a new-spell draft, preserve cancellation and clear prior draft automation. Save through the existing editor in creation, advancement and Spellbook; preserve details through character serialization. Nine focused reference checks plus the existing spell-editor check passed with clean analysis, including all source entries and narrow-screen layout. This is reference/template recovery; unsupported effect automation, automatic class eligibility/preparation and original UI/full parity remain open. See `recovery/BETA5-SPELL-REFERENCE.md`.

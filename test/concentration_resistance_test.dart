@@ -16,6 +16,126 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Ensnaring Strike charges the hit trigger once and tracks later vines',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Ensnaring Strike',
+        id: 'vines-test',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Ranger',
+        level: 5,
+        spells: [spell],
+        resources: spellSlotsForClass('Ranger', 5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([3, 5]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await tester.enterText(find.byType(TextField), 'Ogre');
+      await helpers.tap(tester, find.text('Confirm weapon hit'));
+      await helpers.tap(tester, find.text('Level 2 · 2 remaining'));
+      expect(
+        find.textContaining('Large or larger creatures have Advantage'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Resolve later'));
+      final concentration = find.byTooltip('Concentration: Ensnaring Strike');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Resolve Ensnaring Strike save'));
+      await helpers.tap(tester, find.text('Save failed'));
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+      final saved = CharacterSession.fromJson(session.toJson());
+      expect(saved.characterState.concentrationAffectedTargets, {'Ogre'});
+      expect(saved.characterState.concentrationTurnsRemaining, 10);
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Roll start-of-turn vine damage'));
+      await helpers.tap(tester, find.text('Roll Piercing damage'));
+      expect(session.timeline.first.title, 'Ensnaring Strike Damage: 8');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Record escape attempt'));
+      await helpers.tap(tester, find.text('Escaped'));
+      expect(session.characterState.concentrationSpellId, isNull);
+      expect(session.characterState.concentrationAffectedTargets, isEmpty);
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.resourceValues[spellSlotId(2)], 1);
+      expect(dice.index, 2);
+    },
+  );
+
+  testWidgets(
+    'Sleep records the second save and wakes only the affected target',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Sleep',
+        id: 'sleep-test',
+        castingAbility: Ability.charisma,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Bard',
+        level: 1,
+        spells: [spell],
+        resources: fullCasterSlots(1),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 1 · 2 remaining'));
+      expect(find.textContaining('immune to Exhaustion'), findsOneWidget);
+      for (final target in ['Guard', 'Captain']) {
+        await tester.enterText(find.byType(TextField), target);
+        await helpers.tap(tester, find.text('Failed save'));
+      }
+      await helpers.tap(tester, find.text('Done'));
+      final concentration = find.byTooltip('Concentration: Sleep');
+      await helpers.tap(tester, concentration);
+      expect(
+        find.textContaining('Incapacitated: Guard, Captain'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Record end-of-turn save'));
+      await helpers.tap(tester, find.text('Guard · Save failed'));
+      expect(session.characterState.sleepingTargets, {'Guard'});
+
+      final saved = CharacterSession.fromJson(session.toJson());
+      expect(saved.characterState.sleepingTargets, {'Guard'});
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      await helpers.tap(tester, concentration);
+      expect(find.textContaining('Incapacitated: Captain'), findsOneWidget);
+      expect(find.textContaining('Unconscious: Guard'), findsOneWidget);
+      await helpers.tap(tester, find.text('Record end-of-turn save'));
+      expect(find.text('Guard · Save failed'), findsNothing);
+      await helpers.tap(tester, find.text('Captain · Save succeeded'));
+      expect(session.characterState.concentrationAffectedTargets, {'Guard'});
+      await helpers.tap(tester, concentration);
+      expect(find.text('Record end-of-turn save'), findsNothing);
+      await helpers.tap(tester, find.text('End effect on a target'));
+      await helpers.tap(
+        tester,
+        find.text('Guard · Shaken awake with an action'),
+      );
+      expect(session.characterState.concentrationSpellId, isNull);
+      expect(session.characterState.concentrationAffectedTargets, isEmpty);
+      expect(session.characterState.sleepingTargets, isEmpty);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.resourceValues[spellSlotId(1)], 1);
+      expect(dice.index, 0);
+    },
+  );
+
   testWidgets('Hypnotic Pattern releases only the target damaged or shaken', (
     tester,
   ) async {
