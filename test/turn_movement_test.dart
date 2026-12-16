@@ -40,6 +40,115 @@ Future<void> dash(WidgetTester t, int speed) =>
 
 void main() {
   testWidgets(
+    'Upcast Gaseous Form can end on the caster and keep concentration',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Gaseous Form',
+        id: 'mist-shared',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 7,
+        spells: [spell],
+      );
+      var session = CharacterSession(
+        characterState: CharacterState.fromCharacter(character).copyWith(
+          concentrationSpellId: spell.id,
+          concentrationTarget: 'Self',
+          concentrationTurnsRemaining: 599,
+          concentrationSlotLevel: 4,
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      await lucky.show(
+        tester,
+        character,
+        session,
+        RecordedDice([]),
+        (s) => session = s,
+      );
+      await helpers.tap(tester, find.byTooltip('Concentration: Gaseous Form'));
+      await helpers.tap(tester, find.text('End form on yourself'));
+      expect(session.characterState.hasSelfGaseousFormFor(character), isFalse);
+      expect(session.characterState.concentrationTarget, 'Other creatures');
+      expect(session.characterState.concentrationTurnsRemaining, 599);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+    },
+  );
+
+  testWidgets(
+    'Gaseous Form uses only flight while preserving normal movement',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Gaseous Form',
+        id: 'mist-test',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 5,
+        walkingSpeedOverride: 30,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = RecordedDice([]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Yourself'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      expect(session.characterState.concentrationTurnsRemaining, 600);
+      expect(
+        session.characterState.classResistancesFor(character),
+        containsAll([
+          IncomingDamageType.bludgeoning,
+          IncomingDamageType.piercing,
+          IncomingDamageType.slashing,
+        ]),
+      );
+      allowance(0);
+      expect(
+        find.text('Flying remaining: 10 ft. (10 ft. Speed)'),
+        findsOneWidget,
+      );
+      expect(find.text('Record a fall'), findsNothing);
+      await helpers.tap(tester, find.text('Next Turn'));
+      await dash(tester, 10);
+      expect(
+        find.text('Flying remaining: 20 ft. (10 ft. Speed)'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Record movement'));
+      await helpers.tap(
+        tester,
+        find.byType(DropdownButtonFormField<MovementMode>),
+      );
+      expect(find.text('Walking'), findsNothing);
+      expect(find.text('Swimming'), findsNothing);
+      await helpers.tap(tester, find.text('Flying').last);
+      await helpers.tap(tester, find.text('Cancel'));
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      expect(
+        find.text('Flying remaining: 20 ft. (10 ft. Speed)'),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.byTooltip('Concentration: Gaseous Form'));
+      await helpers.tap(tester, find.text('End Concentration'));
+      allowance(60);
+      expect(
+        find.text('Flying remaining: 20 ft. (10 ft. Speed)'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
     'Self Levitate shares movement and preserves its vertical allowance',
     (tester) async {
       final spell = beta5ReferenceSpell(

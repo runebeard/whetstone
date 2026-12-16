@@ -223,6 +223,22 @@ class Spell extends CharacterAction {
       (savingThrowAbility == null || savingThrowAbility == Ability.wisdom) &&
       normalizedName(name) == 'hypnotic pattern';
 
+  bool get isMirrorImage =>
+      level == 2 &&
+      !concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'mirror image';
+
+  bool get isGaseousForm =>
+      level == 3 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'gaseous form';
+
   bool get isEnsnaringStrike =>
       level == 1 &&
       concentration &&

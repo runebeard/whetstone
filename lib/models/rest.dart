@@ -271,6 +271,7 @@ class RestPlan {
         waterWalkCondition,
         poisonProtectionCondition,
         mageArmorCondition,
+        mirrorImageCondition,
         barkskinCondition,
         freedomOfMovementCondition,
       ])

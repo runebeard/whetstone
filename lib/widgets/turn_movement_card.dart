@@ -3,6 +3,7 @@ import '../models/turn_movement.dart';
 
 class TurnMovementCard extends StatelessWidget {
   final int speed;
+  final int? dashSpeed;
   final TurnMovement movement;
   final Map<String, int> alternateSpeeds;
   final String actor;
@@ -25,6 +26,7 @@ class TurnMovementCard extends StatelessWidget {
   const TurnMovementCard({
     super.key,
     required this.speed,
+    this.dashSpeed,
     required this.movement,
     required this.alternateSpeeds,
     required this.actor,
@@ -85,7 +87,7 @@ class TurnMovementCard extends StatelessWidget {
               ),
               OutlinedButton(
                 onPressed: onDash,
-                child: Text('Dash +$speed ft.'),
+                child: Text('Dash +${dashSpeed ?? speed} ft.'),
               ),
               if (standCost case final cost?)
                 OutlinedButton(

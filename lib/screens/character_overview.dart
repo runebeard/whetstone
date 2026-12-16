@@ -181,6 +181,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .firstOrNull;
   }
 
+  bool get selfGaseous => characterState.hasSelfGaseousFormFor(character);
+
+  int get gaseousFlySpeed => movementBlocked
+      ? 0
+      : math.max(0, 10 - characterState.exhaustionSpeedReduction);
+
   bool get movementBlocked =>
       characterState.exhaustionLevel >= 6 || speedBlockingCondition != null;
 
@@ -225,11 +231,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     movementFormStats?.walkingSpeed ?? character.baseWalkingSpeed,
   );
 
-  int get recordedWalkingSpeed => movementBlocked
+  int get recordedWalkingSpeed => movementBlocked || selfGaseous
       ? 0
       : turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
 
   Map<String, int> get alternateMovementSpeeds {
+    if (selfGaseous) return {'Flying': gaseousFlySpeed};
     final form = movementFormStats;
     final walking = recordedWalkingSpeed;
     final spell = activeConcentrationSpell;
@@ -332,10 +339,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     }
 
-    final prone = movementActorConditions.contains('Prone');
+    final prone = !selfGaseous && movementActorConditions.contains('Prone');
     return {
       for (final mode in MovementMode.values)
-        if ((!prone || mode == MovementMode.crawling) &&
+        if ((!selfGaseous || mode == MovementMode.flying) &&
+            (!prone || mode == MovementMode.crawling) &&
             (mode != MovementMode.flying || (alternate[mode.label] ?? 0) > 0))
           mode: allowanceFor(alternate[mode.label]),
     };
@@ -490,6 +498,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get canUseSpellJump =>
       currentMode == CharacterMode.combat &&
+      !selfGaseous &&
       characterState.hasTimedCondition(jumpSpellCondition) &&
       !turnMovement.spellJumpUsed &&
       maximumRemainingMovement >= 10;
@@ -1349,6 +1358,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     updatedState = normalizeSacredWeapon(updatedState);
     updatedState = normalizeHolyNimbus(updatedState);
+    if (updatedState.hasSelfGaseousFormFor(character) &&
+        updatedState.activeConditions.contains('Prone')) {
+      updatedState = updatedState.copyWith(
+        activeConditions: {...updatedState.activeConditions}..remove('Prone'),
+      );
+    }
     if (!updatedState.canConcentrate &&
         updatedState.activeConditions.contains(naturesSanctuaryCondition)) {
       updatedState = updatedState.copyWith(
@@ -2127,6 +2142,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isGaseousForm)
+              'A gaseous creature hovers, resists Bludgeoning, Piercing and Slashing damage, and cannot attack or cast. Resolve narrow passages, liquids, and use of carried objects at the table.',
             if (spell.isLevitate)
               'Move vertically without a surface. Crossing horizontally requires a fixed surface within reach. The target descends gently when the spell ends.',
             if (spell.isSleep) ...[
@@ -2351,6 +2368,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'control-release'),
               child: const Text('End effect on a target'),
             ),
+          if (spell.isGaseousForm &&
+              selfGaseous &&
+              (characterState.concentrationSlotLevel ?? spell.level) >
+                  spell.level)
+            TextButton(
+              onPressed:
+                  currentMode != CharacterMode.combat ||
+                      !usedCombatActions.contains(CombatActionCost.action)
+                  ? () => Navigator.pop(context, 'end-self-gaseous')
+                  : null,
+              child: const Text('End form on yourself'),
+            ),
           if (spell.isEnsnaringStrike)
             if (characterState.concentrationAffectedTargets.isEmpty)
               TextButton(
@@ -2530,6 +2559,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'control-repeat-save') {
       await resolveRepeatControlSave(spell);
+      return;
+    }
+    if (action == 'end-self-gaseous') {
+      if (!selfGaseous ||
+          (currentMode == CharacterMode.combat &&
+              usedCombatActions.contains(CombatActionCost.action))) {
+        return;
+      }
+      if (currentMode == CharacterMode.combat) {
+        setCombatActionUsed(CombatActionCost.action, true);
+      }
+      updateCharacterState(
+        characterState.copyWith(concentrationTarget: 'Other creatures'),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Gaseous Form ended on you',
+        detail:
+            'Magic action used. Maintain concentration for other affected creatures.',
+      );
       return;
     }
     if (action == 'ensnaring-save' || action == 'ensnaring-escape') {
@@ -3357,6 +3406,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !usedCombatActions.contains(CombatActionCost.reaction));
 
   Future<void> recordFall() async {
+    if (selfGaseous) return;
     final mode = currentMode;
     if (mode != CharacterMode.combat && mode != CharacterMode.exploration) {
       return;
@@ -3452,7 +3502,74 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (applied > 0) await promptConcentrationAfterDamage(applied);
   }
 
+  Future<bool?> resolveMirrorImageHit() async {
+    final state = characterState;
+    final count = state.activeMirrorImageDuplicates;
+    final check = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Mirror Image · Incoming hit'),
+        content: Text(
+          '$count duplicates remain. Roll only for a hit from an attack roll by a '
+          'creature that is not Blinded and lacks Blindsight and Truesight.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Bypass Mirror Image'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll duplicate dice'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || check == null || !identical(state, characterState)) {
+      return null;
+    }
+    if (!check) return false;
+    final dice = DiceExpression(
+      diceCount: count,
+      dieSides: 6,
+    ).roll('Mirror Image', diceRoller).dice;
+    final redirected = dice.any((value) => value >= 3);
+    if (redirected) {
+      final active = {...state.activeConditions};
+      final turns = {...state.conditionTurns};
+      if (count == 1) {
+        active.remove(mirrorImageCondition);
+        turns.remove(mirrorImageCondition);
+      }
+      updateCharacterState(
+        state.copyWith(
+          mirrorImageDuplicates: count - 1,
+          activeConditions: active,
+          conditionTurns: turns,
+        ),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.roll,
+      'Mirror Image · ${redirected ? 'Duplicate hit' : 'You were hit'}',
+      detail:
+          '${dice.join(', ')} · ${state.activeMirrorImageDuplicates - (redirected ? 1 : 0)} duplicates remain.',
+    );
+    return redirected;
+  }
+
   Future<int?> adjustIncomingDamage(int damage, {bool falling = false}) async {
+    if (!falling &&
+        damage > 0 &&
+        characterState.activeMirrorImageDuplicates > 0) {
+      final redirected = await resolveMirrorImageHit();
+      if (!mounted || redirected == null) return null;
+      if (redirected) return 0;
+    }
     final offerEvasion = !falling && hasEvasion;
     final offerDodge = !falling && canUseUncannyDodge;
     final offerMonk =
@@ -3888,6 +4005,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       Ability.constitution,
     );
     final hasAdvantage =
+        selfGaseous ||
         characterState.extendedConcentration ||
         knownWarlockInvocations(
           character,
@@ -5190,6 +5308,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         nearConjuredPack ||
         conditionSources != null ||
         hasDangerSense ||
+        (selfGaseous &&
+            {
+              Ability.strength,
+              Ability.dexterity,
+              Ability.constitution,
+            }.contains(check.ability)) ||
         (character.origin?.speciesId == 'gnome' &&
             {
               Ability.intelligence,
@@ -6848,6 +6972,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool canSpendSpellAction(Spell spell, {bool fromScroll = false}) {
+    if (selfGaseous) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You cannot cast spells in gaseous form.'),
+        ),
+      );
+      return false;
+    }
     if ((spell.isOriginGrant ||
             spell.isPaladinGrant ||
             spell.isFiendGrant ||
@@ -8136,6 +8268,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? (heatMetal ? 'Metal object' : 'Hit creature')
           : targetName;
     }
+    String? gaseousTarget;
+    if (spell.isGaseousForm) {
+      final self = await chooseSpellSelfTarget(
+        'Gaseous Form · Target',
+        'Confirm a willing creature you touch. Slots above level 3 allow additional willing targets.',
+      );
+      if (!mounted ||
+          self == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      gaseousTarget = self ? 'Self' : 'Other creature';
+    }
     String? levitateTarget;
     if (spell.isLevitate && character.attackModifierFor(spell) == null) {
       levitateTarget = spell.id == WarlockInvocation.ascendantStep.spellId
@@ -8686,6 +8831,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 selfShadowCast
             ? 'Self'
             : hitSpellTarget ??
+                  gaseousTarget ??
                   levitateTarget ??
                   climbTarget ??
                   enhancementTarget ??
@@ -8734,6 +8880,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (spell.isGustOfWind) await resolveCircleControlSave(spell, dc);
         return;
       }
+      if (gaseousTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Gaseous Form cast',
+          detail: gaseousTarget == 'Self'
+              ? 'You become a cloud with a 10-ft. Fly Speed and hover.'
+              : 'Apply the transformation to the confirmed creature at the table.',
+        );
+        return;
+      }
       if (spell.isEnsnaringStrike) {
         await resolveEnsnaringStrikeCheck(spell, escape: false);
         return;
@@ -8745,6 +8901,28 @@ class _CharacterOverviewState extends State<CharacterOverview>
           detail: '$hitSpellTarget becomes hot.',
         );
         await rollHeatMetal(spell, repeating: false);
+        return;
+      }
+      if (spell.isMirrorImage) {
+        updateCharacterState(
+          characterState.copyWith(
+            mirrorImageDuplicates: 3,
+            activeConditions: {
+              ...characterState.activeConditions,
+              mirrorImageCondition,
+            },
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              mirrorImageCondition: extendingSpell(spell) ? 20 : 10,
+            },
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Mirror Image cast',
+          detail:
+              'Three duplicates appear for up to ${extendingSpell(spell) ? 'two minutes' : 'one minute'}.',
+        );
         return;
       }
       if (spell.isMagicMissile) {
@@ -10097,6 +10275,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isStoneskin ||
               spell.isEnhanceAbility ||
               spell.isSpiderClimb ||
+              spell.isGaseousForm ||
               spell.isWeb ||
               spell.isFogCloud ||
               spell.isInvisibility ||
@@ -10400,6 +10579,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get canUseAttackAction =>
+      !selfGaseous &&
       characterState.canConcentrate &&
       pendingBeastMultiattack.isEmpty &&
       (attackActionAttacksRemaining > 0 || canUseNonMagicAction);
@@ -12018,6 +12198,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asReaction = false,
     bool asHasteAction = false,
   }) async {
+    if (selfGaseous) return;
     final monk = character.martialArtsDieSides > 0;
     bool canUse() =>
         mounted &&
@@ -12354,6 +12535,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asHasteAction = false,
     WeaponMastery? tacticalMastery,
   }) async {
+    if (selfGaseous) return;
     if (asHasteAction && (action is! Weapon || !canUseHasteAction)) return;
     if (imbueWithSacredWeapon &&
         (action is! Weapon ||
@@ -24322,13 +24504,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       usedCombatActions: usedCombatActions,
       movementCard: TurnMovementCard(
         speed: recordedWalkingSpeed,
+        dashSpeed: selfGaseous ? gaseousFlySpeed : null,
         movement: turnMovement,
         alternateSpeeds: alternateMovementSpeeds,
         actor: movementActorLabel,
         blockedBy: speedBlockingCondition,
         onEditSpent: editMovementSpent,
-        onRecordFall: recordFall,
-        standCost: movementActorConditions.contains('Prone')
+        onRecordFall: selfGaseous ? null : recordFall,
+        standCost: !selfGaseous && movementActorConditions.contains('Prone')
             ? standUpMovementCost
             : null,
         onStand: canStandUp ? standUp : null,
@@ -24346,7 +24529,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onWaterWalkCrossing: canCrossWaterWalkSurface
             ? crossWaterWalkSurface
             : null,
-        onEdit: speedBlockingCondition == null ? editTurnWalkingSpeed : null,
+        onEdit: speedBlockingCondition == null && !selfGaseous
+            ? editTurnWalkingSpeed
+            : null,
         onDash:
             speedBlockingCondition == null &&
                 characterState.canConcentrate &&

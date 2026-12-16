@@ -25,6 +25,7 @@ const waterBreathingCondition = 'Water Breathing';
 const waterWalkCondition = 'Water Walk';
 const poisonProtectionCondition = 'Protection from Poison';
 const mageArmorCondition = 'Mage Armor';
+const mirrorImageCondition = 'Mirror Image';
 const shieldSpellCondition = 'Shield spell';
 const barkskinCondition = 'Barkskin';
 const divineSenseCondition = 'Divine Sense';
@@ -120,6 +121,10 @@ class CharacterState {
   final int maxHp;
   final int temporaryHp;
   final bool mageArmorShieldWielded;
+  final int mirrorImageDuplicates;
+
+  int get activeMirrorImageDuplicates =>
+      hasTimedCondition(mirrorImageCondition) ? mirrorImageDuplicates : 0;
   final int exhaustionLevel;
   final int divineInterventionRestsRemaining;
   final int healerKitUsesRemaining;
@@ -179,6 +184,7 @@ class CharacterState {
     required this.maxHp,
     required this.temporaryHp,
     this.mageArmorShieldWielded = false,
+    this.mirrorImageDuplicates = 0,
     this.exhaustionLevel = 0,
     this.divineInterventionRestsRemaining = 0,
     this.healerKitUsesRemaining = 10,
@@ -264,6 +270,8 @@ class CharacterState {
       'maxHp': maxHp,
       'temporaryHp': temporaryHp,
       if (mageArmorShieldWielded) 'mageArmorShieldWielded': true,
+      if (activeMirrorImageDuplicates > 0)
+        'mirrorImageDuplicates': activeMirrorImageDuplicates,
       if (exhaustionLevel > 0) 'exhaustionLevel': exhaustionLevel,
       if (divineInterventionRestsRemaining > 0)
         'divineInterventionRestsRemaining': divineInterventionRestsRemaining,
@@ -351,6 +359,10 @@ class CharacterState {
       maxHp: json['maxHp'] as int,
       temporaryHp: json['temporaryHp'] as int,
       mageArmorShieldWielded: json['mageArmorShieldWielded'] == true,
+      mirrorImageDuplicates: switch (json['mirrorImageDuplicates']) {
+        final int value => value.clamp(0, 3),
+        _ => 0,
+      },
       exhaustionLevel: (json['exhaustionLevel'] as int? ?? 0).clamp(0, 6),
       divineInterventionRestsRemaining:
           (json['divineInterventionRestsRemaining'] as int? ?? 0).clamp(0, 8),
@@ -561,10 +573,16 @@ class CharacterState {
         .firstOrNull;
   }
 
+  bool hasSelfGaseousFormFor(Character character) =>
+      concentrationTarget == 'Self' &&
+      canConcentrate &&
+      activeConcentrationSpellFor(character)?.isGaseousForm == true;
+
   Set<IncomingDamageType> concentrationResistancesFor(Character character) {
     if (!canConcentrate || isRaging || concentrationTarget == null) return {};
     final spell = activeConcentrationSpellFor(character);
-    if (spell?.isStoneskin == true && concentrationTarget == 'Self') {
+    if (concentrationTarget == 'Self' &&
+        (spell?.isStoneskin == true || spell?.isGaseousForm == true)) {
       return const {
         IncomingDamageType.bludgeoning,
         IncomingDamageType.piercing,
@@ -870,6 +888,7 @@ class CharacterState {
     int? maxHp,
     int? temporaryHp,
     bool? mageArmorShieldWielded,
+    int? mirrorImageDuplicates,
     int? exhaustionLevel,
     int? divineInterventionRestsRemaining,
     String? wildShapeForm,
@@ -933,6 +952,12 @@ class CharacterState {
       currentHp: currentHp ?? this.currentHp,
       maxHp: maxHp ?? this.maxHp,
       temporaryHp: temporaryHp ?? this.temporaryHp,
+      mirrorImageDuplicates:
+          (activeConditions ?? this.activeConditions).contains(
+            mirrorImageCondition,
+          )
+          ? mirrorImageDuplicates ?? this.mirrorImageDuplicates
+          : 0,
       mageArmorShieldWielded:
           (activeConditions ?? this.activeConditions).contains(
             mageArmorCondition,
