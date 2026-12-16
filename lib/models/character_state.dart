@@ -160,7 +160,7 @@ class CharacterState {
   final String? concentrationTarget;
   final IncomingDamageType? concentrationDamageType;
   final bool concentrationFromScroll;
-  final Set<String> heldTargets;
+  final Set<String> concentrationAffectedTargets;
   final int? concentrationTurnsRemaining;
   final bool extendedConcentration;
   final int deathSaveSuccesses;
@@ -210,7 +210,7 @@ class CharacterState {
     this.concentrationTarget,
     this.concentrationDamageType,
     this.concentrationFromScroll = false,
-    this.heldTargets = const {},
+    this.concentrationAffectedTargets = const {},
     this.concentrationTurnsRemaining,
     this.extendedConcentration = false,
     required this.deathSaveSuccesses,
@@ -309,7 +309,8 @@ class CharacterState {
       'concentrationTarget': ?concentrationTarget,
       'concentrationDamageType': ?concentrationDamageType?.name,
       if (concentrationFromScroll) 'concentrationFromScroll': true,
-      if (heldTargets.isNotEmpty) 'heldTargets': heldTargets.toList(),
+      if (concentrationAffectedTargets.isNotEmpty)
+        'concentrationAffectedTargets': concentrationAffectedTargets.toList(),
       'concentrationTurnsRemaining': ?concentrationTurnsRemaining,
       'deathSaveSuccesses': deathSaveSuccesses,
       'deathSaveFailures': deathSaveFailures,
@@ -404,17 +405,18 @@ class CharacterState {
           const {},
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
       concentrationFromScroll: json['concentrationFromScroll'] == true,
-      heldTargets: switch (json['heldTargets']) {
-        final List<Object?> names when json['concentrationSpellId'] != null =>
-          Set.unmodifiable(
-            names
-                .whereType<String>()
-                .map((name) => name.trim())
-                .where((name) => name.isNotEmpty && name.length <= 60)
-                .take(8),
-          ),
-        _ => const {},
-      },
+      concentrationAffectedTargets:
+          switch (json['concentrationAffectedTargets'] ?? json['heldTargets']) {
+            final List<Object?> names
+                when json['concentrationSpellId'] != null =>
+              Set.unmodifiable(
+                names
+                    .whereType<String>()
+                    .map((name) => name.trim())
+                    .where((name) => name.isNotEmpty && name.length <= 60),
+              ),
+            _ => const {},
+          },
       concentrationTarget: json['concentrationTarget'] as String?,
       concentrationDamageType: switch (json['concentrationDamageType']) {
         'radiant' => IncomingDamageType.radiant,
@@ -889,7 +891,7 @@ class CharacterState {
     String? concentrationTarget,
     IncomingDamageType? concentrationDamageType,
     bool? concentrationFromScroll,
-    Set<String>? heldTargets,
+    Set<String>? concentrationAffectedTargets,
     int? concentrationTurnsRemaining,
     bool? extendedConcentration,
     bool clearConcentration = false,
@@ -1007,12 +1009,12 @@ class CharacterState {
                         concentrationSpellId == this.concentrationSpellId
                     ? this.concentrationTarget
                     : null),
-      heldTargets: clearConcentration
+      concentrationAffectedTargets: clearConcentration
           ? const {}
-          : heldTargets ??
+          : concentrationAffectedTargets ??
                 (concentrationSpellId == null ||
                         concentrationSpellId == this.concentrationSpellId
-                    ? this.heldTargets
+                    ? this.concentrationAffectedTargets
                     : const {}),
       concentrationFromScroll:
           !clearConcentration &&

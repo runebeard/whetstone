@@ -214,6 +214,17 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'conjure animals';
 
+  bool get isHypnoticPattern =>
+      level == 3 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      (savingThrowAbility == null || savingThrowAbility == Ability.wisdom) &&
+      normalizedName(name) == 'hypnotic pattern';
+
+  bool get tracksConcentrationTargets => isHoldSpell || isHypnoticPattern;
+
   bool get isHoldSpell =>
       concentration &&
       damageFormula == null &&

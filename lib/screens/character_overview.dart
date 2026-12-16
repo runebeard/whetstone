@@ -2129,8 +2129,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ?detectionNotes,
             if (spell.isLevitate)
               'Move vertically without a surface. Crossing horizontally requires a fixed surface within reach. The target descends gently when the spell ends.',
-            if (spell.isHoldSpell && characterState.heldTargets.isNotEmpty)
-              'Paralyzed: ${characterState.heldTargets.join(', ')}',
+            if (spell.tracksConcentrationTargets &&
+                characterState.concentrationAffectedTargets.isNotEmpty)
+              '${spell.isHoldSpell ? 'Paralyzed' : 'Charmed and Incapacitated'}: '
+                  '${characterState.concentrationAffectedTargets.join(', ')}',
             if (spell.isBanishment)
               'On an early end, affected creatures return to their original spaces or the nearest unoccupied space. After a full minute, Aberrations, Celestials, Elementals, Fey and Fiends instead go to a plane chosen by the GM.',
             if (spell.isPassWithoutTrace)
@@ -2309,18 +2311,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   : null,
               child: const Text('Use Spiritual Weapon'),
             ),
-          if (spell.isHoldSpell)
+          if (spell.tracksConcentrationTargets)
             TextButton(
               onPressed: () => Navigator.pop(
                 context,
-                characterState.heldTargets.isEmpty
-                    ? 'hold-initial'
-                    : 'hold-save',
+                characterState.concentrationAffectedTargets.isEmpty
+                    ? 'control-initial'
+                    : spell.isHoldSpell
+                    ? 'hold-save'
+                    : 'pattern-release',
               ),
               child: Text(
-                characterState.heldTargets.isEmpty
-                    ? 'Record Hold targets'
-                    : 'Record end-of-turn save',
+                characterState.concentrationAffectedTargets.isEmpty
+                    ? 'Record affected targets'
+                    : spell.isHoldSpell
+                    ? 'Record end-of-turn save'
+                    : 'End effect on a target',
               ),
             ),
           if (spell.isHeatMetal)
@@ -2360,7 +2366,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Superior Hunter’s Prey · Second creature'),
             ),
           if (spell.isClassGrant &&
-              !spell.isHoldSpell &&
+              !spell.tracksConcentrationTargets &&
               !spell.hasTriggeredAreaSave &&
               spell.savingThrowAbility != null &&
               spell.damageFormula == null)
@@ -2476,8 +2482,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await moveLevitatingTarget(spell);
       return;
     }
-    if (action == 'hold-initial') {
-      await resolveInitialHoldSaves(spell);
+    if (action == 'control-initial') {
+      await resolveInitialControlSaves(spell);
+      return;
+    }
+    if (action == 'pattern-release') {
+      await releaseFromHypnoticPattern(spell);
       return;
     }
     if (action == 'hold-save') {
@@ -9006,8 +9016,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Effective level $effectiveLevel · ${Metamagic.twinnedTargetCount(spell, actualLevel)} targets. Resolve targets at the table.',
         );
       }
-      if (spell.isHoldSpell) {
-        await resolveInitialHoldSaves(spell);
+      if (spell.tracksConcentrationTargets) {
+        await resolveInitialControlSaves(spell);
         return;
       }
       if (companionCast) {
@@ -9496,37 +9506,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
-  int? holdSaveDc(Spell spell, CharacterState state) =>
+  int? controlSaveDc(Spell spell, CharacterState state) =>
       state.concentrationFromScroll || spell.isInventoryScrollReference
       ? spell.scrollSaveDc
       : characterForPhysicalChecks.spellSaveDc(spell);
 
-  Future<void> resolveInitialHoldSaves(Spell spell) async {
+  Future<void> resolveInitialControlSaves(Spell spell) async {
     final state = characterState;
     if (state.concentrationSpellId != spell.id || !state.canConcentrate) return;
-    final capacity =
-        ((state.concentrationSlotLevel ?? spell.level) - spell.level + 1).clamp(
-          1,
-          8,
-        );
-    final dc = holdSaveDc(spell, state);
+    final capacity = spell.isHoldSpell
+        ? ((state.concentrationSlotLevel ?? spell.level) - spell.level + 1)
+              .clamp(1, 8)
+        : null;
+    final dc = controlSaveDc(spell, state);
     final effect = saveEffectFor(spell);
     final targets = <String>{};
     final affected = <String>{};
-    for (var index = 1; index <= capacity; index++) {
+    for (var index = 1; capacity == null || index <= capacity; index++) {
       var name = '';
       final failed = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
         builder: (context) => AlertDialog(
-          title: Text('${spell.name} · Target $index of $capacity'),
+          title: Text(
+            '${spell.name} · Target $index${capacity == null ? '' : ' of $capacity'}',
+          ),
           scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '${dc == null ? 'Confirm the' : 'DC $dc'} Wisdom saving throw for a visible '
-                '${spell.level == 2 ? 'Humanoid' : 'creature'} within range.',
+                '${dc == null ? 'Confirm the' : 'DC $dc'} Wisdom saving throw. '
+                '${spell.isHypnoticPattern ? 'Include a creature in the 30-ft. cube that saw the pattern. Confirm immunity to Charmed at the table.' : 'Choose a visible ${spell.level == 2 ? 'Humanoid' : 'creature'} within range.'}',
               ),
               if (effect != null) Text(effect.guidance),
               TextField(
@@ -9565,7 +9576,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           recordSessionEvent(
             SessionEventType.combat,
             '${spell.name} cast',
-            detail: 'Resolve up to $capacity Wisdom saves at the table.',
+            detail: capacity == null
+                ? 'Resolve Wisdom saves at the table for creatures that saw the pattern.'
+                : 'Resolve up to $capacity Wisdom saves at the table.',
           );
           return;
         }
@@ -9584,21 +9597,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
     updateCharacterState(
       affected.isEmpty
           ? state.copyWith(clearConcentration: true)
-          : state.copyWith(heldTargets: Set.unmodifiable(affected)),
+          : state.copyWith(
+              concentrationAffectedTargets: Set.unmodifiable(affected),
+            ),
     );
     recordSessionEvent(
       SessionEventType.combat,
       '${spell.name} target save',
       detail: affected.isEmpty
           ? 'Successful save for every target.'
-          : 'Failed save: ${affected.join(', ')}. Each is paralyzed and repeats the save at the end of its turn.',
+          : 'Failed save: ${affected.join(', ')}. '
+                '${spell.isHoldSpell ? 'Each is paralyzed and repeats the save at the end of its turn.' : 'Each is Charmed and Incapacitated with Speed 0.'}',
     );
   }
 
   Future<void> resolveRepeatHoldSave(Spell spell) async {
     final state = characterState;
     if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
-    final dc = holdSaveDc(spell, state);
+    final dc = controlSaveDc(spell, state);
     final result = await showDialog<(String, bool)>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -9610,7 +9626,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Record the ${dc == null ? '' : 'DC $dc '}Wisdom save for a creature ending its turn.',
             ),
           ),
-          for (final target in state.heldTargets) ...[
+          for (final target in state.concentrationAffectedTargets) ...[
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, (target, true)),
               child: Text('$target · Save succeeded'),
@@ -9632,12 +9648,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final (target, succeeded) = result;
     if (succeeded) {
-      final remaining = {...state.heldTargets}..remove(target);
-      updateCharacterState(
-        remaining.isEmpty
-            ? state.copyWith(clearConcentration: true)
-            : state.copyWith(heldTargets: Set.unmodifiable(remaining)),
-      );
+      releaseConcentrationTarget(state, target);
     }
     recordSessionEvent(
       SessionEventType.combat,
@@ -9645,6 +9656,54 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail: succeeded
           ? 'Successful save. $target is no longer paralyzed.'
           : 'Failed save. $target remains paralyzed.',
+    );
+  }
+
+  void releaseConcentrationTarget(CharacterState state, String target) {
+    final remaining = {...state.concentrationAffectedTargets}..remove(target);
+    updateCharacterState(
+      remaining.isEmpty
+          ? state.copyWith(clearConcentration: true)
+          : state.copyWith(
+              concentrationAffectedTargets: Set.unmodifiable(remaining),
+            ),
+    );
+  }
+
+  Future<void> releaseFromHypnoticPattern(Spell spell) async {
+    final state = characterState;
+    if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
+    final result = await showDialog<(String, bool)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Hypnotic Pattern · End effect'),
+        children: [
+          for (final name in state.concentrationAffectedTargets) ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (name, true)),
+              child: Text('$name · Took damage'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (name, false)),
+              child: Text('$name · Shaken awake with an action'),
+            ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || result == null || !identical(state, characterState)) return;
+    final (target, damage) = result;
+    releaseConcentrationTarget(state, target);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Hypnotic Pattern ended · $target',
+      detail: damage
+          ? 'Target took damage.'
+          : 'Someone else used an action to shake the target awake.',
     );
   }
 
@@ -9863,7 +9922,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isFlamingSphere ||
               spell.isSpiritualWeapon ||
               spell.isHeatMetal ||
-              spell.isHoldSpell ||
+              spell.tracksConcentrationTargets ||
               spell.isBanishment ||
               spell.isTreeStride ||
               spell.areaControlSave != null

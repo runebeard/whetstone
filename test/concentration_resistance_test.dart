@@ -16,6 +16,68 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets('Hypnotic Pattern releases only the target damaged or shaken', (
+    tester,
+  ) async {
+    final spell = beta5ReferenceSpell(
+      'Hypnotic Pattern',
+      id: 'pattern-test',
+      castingAbility: Ability.charisma,
+    ).withPrepared(true);
+    final character = seedCharacters.first.copyWith(
+      characterClass: 'Bard',
+      level: 5,
+      spells: [spell],
+      resources: fullCasterSlots(5),
+      initiallyPinnedActionKeys: {spell.actionKey},
+    );
+    var session = lucky.sessionFor(character, combat: true);
+    final dice = SequenceDiceRoller([]);
+    await lucky.show(tester, character, session, dice, (s) => session = s);
+    await helpers.tap(tester, find.text(spell.name).first);
+    await helpers.tap(tester, find.text('Cast'));
+    await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+    for (final (index, name, result) in [
+      (1, 'Guard', 'Failed save'),
+      (2, 'Captain', 'Failed save'),
+      (3, 'Scout', 'Successful save'),
+    ]) {
+      expect(find.text('Hypnotic Pattern · Target $index'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), name);
+      await helpers.tap(tester, find.text(result));
+    }
+    await helpers.tap(tester, find.text('Done'));
+    final saved = CharacterSession.fromJson(session.toJson());
+    expect(saved.characterState.concentrationAffectedTargets, {
+      'Guard',
+      'Captain',
+    });
+    expect(saved.characterState.concentrationTurnsRemaining, 10);
+    await lucky.show(tester, character, saved, dice, (s) => session = s);
+    Future<void> release(String choice) async {
+      await helpers.tap(
+        tester,
+        find.byTooltip('Concentration: Hypnotic Pattern'),
+      );
+      await helpers.tap(tester, find.text('End effect on a target'));
+      await helpers.tap(tester, find.text(choice));
+    }
+
+    await release('Cancel');
+    expect(session.characterState.concentrationAffectedTargets, {
+      'Guard',
+      'Captain',
+    });
+    await release('Guard · Took damage');
+    expect(session.characterState.concentrationAffectedTargets, {'Captain'});
+    await release('Captain · Shaken awake with an action');
+    expect(session.characterState.concentrationSpellId, isNull);
+    expect(session.characterState.concentrationAffectedTargets, isEmpty);
+    expect(session.usedCombatActions, {CombatActionCost.action});
+    expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+    expect(dice.index, 0);
+  });
+
   for (final (name, tier, level, slots) in [
     ('Hold Person', 3, 5, 2),
     ('Hold Monster', 6, 11, 1),
@@ -53,7 +115,10 @@ void main() {
       );
       expect(session.characterState.concentrationTurnsRemaining, 10);
       final saved = CharacterSession.fromJson(session.toJson());
-      expect(saved.characterState.heldTargets, {'Guard', 'Captain'});
+      expect(saved.characterState.concentrationAffectedTargets, {
+        'Guard',
+        'Captain',
+      });
       await lucky.show(tester, character, saved, dice, (s) => session = s);
 
       Future<void> repeat(String result) async {
@@ -63,12 +128,15 @@ void main() {
       }
 
       await repeat('Guard · Save failed');
-      expect(session.characterState.heldTargets, {'Guard', 'Captain'});
+      expect(session.characterState.concentrationAffectedTargets, {
+        'Guard',
+        'Captain',
+      });
       await repeat('Guard · Save succeeded');
-      expect(session.characterState.heldTargets, {'Captain'});
+      expect(session.characterState.concentrationAffectedTargets, {'Captain'});
       expect(session.characterState.concentrationSpellId, spell.id);
       await repeat('Captain · Save succeeded');
-      expect(session.characterState.heldTargets, isEmpty);
+      expect(session.characterState.concentrationAffectedTargets, isEmpty);
       expect(session.characterState.concentrationSpellId, isNull);
       expect(session.usedCombatActions, {CombatActionCost.action});
       expect(dice.index, 0);
