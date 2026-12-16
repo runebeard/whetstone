@@ -16,6 +16,129 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final (name, tier, level, slots) in [
+    ('Hold Person', 3, 5, 2),
+    ('Hold Monster', 6, 11, 1),
+  ]) {
+    testWidgets('$name tracks and releases each upcast target separately', (
+      tester,
+    ) async {
+      final spell = beta5ReferenceSpell(
+        name,
+        id: 'hold-test',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: level,
+        spells: [spell],
+        resources: fullCasterSlots(level),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level $tier · $slots remaining'));
+      for (final (index, target) in [(1, 'Guard'), (2, 'Captain')]) {
+        expect(find.text('$name · Target $index of 2'), findsOneWidget);
+        await tester.enterText(find.byType(TextField), target);
+        await helpers.tap(tester, find.text('Failed save'));
+      }
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(
+        session.characterState.resourceValues[spellSlotId(tier)],
+        slots - 1,
+      );
+      expect(session.characterState.concentrationTurnsRemaining, 10);
+      final saved = CharacterSession.fromJson(session.toJson());
+      expect(saved.characterState.heldTargets, {'Guard', 'Captain'});
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+
+      Future<void> repeat(String result) async {
+        await helpers.tap(tester, find.byTooltip('Concentration: $name'));
+        await helpers.tap(tester, find.text('Record end-of-turn save'));
+        await helpers.tap(tester, find.text(result));
+      }
+
+      await repeat('Guard · Save failed');
+      expect(session.characterState.heldTargets, {'Guard', 'Captain'});
+      await repeat('Guard · Save succeeded');
+      expect(session.characterState.heldTargets, {'Captain'});
+      expect(session.characterState.concentrationSpellId, spell.id);
+      await repeat('Captain · Save succeeded');
+      expect(session.characterState.heldTargets, isEmpty);
+      expect(session.characterState.concentrationSpellId, isNull);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(dice.index, 0);
+    });
+  }
+
+  testWidgets(
+    'Heat Metal preserves contact damage and charges one later Bonus Action',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Heat Metal',
+        id: 'heat-metal',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([2, 3, 4, 5, 6, 7]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await tester.enterText(find.byType(TextField), 'Iron sword');
+      await helpers.tap(tester, find.text('Confirm metal object'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      expect(
+        find.textContaining(
+          'DC ${character.spellSaveDc(spell)} Constitution save',
+        ),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Roll contact damage'));
+      expect(session.timeline.first.title, 'Heat Metal Damage: 9');
+      expect(session.characterState.concentrationTarget, 'Iron sword');
+      expect(session.characterState.concentrationTurnsRemaining, 10);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      final concentration = find.byTooltip('Concentration: Heat Metal');
+      final repeat = find.widgetWithText(TextButton, 'Heat the metal again');
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(repeat).onPressed, isNull);
+      await helpers.tap(tester, find.text('Close'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, repeat);
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, repeat);
+      await helpers.tap(tester, find.text('Roll contact damage'));
+      expect(session.timeline.first.title, 'Heat Metal Damage: 18');
+      expect(session.timeline.first.detail, contains('Iron sword'));
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      expect(dice.index, 6);
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(repeat).onPressed, isNull);
+    },
+  );
+
   testWidgets(
     'Spiritual Weapon retains its upcast repeat attack after reload',
     (tester) async {

@@ -162,6 +162,10 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 - [x] Restore Magic Missile’s automatic dart damage and upcast count. Each dart rolls 1d4 + 1 Force damage. Record each dart and the total from one cast, and resolve allocation, Shield and other target defenses at the table. [2024 spell rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions#MagicMissile)
 
+- [x] Restore Heat Metal’s object confirmation, one-minute concentration, and upcast Fire damage. Confirm contact before rolling and spend one Bonus Action on a later turn to repeat the damage while the object is in range. Preserve the object, cast tier and scroll origin. Resolve dropping the object and resulting Disadvantage at the table. [2024 spell rules](https://www.dndbeyond.com/spells/2619145-heat-metal)
+
+- [x] Restore Hold Person and Hold Monster with Wisdom saves for each eligible target, slot-based target counts, and one-minute concentration. Record each affected target and their end-of-turn saves. Successful repeat saves release only that creature and concentration ends when the last tracked target is released. [2024 spell rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions#HoldMonster)
+
 ## 5. Scrolls, free casts, and summons
 
 - [x] Restore all 339 original bundled SRD spells as a searchable reference in Add Spell, with class/name search, level filtering, full rules/upgrade text, components/material costs, ritual and concentration flags. Preview before replacing a new-spell draft, preserve cancellation and clear prior draft automation. Save through the existing editor in creation, advancement and Spellbook; preserve details through character serialization. Nine focused reference checks plus the existing spell-editor check passed with clean analysis, including all source entries and narrow-screen layout. This is reference/template recovery; unsupported effect automation, automatic class eligibility/preparation and original UI/full parity remain open. See `recovery/BETA5-SPELL-REFERENCE.md`.

@@ -214,6 +214,25 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'conjure animals';
 
+  bool get isHoldSpell =>
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      (savingThrowAbility == null || savingThrowAbility == Ability.wisdom) &&
+      switch ((normalizedName(name), level)) {
+        ('hold person', 2) || ('hold monster', 5) => true,
+        _ => false,
+      };
+
+  bool get isHeatMetal =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'heat metal';
+
   bool get isFlamingSphere =>
       level == 2 &&
       concentration &&

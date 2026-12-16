@@ -830,9 +830,9 @@ void main() {
       expect(session.characterState.concentrationTurnsRemaining, 10);
       await tester.tap(find.byTooltip('Concentration: Hold Person'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Resolve Target Save'));
+      await tester.tap(find.text('Record end-of-turn save'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Successful save'));
+      await tester.tap(find.text('Target 1 · Save succeeded'));
       await tester.pumpAndSettle();
       expect(session.timeline.first.detail, contains('Successful save'));
       expect(session.characterState.resourceValues[spellSlotId(2)], 1);

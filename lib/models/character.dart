@@ -1030,7 +1030,9 @@ class Character {
             !spell.isFlamingSphere &&
             !spell.isSpiritGuardians &&
             !spell.isBanishment &&
-            !spell.isLevitate)) {
+            !spell.isLevitate &&
+            !spell.isHeatMetal &&
+            !spell.isHoldSpell)) {
       return null;
     }
     return 8 +

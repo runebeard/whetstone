@@ -2126,6 +2126,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ?detectionNotes,
             if (spell.isLevitate)
               'Move vertically without a surface. Crossing horizontally requires a fixed surface within reach. The target descends gently when the spell ends.',
+            if (spell.isHoldSpell && characterState.heldTargets.isNotEmpty)
+              'Paralyzed: ${characterState.heldTargets.join(', ')}',
             if (spell.isBanishment)
               'On an early end, affected creatures return to their original spaces or the nearest unoccupied space. After a full minute, Aberrations, Celestials, Elementals, Fey and Fiends instead go to a plane chosen by the GM.',
             if (spell.isPassWithoutTrace)
@@ -2299,10 +2301,31 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ],
           if (spell.isSpiritualWeapon)
             TextButton(
-              onPressed: canMoveSpiritualWeapon(spell)
+              onPressed: canRepeatConcentrationBonusAction(spell)
                   ? () => Navigator.pop(context, 'spiritual-weapon')
                   : null,
               child: const Text('Use Spiritual Weapon'),
+            ),
+          if (spell.isHoldSpell)
+            TextButton(
+              onPressed: () => Navigator.pop(
+                context,
+                characterState.heldTargets.isEmpty
+                    ? 'hold-initial'
+                    : 'hold-save',
+              ),
+              child: Text(
+                characterState.heldTargets.isEmpty
+                    ? 'Record Hold targets'
+                    : 'Record end-of-turn save',
+              ),
+            ),
+          if (spell.isHeatMetal)
+            TextButton(
+              onPressed: canRepeatConcentrationBonusAction(spell)
+                  ? () => Navigator.pop(context, 'heat-metal-damage')
+                  : null,
+              child: const Text('Heat the metal again'),
             ),
           if (spell.isFlamingSphere) ...[
             TextButton(
@@ -2334,6 +2357,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Superior Hunter’s Prey · Second creature'),
             ),
           if (spell.isClassGrant &&
+              !spell.isHoldSpell &&
               !spell.hasTriggeredAreaSave &&
               spell.savingThrowAbility != null &&
               spell.damageFormula == null)
@@ -2447,6 +2471,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'levitate-move') {
       await moveLevitatingTarget(spell);
+      return;
+    }
+    if (action == 'hold-initial') {
+      await resolveInitialHoldSaves(spell);
+      return;
+    }
+    if (action == 'hold-save') {
+      await resolveRepeatHoldSave(spell);
+      return;
+    }
+    if (action == 'heat-metal-damage') {
+      await rollHeatMetal(spell, repeating: true);
       return;
     }
     if (action == 'spiritual-weapon') {
@@ -2758,12 +2794,69 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  bool canMoveSpiritualWeapon(Spell spell) =>
+  bool canRepeatConcentrationBonusAction(Spell spell) =>
       currentMode == CharacterMode.combat &&
       characterState.canConcentrate &&
       characterState.concentrationSpellId == spell.id &&
       !concentrationStartedThisTurn &&
       !usedCombatActions.contains(CombatActionCost.bonusAction);
+
+  Future<void> rollHeatMetal(Spell spell, {required bool repeating}) async {
+    final state = characterState;
+    if (state.concentrationSpellId != spell.id ||
+        !state.canConcentrate ||
+        (repeating && !canRepeatConcentrationBonusAction(spell))) {
+      return;
+    }
+    final target = state.concentrationTarget ?? 'the metal object';
+    final round = combatRound;
+    final dc = state.concentrationFromScroll || spell.isInventoryScrollReference
+        ? spell.scrollSaveDc
+        : characterForPhysicalChecks.spellSaveDc(spell);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Heat Metal · Contact damage'),
+        content: Text(
+          '${repeating ? 'Confirm $target is still within range. ' : ''}'
+          'Creatures in contact take Fire damage. A creature holding or wearing it makes a '
+          '${dc == null ? 'Constitution save' : 'DC $dc Constitution save'} to avoid dropping it if able. '
+          'A creature that keeps holding or wearing it has Disadvantage on attacks and ability checks until your next turn.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(repeating ? 'Cancel' : 'No creature in contact'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll contact damage'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        !identical(state, characterState) ||
+        combatRound != round ||
+        (repeating && !canRepeatConcentrationBonusAction(spell))) {
+      return;
+    }
+    if (repeating) setCombatActionUsed(CombatActionCost.bonusAction, true);
+    final expression = DiceExpression(
+      diceCount: (state.concentrationSlotLevel ?? spell.level).clamp(2, 9),
+      dieSides: 8,
+    );
+    final damage = expression.roll(spell.name, diceRoller);
+    addRollNotice(
+      title: 'Heat Metal Damage',
+      calculation: '${expression.notation} · ${damage.dice.join(' + ')}',
+      total: damage.total,
+      detail:
+          'Fire damage · $target. The save only affects whether the object is dropped.',
+      tone: RollNoticeTone.damage,
+    );
+  }
 
   Future<void> useSpiritualWeapon(
     Spell spell, {
@@ -2772,7 +2865,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final state = characterState;
     if (state.concentrationSpellId != spell.id ||
         !state.canConcentrate ||
-        (!initialAttack && !canMoveSpiritualWeapon(spell))) {
+        (!initialAttack && !canRepeatConcentrationBonusAction(spell))) {
       return;
     }
     final round = combatRound;
@@ -2808,7 +2901,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !identical(characterState, state) ||
         combatRound != round ||
         currentMode != mode ||
-        (!initialAttack && !canMoveSpiritualWeapon(spell))) {
+        (!initialAttack && !canRepeatConcentrationBonusAction(spell))) {
       return;
     }
     if (!initialAttack) {
@@ -7926,6 +8019,48 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? heatedObject;
+    if (spell.isHeatMetal) {
+      var objectName = '';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Heat Metal · Choose an object'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm you can see a manufactured metal object within range.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Object name (optional)',
+                ),
+                maxLength: 60,
+                onChanged: (name) => objectName = name.trim(),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirm metal object'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          confirmed != true ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      heatedObject = objectName.isEmpty ? 'Metal object' : objectName;
+    }
     String? levitateTarget;
     if (spell.isLevitate && character.attackModifierFor(spell) == null) {
       levitateTarget = spell.id == WarlockInvocation.ascendantStep.spellId
@@ -8475,7 +8610,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 selfShadowCast
             ? 'Self'
-            : levitateTarget ??
+            : heatedObject ??
+                  levitateTarget ??
                   climbTarget ??
                   enhancementTarget ??
                   protectionTarget ??
@@ -8521,6 +8657,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
               '$trigger${unanchoredWeb ? ' Unsupported webs collapse at the start of your next turn.' : ''}',
         );
         if (spell.isGustOfWind) await resolveCircleControlSave(spell, dc);
+        return;
+      }
+      if (heatedObject != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Heat Metal cast',
+          detail: '$heatedObject becomes hot.',
+        );
+        await rollHeatMetal(spell, repeating: false);
         return;
       }
       if (spell.isMagicMissile) {
@@ -8857,6 +9002,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
               '${useFreeCast ? 'Free cast' : 'Level $actualLevel slot spent'} · '
               'Effective level $effectiveLevel · ${Metamagic.twinnedTargetCount(spell, actualLevel)} targets. Resolve targets at the table.',
         );
+      }
+      if (spell.isHoldSpell) {
+        await resolveInitialHoldSaves(spell);
+        return;
       }
       if (companionCast) {
         recordSessionEvent(
@@ -9344,6 +9493,158 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  int? holdSaveDc(Spell spell, CharacterState state) =>
+      state.concentrationFromScroll || spell.isInventoryScrollReference
+      ? spell.scrollSaveDc
+      : characterForPhysicalChecks.spellSaveDc(spell);
+
+  Future<void> resolveInitialHoldSaves(Spell spell) async {
+    final state = characterState;
+    if (state.concentrationSpellId != spell.id || !state.canConcentrate) return;
+    final capacity =
+        ((state.concentrationSlotLevel ?? spell.level) - spell.level + 1).clamp(
+          1,
+          8,
+        );
+    final dc = holdSaveDc(spell, state);
+    final effect = saveEffectFor(spell);
+    final targets = <String>{};
+    final affected = <String>{};
+    for (var index = 1; index <= capacity; index++) {
+      var name = '';
+      final failed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: Text('${spell.name} · Target $index of $capacity'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${dc == null ? 'Confirm the' : 'DC $dc'} Wisdom saving throw for a visible '
+                '${spell.level == 2 ? 'Humanoid' : 'creature'} within range.',
+              ),
+              if (effect != null) Text(effect.guidance),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Target name (optional)',
+                ),
+                maxLength: 60,
+                onChanged: (value) => name = value.trim(),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(index == 1 ? 'Resolve at table' : 'Done'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Successful save'),
+            ),
+            if (effect?.option == Metamagic.careful)
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Protected target · Automatic save'),
+              ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Failed save'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || !identical(state, characterState)) return;
+      if (failed == null) {
+        if (index == 1) {
+          recordSessionEvent(
+            SessionEventType.combat,
+            '${spell.name} cast',
+            detail: 'Resolve up to $capacity Wisdom saves at the table.',
+          );
+          return;
+        }
+        break;
+      }
+      var label = name.isEmpty ? 'Target $index' : name;
+      var suffix = 1;
+      while (targets.any(
+        (other) => other.toLowerCase() == label.toLowerCase(),
+      )) {
+        label = 'Target $index (${suffix++})';
+      }
+      targets.add(label);
+      if (failed) affected.add(label);
+    }
+    updateCharacterState(
+      affected.isEmpty
+          ? state.copyWith(clearConcentration: true)
+          : state.copyWith(heldTargets: Set.unmodifiable(affected)),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${spell.name} target save',
+      detail: affected.isEmpty
+          ? 'Successful save for every target.'
+          : 'Failed save: ${affected.join(', ')}. Each is paralyzed and repeats the save at the end of its turn.',
+    );
+  }
+
+  Future<void> resolveRepeatHoldSave(Spell spell) async {
+    final state = characterState;
+    if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
+    final dc = holdSaveDc(spell, state);
+    final result = await showDialog<(String, bool)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('${spell.name} · End-of-turn save'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+            child: Text(
+              'Record the ${dc == null ? '' : 'DC $dc '}Wisdom save for a creature ending its turn.',
+            ),
+          ),
+          for (final target in state.heldTargets) ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (target, true)),
+              child: Text('$target · Save succeeded'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (target, false)),
+              child: Text('$target · Save failed'),
+            ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || result == null || !identical(state, characterState)) {
+      return;
+    }
+    final (target, succeeded) = result;
+    if (succeeded) {
+      final remaining = {...state.heldTargets}..remove(target);
+      updateCharacterState(
+        remaining.isEmpty
+            ? state.copyWith(clearConcentration: true)
+            : state.copyWith(heldTargets: Set.unmodifiable(remaining)),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${spell.name} repeat save',
+      detail: succeeded
+          ? 'Successful save. $target is no longer paralyzed.'
+          : 'Failed save. $target remains paralyzed.',
+    );
+  }
+
   Future<void> resolveBanishment(Spell spell) async {
     final state = characterState;
     final targets =
@@ -9534,7 +9835,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
     concentrationStartedThisTurn =
-        (spell.isMoonbeam || spell.isGustOfWind || spell.isSpiritualWeapon) &&
+        (spell.isMoonbeam ||
+            spell.isGustOfWind ||
+            spell.isSpiritualWeapon ||
+            spell.isHeatMetal) &&
         currentMode == CharacterMode.combat;
     callLightningStorm = spell.isCallLightning && existingStorm;
     final turns = isHuntersMark(spell)
@@ -9555,6 +9859,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isWallOfFire ||
               spell.isFlamingSphere ||
               spell.isSpiritualWeapon ||
+              spell.isHeatMetal ||
+              spell.isHoldSpell ||
               spell.isBanishment ||
               spell.isTreeStride ||
               spell.areaControlSave != null
