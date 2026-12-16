@@ -141,6 +141,10 @@ void main() {
           }
         }
         final expectedDamage = switch (spell.name) {
+          'Burning Hands' => '3d6',
+          'Fireball' || 'Lightning Bolt' => '8d6',
+          'Shatter' => '3d8',
+          'Thunderwave' => '2d8',
           'Ice Storm' => '2d10',
           'Insect Plague' => '4d10',
           'Wall of Fire' => '5d8',
