@@ -244,6 +244,7 @@ void main() {
       await open(combat: true);
       await helpers.tap(tester, find.text('Fireball').first);
       await helpers.tap(tester, find.text('Signature Spell · Free Cast'));
+      await helpers.tap(tester, find.text('Successful save'));
       expect(
         session.characterState.resourceValues[signatureSpellResourceId(
           fireball,

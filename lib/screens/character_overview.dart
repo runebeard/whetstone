@@ -14159,6 +14159,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var noDamage = false;
     var protectedTarget = false;
     var noInitialTarget = false;
+    final areaGuidance = action is Spell ? action.areaDamageGuidance : null;
+    var pushedByThunderwave = false;
     if (action
         case Spell(
           savingThrowAbility: final ability?,
@@ -14169,7 +14171,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             character.attackModifierFor(action) == null) {
       final dc = scrollName == null
           ? (action.isCircleGrant ||
-                    (castingSpell && (wallOfFire || insectPlague)) ||
+                    (castingSpell &&
+                        (wallOfFire || insectPlague || areaGuidance != null)) ||
                     characterForPhysicalChecks.benefitsFromInnateSorcery(action)
                 ? characterForPhysicalChecks.spellSaveDc(action)
                 : null)
@@ -14180,6 +14183,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           title: Text(action.name),
           scrollable: true,
           content: Text(
+            '${areaGuidance == null ? '' : '$areaGuidance\n\n'}'
             '${wallOfFire && castingSpell ? 'Confirm the wall and choose its damaging side at the table.\n\n' : ''}'
             '${insectPlague && repeatingEffect ? 'Confirm that the creature entered the swarm for the first time this turn or ended its turn there, and has yet to save this turn.\n\n' : ''}'
             '${dc == null ? 'Did the target succeed on its ${ability.label} save?' : 'Did the target succeed on its DC $dc ${ability.label} save?'}'
@@ -14215,6 +14219,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ),
       );
       if (!mounted || result == null) return;
+      pushedByThunderwave =
+          !result &&
+          areaGuidance != null &&
+          Spell.normalizedName(action.name) == 'thunderwave';
       halfDamage = result && action.halfDamageOnSave && !protectedTarget;
       noDamage = protectedTarget || (result && !action.halfDamageOnSave);
     }
@@ -14439,7 +14447,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${adjustedTotal != roll.total ? ' → $adjustedTotal minimum damage' : ''}'
           '${halfDamage ? ' → $total after save' : ''}',
       total: total,
-      detail: damageType == null ? 'Damage' : '$damageType damage',
+      detail:
+          '${damageType == null ? 'Damage' : '$damageType damage'}'
+          '${pushedByThunderwave ? ' · Push this failed-save target 10 ft. away.' : ''}',
       tone: RollNoticeTone.damage,
     );
     if (action is Spell &&

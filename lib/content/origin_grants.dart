@@ -282,7 +282,7 @@ Spell originSpell(
     summary:
         summary ??
         '${source == 'species' ? 'Species spell' : 'Magic Initiate'} · ${ability.label}. Use the published spell’s targeting, components and effects. Effects not represented by this entry are resolved at the table.',
-  );
+  ).recoverReferenceDamage();
 }
 
 const heroicInspirationResourceId = '${originGrantPrefix}inspiration';

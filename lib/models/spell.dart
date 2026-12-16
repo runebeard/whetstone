@@ -507,14 +507,70 @@ class Spell extends CharacterAction {
   bool get isCantrip => level == 0;
   Spell withPrepared(bool value) => _copyPrepared(value);
 
+  String? get areaDamageGuidance {
+    if (!rollEffectOnCast ||
+        !halfDamageOnSave ||
+        !(_hasReferenceAttribution ||
+            isOriginGrant ||
+            isCircleGrant ||
+            id.startsWith('whetstone:quick:'))) {
+      return null;
+    }
+    return switch ((normalizedName(name), level, savingThrowAbility)) {
+      ('burning hands', 1, Ability.dexterity) =>
+        'Confirm creatures in the 15-ft. cone. Unattended flammable objects in the cone ignite.',
+      ('fireball', 3, Ability.dexterity) =>
+        'Confirm creatures in the 20-ft.-radius Sphere. Unattended flammable objects in the area ignite.',
+      ('lightning bolt', 3, Ability.dexterity) =>
+        'Confirm creatures in the 100-ft. by 5-ft. Line. Unattended flammable objects in the line ignite.',
+      ('shatter', 2, Ability.constitution) =>
+        'Confirm creatures in the 10-ft.-radius Sphere. Constructs have Disadvantage. Unattended nonmagical objects there also take the damage.',
+      ('thunderwave', 1, Ability.constitution) =>
+        'Confirm creatures in the 15-ft. Cube. Push each failed-save creature and each unsecured object entirely inside 10 ft. away. The boom carries 300 ft.',
+      _ => null,
+    };
+  }
+
   Spell recoverReferenceDamage() {
     if (damageFormula != null ||
         rollModifier != null ||
         deriveAttackModifier ||
-        !_hasReferenceAttribution) {
+        !(_hasReferenceAttribution ||
+            isOriginGrant ||
+            id.startsWith('whetstone:quick:'))) {
       return this;
     }
     final damage = switch ((normalizedName(name), level, concentration)) {
+      ('burning hands', 1, false) => (
+        formula: '3d6',
+        type: 'fire',
+        save: Ability.dexterity,
+        repeat: false,
+      ),
+      ('fireball', 3, false) => (
+        formula: '8d6',
+        type: 'fire',
+        save: Ability.dexterity,
+        repeat: false,
+      ),
+      ('lightning bolt', 3, false) => (
+        formula: '8d6',
+        type: 'lightning',
+        save: Ability.dexterity,
+        repeat: false,
+      ),
+      ('shatter', 2, false) => (
+        formula: '3d8',
+        type: 'thunder',
+        save: Ability.constitution,
+        repeat: false,
+      ),
+      ('thunderwave', 1, false) => (
+        formula: '2d8',
+        type: 'thunder',
+        save: Ability.constitution,
+        repeat: false,
+      ),
       ('ice storm', 4, false) => (
         formula: '2d10',
         type: 'bludgeoning',
