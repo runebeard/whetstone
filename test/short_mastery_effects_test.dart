@@ -11,6 +11,77 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final (nearby, withVex, diceCount, detail) in [
+    (true, false, 2, 'Advantage'),
+    (false, false, 2, 'Disadvantage'),
+    (false, true, 1, 'Normal'),
+  ]) {
+    testWidgets('Aim at Prone target nearby=$nearby with Vex=$withVex', (
+      tester,
+    ) async {
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Fighter',
+        level: 5,
+        weapons: const [
+          Weapon(
+            id: 'test-sword',
+            name: 'Sword',
+            attackModifier: 5,
+            damage: '1d6',
+            damageFormula: '1d6',
+          ),
+        ],
+      );
+      var session = CharacterSession(
+        characterState: CharacterSession.fromCharacter(
+          character,
+        ).characterState,
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+        targetMasteryEffects: const {
+          'Gatekeeper': {WeaponMastery.topple},
+        },
+        vexTargets: {if (withVex) 'Gatekeeper': 1},
+      );
+      final dice = SequenceDiceRoller([7, 13, 11]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await tap(tester, find.widgetWithText(OutlinedButton, 'Mastery targets'));
+      await tap(tester, find.text('Aim at Gatekeeper'));
+      await tap(
+        tester,
+        find.text(
+          nearby ? 'Within 5 ft. · Advantage' : 'Beyond 5 ft. · Disadvantage',
+        ),
+      );
+      final saved = CharacterSession.fromJson(session.toJson());
+      expect(saved.proneTargetAttack, (
+        target: 'Gatekeeper',
+        withinFiveFeet: nearby,
+      ));
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+
+      final attack = find.byKey(
+        const ValueKey('attack-attacks-weapon:test-sword'),
+      );
+      await tap(tester, attack);
+      expect(dice.index, diceCount);
+      final expectedRoll = nearby ? 18 : 12;
+      expect(session.timeline.first.title, 'Sword Attack: $expectedRoll');
+      expect(session.timeline.first.detail, contains('Prone: Gatekeeper'));
+      if (diceCount > 1) {
+        expect(session.timeline.first.detail, contains(detail));
+      }
+      expect(session.proneTargetAttack, isNull);
+      expect(session.targetMasteryEffects['Gatekeeper'], {
+        WeaponMastery.topple,
+      });
+      await tap(tester, attack);
+      expect(dice.index, diceCount + 1);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+    });
+  }
+
   testWidgets('A named Topple target stays Prone until explicitly cleared', (
     tester,
   ) async {

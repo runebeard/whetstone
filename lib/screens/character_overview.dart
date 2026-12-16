@@ -723,6 +723,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   String? armedStudiedAttackTarget;
   CheckRoll? pendingStudiedAttack;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects = {};
+  ProneTargetAttack? proneTargetAttack;
   String? armedVexTarget;
   late Character character;
   late CharacterState characterState;
@@ -868,6 +869,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         widget.initialSession.callLightningStorm;
     if (widget.initialSession.isInCombat) {
       vexTargets.addAll(widget.initialSession.vexTargets);
+      proneTargetAttack = widget.initialSession.proneTargetAttack;
       targetMasteryEffects.addAll({
         for (final entry in widget.initialSession.targetMasteryEffects.entries)
           entry.key: {...entry.value},
@@ -1153,6 +1155,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         luckyAdvantageArmed: luckyAdvantageArmed,
         combatRound: combatRound,
         vexTargets: Map.unmodifiable(vexTargets),
+        proneTargetAttack: proneTargetAttack,
         targetMasteryEffects: {
           for (final entry in targetMasteryEffects.entries)
             entry.key: {...entry.value},
@@ -12657,12 +12660,46 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> prepareAttackAgainstProne(String target, int round) async {
+    final nearby = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Next attack against $target'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Within 5 ft. · Advantage'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Beyond 5 ft. · Disadvantage'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        nearby == null ||
+        currentMode != CharacterMode.combat ||
+        combatRound != round ||
+        targetMasteryEffects[target]?.contains(WeaponMastery.topple) != true) {
+      return;
+    }
+    setState(
+      () => proneTargetAttack = (target: target, withinFiveFeet: nearby),
+    );
+    publishSession();
+  }
+
   Future<void> showMasteryTargets() async {
     if (targetMasteryEffects.isEmpty || currentMode != CharacterMode.combat) {
       return;
     }
     final round = combatRound;
-    final chosen = await showDialog<(String, WeaponMastery)>(
+    final chosen = await showDialog<(String, WeaponMastery, bool)>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Mastery targets'),
@@ -12691,6 +12728,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       onPressed: () => Navigator.pop(context, (
                         entry.key,
                         WeaponMastery.sap,
+                        false,
                       )),
                       child: Text('Record ${entry.key} attack'),
                     ),
@@ -12701,6 +12739,31 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       onPressed: () => Navigator.pop(context, (
                         entry.key,
                         WeaponMastery.topple,
+                        true,
+                      )),
+                      child: Text('Aim at ${entry.key}'),
+                    ),
+                    if (proneTargetAttack case final attack?
+                        when attack.target == entry.key) ...[
+                      Text(
+                        attack.withinFiveFeet
+                            ? 'Next attack within 5 ft.'
+                            : 'Next attack beyond 5 ft.',
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(context);
+                          setState(() => proneTargetAttack = null);
+                          publishSession();
+                        },
+                        child: const Text('Clear aim'),
+                      ),
+                    ],
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, (
+                        entry.key,
+                        WeaponMastery.topple,
+                        false,
                       )),
                       child: Text('Clear Prone for ${entry.key}'),
                     ),
@@ -12721,7 +12784,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         targetMasteryEffects[chosen.$1]?.contains(chosen.$2) != true) {
       return;
     }
-    final (target, mastery) = chosen;
+    final (target, mastery, aim) = chosen;
+    if (aim) {
+      await prepareAttackAgainstProne(target, round);
+      return;
+    }
     final sap = mastery == WeaponMastery.sap;
     final confirmed = await showDialog<bool>(
       context: context,
@@ -12752,6 +12819,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     setState(() {
+      if (mastery == WeaponMastery.topple &&
+          proneTargetAttack?.target == target) {
+        proneTargetAttack = null;
+      }
       final effects = targetMasteryEffects[target]!..remove(mastery);
       if (effects.isEmpty) targetMasteryEffects.remove(target);
     });
@@ -14365,13 +14436,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   D20Mode prospectiveD20Mode({
     bool hasAdvantage = false,
+    bool hasDisadvantage = false,
     bool useSelectedMode = true,
     bool includeLucky = true,
   }) {
     final selected = useSelectedMode ? nextRollMode : D20Mode.normal;
-    return hasAdvantage || (includeLucky && luckyAdvantageArmed && canUseLucky)
-        ? selected.withAdvantage()
-        : selected;
+    final advantage =
+        hasAdvantage ||
+        selected == D20Mode.advantage ||
+        (includeLucky && luckyAdvantageArmed && canUseLucky);
+    final disadvantage = hasDisadvantage || selected == D20Mode.disadvantage;
+    if (advantage == disadvantage) return D20Mode.normal;
+    return advantage ? D20Mode.advantage : D20Mode.disadvantage;
   }
 
   Future<void> showLucky() async {
@@ -14495,9 +14571,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         activeWildShape?.bloodiedFury == true &&
         characterState.canConcentrate &&
         characterState.currentHp * 2 <= characterState.maxHp;
+    final prone = attackRoll && currentMode == CharacterMode.combat
+        ? proneTargetAttack
+        : null;
+    if (prone != null) proneTargetAttack = null;
     final confirmedAttackTarget =
         attackRoll && currentMode == CharacterMode.combat
         ? preciseTarget ??
+              prone?.target ??
               armedVexTarget ??
               (canStudyAttacks ? armedStudiedAttackTarget : null)
         : null;
@@ -14505,6 +14586,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final studiedTarget = canStudyAttacks
         ? matchingAttackTarget(studiedAttackTargets, confirmedAttackTarget)
         : null;
+    final proneApplies =
+        prone != null &&
+        prone.target.toLowerCase() == confirmedAttackTarget?.toLowerCase() &&
+        targetMasteryEffects[prone.target]?.contains(WeaponMastery.topple) ==
+            true;
+    final proneDisadvantage = proneApplies && !prone.withinFiveFeet;
     if (vexTarget != null) {
       vexTargets.remove(vexTarget);
       if (armedVexTarget == vexTarget) armedVexTarget = null;
@@ -14520,6 +14607,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         preciseTarget != null ||
         vexTarget != null ||
         studiedTarget != null ||
+        (proneApplies && prone.withinFiveFeet) ||
         bloodiedFury;
     pendingClericVitalitySpellId = null;
     tacticalMindCheck = null;
@@ -14539,6 +14627,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final selectedMode = useSelectedMode ? nextRollMode : D20Mode.normal;
     final baseMode = prospectiveD20Mode(
       hasAdvantage: hasAdvantage,
+      hasDisadvantage: proneDisadvantage,
       useSelectedMode: useSelectedMode,
       includeLucky: false,
     );
@@ -14546,6 +14635,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         modeOverride ??
         prospectiveD20Mode(
           hasAdvantage: hasAdvantage,
+          hasDisadvantage: proneDisadvantage,
           useSelectedMode: useSelectedMode,
           includeLucky: allowLucky,
         );
@@ -14614,6 +14704,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (vexTarget != null) 'Vex · $vexTarget ·',
         if (studiedTarget != null) 'Studied Attacks · $studiedTarget ·',
         if (bloodiedFury) 'Bloodied Fury ·',
+        if (proneApplies) 'Prone: ${prone.target} ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
         if (luckyAttempt)
           luckySpent
@@ -18860,6 +18951,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
+    proneTargetAttack = null;
     armedVexTarget = null;
     if (restType == RestType.longRest) usedBeastDailyAbilities = {};
     expendedBeastAttacks = {};
@@ -20515,6 +20607,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
+    proneTargetAttack = null;
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
@@ -22263,6 +22356,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         effects.removeAll(const {WeaponMastery.sap, WeaponMastery.slow});
       }
       targetMasteryEffects.removeWhere((_, effects) => effects.isEmpty);
+      proneTargetAttack = null;
       if (!vexTargets.containsKey(armedVexTarget)) armedVexTarget = null;
       usedCombatActions.clear();
       hasteActionSpent = false;
@@ -22362,6 +22456,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
+    proneTargetAttack = null;
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;

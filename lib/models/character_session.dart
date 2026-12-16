@@ -26,6 +26,8 @@ enum ActionSurgeState { available, spent }
 
 enum BrutalStrikeState { available, armed, spent }
 
+typedef ProneTargetAttack = ({String target, bool withinFiveFeet});
+
 class CharacterSession {
   final CharacterState characterState;
   final List<InventoryItem> inventory;
@@ -36,6 +38,7 @@ class CharacterSession {
   final Map<String, int> vexTargets;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects;
   final String? armedVexTarget;
+  final ProneTargetAttack? proneTargetAttack;
   final Map<String, int> studiedAttackTargets;
   final String? armedStudiedAttackTarget;
   final int combatRound;
@@ -105,6 +108,7 @@ class CharacterSession {
     this.vexTargets = const {},
     this.targetMasteryEffects = const {},
     this.armedVexTarget,
+    this.proneTargetAttack,
     this.studiedAttackTargets = const {},
     this.armedStudiedAttackTarget,
     this.combatRound = 1,
@@ -335,6 +339,11 @@ class CharacterSession {
           for (final entry in targetMasteryEffects.entries)
             entry.key: [for (final effect in entry.value) effect.name],
         },
+      if (proneTargetAttack case final attack? when isInCombat)
+        'proneTargetAttack': {
+          'target': attack.target,
+          'withinFiveFeet': attack.withinFiveFeet,
+        },
       if (isInCombat && vexTargets.containsKey(armedVexTarget))
         'armedVexTarget': ?armedVexTarget,
       if (isInCombat && studiedAttackTargets.isNotEmpty)
@@ -463,6 +472,16 @@ class CharacterSession {
     };
     final vex = attackTargets(json['vexTargets']);
     final studied = attackTargets(json['studiedAttackTargets']);
+    final masteryEffects = decodeTargetMasteryEffects(
+      json['targetMasteryEffects'],
+    );
+    final proneAttack = switch (json['proneTargetAttack']) {
+      {'target': final String target, 'withinFiveFeet': final bool nearby}
+          when json['isInCombat'] == true &&
+              masteryEffects[target]?.contains(WeaponMastery.topple) == true =>
+        (target: target, withinFiveFeet: nearby),
+      _ => null,
+    };
     Set<String> beastUses(String key) {
       final raw = json[key];
       if (raw is! List || raw.length > 16 || raw.any((id) => id is! String)) {
@@ -512,9 +531,8 @@ class CharacterSession {
       luckyAdvantageArmed: json['luckyAdvantageArmed'] as bool? ?? false,
       combatRound: combatRound,
       vexTargets: vex,
-      targetMasteryEffects: decodeTargetMasteryEffects(
-        json['targetMasteryEffects'],
-      ),
+      targetMasteryEffects: masteryEffects,
+      proneTargetAttack: proneAttack,
       armedVexTarget: vex.containsKey(json['armedVexTarget'])
           ? json['armedVexTarget'] as String
           : null,
