@@ -9611,8 +9611,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ],
       ),
     );
-    if (!mounted || succeeded == null || !identical(state, characterState))
+    if (!mounted || succeeded == null || !identical(state, characterState)) {
       return;
+    }
     if (succeeded) {
       updateCharacterState(state.copyWith(clearConcentration: true));
     } else if (!escape) {
@@ -9656,8 +9657,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ],
       ),
     );
-    if (!mounted || confirmed != true || !identical(state, characterState))
+    if (!mounted || confirmed != true || !identical(state, characterState)) {
       return;
+    }
     final expression = DiceExpression(
       diceCount: (state.concentrationSlotLevel ?? spell.level).clamp(1, 9),
       dieSides: 6,
