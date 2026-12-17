@@ -379,6 +379,7 @@ class RestPlan {
     return RestPlan(
       type: type,
       updatedState: currentState.endDragonCompanion().copyWith(
+        searingSmites: const [],
         clearConcentration: endConcentration,
         concentrationTurnsRemaining: concentrationRemaining,
         exhaustionLevel: exhaustion,

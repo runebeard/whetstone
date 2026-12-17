@@ -299,6 +299,24 @@ class Spell extends CharacterAction {
       !deriveAttackModifier &&
       normalizedName(name) == 'banishment';
 
+  bool get isSearingSmite =>
+      level == 1 &&
+      !concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      (savingThrowAbility == null ||
+          savingThrowAbility == Ability.constitution) &&
+      normalizedName(name) == 'searing smite';
+
+  bool get isShiningSmite =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'shining smite';
+
   bool get isMagicWeapon =>
       level == 2 &&
       !concentration &&

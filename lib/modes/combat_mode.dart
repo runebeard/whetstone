@@ -132,6 +132,7 @@ class CombatModeView extends StatelessWidget {
   final bool slotToSorceryPointsAvailable;
   final VoidCallback? onHurlThroughHell;
   final VoidCallback? onHurlFlame;
+  final VoidCallback? onResolveSearingSmite;
   final bool hurlFlameAvailable;
   final bool hurlThroughHellAvailable;
   final VoidCallback? onRestoreHurlThroughHell;
@@ -282,6 +283,7 @@ class CombatModeView extends StatelessWidget {
     this.slotToSorceryPointsAvailable = false,
     this.onHurlThroughHell,
     this.onHurlFlame,
+    this.onResolveSearingSmite,
     this.hurlFlameAvailable = false,
     this.hurlThroughHellAvailable = false,
     this.onRestoreHurlThroughHell,
@@ -893,6 +895,11 @@ class CombatModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: createFontSlotAvailable ? onCreateFontSlot : null,
               child: const Text('Font of Magic · Create slot'),
+            ),
+          if (onResolveSearingSmite != null)
+            OutlinedButton(
+              onPressed: onResolveSearingSmite,
+              child: const Text('Searing Smite targets'),
             ),
           if (onHurlFlame != null)
             OutlinedButton(

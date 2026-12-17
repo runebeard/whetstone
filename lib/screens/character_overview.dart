@@ -733,6 +733,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   CheckRoll? pendingStudiedAttack;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects = {};
   ProneTargetAttack? proneTargetAttack;
+  String? armedShiningSmiteTarget;
   String? armedVexTarget;
   late Character character;
   late CharacterState characterState;
@@ -879,6 +880,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (widget.initialSession.isInCombat) {
       vexTargets.addAll(widget.initialSession.vexTargets);
       proneTargetAttack = widget.initialSession.proneTargetAttack;
+      armedShiningSmiteTarget = widget.initialSession.armedShiningSmiteTarget;
       targetMasteryEffects.addAll({
         for (final entry in widget.initialSession.targetMasteryEffects.entries)
           entry.key: {...entry.value},
@@ -1165,6 +1167,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         combatRound: combatRound,
         vexTargets: Map.unmodifiable(vexTargets),
         proneTargetAttack: proneTargetAttack,
+        armedShiningSmiteTarget: armedShiningSmiteTarget,
         targetMasteryEffects: {
           for (final entry in targetMasteryEffects.entries)
             entry.key: {...entry.value},
@@ -2142,6 +2145,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isShiningSmite)
+              'The target sheds bright light within 5 ft., grants Advantage to attacks against it, and cannot benefit from Invisibility.',
             if (spell.isGaseousForm)
               'A gaseous creature hovers, resists Bludgeoning, Piercing and Slashing damage, and cannot attack or cast. Resolve narrow passages, liquids, and use of carried objects at the table.',
             if (spell.isLevitate)
@@ -2332,6 +2337,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 child: const Text('Change altitude'),
               ),
           ],
+          if (spell.isShiningSmite &&
+              currentMode == CharacterMode.combat &&
+              shiningSmiteTarget != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'aim-shining-smite'),
+              child: Text(
+                armedShiningSmiteTarget == shiningSmiteTarget
+                    ? 'Clear aim at lit target'
+                    : 'Aim at lit target',
+              ),
+            ),
           if (spell.isFlameBlade)
             if (characterState.flameBladeReleased)
               TextButton(
@@ -2614,6 +2630,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'heat-metal-damage') {
       await rollHeatMetal(spell, repeating: true);
+      return;
+    }
+    if (action == 'aim-shining-smite') {
+      final target = shiningSmiteTarget;
+      if (currentMode != CharacterMode.combat || target == null) return;
+      setState(
+        () => armedShiningSmiteTarget = armedShiningSmiteTarget == target
+            ? null
+            : target,
+      );
+      publishSession();
       return;
     }
     if (action == 'flame-blade-release') {
@@ -8236,6 +8263,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted || confirmed != true || !canSpendSpellAction(spell)) return;
     }
+    if (spell.isShiningSmite || spell.isSearingSmite) {
+      await castTimedSmite(
+        spell,
+        useFreeCast: useFreeCast,
+        scrollName: scrollName,
+      );
+      return;
+    }
     if (spell.id == divineSmiteSpellId && scrollName == null) {
       await castDivineSmite(spell, useFreeCast: useFreeCast);
       return;
@@ -9735,6 +9770,256 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  String? get shiningSmiteTarget =>
+      activeConcentrationSpell?.isShiningSmite == true &&
+          characterState.canConcentrate
+      ? characterState.concentrationTarget
+      : null;
+
+  Future<(String, bool)?> confirmSmiteHit(Spell spell) async {
+    var name = '';
+    final critical = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('${spell.name} · Confirm melee hit'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Confirm you just hit this creature with a melee weapon or Unarmed Strike.',
+            ),
+            TextField(
+              decoration: const InputDecoration(
+                labelText: 'Target name (optional)',
+              ),
+              maxLength: 60,
+              onChanged: (value) => name = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Hit'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Critical hit'),
+          ),
+        ],
+      ),
+    );
+    return critical == null
+        ? null
+        : (name.isEmpty ? 'Hit creature' : name, critical);
+  }
+
+  Future<void> castTimedSmite(
+    Spell spell, {
+    required bool useFreeCast,
+    required String? scrollName,
+  }) async {
+    final hit = await confirmSmiteHit(spell);
+    final fromScroll = scrollName != null;
+    if (!mounted ||
+        hit == null ||
+        !canSpendSpellAction(spell, fromScroll: fromScroll)) {
+      return;
+    }
+    var level = spell.level;
+    if (scrollName != null) {
+      if (!spendInventoryItem(scrollName)) return;
+    } else if (useFreeCast) {
+      if (!spendFreeCast(spell)) return;
+    } else if (tracksSlotsFor(spell)) {
+      final slot = await chooseTrackedSlot(spell);
+      if (!mounted ||
+          slot == null ||
+          !canSpendSpellAction(spell) ||
+          !spendSpellSlot(slot.$2)) {
+        return;
+      }
+      level = slot.$1;
+    }
+    final (target, critical) = hit;
+    if (spell.isShiningSmite) {
+      startSpellConcentration(spell, slotLevel: level, fromScroll: fromScroll);
+      armedShiningSmiteTarget = null;
+      updateCharacterState(
+        characterState.copyWith(concentrationTarget: target),
+      );
+    } else {
+      final effect = (
+        target: target,
+        dice: level,
+        dc: fromScroll
+            ? spell.scrollSaveDc
+            : characterForPhysicalChecks.spellSaveDc(spell),
+        turns: extendingSpell(spell) ? 20 : 10,
+        pendingSave: false,
+      );
+      updateCharacterState(
+        characterState.copyWith(
+          searingSmites: [
+            ...characterState.searingSmites.where(
+              (existing) => existing != effect,
+            ),
+            effect,
+          ],
+        ),
+      );
+    }
+    trackSpellAction(spell);
+    final expression = DiceExpression(
+      diceCount: level * (critical ? 2 : 1),
+      dieSides: 6,
+    );
+    final roll = expression.roll(spell.name, diceRoller);
+    addRollNotice(
+      title: '${spell.name} Damage',
+      calculation: '${expression.notation} · ${roll.dice.join(' + ')}',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail: spell.isShiningSmite
+          ? 'Radiant damage · $target is lit and grants Advantage to attacks against it.'
+          : 'Fire damage · Record damage and a Constitution save at the start of $target’s turn.',
+    );
+  }
+
+  Future<void> resolveSearingSmiteTurn() async {
+    final strongest = <String, SearingSmiteEffect>{};
+    for (final effect in characterState.searingSmites) {
+      final name = effect.target.toLowerCase();
+      final existing = strongest[name];
+      if (existing == null ||
+          (!existing.pendingSave &&
+              (effect.pendingSave || effect.dice >= existing.dice))) {
+        strongest[name] = effect;
+      }
+    }
+    final choice = await showDialog<SearingSmiteEffect>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Searing Smite · Target turn'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 4, 24, 8),
+            child: Text(
+              'Confirm the start of the target’s turn before rolling damage.',
+            ),
+          ),
+          for (final effect in strongest.values)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, effect),
+              child: Text(
+                effect.pendingSave
+                    ? 'Resume ${effect.target} save'
+                    : '${effect.target} · Start of turn',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        !characterState.searingSmites.contains(choice)) {
+      return;
+    }
+    var effect = choice;
+    if (!effect.pendingSave) {
+      final damage = DiceExpression(
+        diceCount: effect.dice,
+        dieSides: 6,
+      ).roll('Searing Smite', diceRoller);
+      final pending = (
+        target: effect.target,
+        dice: effect.dice,
+        dc: effect.dc,
+        turns: effect.turns,
+        pendingSave: true,
+      );
+      updateCharacterState(
+        characterState.copyWith(
+          searingSmites: [
+            for (final previous in characterState.searingSmites)
+              if (previous == effect) pending else previous,
+          ],
+        ),
+      );
+      effect = pending;
+      addRollNotice(
+        title: 'Searing Smite · Ongoing Damage',
+        calculation:
+            '${damage.expression.notation} · ${damage.dice.join(' + ')}',
+        total: damage.total,
+        tone: RollNoticeTone.damage,
+        detail: 'Fire damage · ${effect.target}',
+      );
+    }
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Searing Smite · Constitution save'),
+        content: Text(
+          'After taking the damage, ${effect.target} attempts a '
+          '${effect.dc == null ? '' : 'DC ${effect.dc} '}Constitution save.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Save failed'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save succeeded'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        saved == null ||
+        !characterState.searingSmites.contains(effect)) {
+      return;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        searingSmites: [
+          for (final previous in characterState.searingSmites)
+            if (previous != effect)
+              previous
+            else if (!saved)
+              (
+                target: effect.target,
+                dice: effect.dice,
+                dc: effect.dc,
+                turns: effect.turns,
+                pendingSave: false,
+              ),
+        ],
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Searing Smite · Constitution save',
+      detail: saved
+          ? '${effect.target} succeeded. This casting ends.'
+          : '${effect.target} failed. The effect continues.',
+    );
+  }
+
   Future<void> castDivineSmite(Spell spell, {required bool useFreeCast}) async {
     final hit = await showDialog<(bool, bool)>(
       context: context,
@@ -10571,6 +10856,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isWallOfFire ||
               spell.isFlamingSphere ||
               spell.isSpiritualWeapon ||
+              spell.isShiningSmite ||
               spell.isHeatMetal ||
               spell.tracksConcentrationTargets ||
               spell.isEnsnaringStrike ||
@@ -15327,10 +15613,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? proneTargetAttack
         : null;
     if (prone != null) proneTargetAttack = null;
+    final litTarget =
+        attackRoll &&
+            currentMode == CharacterMode.combat &&
+            armedShiningSmiteTarget == shiningSmiteTarget
+        ? armedShiningSmiteTarget
+        : null;
+    if (attackRoll) armedShiningSmiteTarget = null;
     final confirmedAttackTarget =
         attackRoll && currentMode == CharacterMode.combat
         ? preciseTarget ??
               prone?.target ??
+              litTarget ??
               armedVexTarget ??
               (canStudyAttacks ? armedStudiedAttackTarget : null)
         : null;
@@ -15344,6 +15638,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         targetMasteryEffects[prone.target]?.contains(WeaponMastery.topple) ==
             true;
     final proneDisadvantage = proneApplies && !prone.withinFiveFeet;
+    final shiningApplies =
+        confirmedAttackTarget != null &&
+        confirmedAttackTarget.toLowerCase() ==
+            shiningSmiteTarget?.toLowerCase();
     if (vexTarget != null) {
       vexTargets.remove(vexTarget);
       if (armedVexTarget == vexTarget) armedVexTarget = null;
@@ -15360,6 +15658,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         vexTarget != null ||
         studiedTarget != null ||
         (proneApplies && prone.withinFiveFeet) ||
+        shiningApplies ||
         bloodiedFury;
     pendingClericVitalitySpellId = null;
     tacticalMindCheck = null;
@@ -15457,6 +15756,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (studiedTarget != null) 'Studied Attacks · $studiedTarget ·',
         if (bloodiedFury) 'Bloodied Fury ·',
         if (proneApplies) 'Prone: ${prone.target} ·',
+        if (shiningApplies) 'Shining Smite: $confirmedAttackTarget ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
         if (luckyAttempt)
           luckySpent
@@ -19704,6 +20004,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     proneTargetAttack = null;
+    armedShiningSmiteTarget = null;
     armedVexTarget = null;
     if (restType == RestType.longRest) usedBeastDailyAbilities = {};
     expendedBeastAttacks = {};
@@ -21360,6 +21661,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     proneTargetAttack = null;
+    armedShiningSmiteTarget = null;
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
@@ -23109,6 +23411,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       targetMasteryEffects.removeWhere((_, effects) => effects.isEmpty);
       proneTargetAttack = null;
+      armedShiningSmiteTarget = null;
       if (!vexTargets.containsKey(armedVexTarget)) armedVexTarget = null;
       usedCombatActions.clear();
       hasteActionSpent = false;
@@ -23209,6 +23512,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     proneTargetAttack = null;
+    armedShiningSmiteTarget = null;
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
@@ -24938,6 +25242,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,
       resolveDamage: resolveDamageSurvival,
+      onResolveSearingSmite: characterState.searingSmites.isEmpty
+          ? null
+          : resolveSearingSmiteTurn,
       onHurlFlame: activeProducedFlame == null ? null : hurlProducedFlame,
       hurlFlameAvailable: canHurlFlame,
       onHurlThroughHell: hasHurlThroughHell ? useHurlThroughHell : null,

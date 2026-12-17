@@ -1033,7 +1033,8 @@ class Character {
             !spell.isLevitate &&
             !spell.isHeatMetal &&
             !spell.tracksConcentrationTargets &&
-            !spell.isEnsnaringStrike)) {
+            !spell.isEnsnaringStrike &&
+            !spell.isSearingSmite)) {
       return null;
     }
     return 8 +

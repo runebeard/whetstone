@@ -32,6 +32,13 @@ const magicWeaponCondition = 'Magic Weapon';
 
 typedef ShillelaghWeapon = ({String weaponId, Ability ability});
 typedef MagicWeaponBonus = ({String weaponId, int bonus});
+typedef SearingSmiteEffect = ({
+  String target,
+  int dice,
+  int? dc,
+  int turns,
+  bool pendingSave,
+});
 const shieldSpellCondition = 'Shield spell';
 const barkskinCondition = 'Barkskin';
 const divineSenseCondition = 'Divine Sense';
@@ -175,6 +182,7 @@ class CharacterState {
   final String? producedFlameSpellId;
   final ShillelaghWeapon? shillelaghWeapon;
   final MagicWeaponBonus? magicWeapon;
+  final List<SearingSmiteEffect> searingSmites;
   final Set<String> concentrationAffectedTargets;
   final Set<String> sleepingTargets;
   final int? concentrationTurnsRemaining;
@@ -231,6 +239,7 @@ class CharacterState {
     this.producedFlameSpellId,
     this.shillelaghWeapon,
     this.magicWeapon,
+    this.searingSmites = const [],
     this.concentrationAffectedTargets = const {},
     this.sleepingTargets = const {},
     this.concentrationTurnsRemaining,
@@ -336,6 +345,17 @@ class CharacterState {
       if (flameBladeReleased) 'flameBladeReleased': true,
       if (hasTimedCondition(produceFlameCondition))
         'producedFlameSpellId': ?producedFlameSpellId,
+      if (searingSmites.isNotEmpty)
+        'searingSmites': [
+          for (final effect in searingSmites)
+            {
+              'target': effect.target,
+              'dice': effect.dice,
+              'dc': ?effect.dc,
+              'turns': effect.turns,
+              if (effect.pendingSave) 'pendingSave': true,
+            },
+        ],
       if (magicWeapon case final weapon?
           when hasTimedCondition(magicWeaponCondition))
         'magicWeapon': {'weaponId': weapon.weaponId, 'bonus': weapon.bonus},
@@ -459,6 +479,31 @@ class CharacterState {
           const {},
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
       concentrationFromScroll: json['concentrationFromScroll'] == true,
+      searingSmites: switch (json['searingSmites']) {
+        final List<Object?> values => [
+          for (final value in values.whereType<Map<Object?, Object?>>())
+            if (value
+                case {
+                  'target': final String target,
+                  'dice': final int dice,
+                  'turns': final int turns,
+                }
+                when target.trim().isNotEmpty &&
+                    target.length <= 60 &&
+                    dice >= 1 &&
+                    dice <= 9 &&
+                    turns >= 1 &&
+                    turns <= 20)
+              (
+                target: target.trim(),
+                dice: dice,
+                dc: value['dc'] is int ? value['dc'] as int : null,
+                turns: turns,
+                pendingSave: value['pendingSave'] == true,
+              ),
+        ],
+        _ => const [],
+      },
       magicWeapon: switch (json['magicWeapon']) {
         {'weaponId': final String id, 'bonus': final int bonus}
             when id.isNotEmpty && bonus >= 1 && bonus <= 3 =>
@@ -898,9 +943,22 @@ class CharacterState {
   }
 
   CharacterState advanceConditionTurn() {
-    if (conditionTurns.isEmpty && !isRaging) return this;
+    if (conditionTurns.isEmpty && searingSmites.isEmpty && !isRaging) {
+      return this;
+    }
     final updated = copyWith(
       rageTurnsElapsed: isRaging ? rageTurnsElapsed + 1 : 0,
+      searingSmites: [
+        for (final effect in searingSmites)
+          if (effect.turns > 1)
+            (
+              target: effect.target,
+              dice: effect.dice,
+              dc: effect.dc,
+              turns: effect.turns - 1,
+              pendingSave: effect.pendingSave,
+            ),
+      ],
       activeConditions: {
         for (final condition in activeConditions)
           if (conditionTurns[condition] != 1) condition,
@@ -969,6 +1027,7 @@ class CharacterState {
     String? producedFlameSpellId,
     ShillelaghWeapon? shillelaghWeapon,
     MagicWeaponBonus? magicWeapon,
+    List<SearingSmiteEffect>? searingSmites,
     Set<String>? concentrationAffectedTargets,
     Set<String>? sleepingTargets,
     int? concentrationTurnsRemaining,
@@ -1112,6 +1171,7 @@ class CharacterState {
                     this.concentrationAffectedTargets,
               ),
             ),
+      searingSmites: searingSmites ?? this.searingSmites,
       magicWeapon:
           (activeConditions ?? this.activeConditions).contains(
             magicWeaponCondition,
