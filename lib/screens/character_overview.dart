@@ -2189,10 +2189,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 characterState.concentrationAffectedTargets.isNotEmpty)
               '${spell.isFaerieFire
                       ? 'Outlined'
+                      : spell.isEntangle
+                      ? 'Restrained'
                       : spell.isHoldSpell
                       ? 'Paralyzed'
                       : 'Charmed and Incapacitated'}: '
                   '${characterState.concentrationAffectedTargets.join(', ')}',
+            if (spell.isEntangle)
+              'The plants turn the 20-ft. square into Difficult Terrain while you concentrate.',
             if (spell.isFaerieFire)
               'Outlined creatures and objects shed Dim Light and gain no benefit from being Invisible. Attacks have Advantage when the attacker can see the target.',
             if (spell.isEnsnaringStrike &&
@@ -2521,6 +2525,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     ? 'Record affected targets'
                     : spell.isHypnoticPattern
                     ? 'End effect on a target'
+                    : spell.isEntangle
+                    ? 'Record Athletics escape check'
                     : 'Record end-of-turn save',
               ),
             ),
@@ -11181,7 +11187,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> resolveInitialControlSaves(Spell spell) async {
     final state = characterState;
     if (state.concentrationSpellId != spell.id || !state.canConcentrate) return;
-    final save = spell.isFaerieFire ? 'Dexterity' : 'Wisdom';
+    final save = spell.areaControlSave?.label ?? 'Wisdom';
     final capacity = spell.isHoldSpell
         ? ((state.concentrationSlotLevel ?? spell.level) - spell.level + 1)
               .clamp(1, 8)
@@ -11211,6 +11217,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     ? 'Choose a creature in the 5-ft.-radius Sphere. Creatures that cannot sleep or are immune to Exhaustion succeed automatically.'
                     : spell.isFaerieFire
                     ? 'Choose a creature in the 20-ft. Cube. Objects in the Cube are outlined automatically.'
+                    : spell.isEntangle
+                    ? 'Choose a creature other than yourself in the 20-ft. square when you cast the spell.'
                     : 'Choose a visible ${spell.level == 2 ? 'Humanoid' : 'creature'} within range.'}',
               ),
               if (effect != null) Text(effect.guidance),
@@ -11269,7 +11277,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (failed) affected.add(label);
     }
     updateCharacterState(
-      affected.isEmpty && !spell.isFaerieFire
+      affected.isEmpty && !spell.isFaerieFire && !spell.isEntangle
           ? state.copyWith(clearConcentration: true)
           : state.copyWith(
               concentrationAffectedTargets: Set.unmodifiable(affected),
@@ -11282,6 +11290,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? 'Successful save for every target.'
           : spell.isFaerieFire
           ? 'Failed save${dc == null ? '' : ' · DC $dc'} · ${affected.join(', ')}. Outlined targets gain no benefit from being Invisible.'
+          : spell.isEntangle
+          ? 'Failed save${dc == null ? '' : ' · DC $dc'} · Restrained: ${affected.join(', ')}.'
           : 'Failed save: ${affected.join(', ')}. '
                 '${spell.isHoldSpell
                     ? 'Each is paralyzed and repeats the save at the end of its turn.'
@@ -11302,22 +11312,30 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final result = await showDialog<(String, bool)>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: Text('${spell.name} · End-of-turn save'),
+        title: Text(
+          '${spell.name} · ${spell.isEntangle ? 'Athletics escape' : 'End-of-turn save'}',
+        ),
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
             child: Text(
-              'Record the ${dc == null ? '' : 'DC $dc '}Wisdom save for a creature ending its turn.',
+              spell.isEntangle
+                  ? 'Confirm the creature used an action for a ${dc == null ? '' : 'DC $dc '}Strength (Athletics) check to escape.'
+                  : 'Record the ${dc == null ? '' : 'DC $dc '}Wisdom save for a creature ending its turn.',
             ),
           ),
           for (final target in targets) ...[
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, (target, true)),
-              child: Text('$target · Save succeeded'),
+              child: Text(
+                '$target · ${spell.isEntangle ? 'Check succeeded' : 'Save succeeded'}',
+              ),
             ),
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, (target, false)),
-              child: Text('$target · Save failed'),
+              child: Text(
+                '$target · ${spell.isEntangle ? 'Check failed' : 'Save failed'}',
+              ),
             ),
           ],
           SimpleDialogOption(
@@ -11332,7 +11350,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final (target, succeeded) = result;
     if (succeeded) {
-      releaseConcentrationTarget(state, target);
+      releaseConcentrationTarget(state, target, keepArea: spell.isEntangle);
     } else if (spell.isSleep) {
       updateCharacterState(
         state.copyWith(sleepingTargets: {...state.sleepingTargets, target}),
@@ -11340,8 +11358,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     recordSessionEvent(
       SessionEventType.combat,
-      '${spell.name} repeat save',
-      detail: succeeded
+      '${spell.name} ${spell.isEntangle ? 'escape check' : 'repeat save'}',
+      detail: spell.isEntangle
+          ? (succeeded
+                ? '$target escaped. The plants remain.'
+                : '$target remains Restrained.')
+          : succeeded
           ? 'Successful save. The effect ends on $target.'
           : spell.isSleep
           ? 'Failed save. $target is now Unconscious.'
@@ -11349,10 +11371,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  void releaseConcentrationTarget(CharacterState state, String target) {
+  void releaseConcentrationTarget(
+    CharacterState state,
+    String target, {
+    bool keepArea = false,
+  }) {
     final remaining = {...state.concentrationAffectedTargets}..remove(target);
     updateCharacterState(
-      remaining.isEmpty
+      remaining.isEmpty && !keepArea
           ? state.copyWith(clearConcentration: true)
           : state.copyWith(
               concentrationAffectedTargets: Set.unmodifiable(remaining),

@@ -213,14 +213,38 @@ void main() {
         ),
         findsOneWidget,
       );
+      if (spell.isEntangle) {
+        await tester.enterText(find.byType(TextField), 'Ogre');
+      }
       await helpers.tap(tester, find.text('Failed save'));
-      if (spell.isFaerieFire) await helpers.tap(tester, find.text('Done'));
+      await helpers.tap(tester, find.text('Done'));
       expect(session.characterState.concentrationTurnsRemaining, 10);
       expect(session.characterState.resourceValues[spellSlotId(1)], 3);
       expect(session.usedCombatActions, {CombatActionCost.action});
       expect(session.characterState.activeConditions, isEmpty);
       expect(session.timeline.first.detail, contains('Failed save · DC $dc'));
       expect(session.timeline.first.detail, contains(effect));
+      if (spell.isEntangle) {
+        final saved = CharacterSession.fromJson(session.toJson());
+        expect(saved.characterState.concentrationAffectedTargets, {'Ogre'});
+        await lucky.show(
+          tester,
+          character,
+          saved,
+          SequenceDiceRoller([]),
+          (s) => session = s,
+        );
+        await helpers.tap(tester, find.byTooltip('Concentration: Entangle'));
+        await helpers.tap(tester, find.text('Record Athletics escape check'));
+        expect(
+          find.textContaining('DC $dc Strength (Athletics) check'),
+          findsOneWidget,
+        );
+        await helpers.tap(tester, find.text('Ogre · Check succeeded'));
+        expect(session.characterState.concentrationAffectedTargets, isEmpty);
+        expect(session.characterState.concentrationTurnsRemaining, 10);
+        expect(session.timeline.first.detail, contains('The plants remain.'));
+      }
     });
   }
 }
