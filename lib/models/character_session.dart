@@ -36,6 +36,8 @@ class CharacterSession {
   final bool luckyAdvantageArmed;
   static const maximumVexTargets = 24;
   final Map<String, int> vexTargets;
+  final Map<String, int> guidingBoltTargets;
+  final String? armedGuidingBoltTarget;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects;
   final String? armedVexTarget;
   final ProneTargetAttack? proneTargetAttack;
@@ -107,6 +109,8 @@ class CharacterSession {
     this.isInCombat = false,
     this.luckyAdvantageArmed = false,
     this.vexTargets = const {},
+    this.guidingBoltTargets = const {},
+    this.armedGuidingBoltTarget,
     this.targetMasteryEffects = const {},
     this.armedVexTarget,
     this.proneTargetAttack,
@@ -336,6 +340,10 @@ class CharacterSession {
       'pendingClericVitalitySpellId': ?pendingClericVitalitySpellId,
       if (isInCombat) 'combatRound': combatRound,
       if (isInCombat && vexTargets.isNotEmpty) 'vexTargets': vexTargets,
+      if (isInCombat && guidingBoltTargets.isNotEmpty)
+        'guidingBoltTargets': guidingBoltTargets,
+      if (isInCombat && guidingBoltTargets.containsKey(armedGuidingBoltTarget))
+        'armedGuidingBoltTarget': ?armedGuidingBoltTarget,
       if (isInCombat && targetMasteryEffects.isNotEmpty)
         'targetMasteryEffects': {
           for (final entry in targetMasteryEffects.entries)
@@ -474,6 +482,7 @@ class CharacterSession {
             entry.key as String: entry.value as int,
     };
     final vex = attackTargets(json['vexTargets']);
+    final guiding = attackTargets(json['guidingBoltTargets']);
     final studied = attackTargets(json['studiedAttackTargets']);
     final masteryEffects = decodeTargetMasteryEffects(
       json['targetMasteryEffects'],
@@ -534,6 +543,11 @@ class CharacterSession {
       luckyAdvantageArmed: json['luckyAdvantageArmed'] as bool? ?? false,
       combatRound: combatRound,
       vexTargets: vex,
+      guidingBoltTargets: guiding,
+      armedGuidingBoltTarget:
+          guiding.containsKey(json['armedGuidingBoltTarget'])
+          ? json['armedGuidingBoltTarget'] as String
+          : null,
       targetMasteryEffects: masteryEffects,
       proneTargetAttack: proneAttack,
       armedLitTarget: switch (json['armedLitTarget'] ??

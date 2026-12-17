@@ -728,6 +728,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool luckyAdvantageArmed = false;
   String? pendingPreciseHunterTarget;
   final Map<String, int> vexTargets = {};
+  final Map<String, int> guidingBoltTargets = {};
+  String? armedGuidingBoltTarget;
   final Map<String, int> studiedAttackTargets = {};
   String? armedStudiedAttackTarget;
   CheckRoll? pendingStudiedAttack;
@@ -879,6 +881,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         widget.initialSession.callLightningStorm;
     if (widget.initialSession.isInCombat) {
       vexTargets.addAll(widget.initialSession.vexTargets);
+      guidingBoltTargets.addAll(widget.initialSession.guidingBoltTargets);
+      armedGuidingBoltTarget = widget.initialSession.armedGuidingBoltTarget;
       proneTargetAttack = widget.initialSession.proneTargetAttack;
       armedLitTarget = widget.initialSession.armedLitTarget;
       targetMasteryEffects.addAll({
@@ -1166,6 +1170,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         luckyAdvantageArmed: luckyAdvantageArmed,
         combatRound: combatRound,
         vexTargets: Map.unmodifiable(vexTargets),
+        guidingBoltTargets: Map.unmodifiable(guidingBoltTargets),
+        armedGuidingBoltTarget: armedGuidingBoltTarget,
         proneTargetAttack: proneTargetAttack,
         armedLitTarget: armedLitTarget,
         targetMasteryEffects: {
@@ -6729,6 +6735,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onRollDamage:
             action is Spell &&
                 !action.isProduceFlame &&
+                !action.isGuidingBolt &&
                 action.isAvailableInCombat &&
                 DiceExpression.tryParse(
                       character.damageFormulaFor(action) ?? '',
@@ -9073,7 +9080,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (character.attackModifierFor(spell) != null ||
-        ((spell.isEldritchBlast || spell.isScorchingRay) &&
+        ((spell.isEldritchBlast ||
+                spell.isScorchingRay ||
+                spell.isGuidingBolt) &&
             scrollName != null)) {
       await rollAttack(
         spell,
@@ -13222,8 +13231,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (!canUseBeastAttack()) return;
     int? slotLevel;
+    String? guidingTarget;
     if (action is Spell) {
       if (!canSpendSpellAction(action, fromScroll: scrollName != null)) return;
+      if (action.isGuidingBolt && currentMode == CharacterMode.combat) {
+        final round = combatRound;
+        final target = await enterAttackTarget(
+          action.name,
+          description:
+              'Name a creature within 120 ft. to track Advantage on the next attack if this bolt hits.',
+        );
+        if (!mounted ||
+            currentMode != CharacterMode.combat ||
+            combatRound != round ||
+            !canSpendSpellAction(action, fromScroll: scrollName != null)) {
+          return;
+        }
+        if (CharacterSession.validVexTarget(target)) guidingTarget = target;
+      }
       if (scrollName != null) {
         if (!spendInventoryItem(scrollName)) return;
         slotLevel = action.level;
@@ -13324,6 +13349,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       peerlessEligible: true,
       attackRoll: true,
       criticalThreshold: threshold,
+      declaredTarget: guidingTarget,
       onD20Rolled: (mode, dice) {
         attackMode = mode;
         attackDice = dice;
@@ -13340,6 +13366,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted) return;
     }
     final critical = roll.naturalRoll >= threshold;
+    if (action is Spell && action.isGuidingBolt) {
+      pendingAttackSlot = null;
+      pendingCriticalActionKey = null;
+      if (critical) offerRemarkableAthleteMovement();
+      await resolveGuidingBolt(
+        action,
+        roll,
+        slotLevel,
+        guidingTarget,
+        critical,
+      );
+      return;
+    }
     if (identical(strokeOfLuckRoll, roll)) {
       strokeOfLuckAttackKey = action.actionKey;
     }
@@ -13402,6 +13441,65 @@ class _CharacterOverviewState extends State<CharacterOverview>
       pendingClericVitalitySpellId = action.id;
       publishSession();
     }
+  }
+
+  Future<void> resolveGuidingBolt(
+    Spell spell,
+    CheckRoll roll,
+    int? slotLevel,
+    String? target,
+    bool critical,
+  ) async {
+    if (roll.isNaturalOne) return;
+    final round = combatRound;
+    final mode = currentMode;
+    final hit =
+        critical ||
+        await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(
+                  target == null ? spell.name : '${spell.name} · $target',
+                ),
+                content: Text(
+                  'Attack total ${roll.total}. Compare it to the target’s AC.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Miss'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Hit · Roll damage'),
+                  ),
+                ],
+              ),
+            ) ==
+            true;
+    if (!mounted || !hit || combatRound != round || currentMode != mode) return;
+    var damage =
+        DiceExpression.tryParse(
+          character.damageFormulaFor(spell, slotLevel: slotLevel) ?? '',
+        ) ??
+        const DiceExpression(diceCount: 4, dieSides: 6);
+    if (critical) damage = damage.withCriticalHitDice();
+    final result = damage.roll(spell.name, diceRoller);
+    if (mode == CharacterMode.combat && target != null) {
+      final name = matchingAttackTarget(guidingBoltTargets, target) ?? target;
+      if (guidingBoltTargets.length < CharacterSession.maximumVexTargets ||
+          guidingBoltTargets.containsKey(name)) {
+        setState(() => guidingBoltTargets[name] = round + 1);
+      }
+    }
+    addRollNotice(
+      title: '${spell.name} Damage',
+      calculation: '${damage.notation} · ${result.dice.join(' + ')}',
+      total: math.max(0, result.total),
+      detail:
+          'Radiant damage · The next attack against ${target ?? 'the target'} has Advantage before the end of your next turn.',
+      tone: RollNoticeTone.damage,
+    );
   }
 
   Future<void> resolveSpellProjectiles(
@@ -13926,6 +14024,58 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail:
           'Advantage on your next attack against this target before the end of your next turn.',
     );
+  }
+
+  Future<void> manageGuidingBoltTargets() async {
+    final round = combatRound;
+    final choice = await showDialog<(String, bool)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Guiding Bolt · Next attack'),
+        children: [
+          for (final target in guidingBoltTargets.keys) ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (target, true)),
+              child: Text(
+                armedGuidingBoltTarget == target
+                    ? 'Clear aim at $target'
+                    : 'Aim at $target',
+              ),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (target, false)),
+              child: Text('Another attacker rolled against $target'),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (!mounted ||
+        currentMode != CharacterMode.combat ||
+        combatRound != round ||
+        choice == null ||
+        !guidingBoltTargets.containsKey(choice.$1)) {
+      return;
+    }
+    final (target, aim) = choice;
+    setState(() {
+      if (aim) {
+        armedGuidingBoltTarget = armedGuidingBoltTarget == target
+            ? null
+            : target;
+      } else {
+        guidingBoltTargets.remove(target);
+        if (armedGuidingBoltTarget == target) armedGuidingBoltTarget = null;
+      }
+    });
+    publishSession();
+    if (!aim) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Guiding Bolt · Advantage used',
+        detail: 'Another attacker rolled against $target.',
+      );
+    }
   }
 
   Future<void> chooseAttackAdvantageTarget({bool studied = false}) async {
@@ -15636,6 +15786,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool peerlessEligible = false,
     bool darkLuckEligible = false,
     bool attackRoll = false,
+    String? declaredTarget,
     bool strengthAttack = false,
     bool reactionAttack = false,
     bool hasAdvantage = false,
@@ -15681,16 +15832,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (attackRoll) armedLitTarget = null;
     final confirmedAttackTarget =
         attackRoll && currentMode == CharacterMode.combat
-        ? preciseTarget ??
+        ? declaredTarget ??
+              preciseTarget ??
               prone?.target ??
               litTarget ??
+              armedGuidingBoltTarget ??
               armedVexTarget ??
               (canStudyAttacks ? armedStudiedAttackTarget : null)
         : null;
     final vexTarget = matchingAttackTarget(vexTargets, confirmedAttackTarget);
+    final guidedTarget = matchingAttackTarget(
+      guidingBoltTargets,
+      confirmedAttackTarget,
+    );
     final studiedTarget = canStudyAttacks
         ? matchingAttackTarget(studiedAttackTargets, confirmedAttackTarget)
         : null;
+    final preciseApplies =
+        preciseTarget != null &&
+        preciseTarget.toLowerCase() == confirmedAttackTarget?.toLowerCase();
     final proneApplies =
         prone != null &&
         prone.target.toLowerCase() == confirmedAttackTarget?.toLowerCase() &&
@@ -15705,6 +15865,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         faerieFireActive &&
         litTarget != null &&
         litTarget.toLowerCase() == confirmedAttackTarget?.toLowerCase();
+    if (guidedTarget != null) {
+      guidingBoltTargets.remove(guidedTarget);
+      if (armedGuidingBoltTarget == guidedTarget) armedGuidingBoltTarget = null;
+    }
     if (vexTarget != null) {
       vexTargets.remove(vexTarget);
       if (armedVexTarget == vexTarget) armedVexTarget = null;
@@ -15717,8 +15881,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     hasAdvantage =
         hasAdvantage ||
-        preciseTarget != null ||
+        preciseApplies ||
         vexTarget != null ||
+        guidedTarget != null ||
         studiedTarget != null ||
         (proneApplies && prone.withinFiveFeet) ||
         shiningApplies ||
@@ -15815,13 +15980,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     addRollNotice(
       title: label,
       calculation: [
-        if (preciseTarget != null) 'Precise Hunter · $preciseTarget ·',
+        if (preciseApplies) 'Precise Hunter · $preciseTarget ·',
         if (vexTarget != null) 'Vex · $vexTarget ·',
         if (studiedTarget != null) 'Studied Attacks · $studiedTarget ·',
         if (bloodiedFury) 'Bloodied Fury ·',
         if (proneApplies) 'Prone: ${prone.target} ·',
         if (shiningApplies) 'Shining Smite: $confirmedAttackTarget ·',
         if (faerieFireApplies) 'Faerie Fire: $confirmedAttackTarget ·',
+        if (guidedTarget != null) 'Guiding Bolt: $guidedTarget ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
         if (luckyAttempt)
           luckySpent
@@ -20064,6 +20230,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     resetTurnMovement();
     brutalStrike = BrutalStrikeState.available;
     vexTargets.clear();
+    guidingBoltTargets.clear();
+    armedGuidingBoltTarget = null;
     studiedAttackTargets.clear();
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
@@ -21721,6 +21889,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void beginCombat() {
     vexTargets.clear();
+    guidingBoltTargets.clear();
+    armedGuidingBoltTarget = null;
     studiedAttackTargets.clear();
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
@@ -23466,6 +23636,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       nextRollMode = D20Mode.normal;
       combatRound++;
       vexTargets.removeWhere((_, expires) => expires < combatRound);
+      guidingBoltTargets.removeWhere((_, expires) => expires < combatRound);
+      if (!guidingBoltTargets.containsKey(armedGuidingBoltTarget)) {
+        armedGuidingBoltTarget = null;
+      }
       studiedAttackTargets.removeWhere((_, expires) => expires < combatRound);
       if (!studiedAttackTargets.containsKey(armedStudiedAttackTarget)) {
         armedStudiedAttackTarget = null;
@@ -23572,6 +23746,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void endCombat() {
     vexTargets.clear();
+    guidingBoltTargets.clear();
+    armedGuidingBoltTarget = null;
     studiedAttackTargets.clear();
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
@@ -26827,6 +27003,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (currentMode == CharacterMode.combat &&
+                guidingBoltTargets.isNotEmpty)
+              IconButton(
+                tooltip: 'Guiding Bolt targets',
+                icon: Icon(
+                  armedGuidingBoltTarget == null
+                      ? Icons.flare_outlined
+                      : Icons.flare,
+                ),
+                onPressed: manageGuidingBoltTargets,
+              ),
             if (currentMode == CharacterMode.combat && vexTargets.isNotEmpty)
               IconButton(
                 tooltip: armedVexTarget == null

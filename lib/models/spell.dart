@@ -85,6 +85,13 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'magic missile';
 
+  bool get isGuidingBolt =>
+      level == 1 &&
+      !concentration &&
+      savingThrowAbility == null &&
+      (damageFormula == null || damageFormula == '4d6') &&
+      normalizedName(name) == 'guiding bolt';
+
   bool get isScorchingRay =>
       level == 2 &&
       !concentration &&

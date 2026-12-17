@@ -802,7 +802,9 @@ class Character {
       return proficiencyBonus + abilityModifierFor(ability);
     }
     if (action is Spell &&
-        (action.isEldritchBlast || action.isScorchingRay) &&
+        (action.isEldritchBlast ||
+            action.isScorchingRay ||
+            action.isGuidingBolt) &&
         action.rollModifier == null) {
       final ability =
           action.castingAbility ??
@@ -944,6 +946,8 @@ class Character {
         ? action.damageFormula ?? '1d10'
         : action is Spell && action.isScorchingRay
         ? action.damageFormula ?? '2d6'
+        : action is Spell && action.isGuidingBolt
+        ? action.damageFormula ?? '4d6'
         : action.damageFormula;
     if (action is! Spell || formula == null) return formula;
 
@@ -966,7 +970,10 @@ class Character {
             9 - action.level,
           );
     final slotDice =
-        higherLevels * action.additionalDicePerSlotLevel.clamp(0, 9);
+        higherLevels *
+        (action.isGuidingBolt
+            ? 1
+            : action.additionalDicePerSlotLevel.clamp(0, 9));
     if (!scales && bonus == 0 && slotDice == 0) return formula;
     final base = DiceExpression.tryParse(formula);
     if (base == null) return formula;

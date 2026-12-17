@@ -184,7 +184,10 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 - [x] Restore Shillelagh on a confirmed held Club or Quarterstaff. Apply the chosen casting or weapon ability and character-level damage die on the ordinary weapon controls. Choose normal or Force damage per hit, and preserve the weapon and remaining time through reload. [2024 spell rules](https://www.dndbeyond.com/spells/2618984-shillelagh)
 
 - [x] Restore Magic Weapon’s Bonus Action cast and one-hour duration. Confirm a nonmagical weapon and apply +1, +2 or +3 to its normal attack and damage rolls according to the slot spent. Preserve the enhancement through reload, replace it on recast, and confirm weapons carried by others at the table. [2024 spell rules](https://www.dndbeyond.com/spells/2619024-magic-weapon)
+
 - [x] Restore Shining Smite and Searing Smite as Bonus Actions following a confirmed melee hit. Scale initial damage by slot and critical hit, track Advantage against the lit target, and resume pending Searing Smite damage and Constitution saves after reload. [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions)
+
+- [x] Restore Guiding Bolt’s ranged spell attack, upcast and critical Radiant damage, and one use of Advantage against the named target. Preserve the effect through reload and expire it after the caster’s next turn. Record another attacker’s use when resolved at the table. [2024 spell rules](https://www.dndbeyond.com/spells/2619136-guiding-bolt)
 
 ## 5. Scrolls, free casts, and summons
 
