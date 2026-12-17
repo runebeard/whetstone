@@ -352,6 +352,13 @@ class Spell extends CharacterAction {
       (damageFormula == null || damageFormula == '1d8') &&
       normalizedName(name) == 'produce flame';
 
+  bool get isVampiricTouch =>
+      level == 3 &&
+      concentration &&
+      savingThrowAbility == null &&
+      (damageFormula == null || damageFormula == '3d6') &&
+      normalizedName(name) == 'vampiric touch';
+
   bool get isFlameBlade =>
       level == 2 &&
       concentration &&

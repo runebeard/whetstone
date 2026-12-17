@@ -2387,6 +2387,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 child: const Text('Let go of the blade'),
               ),
             ],
+          if (spell.isVampiricTouch)
+            TextButton(
+              onPressed: canRepeatConcentratedAttack(spell)
+                  ? () => Navigator.pop(context, 'vampiric-touch')
+                  : null,
+              child: const Text('Attack with Vampiric Touch'),
+            ),
           if (spell.isSpiritualWeapon)
             TextButton(
               onPressed: canRepeatConcentrationBonusAction(spell)
@@ -2670,6 +2677,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'flame-blade-evoke' || action == 'flame-blade-attack') {
       await useFlameBlade(spell, evoke: action == 'flame-blade-evoke');
+      return;
+    }
+    if (action == 'vampiric-touch') {
+      await useVampiricTouch(spell);
       return;
     }
     if (action == 'spiritual-weapon') {
@@ -3111,6 +3122,51 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ) ==
       true;
 
+  Future<void> useVampiricTouch(
+    Spell spell, {
+    bool initialAttack = false,
+  }) async {
+    final state = characterState;
+    if (state.concentrationSpellId != spell.id ||
+        !state.canConcentrate ||
+        (!initialAttack && !canRepeatConcentratedAttack(spell))) {
+      return;
+    }
+    final round = combatRound;
+    final mode = currentMode;
+    final attack = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Vampiric Touch · Melee spell attack'),
+        content: const Text(
+          'Confirm a creature is within reach. On a hit, confirm the Necrotic damage it actually takes to calculate your healing.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(initialAttack ? 'Resolve at table' : 'Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll spell attack'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        attack != true ||
+        combatRound != round ||
+        currentMode != mode ||
+        !identical(state, characterState) ||
+        (!initialAttack && !canRepeatConcentratedAttack(spell))) {
+      return;
+    }
+    if (!initialAttack && mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    await rollPersistentSpellAttack(spell, state);
+  }
+
   Future<void> useSpiritualWeapon(
     Spell spell, {
     required bool initialAttack,
@@ -3230,12 +3286,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final mode = currentMode;
     final round = combatRound;
     final flameBlade = spell.isFlameBlade;
+    final vampiric = spell.isVampiricTouch;
     final caster = characterForPhysicalChecks;
     final modifier = caster.abilityModifierFor(
       spell.castingAbility ??
-          (flameBlade &&
-                  character.levelInClass('Druid') == 0 &&
-                  character.levelInClass('Sorcerer') > 0
+          (vampiric
+              ? (character.levelInClass('Wizard') > 0
+                    ? Ability.intelligence
+                    : Ability.charisma)
+              : flameBlade &&
+                    character.levelInClass('Druid') == 0 &&
+                    character.levelInClass('Sorcerer') > 0
               ? Ability.charisma
               : Ability.wisdom),
     );
@@ -3285,7 +3346,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       >= 5 => 2,
       _ => 1,
     };
-    final damageModifier = !producedFlame
+    final damageModifier = vampiric
+        ? 0
+        : !producedFlame
         ? modifier
         : !fromScroll && character.benefitsFromPotentSpellcasting(spell)
         ? character.abilityModifierFor(Ability.wisdom)
@@ -3294,8 +3357,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       diceCount: producedFlame
           ? (fromScroll ? 1 : cantripDice)
           : (state.concentrationSlotLevel ?? spell.level).clamp(2, 9) +
-                (flameBlade ? 1 : -1),
-      dieSides: flameBlade ? 6 : 8,
+                (vampiric
+                    ? 0
+                    : flameBlade
+                    ? 1
+                    : -1),
+      dieSides: flameBlade || vampiric ? 6 : 8,
       modifier: damageModifier,
     );
     if (roll.isNaturalTwenty) dice = dice.withCriticalHitDice();
@@ -3311,8 +3378,42 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ? ' + $damageModifier'
               : ' - ${damageModifier.abs()}'} = $total',
       total: total,
-      detail: flameBlade || producedFlame ? 'Fire damage' : 'Force damage',
+      detail: vampiric
+          ? 'Necrotic damage'
+          : flameBlade || producedFlame
+          ? 'Fire damage'
+          : 'Force damage',
       tone: RollNoticeTone.damage,
+    );
+    if (!vampiric || characterState.currentHp >= characterState.maxHp) return;
+    final dealt = await showDialog<int>(
+      context: context,
+      builder: (context) => StatEditDialog(
+        title: 'Vampiric Touch · Actual Necrotic damage dealt',
+        initialValue: total,
+        allowZero: true,
+      ),
+    );
+    if (!mounted ||
+        dealt == null ||
+        currentMode != mode ||
+        combatRound != round ||
+        characterState.concentrationSpellId != spell.id) {
+      return;
+    }
+    final restored = (dealt ~/ 2).clamp(
+      0,
+      characterState.maxHp - characterState.currentHp,
+    );
+    if (restored > 0) {
+      updateCharacterState(
+        characterState.copyWith(currentHp: characterState.currentHp + restored),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.health,
+      'Vampiric Touch healing',
+      detail: '$dealt Necrotic damage dealt · $restored HP recovered.',
     );
   }
 
@@ -6736,6 +6837,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             action is Spell &&
                 !action.isProduceFlame &&
                 !action.isGuidingBolt &&
+                !action.isVampiricTouch &&
                 action.isAvailableInCombat &&
                 DiceExpression.tryParse(
                       character.damageFormulaFor(action) ?? '',
@@ -9079,7 +9181,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    if (character.attackModifierFor(spell) != null ||
+    if ((!spell.isVampiricTouch &&
+            character.attackModifierFor(spell) != null) ||
         ((spell.isEldritchBlast ||
                 spell.isScorchingRay ||
                 spell.isGuidingBolt) &&
@@ -9090,7 +9193,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         useFreeCast: useFreeCast,
         scrollName: scrollName,
       );
-    } else if (spell.rollEffectOnCast && spell.damageFormula != null) {
+    } else if (!spell.isVampiricTouch &&
+        spell.rollEffectOnCast &&
+        spell.damageFormula != null) {
       await rollDamage(
         spell,
         castingSpell: true,
@@ -9302,6 +9407,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
           detail:
               'Blade evoked in a free hand. A Magic action is required to attack.',
         );
+        return;
+      }
+      if (spell.isVampiricTouch) {
+        await useVampiricTouch(spell, initialAttack: true);
         return;
       }
       if (spell.isSpiritualWeapon) {
@@ -10918,6 +11027,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isFlamingSphere ||
               spell.isSpiritualWeapon ||
               spell.isShiningSmite ||
+              spell.isVampiricTouch ||
               spell.isHeatMetal ||
               spell.tracksConcentrationTargets ||
               spell.isEnsnaringStrike ||
