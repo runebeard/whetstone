@@ -2182,6 +2182,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'On an early end, affected creatures return to their original spaces or the nearest unoccupied space. After a full minute, Aberrations, Celestials, Elementals, Fey and Fiends instead go to a plane chosen by the GM.',
             if (spell.isPassWithoutTrace)
               'Your Dexterity (Stealth) checks gain +10. Confirm other chosen creatures within 30 ft. and any tracks at the table.',
+            if (spell.isConjureCelestial)
+              'The 10-ft.-radius, 40-ft.-high Cylinder fills with Bright Light. Move it up to 30 ft. when you move on your turn. Each creature can be affected once per turn.',
+            if (spell.isConjureElemental)
+              'Confirm the spirit’s space at the table. It can restrain one creature at a time.'
+                  '${characterState.concentrationDamageType == null ? '' : ' Damage: ${characterState.concentrationDamageType!.label}.'}'
+                  '${characterState.concentrationAffectedTargets.isEmpty ? '' : ' Restrained: ${characterState.concentrationAffectedTargets.first}.'}',
+            if (spell.isConjureMinorElementals)
+              'The spirits fill a 15-ft. Emanation. Its ground is Difficult Terrain for your enemies. Confirm which of your attacks hit a creature inside.',
             if (spell.isConjureWoodlandBeings)
               'The spirits fill a 10-ft. Emanation around you. You can Disengage as a Bonus Action.',
             if (spell.isConjureFey)
@@ -2204,6 +2212,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The wind fills a 60-ft. by 10-ft. Line. Moving toward you in the Line costs twice the distance. Resolve dispersed vapors and extinguished flames at the table.',
             if (spell.isWallOfFire)
               'Confirm the wall’s shape and damaging side at the table. Later damage uses no saving throw.',
+            if (spell.isWallOfThorns)
+              'The wall blocks sight. Each foot traveled through it costs 4 feet of movement.',
+            if (spell.isBladeBarrier)
+              'The wall provides Three-Quarters Cover and is Difficult Terrain.',
+            if (spell.isIncendiaryCloud)
+              'The 20-ft.-radius Sphere is Heavily Obscured. Choose the direction it moves 10 ft. away from you at the start of your turns. Strong wind ends the spell.',
             if (spell.isCloudkill)
               'The 20-ft.-radius Sphere is Heavily Obscured and moves 10 ft. away from you at the start of your turns. Strong wind ends the spell.',
             if (spell.isInsectPlague)
@@ -2290,9 +2304,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'repeat'),
               child: const Text('Roll Repeat Effect'),
             ),
-          if (spell.isCloudkill)
+          if (spell.isCloudkill || spell.isIncendiaryCloud)
             TextButton(
-              onPressed: () => Navigator.pop(context, 'cloudkill-wind'),
+              onPressed: () => Navigator.pop(context, 'cloud-wind'),
               child: const Text('Dispersed by strong wind'),
             ),
           if (spell.isSpikeGrowth)
@@ -2340,6 +2354,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'pack-damage'),
               child: const Text('Record pack save'),
+            ),
+          if (spell.isConjureCelestial)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'celestial-light'),
+              child: const Text('Apply Celestial light'),
+            ),
+          if (spell.isConjureElemental)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'elemental-save'),
+              child: Text(
+                characterState.concentrationAffectedTargets.isEmpty
+                    ? 'Record Elemental trigger'
+                    : 'Record restrained creature’s save',
+              ),
+            ),
+          if (spell.isConjureMinorElementals)
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(context, 'minor-elementals-damage'),
+              child: const Text('Roll extra elemental damage'),
             ),
           if (spell.isConjureWoodlandBeings) ...[
             TextButton(
@@ -2611,11 +2645,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await rollDamage(spell, repeatingEffect: true);
       return;
     }
-    if (action == 'cloudkill-wind') {
+    if (action == 'cloud-wind') {
       updateCharacterState(characterState.copyWith(clearConcentration: true));
       recordSessionEvent(
         SessionEventType.combat,
-        'Cloudkill dispersed',
+        '${spell.name} dispersed',
         detail: 'Strong wind ended the spell.',
       );
       return;
@@ -2725,6 +2759,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'vampiric-touch') {
       await useVampiricTouch(spell);
+      return;
+    }
+    if (action == 'celestial-light') {
+      await applyConjuredCelestialLight(spell);
+      return;
+    }
+    if (action == 'elemental-save') {
+      await resolveConjuredElementalSave(spell);
+      return;
+    }
+    if (action == 'minor-elementals-damage') {
+      await rollMinorElementalsDamage(spell);
       return;
     }
     if (action == 'woodland-save') {
@@ -3504,6 +3550,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final sphere = spell.isFlamingSphere;
     final guardians = spell.isSpiritGuardians;
     final woodland = spell.isConjureWoodlandBeings;
+    final celestial = spell.isConjureCelestial;
     if (guardians && state.concentrationDamageType == null) {
       final chosen = await chooseSpiritGuardiansDamage();
       if (!mounted || chosen == null || !identical(state, characterState)) {
@@ -3520,11 +3567,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       Spell(isConjureWoodlandBeings: true) => 'Wisdom',
       Spell(isCallLightning: true) ||
       Spell(isConjureAnimals: true) ||
-      Spell(isFlamingSphere: true) => 'Dexterity',
+      Spell(isFlamingSphere: true) ||
+      Spell(isConjureCelestial: true) => 'Dexterity',
       _ => 'Constitution',
     };
     final targetPrompt = guardians
         ? 'Confirm an affected creature. The Emanation entered its space, or it entered or ended its turn in the area. Each creature can save once per turn.'
+        : celestial
+        ? 'Confirm you can see the creature affected by Searing Light.'
         : woodland
         ? 'Confirm you can see a creature that the 10-ft. Emanation just reached, that entered it, or that ended its turn there. Each creature saves once per turn.'
         : sphere
@@ -3589,8 +3639,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   spell.level,
                   9,
                 ) +
-                (lightning && callLightningStorm || woodland ? 1 : 0),
-      dieSides: sphere ? 6 : (sunbeam || guardians || woodland ? 8 : 10),
+                (lightning && callLightningStorm || woodland
+                    ? 1
+                    : celestial
+                    ? -1
+                    : 0),
+      dieSides: celestial
+          ? 12
+          : sphere
+          ? 6
+          : (sunbeam || guardians || woodland ? 8 : 10),
     );
     final damage = expression.roll(spell.name, diceRoller);
     final applied = failed ? damage.total : damage.total ~/ 2;
@@ -3613,6 +3671,246 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${failed ? 'Failed save.' : 'Successful save, half damage.'}'
           '${failed && moonbeam ? ' A shape-shifted creature reverts and can’t shape-shift in the beam.' : ''}'
           '${failed && sunbeam ? ' The creature is Blinded until the start of your next turn.' : ''}',
+    );
+  }
+
+  Future<void> applyConjuredCelestialLight(
+    Spell spell, {
+    bool onCast = false,
+  }) async {
+    final state = characterState;
+    if (state.concentrationSpellId != spell.id || !state.canConcentrate) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Conjure Celestial · Choose the light'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              onCast
+                  ? 'Place the Cylinder within 90 ft. Confirm an eligible creature you can see inside it.'
+                  : 'Confirm a visible creature entered the Cylinder, ended its turn there, or the Cylinder moved into its space. Confirm it has not been affected this turn.',
+            ),
+          ),
+          for (final (value, text) in const [
+            ('self', 'Healing Light · Self'),
+            ('ally', 'Healing Light · Another creature'),
+            ('damage', 'Searing Light'),
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, value),
+              child: Text(text),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: Text(onCast ? 'Resolve later' : 'Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || !identical(state, characterState)) return;
+    if (choice == 'damage') {
+      await rollConcentratedAreaDamage(spell);
+      return;
+    }
+    final dice = DiceExpression(
+      diceCount:
+          4 +
+          ((state.concentrationSlotLevel ?? spell.level) - spell.level).clamp(
+            0,
+            2,
+          ),
+      dieSides: 12,
+      modifier: characterForPhysicalChecks.abilityModifierFor(
+        spell.castingAbility ?? Ability.wisdom,
+      ),
+    );
+    final roll = dice.roll('Healing Light', diceRoller);
+    final healing = math.max(0, roll.total);
+    final self = choice == 'self';
+    final applied = healing.clamp(0, state.maxHp - state.currentHp);
+    if (self && applied > 0) {
+      updateCharacterState(
+        state.copyWith(currentHp: state.currentHp + applied),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.health,
+      'Healing Light · $healing HP',
+      detail: self
+          ? '${dice.notation} · $applied HP recovered.'
+          : '${dice.notation} · Apply $healing HP to the confirmed creature.',
+    );
+  }
+
+  Future<IncomingDamageType?> chooseConjuredElement() =>
+      showDialog<IncomingDamageType>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Conjure Elemental · Choose the spirit'),
+          children: [
+            for (final (label, type) in const [
+              ('Air', IncomingDamageType.lightning),
+              ('Earth', IncomingDamageType.thunder),
+              ('Fire', IncomingDamageType.fire),
+              ('Water', IncomingDamageType.cold),
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, type),
+                child: Text('$label · ${type.label} damage'),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+
+  Future<void> resolveConjuredElementalSave(Spell spell) async {
+    var state = characterState;
+    if (state.concentrationSpellId != spell.id || !state.canConcentrate) return;
+    var damageType = state.concentrationDamageType;
+    if (damageType == null) {
+      damageType = await chooseConjuredElement();
+      if (!mounted || damageType == null || !identical(state, characterState)) {
+        return;
+      }
+      updateCharacterState(state.copyWith(concentrationDamageType: damageType));
+      state = characterState;
+    }
+    final held = state.concentrationAffectedTargets.firstOrNull;
+    var name = '';
+    final dc = controlSaveDc(spell, state);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Conjure Elemental · ${held ?? 'Dexterity save'}'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${dc == null ? 'Confirm the' : 'DC $dc'} Dexterity saving throw. '
+              '${held == null ? 'Confirm a visible creature entered the spirit’s space or started its turn within 5 ft.' : 'Confirm $held started its turn. A success frees it from the spirit.'}',
+            ),
+            if (held == null)
+              TextField(
+                maxLength: 60,
+                decoration: const InputDecoration(labelText: 'Creature name'),
+                onChanged: (value) => name = value.trim(),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save succeeded'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Save failed'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || saved == null || !identical(state, characterState)) return;
+    final target = held ?? (name.isEmpty ? 'Restrained creature' : name);
+    if (saved) {
+      if (held != null) {
+        updateCharacterState(state.copyWith(concentrationAffectedTargets: {}));
+      }
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Conjure Elemental · Successful save',
+        detail: '$target ${held == null ? 'avoids' : 'escapes'} the restraint.',
+      );
+      return;
+    }
+    if (held == null) {
+      updateCharacterState(
+        state.copyWith(concentrationAffectedTargets: {target}),
+      );
+    }
+    final dice = DiceExpression(
+      diceCount:
+          (held == null ? 8 : 4) +
+          ((state.concentrationSlotLevel ?? spell.level) - spell.level).clamp(
+            0,
+            4,
+          ),
+      dieSides: 8,
+    );
+    final damage = dice.roll(spell.name, diceRoller);
+    addRollNotice(
+      title: 'Conjure Elemental Damage',
+      calculation: '${dice.notation} · ${damage.dice.join(' + ')}',
+      total: damage.total,
+      detail: '${damageType.label} damage · $target is Restrained.',
+      tone: RollNoticeTone.damage,
+    );
+  }
+
+  Future<void> rollMinorElementalsDamage(Spell spell) async {
+    final state = characterState;
+    if (state.concentrationSpellId != spell.id || !state.canConcentrate) return;
+    final choice = await showDialog<(IncomingDamageType, bool)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Conjure Minor Elementals · Confirm your hit'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              'Confirm your attack hit a creature within the 15-ft. Emanation. Choose the damage type for that attack.',
+            ),
+          ),
+          for (final type in const [
+            IncomingDamageType.acid,
+            IncomingDamageType.cold,
+            IncomingDamageType.fire,
+            IncomingDamageType.lightning,
+          ]) ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (type, false)),
+              child: Text('${type.label} · Hit'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (type, true)),
+              child: Text('${type.label} · Critical hit'),
+            ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || !identical(state, characterState)) return;
+    final (type, critical) = choice;
+    var dice = DiceExpression(
+      diceCount:
+          2 +
+          ((state.concentrationSlotLevel ?? spell.level) - spell.level).clamp(
+            0,
+            5,
+          ),
+      dieSides: 8,
+    );
+    if (critical) dice = dice.withCriticalHitDice();
+    final damage = dice.roll(spell.name, diceRoller);
+    addRollNotice(
+      title: 'Conjure Minor Elementals Damage',
+      calculation: '${dice.notation} · ${damage.dice.join(' + ')}',
+      total: damage.total,
+      detail: '${type.label} damage${critical ? ' · Critical hit' : ''}',
+      tone: RollNoticeTone.damage,
     );
   }
 
@@ -8828,11 +9126,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
         enhancementTarget = 'Self · ${ability.label}';
       }
     }
-    IncomingDamageType? guardiansDamage;
-    if (spell.isSpiritGuardians) {
-      guardiansDamage = await chooseSpiritGuardiansDamage();
+    IncomingDamageType? concentratedDamage;
+    if (spell.isSpiritGuardians || spell.isConjureElemental) {
+      concentratedDamage = spell.isConjureElemental
+          ? await chooseConjuredElement()
+          : await chooseSpiritGuardiansDamage();
       if (!mounted ||
-          guardiansDamage == null ||
+          concentratedDamage == null ||
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
         return;
       }
@@ -9321,7 +9621,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           slotLevel: slotLevel,
           existingStorm: existingStorm,
           unanchoredWeb: unanchoredWeb,
-          damageType: guardiansDamage,
+          damageType: concentratedDamage,
           fromScroll: scrollName != null,
         );
         final selfShadowCast =
@@ -9487,6 +9787,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
         await useVampiricTouch(spell, initialAttack: true);
         return;
       }
+      if (spell.isConjureCelestial) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Conjure Celestial cast',
+          detail: 'The pillar shines with Healing Light or Searing Light.',
+        );
+        await applyConjuredCelestialLight(spell, onCast: true);
+        return;
+      }
+      if (spell.isConjureElemental || spell.isConjureMinorElementals) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${spell.name} cast',
+          detail: spell.isConjureElemental
+              ? '${concentratedDamage!.label} · Confirm an unoccupied space within 60 ft.'
+              : 'A 15-ft. Emanation forms around you. Roll extra damage after a confirmed hit on a creature inside.',
+        );
+        return;
+      }
       if (spell.isConjureFey) {
         await useConjuredAttacker(spell, initialAttack: true);
         return;
@@ -9518,7 +9837,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           SessionEventType.combat,
           'Spirit Guardians cast',
           detail:
-              '${guardiansDamage!.label}. Designate unaffected creatures at the table. Wisdom save${dc == null ? '' : ' DC $dc'}.',
+              '${concentratedDamage!.label}. Designate unaffected creatures at the table. Wisdom save${dc == null ? '' : ' DC $dc'}.',
         );
         return;
       }
@@ -11116,6 +11435,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isFlamingSphere ||
               spell.isSpiritualWeapon ||
               spell.isShiningSmite ||
+              spell.isIncendiaryCloud ||
               spell.isVampiricTouch ||
               spell.isHeatMetal ||
               spell.tracksConcentrationTargets ||
@@ -11132,9 +11452,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isConjureAnimals ||
               spell.isConjureFey ||
               spell.isConjureWoodlandBeings ||
+              spell.isConjureElemental ||
+              spell.isConjureCelestial ||
+              spell.isConjureMinorElementals ||
               spell.isSpiritGuardians ||
               spell.isInsectPlague ||
               spell.isCloudkill ||
+              spell.isBladeBarrier ||
+              spell.isWallOfThorns ||
               spell.isDarkness ||
               spell.isSilence ||
               isFlySpell(spell) ||
@@ -15129,7 +15454,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }) async {
     final wallOfFire = action is Spell && action.isWallOfFire;
     final insectPlague = action is Spell && action.isInsectPlague;
-    final cloudkill = action is Spell && action.isCloudkill;
+    final movingCloud =
+        action is Spell && (action.isCloudkill || action.isIncendiaryCloud);
+    final wallOfThorns = action is Spell && action.isWallOfThorns;
+    final bladeBarrier = action is Spell && action.isBladeBarrier;
+    final damagingArea =
+        wallOfFire ||
+        insectPlague ||
+        movingCloud ||
+        wallOfThorns ||
+        bladeBarrier;
     if (wallOfFire && repeatingEffect) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -15364,10 +15698,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? action.scrollSaveDc
           : action.isCircleGrant ||
                 ((castingSpell || repeatingEffect) &&
-                    (wallOfFire ||
-                        insectPlague ||
-                        cloudkill ||
-                        areaGuidance != null)) ||
+                    (damagingArea || areaGuidance != null)) ||
                 characterForPhysicalChecks.benefitsFromInnateSorcery(action)
           ? characterForPhysicalChecks.spellSaveDc(action)
           : null;
@@ -15380,13 +15711,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
             '${areaGuidance == null ? '' : '$areaGuidance\n\n'}'
             '${wallOfFire && castingSpell ? 'Confirm the wall and choose its damaging side at the table.\n\n' : ''}'
             '${insectPlague && repeatingEffect ? 'Confirm that the creature entered the swarm for the first time this turn or ended its turn there, and has yet to save this turn.\n\n' : ''}'
-            '${cloudkill && castingSpell ? 'Choose a point within 120 ft. Confirm creatures in the 20-ft.-radius Sphere.\n\n' : ''}'
-            '${cloudkill && repeatingEffect ? 'Confirm the fog moved into the creature’s space, it entered the fog, or it ended its turn there. Confirm it has yet to save this turn.\n\n' : ''}'
+            '${movingCloud && castingSpell ? 'Choose a point within ${action.range ?? 'range'}. Confirm creatures in the 20-ft.-radius Sphere.\n\n' : ''}'
+            '${movingCloud && repeatingEffect ? 'Confirm the cloud moved into the creature’s space, it entered the cloud, or it ended its turn there. Confirm it has yet to save this turn.\n\n' : ''}'
+            '${wallOfThorns && castingSpell ? 'Place a straight wall or ring of thorns on a solid surface. Confirm creatures in the wall when it appears.\n\n' : ''}'
+            '${bladeBarrier && castingSpell ? 'Place a straight or ringed wall of blades and confirm creatures in its space.\n\n' : ''}'
+            '${(wallOfThorns || bladeBarrier) && repeatingEffect ? 'Confirm the creature entered the wall or ended its turn there and has yet to save this turn.\n\n' : ''}'
             '${dc == null ? 'Did the target succeed on its ${ability.label} save?' : 'Did the target succeed on its DC $dc ${ability.label} save?'}'
             '\n${saveEffectFor(action, newCast: castingSpell)?.guidance ?? ''}',
           ),
           actions: [
-            if (castingSpell && (wallOfFire || insectPlague || cloudkill))
+            if (castingSpell && damagingArea)
               TextButton(
                 onPressed: () {
                   noInitialTarget = true;
@@ -15554,7 +15888,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       strokeOfLuckAttackKey = null;
       strokeOfLuckRoll = null;
     }
-    if (action is Spell) damageType = effectiveSpellDamageType(action);
+    if (action is Spell) {
+      damageType = wallOfThorns && repeatingEffect
+          ? 'slashing'
+          : effectiveSpellDamageType(action);
+    }
     if (noDamage) {
       addRollNotice(
         title: repeatingEffect
@@ -24002,12 +24340,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     rechargeBeastAbilities();
     applyHeroicWarrior();
     recordSessionEvent(SessionEventType.combat, 'Round $combatRound began');
-    if (activeConcentrationSpell?.isCloudkill == true) {
+    final movingSpell = activeConcentrationSpell;
+    if (movingSpell != null &&
+        (movingSpell.isCloudkill || movingSpell.isIncendiaryCloud)) {
       recordSessionEvent(
         SessionEventType.combat,
-        'Cloudkill moves 10 ft.',
-        detail:
-            'Move the sphere away from you and confirm creatures it enters.',
+        '${movingSpell.name} moves 10 ft.',
+        detail: movingSpell.isIncendiaryCloud
+            ? 'Choose the direction the sphere moves away and confirm creatures it enters.'
+            : 'Move the sphere away from you and confirm creatures it enters.',
       );
     }
   }

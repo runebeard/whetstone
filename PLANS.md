@@ -197,6 +197,12 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 - [x] Restore Conjure Woodland Beings’ triggered Wisdom saves, upcast Force damage, and Bonus Action Disengage. Restore Conjure Fey’s attack on cast, later Bonus Action teleport and attack, and Psychic damage with Frightened guidance. Conjure Fey retains the one-die upcast from the recovered Beta 5 catalog. [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions#ConjureWoodlandBeings)
 
+- [x] Restore Conjure Elemental and Conjure Minor Elementals. Track one Restrained creature and its repeat Dexterity saves, persist the spirit’s type, and roll the minor elementals’ chosen damage after a confirmed hit. Both retain the one-die upcast in the recovered Beta 5 catalog. [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions#ConjureElemental)
+
+- [x] Restore Conjure Celestial’s Healing Light and Searing Light at the cast tier. Apply self-healing or report healing for another creature, and use Dexterity saves for half Radiant damage. Keep the pillar and its effects available during concentration. [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions#ConjureCelestial)
+
+- [x] Restore Wall of Thorns, Blade Barrier, and Incendiary Cloud with initial and later saving throws. Keep the wall’s Piercing and Slashing triggers distinct, preserve each cast tier through reload, and record cloud movement or wind dispersal. Confirm area and once-per-turn exposure at the table. [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions)
+
 ## 5. Scrolls, free casts, and summons
 
 - [x] Restore all 339 original bundled SRD spells as a searchable reference in Add Spell, with class/name search, level filtering, full rules/upgrade text, components/material costs, ritual and concentration flags. Preview before replacing a new-spell draft, preserve cancellation and clear prior draft automation. Save through the existing editor in creation, advancement and Spellbook; preserve details through character serialization. Nine focused reference checks plus the existing spell-editor check passed with clean analysis, including all source entries and narrow-screen layout. This is reference/template recovery; unsupported effect automation, automatic class eligibility/preparation and original UI/full parity remain open. See `recovery/BETA5-SPELL-REFERENCE.md`.

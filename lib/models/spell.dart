@@ -213,6 +213,30 @@ class Spell extends CharacterAction {
       damageFormula == '5d8' &&
       savingThrowAbility == Ability.dexterity;
 
+  bool get isWallOfThorns =>
+      normalizedName(name) == 'wall of thorns' &&
+      level == 6 &&
+      concentration &&
+      _hasReferenceAttribution &&
+      damageFormula == '7d8' &&
+      savingThrowAbility == Ability.dexterity;
+
+  bool get isBladeBarrier =>
+      normalizedName(name) == 'blade barrier' &&
+      level == 6 &&
+      concentration &&
+      _hasReferenceAttribution &&
+      damageFormula == '6d10' &&
+      savingThrowAbility == Ability.dexterity;
+
+  bool get isIncendiaryCloud =>
+      normalizedName(name) == 'incendiary cloud' &&
+      level == 8 &&
+      concentration &&
+      _hasReferenceAttribution &&
+      damageFormula == '10d8' &&
+      savingThrowAbility == Ability.dexterity;
+
   bool get isCloudkill =>
       normalizedName(name) == 'cloudkill' &&
       level == 5 &&
@@ -240,6 +264,24 @@ class Spell extends CharacterAction {
       concentration &&
       damageFormula == null &&
       normalizedName(name) == 'call lightning';
+
+  bool get isConjureCelestial =>
+      level == 7 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'conjure celestial';
+
+  bool get isConjureElemental =>
+      level == 5 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'conjure elemental';
+
+  bool get isConjureMinorElementals =>
+      level == 4 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'conjure minor elementals';
 
   bool get isConjureFey =>
       level == 6 &&
@@ -721,6 +763,24 @@ class Spell extends CharacterAction {
         save: Ability.dexterity,
         repeat: false,
       ),
+      ('wall of thorns', 6, true) => (
+        formula: '7d8',
+        type: 'piercing',
+        save: Ability.dexterity,
+        repeat: true,
+      ),
+      ('blade barrier', 6, true) => (
+        formula: '6d10',
+        type: 'force',
+        save: Ability.dexterity,
+        repeat: true,
+      ),
+      ('incendiary cloud', 8, true) => (
+        formula: '10d8',
+        type: 'fire',
+        save: Ability.dexterity,
+        repeat: true,
+      ),
       ('cloudkill', 5, true) => (
         formula: '5d8',
         type: 'poison',
@@ -762,6 +822,8 @@ class Spell extends CharacterAction {
     scaleCantripDamage: scaleCantripDamage,
     additionalDicePerSlotLevel: referenceDamage == null
         ? additionalDicePerSlotLevel
+        : {'blade barrier', 'incendiary cloud'}.contains(normalizedName(name))
+        ? 0
         : 1,
     addCastingModifierToDamage: addCastingModifierToDamage,
     savingThrowAbility: referenceDamage?.save ?? savingThrowAbility,

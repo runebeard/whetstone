@@ -1035,6 +1035,8 @@ class Character {
             !spell.isCounterspell &&
             !spell.isConjureAnimals &&
             !spell.isConjureWoodlandBeings &&
+            !spell.isConjureElemental &&
+            !spell.isConjureCelestial &&
             !spell.isFlamingSphere &&
             !spell.isSpiritGuardians &&
             !spell.isBanishment &&

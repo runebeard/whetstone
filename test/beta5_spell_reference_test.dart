@@ -150,6 +150,9 @@ void main() {
           'Wall of Fire' || 'Cloudkill' => '5d8',
           'Flame Strike' => '5d6',
           'Meteor Swarm' => '20d6',
+          'Wall of Thorns' => '7d8',
+          'Blade Barrier' => '6d10',
+          'Incendiary Cloud' => '10d8',
           _ => null,
         };
         expect(spell.damageFormula, expectedDamage, reason: spell.name);

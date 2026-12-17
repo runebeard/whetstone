@@ -533,6 +533,10 @@ class CharacterState {
       concentrationDamageType: switch (json['concentrationDamageType']) {
         'radiant' => IncomingDamageType.radiant,
         'necrotic' => IncomingDamageType.necrotic,
+        'lightning' => IncomingDamageType.lightning,
+        'thunder' => IncomingDamageType.thunder,
+        'fire' => IncomingDamageType.fire,
+        'cold' => IncomingDamageType.cold,
         _ => null,
       },
       concentrationTurnsRemaining: json['concentrationTurnsRemaining'] as int?,
