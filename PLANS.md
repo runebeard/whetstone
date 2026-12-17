@@ -203,6 +203,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 - [x] Restore Wall of Thorns, Blade Barrier, and Incendiary Cloud with initial and later saving throws. Keep the wall’s Piercing and Slashing triggers distinct, preserve each cast tier through reload, and record cloud movement or wind dispersal. Confirm area and once-per-turn exposure at the table. [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions)
 
+- [x] Restore Wall of Stone panel choices, enclosed creatures’ Dexterity saves, and the transition to a permanent wall after the full concentration duration. Restore Antilife Shell’s one-hour barrier and confirm forced crossings before ending it. [Wall of Stone](https://www.dndbeyond.com/spells/2619200-wall-of-stone) [Antilife Shell](https://www.dndbeyond.com/spells/2618856-antilife-shell)
+
 ## 5. Scrolls, free casts, and summons
 
 - [x] Restore all 339 original bundled SRD spells as a searchable reference in Add Spell, with class/name search, level filtering, full rules/upgrade text, components/material costs, ritual and concentration flags. Preview before replacing a new-spell draft, preserve cancellation and clear prior draft automation. Save through the existing editor in creation, advancement and Spellbook; preserve details through character serialization. Nine focused reference checks plus the existing spell-editor check passed with clean analysis, including all source entries and narrow-screen layout. This is reference/template recovery; unsupported effect automation, automatic class eligibility/preparation and original UI/full parity remain open. See `recovery/BETA5-SPELL-REFERENCE.md`.

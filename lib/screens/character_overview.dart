@@ -1432,6 +1432,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
             updatedState.concentrationTurnsRemaining) {
       pendingPreciseHunterTarget = null;
     }
+    final wallDisappears =
+        activeConcentrationSpell?.isWallOfStone == true &&
+        updatedState.concentrationSpellId !=
+            characterState.concentrationSpellId;
+    final wallLasted =
+        advancingTurn && characterState.concentrationTurnsRemaining == 1;
     final events = sessionEventRecorder.stateChanges(
       previous: characterState,
       updated: updatedState,
@@ -1440,6 +1446,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
     setState(() {
       characterState = updatedState;
       timeline.insertAll(0, events);
+      if (wallDisappears) {
+        timeline.insert(
+          0,
+          sessionEventRecorder.create(
+            SessionEventType.combat,
+            wallLasted
+                ? 'Wall of Stone became permanent'
+                : 'Wall of Stone disappeared',
+            detail: wallLasted
+                ? 'Concentration lasted for the full duration. The surviving panels remain and cannot be dispelled.'
+                : 'Concentration ended early.',
+          ),
+        );
+      }
       trimTimeline();
     });
     if (updatedState.currentHp == 0 &&
@@ -2212,6 +2232,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The wind fills a 60-ft. by 10-ft. Line. Moving toward you in the Line costs twice the distance. Resolve dispersed vapors and extinguished flames at the table.',
             if (spell.isWallOfFire)
               'Confirm the wall’s shape and damaging side at the table. Later damage uses no saving throw.',
+            if (spell.isWallOfStone)
+              'The wall is supported by existing stone. Its panels have AC 15 and are immune to Poison and Psychic damage. It becomes permanent if concentration lasts for the full duration.',
+            if (spell.isAntilifeShell)
+              'The 10-ft. Emanation blocks creatures from passing or reaching through, except Constructs and Undead. Spells and Ranged or Reach attacks can cross.',
             if (spell.isWallOfThorns)
               'The wall blocks sight. Each foot traveled through it costs 4 feet of movement.',
             if (spell.isBladeBarrier)
@@ -2303,6 +2327,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'repeat'),
               child: const Text('Roll Repeat Effect'),
+            ),
+          if (spell.isAntilifeShell)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'antilife-crossing'),
+              child: const Text('Record forced crossing'),
             ),
           if (spell.isCloudkill || spell.isIncendiaryCloud)
             TextButton(
@@ -2643,6 +2672,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'repeat') {
       await rollDamage(spell, repeatingEffect: true);
+      return;
+    }
+    if (action == 'antilife-crossing') {
+      await confirmAntilifeCrossing(spell);
       return;
     }
     if (action == 'cloud-wind') {
@@ -3671,6 +3704,129 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${failed ? 'Failed save.' : 'Successful save, half damage.'}'
           '${failed && moonbeam ? ' A shape-shifted creature reverts and can’t shape-shift in the beam.' : ''}'
           '${failed && sunbeam ? ' The creature is Blinded until the start of your next turn.' : ''}',
+    );
+  }
+
+  Future<String?> chooseStoneWallPanels() => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Wall of Stone · Panels'),
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(
+            'Place contiguous panels supported by existing stone within 120 ft. Confirm panel placement and supports at the table.',
+          ),
+        ),
+        for (final panels in const [
+          '10 × 10 ft. · 6 inches thick · 180 HP per panel',
+          '10 × 20 ft. · 3 inches thick · 90 HP per panel',
+        ])
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, panels),
+            child: Text(panels),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> recordStoneWallPlacement(Spell spell) async {
+    final state = characterState;
+    final dc = controlSaveDc(spell, state);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Wall of Stone cast',
+      detail: state.concentrationTarget,
+    );
+    var creature = '';
+    for (;;) {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Wall of Stone · Enclosed creature'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Confirm which side any creature was pushed to. If a creature would be fully enclosed, record its ${dc == null ? '' : 'DC $dc '}Dexterity saving throw.',
+              ),
+              TextField(
+                maxLength: 60,
+                decoration: const InputDecoration(
+                  labelText: 'Creature name (optional)',
+                ),
+                onChanged: (value) => creature = value.trim(),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Done'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Save failed'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save succeeded'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || saved == null || !identical(state, characterState)) {
+        return;
+      }
+      final target = creature.isEmpty ? 'The creature' : creature;
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Wall of Stone · Dexterity save',
+        detail: saved
+            ? '$target can use its Reaction to move up to its Speed and escape the enclosure.'
+            : '$target failed the save. Confirm its position at the table.',
+      );
+      creature = '';
+    }
+  }
+
+  Future<void> confirmAntilifeCrossing(Spell spell) async {
+    final state = characterState;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Antilife Shell · Forced crossing'),
+        content: const Text(
+          'Confirm your movement forced an affected creature through the barrier. Constructs and Undead are exempt.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('End Antilife Shell'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        state.concentrationSpellId != spell.id ||
+        !identical(state, characterState)) {
+      return;
+    }
+    updateCharacterState(state.copyWith(clearConcentration: true));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Antilife Shell ended',
+      detail: 'Your movement forced an affected creature through the barrier.',
     );
   }
 
@@ -8966,6 +9122,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? stonePanels;
+    if (spell.isWallOfStone) {
+      stonePanels = await chooseStoneWallPanels();
+      if (!mounted ||
+          stonePanels == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? magicWeaponTarget;
     if (spell.isMagicWeapon) {
       magicWeaponTarget = await chooseMagicWeaponTarget();
@@ -9785,6 +9950,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       if (spell.isVampiricTouch) {
         await useVampiricTouch(spell, initialAttack: true);
+        return;
+      }
+      if (spell.isWallOfStone) {
+        updateCharacterState(
+          characterState.copyWith(concentrationTarget: stonePanels),
+        );
+        await recordStoneWallPlacement(spell);
+        return;
+      }
+      if (spell.isAntilifeShell) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Antilife Shell cast',
+          detail:
+              'A 10-ft. barrier follows you. If your movement forces an affected creature through, end the spell from Concentration.',
+        );
         return;
       }
       if (spell.isConjureCelestial) {
@@ -11407,6 +11588,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool fromScroll = false,
   }) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
+    if (spell.isWallOfStone &&
+        characterState.concentrationSpellId == spell.id) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Wall of Stone disappeared',
+        detail: 'Casting another wall ended the previous concentration.',
+      );
+    }
     concentrationStartedThisTurn =
         (spell.isMoonbeam ||
             spell.isGustOfWind ||
@@ -11425,7 +11614,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isWeb ||
               spell.isFogCloud ||
               spell.isInvisibility ||
-              spell.isPassWithoutTrace
+              spell.isPassWithoutTrace ||
+              spell.isAntilifeShell
         ? 600
         : spell.isHaste ||
               spell.isHeroism ||
@@ -11460,6 +11650,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isCloudkill ||
               spell.isBladeBarrier ||
               spell.isWallOfThorns ||
+              spell.isWallOfStone ||
               spell.isDarkness ||
               spell.isSilence ||
               isFlySpell(spell) ||

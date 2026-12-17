@@ -213,6 +213,18 @@ class Spell extends CharacterAction {
       damageFormula == '5d8' &&
       savingThrowAbility == Ability.dexterity;
 
+  bool get isWallOfStone =>
+      level == 5 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'wall of stone';
+
+  bool get isAntilifeShell =>
+      level == 5 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'antilife shell';
+
   bool get isWallOfThorns =>
       normalizedName(name) == 'wall of thorns' &&
       level == 6 &&
