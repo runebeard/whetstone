@@ -2182,6 +2182,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'On an early end, affected creatures return to their original spaces or the nearest unoccupied space. After a full minute, Aberrations, Celestials, Elementals, Fey and Fiends instead go to a plane chosen by the GM.',
             if (spell.isPassWithoutTrace)
               'Your Dexterity (Stealth) checks gain +10. Confirm other chosen creatures within 30 ft. and any tracks at the table.',
+            if (spell.isConjureWoodlandBeings)
+              'The spirits fill a 10-ft. Emanation around you. You can Disengage as a Bonus Action.',
+            if (spell.isConjureFey)
+              'On later turns, teleport the spirit up to 30 ft. and attack a creature within 5 ft. of it.',
             if (spell.isSpikeGrowth)
               'The 20-ft. radius is Difficult Terrain. Confirm the path through the spikes and any Search check at the table.',
             if (spell.isFogCloud)
@@ -2337,6 +2341,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'pack-damage'),
               child: const Text('Record pack save'),
             ),
+          if (spell.isConjureWoodlandBeings) ...[
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'woodland-save'),
+              child: const Text('Record Woodland Beings save'),
+            ),
+            if (currentMode == CharacterMode.combat)
+              TextButton(
+                onPressed:
+                    characterState.canConcentrate &&
+                        !usedCombatActions.contains(
+                          CombatActionCost.bonusAction,
+                        )
+                    ? () => Navigator.pop(context, 'woodland-disengage')
+                    : null,
+                child: const Text('Disengage · Bonus Action'),
+              ),
+          ],
           if (spell.isSpiritGuardians)
             TextButton(
               onPressed: () => Navigator.pop(context, 'guardians-damage'),
@@ -2400,6 +2421,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ? () => Navigator.pop(context, 'vampiric-touch')
                   : null,
               child: const Text('Attack with Vampiric Touch'),
+            ),
+          if (spell.isConjureFey)
+            TextButton(
+              onPressed: canRepeatConcentrationBonusAction(spell)
+                  ? () => Navigator.pop(context, 'conjure-fey')
+                  : null,
+              child: const Text('Teleport and attack with the Fey'),
             ),
           if (spell.isSpiritualWeapon)
             TextButton(
@@ -2699,8 +2727,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await useVampiricTouch(spell);
       return;
     }
-    if (action == 'spiritual-weapon') {
-      await useSpiritualWeapon(spell, initialAttack: false);
+    if (action == 'woodland-save') {
+      await rollConcentratedAreaDamage(spell);
+      return;
+    }
+    if (action == 'woodland-disengage') {
+      await chooseCombatAction(
+        preset: 'Disengage',
+        asBonusAction: true,
+        woodlandDisengage: true,
+      );
+      return;
+    }
+    if (action == 'spiritual-weapon' || action == 'conjure-fey') {
+      await useConjuredAttacker(spell, initialAttack: false);
       return;
     }
     if (action == 'sphere-move') {
@@ -3183,7 +3223,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     await rollPersistentSpellAttack(spell, state);
   }
 
-  Future<void> useSpiritualWeapon(
+  Future<void> useConjuredAttacker(
     Spell spell, {
     required bool initialAttack,
   }) async {
@@ -3198,9 +3238,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final attack = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Spiritual Weapon'),
+        title: Text(spell.name),
         content: Text(
-          initialAttack
+          spell.isConjureFey
+              ? (initialAttack
+                    ? 'Choose the spirit’s Fey appearance and place it in an unoccupied visible space within 60 ft. You can attack a creature within 5 ft. of it.'
+                    : 'Teleport the spirit to a visible unoccupied space within 30 ft. of where it was. Choose a creature within 5 ft. of that space.')
+              : initialAttack
               ? 'Place the weapon within 60 ft. You can attack one creature within 5 ft. of it.'
               : 'You can move the weapon up to 20 ft. and attack one creature within 5 ft. of it.',
         ),
@@ -3233,7 +3277,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       setCombatActionUsed(CombatActionCost.bonusAction, true);
       recordSessionEvent(
         SessionEventType.combat,
-        'Spiritual Weapon used',
+        '${spell.name} used',
         detail: 'Bonus Action spent. Confirm movement at the table.',
       );
     }
@@ -3303,6 +3347,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final round = combatRound;
     final flameBlade = spell.isFlameBlade;
     final vampiric = spell.isVampiricTouch;
+    final fey = spell.isConjureFey;
     final caster = characterForPhysicalChecks;
     final modifier = caster.abilityModifierFor(
       spell.castingAbility ??
@@ -3373,12 +3418,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       diceCount: producedFlame
           ? (fromScroll ? 1 : cantripDice)
           : (state.concentrationSlotLevel ?? spell.level).clamp(2, 9) +
-                (vampiric
+                (fey
+                    ? -3
+                    : vampiric
                     ? 0
                     : flameBlade
                     ? 1
                     : -1),
-      dieSides: flameBlade || vampiric ? 6 : 8,
+      dieSides: fey
+          ? 12
+          : flameBlade || vampiric
+          ? 6
+          : 8,
       modifier: damageModifier,
     );
     if (roll.isNaturalTwenty) dice = dice.withCriticalHitDice();
@@ -3394,7 +3445,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ? ' + $damageModifier'
               : ' - ${damageModifier.abs()}'} = $total',
       total: total,
-      detail: vampiric
+      detail: fey
+          ? 'Psychic damage. The target is Frightened of you and the spirit until the start of your next turn.'
+          : vampiric
           ? 'Necrotic damage'
           : flameBlade || producedFlame
           ? 'Fire damage'
@@ -3450,6 +3503,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final pack = spell.isConjureAnimals;
     final sphere = spell.isFlamingSphere;
     final guardians = spell.isSpiritGuardians;
+    final woodland = spell.isConjureWoodlandBeings;
     if (guardians && state.concentrationDamageType == null) {
       final chosen = await chooseSpiritGuardiansDamage();
       if (!mounted || chosen == null || !identical(state, characterState)) {
@@ -3462,7 +3516,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? spell.scrollSaveDc
         : characterForPhysicalChecks.spellSaveDc(spell);
     final saveAbility = switch (spell) {
-      Spell(isSpiritGuardians: true) => 'Wisdom',
+      Spell(isSpiritGuardians: true) ||
+      Spell(isConjureWoodlandBeings: true) => 'Wisdom',
       Spell(isCallLightning: true) ||
       Spell(isConjureAnimals: true) ||
       Spell(isFlamingSphere: true) => 'Dexterity',
@@ -3470,6 +3525,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
     final targetPrompt = guardians
         ? 'Confirm an affected creature. The Emanation entered its space, or it entered or ended its turn in the area. Each creature can save once per turn.'
+        : woodland
+        ? 'Confirm you can see a creature that the 10-ft. Emanation just reached, that entered it, or that ended its turn there. Each creature saves once per turn.'
         : sphere
         ? (sphereRam
               ? 'Record a save only if the sphere moved into a creature’s space. It stops moving for this turn.'
@@ -3532,8 +3589,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   spell.level,
                   9,
                 ) +
-                (lightning && callLightningStorm ? 1 : 0),
-      dieSides: sphere ? 6 : (sunbeam || guardians ? 8 : 10),
+                (lightning && callLightningStorm || woodland ? 1 : 0),
+      dieSides: sphere ? 6 : (sunbeam || guardians || woodland ? 8 : 10),
     );
     final damage = expression.roll(spell.name, diceRoller);
     final applied = failed ? damage.total : damage.total ~/ 2;
@@ -3541,6 +3598,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       Spell(isSpiritGuardians: true) => state.concentrationDamageType!.label,
       Spell(isFlamingSphere: true) => 'Fire',
       Spell(isConjureAnimals: true) => 'Slashing',
+      Spell(isConjureWoodlandBeings: true) => 'Force',
       Spell(isCallLightning: true) => 'Lightning',
       _ => 'Radiant',
     };
@@ -9429,13 +9487,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
         await useVampiricTouch(spell, initialAttack: true);
         return;
       }
+      if (spell.isConjureFey) {
+        await useConjuredAttacker(spell, initialAttack: true);
+        return;
+      }
+      if (spell.isConjureWoodlandBeings) {
+        final dc = controlSaveDc(spell, characterState);
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Conjure Woodland Beings cast',
+          detail:
+              'A 10-ft. Emanation forms around you. Confirm Wisdom saves${dc == null ? '' : ' at DC $dc'} when triggered.',
+        );
+        return;
+      }
       if (spell.isSpiritualWeapon) {
         recordSessionEvent(
           SessionEventType.combat,
           'Spiritual Weapon cast',
           detail: 'Place the spectral weapon within 60 ft.',
         );
-        await useSpiritualWeapon(spell, initialAttack: true);
+        await useConjuredAttacker(spell, initialAttack: true);
         return;
       }
       if (spell.isSpiritGuardians) {
@@ -11020,6 +11092,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (spell.isMoonbeam ||
             spell.isGustOfWind ||
             spell.isSpiritualWeapon ||
+            spell.isConjureFey ||
             spell.isHeatMetal) &&
         currentMode == CharacterMode.combat;
     callLightningStorm = spell.isCallLightning && existingStorm;
@@ -11057,6 +11130,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isSpikeGrowth ||
               spell.isCallLightning ||
               spell.isConjureAnimals ||
+              spell.isConjureFey ||
+              spell.isConjureWoodlandBeings ||
               spell.isSpiritGuardians ||
               spell.isInsectPlague ||
               spell.isCloudkill ||
@@ -23270,6 +23345,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asBonusAction = false,
     bool fastHands = false,
     bool retreatDash = false,
+    bool woodlandDisengage = false,
     bool asHasteAction = false,
   }) async {
     bool canUse() =>
@@ -23279,6 +23355,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             : asBonusAction
             ? (retreatDash
                       ? hasExpeditiousRetreat && speedBlockingCondition == null
+                      : woodlandDisengage
+                      ? preset == 'Disengage' &&
+                            activeConcentrationSpell?.isConjureWoodlandBeings ==
+                                true
                       : fastHands
                       ? hasFastHands
                       : character.levelInClass('Rogue') >= 2 ||
@@ -23295,6 +23375,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? 'Haste · '
         : retreatDash
         ? 'Expeditious Retreat · '
+        : woodlandDisengage
+        ? 'Conjure Woodland Beings · '
         : fastHands
         ? 'Fast Hands · '
         : asBonusAction

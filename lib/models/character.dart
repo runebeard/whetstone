@@ -1034,6 +1034,7 @@ class Character {
             spell.areaControlSave == null &&
             !spell.isCounterspell &&
             !spell.isConjureAnimals &&
+            !spell.isConjureWoodlandBeings &&
             !spell.isFlamingSphere &&
             !spell.isSpiritGuardians &&
             !spell.isBanishment &&

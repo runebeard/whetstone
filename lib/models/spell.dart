@@ -241,6 +241,18 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'call lightning';
 
+  bool get isConjureFey =>
+      level == 6 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'conjure fey';
+
+  bool get isConjureWoodlandBeings =>
+      level == 4 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'conjure woodland beings';
+
   bool get isConjureAnimals =>
       level == 3 &&
       concentration &&
