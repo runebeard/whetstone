@@ -180,6 +180,24 @@ class Spell extends CharacterAction {
   bool get _hasReferenceAttribution =>
       summary.contains('SRD 5.2.1 · Wizards of the Coast LLC · CC BY 4.0');
 
+  bool get isFlameStrike =>
+      level == 5 &&
+      !concentration &&
+      normalizedName(name) == 'flame strike' &&
+      damageFormula == '5d6' &&
+      damageType == 'fire' &&
+      savingThrowAbility == Ability.dexterity &&
+      (_hasReferenceAttribution || isClassGrant);
+
+  bool get isMeteorSwarm =>
+      level == 9 &&
+      !concentration &&
+      normalizedName(name) == 'meteor swarm' &&
+      damageFormula == '20d6' &&
+      damageType == 'fire' &&
+      savingThrowAbility == Ability.dexterity &&
+      (_hasReferenceAttribution || isClassGrant);
+
   bool get isIceStorm =>
       _hasIceStormIdentity &&
       (isCircleGrant || _hasReferenceAttribution) &&
@@ -609,6 +627,10 @@ class Spell extends CharacterAction {
       return null;
     }
     return switch ((normalizedName(name), level, savingThrowAbility)) {
+      ('flame strike', 5, Ability.dexterity) =>
+        'Confirm creatures inside the 10-ft.-radius, 40-ft.-high Cylinder.',
+      ('meteor swarm', 9, Ability.dexterity) =>
+        'Choose four visible points within one mile. A creature in overlapping 40-ft.-radius Spheres is affected once. Unattended nonmagical objects take damage and ignite if flammable.',
       ('burning hands', 1, Ability.dexterity) =>
         'Confirm creatures in the 15-ft. cone. Unattended flammable objects in the cone ignite.',
       ('fireball', 3, Ability.dexterity) =>
@@ -674,6 +696,18 @@ class Spell extends CharacterAction {
         type: 'fire',
         save: Ability.dexterity,
         repeat: true,
+      ),
+      ('flame strike', 5, false) => (
+        formula: '5d6',
+        type: 'fire',
+        save: Ability.dexterity,
+        repeat: false,
+      ),
+      ('meteor swarm', 9, false) => (
+        formula: '20d6',
+        type: 'fire',
+        save: Ability.dexterity,
+        repeat: false,
       ),
       ('cloudkill', 5, true) => (
         formula: '5d8',

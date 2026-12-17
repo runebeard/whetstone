@@ -15520,6 +15520,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     } else {
       roll = expression.roll(action.name, diceRoller);
     }
+    if (action is Spell && (action.isFlameStrike || action.isMeteorSwarm)) {
+      await finishMixedAreaDamage(
+        action,
+        roll,
+        primaryType: damageType ?? 'Fire',
+        halfDamage: halfDamage,
+      );
+      return;
+    }
     if (action is Spell && !iceStorm) {
       roll = await maybeEmpowerSpellDamage(action, roll);
       if (!mounted) return;
@@ -15742,6 +15751,52 @@ class _CharacterOverviewState extends State<CharacterOverview>
       allowLucky: false,
       minimumTotal: original.minimumTotal,
       darkLuckEligible: tableResolvedSave,
+    );
+  }
+
+  Future<void> finishMixedAreaDamage(
+    Spell spell,
+    DamageRoll primary, {
+    required String primaryType,
+    required bool halfDamage,
+  }) async {
+    final secondaryType = spell.isFlameStrike ? 'Radiant' : 'Bludgeoning';
+    final secondary = DiceExpression(
+      diceCount: primary.expression.diceCount,
+      dieSides: 6,
+    ).roll('${spell.name} $secondaryType', diceRoller);
+    final mixed = await maybeEmpowerSpellDamage(
+      spell,
+      DamageRoll(
+        label: '${spell.name} · $primaryType then $secondaryType',
+        expression: DiceExpression(
+          diceCount: primary.dice.length + secondary.dice.length,
+          dieSides: 6,
+          modifier: primary.expression.modifier,
+        ),
+        dice: [...primary.dice, ...secondary.dice],
+      ),
+    );
+    if (!mounted) return;
+    final primaryTotal = mixed.dice
+        .take(primary.dice.length)
+        .fold(primary.expression.modifier, (sum, die) => sum + die);
+    final secondaryTotal = mixed.total - primaryTotal;
+    final primaryDamage = math.max(
+      0,
+      halfDamage ? primaryTotal ~/ 2 : primaryTotal,
+    );
+    final secondaryDamage = halfDamage ? secondaryTotal ~/ 2 : secondaryTotal;
+    final total = primaryDamage + secondaryDamage;
+    if (total > 0) endSelfInvisibility('You dealt damage.');
+    addRollNotice(
+      title: '${spell.name} Damage',
+      calculation:
+          '$primaryDamage $primaryType + $secondaryDamage $secondaryType',
+      total: total,
+      detail:
+          '${halfDamage ? 'Successful save, half damage. ' : ''}Apply each damage type’s resistance and immunity separately.',
+      tone: RollNoticeTone.damage,
     );
   }
 

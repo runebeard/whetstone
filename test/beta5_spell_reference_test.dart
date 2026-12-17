@@ -147,7 +147,9 @@ void main() {
           'Thunderwave' => '2d8',
           'Ice Storm' => '2d10',
           'Insect Plague' => '4d10',
-          'Wall of Fire' => '5d8',
+          'Wall of Fire' || 'Cloudkill' => '5d8',
+          'Flame Strike' => '5d6',
+          'Meteor Swarm' => '20d6',
           _ => null,
         };
         expect(spell.damageFormula, expectedDamage, reason: spell.name);
