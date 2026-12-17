@@ -2332,6 +2332,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 child: const Text('Change altitude'),
               ),
           ],
+          if (spell.isFlameBlade)
+            if (characterState.flameBladeReleased)
+              TextButton(
+                onPressed: canReevokeFlameBlade
+                    ? () => Navigator.pop(context, 'flame-blade-evoke')
+                    : null,
+                child: const Text('Evoke the blade again'),
+              )
+            else ...[
+              TextButton(
+                onPressed: canRepeatConcentratedAttack(spell)
+                    ? () => Navigator.pop(context, 'flame-blade-attack')
+                    : null,
+                child: const Text('Attack with Flame Blade'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'flame-blade-release'),
+                child: const Text('Let go of the blade'),
+              ),
+            ],
           if (spell.isSpiritualWeapon)
             TextButton(
               onPressed: canRepeatConcentrationBonusAction(spell)
@@ -2594,6 +2614,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'heat-metal-damage') {
       await rollHeatMetal(spell, repeating: true);
+      return;
+    }
+    if (action == 'flame-blade-release') {
+      updateCharacterState(characterState.copyWith(flameBladeReleased: true));
+      return;
+    }
+    if (action == 'flame-blade-evoke' || action == 'flame-blade-attack') {
+      await useFlameBlade(spell, evoke: action == 'flame-blade-evoke');
       return;
     }
     if (action == 'spiritual-weapon') {
@@ -2969,6 +2997,72 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get canReevokeFlameBlade =>
+      characterState.canConcentrate &&
+      characterState.flameBladeReleased &&
+      (currentMode != CharacterMode.combat ||
+          !usedCombatActions.contains(CombatActionCost.bonusAction));
+
+  Future<void> useFlameBlade(Spell spell, {required bool evoke}) async {
+    bool eligible() =>
+        characterState.concentrationSpellId == spell.id &&
+        (evoke
+            ? canReevokeFlameBlade
+            : !characterState.flameBladeReleased &&
+                  canRepeatConcentratedAttack(spell));
+    if (!eligible()) return;
+    final state = characterState;
+    final round = combatRound;
+    final mode = currentMode;
+    final confirmed = await confirmFlameBlade(evoke: evoke);
+    if (!mounted ||
+        !confirmed ||
+        !identical(state, characterState) ||
+        currentMode != mode ||
+        combatRound != round ||
+        !eligible()) {
+      return;
+    }
+    if (evoke) {
+      if (mode == CharacterMode.combat) {
+        setCombatActionUsed(CombatActionCost.bonusAction, true);
+      }
+      updateCharacterState(state.copyWith(flameBladeReleased: false));
+      recordSessionEvent(SessionEventType.combat, 'Flame Blade evoked again');
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    await rollConcentratedMeleeSpellAttack(spell, state);
+  }
+
+  Future<bool> confirmFlameBlade({required bool evoke}) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            evoke ? 'Evoking Flame Blade' : 'Flame Blade · Magic action',
+          ),
+          content: Text(
+            evoke
+                ? 'Confirm you have a free hand. The blade sheds bright light within 10 ft. and dim light for another 10 ft.'
+                : 'Confirm a creature is within reach before making the melee spell attack.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(evoke ? 'Confirm free hand' : 'Roll spell attack'),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+
   Future<void> useSpiritualWeapon(
     Spell spell, {
     required bool initialAttack,
@@ -3023,15 +3117,29 @@ class _CharacterOverviewState extends State<CharacterOverview>
         detail: 'Bonus Action spent. Confirm movement at the table.',
       );
     }
-    if (!attack) return;
+    if (attack) await rollConcentratedMeleeSpellAttack(spell, state);
+  }
+
+  Future<void> rollConcentratedMeleeSpellAttack(
+    Spell spell,
+    CharacterState state,
+  ) async {
+    final mode = currentMode;
+    final round = combatRound;
+    final flameBlade = spell.isFlameBlade;
     final caster = characterForPhysicalChecks;
     final modifier = caster.abilityModifierFor(
-      spell.castingAbility ?? Ability.wisdom,
+      spell.castingAbility ??
+          (flameBlade &&
+                  character.levelInClass('Druid') == 0 &&
+                  character.levelInClass('Sorcerer') > 0
+              ? Ability.charisma
+              : Ability.wisdom),
     );
     final fromScroll =
         state.concentrationFromScroll || spell.isInventoryScrollReference;
     final roll = rollCheck(
-      'Spiritual Weapon Attack',
+      '${spell.name} Attack',
       fromScroll ? spell.scrollAttackBonus : caster.proficiencyBonus + modifier,
       attackRoll: true,
     );
@@ -3041,7 +3149,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         await showDialog<bool>(
               context: context,
               builder: (context) => AlertDialog(
-                title: Text('Spiritual Weapon · Attack ${roll.total}'),
+                title: Text('${spell.name} · Attack ${roll.total}'),
                 content: const Text(
                   'Compare the attack total to the target’s AC.',
                 ),
@@ -3066,19 +3174,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     var dice = DiceExpression(
-      diceCount: (state.concentrationSlotLevel ?? spell.level).clamp(2, 9) - 1,
-      dieSides: 8,
+      diceCount:
+          (state.concentrationSlotLevel ?? spell.level).clamp(2, 9) +
+          (flameBlade ? 1 : -1),
+      dieSides: flameBlade ? 6 : 8,
       modifier: modifier,
     );
     if (roll.isNaturalTwenty) dice = dice.withCriticalHitDice();
     final damage = dice.roll(spell.name, diceRoller);
     final total = math.max(0, damage.total);
     addRollNotice(
-      title: 'Spiritual Weapon Damage',
+      title: '${spell.name} Damage',
       calculation:
           '${dice.notation} · ${damage.dice.join(' + ')} ${modifier >= 0 ? '+$modifier' : modifier} = $total',
       total: total,
-      detail: 'Force damage',
+      detail: flameBlade ? 'Fire damage' : 'Force damage',
       tone: RollNoticeTone.damage,
     );
   }
@@ -8213,6 +8323,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    if (spell.isFlameBlade) {
+      final confirmed = await confirmFlameBlade(evoke: true);
+      if (!mounted ||
+          !confirmed ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? hitSpellTarget;
     if (spell.isEnsnaringStrike || spell.isHeatMetal) {
       final heatMetal = spell.isHeatMetal;
@@ -8960,6 +9078,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       if (spell.isBanishment) {
         await resolveBanishment(spell);
+        return;
+      }
+      if (spell.isFlameBlade) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Flame Blade cast',
+          detail:
+              'Blade evoked in a free hand. A Magic action is required to attack.',
+        );
         return;
       }
       if (spell.isSpiritualWeapon) {
@@ -10296,6 +10423,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.areaControlSave != null
         ? 10
         : spell.isProtectionFromEvilAndGood ||
+              spell.isFlameBlade ||
               spell.isNearDetection ||
               spell.isSpikeGrowth ||
               spell.isCallLightning ||

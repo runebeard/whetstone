@@ -17,6 +17,69 @@ import 'support/sequence_dice_roller.dart';
 
 void main() {
   testWidgets(
+    'Flame Blade keeps its upcast tier through release and re-evocation',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Flame Blade',
+        id: 'flame-blade',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 5,
+        spells: [spell],
+        resources: fullCasterSlots(5),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([15, 1, 2, 3, 4]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Cancel'));
+      expect(session.usedCombatActions, isEmpty);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Confirm free hand'));
+      await helpers.tap(tester, find.text('Level 3 · 2 remaining'));
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+
+      final concentration = find.byTooltip('Concentration: Flame Blade');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Let go of the blade'));
+      final saved = CharacterSession.fromJson(session.toJson());
+      expect(saved.characterState.flameBladeReleased, isTrue);
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      final evoke = find.widgetWithText(TextButton, 'Evoke the blade again');
+      await helpers.tap(tester, concentration);
+      expect(tester.widget<TextButton>(evoke).onPressed, isNull);
+      await helpers.tap(tester, find.text('Close'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, evoke);
+      await helpers.tap(tester, find.text('Confirm free hand'));
+      expect(session.characterState.flameBladeReleased, isFalse);
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Attack with Flame Blade'));
+      await helpers.tap(tester, find.text('Roll spell attack'));
+      await helpers.tap(tester, find.text('Hit · Roll damage'));
+      final modifier = character.abilityModifierFor(Ability.wisdom);
+      expect(
+        session.timeline.first.title,
+        'Flame Blade Damage: ${10 + modifier}',
+      );
+      expect(session.timeline.first.detail, contains('Fire'));
+      expect(session.usedCombatActions, {
+        CombatActionCost.action,
+        CombatActionCost.bonusAction,
+      });
+      expect(session.characterState.resourceValues[spellSlotId(3)], 1);
+      expect(dice.index, 5);
+    },
+  );
+
+  testWidgets(
     'Ensnaring Strike charges the hit trigger once and tracks later vines',
     (tester) async {
       final spell = beta5ReferenceSpell(

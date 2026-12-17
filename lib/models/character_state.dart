@@ -165,6 +165,7 @@ class CharacterState {
   final String? concentrationTarget;
   final IncomingDamageType? concentrationDamageType;
   final bool concentrationFromScroll;
+  final bool flameBladeReleased;
   final Set<String> concentrationAffectedTargets;
   final Set<String> sleepingTargets;
   final int? concentrationTurnsRemaining;
@@ -217,6 +218,7 @@ class CharacterState {
     this.concentrationTarget,
     this.concentrationDamageType,
     this.concentrationFromScroll = false,
+    this.flameBladeReleased = false,
     this.concentrationAffectedTargets = const {},
     this.sleepingTargets = const {},
     this.concentrationTurnsRemaining,
@@ -319,6 +321,7 @@ class CharacterState {
       'concentrationTarget': ?concentrationTarget,
       'concentrationDamageType': ?concentrationDamageType?.name,
       if (concentrationFromScroll) 'concentrationFromScroll': true,
+      if (flameBladeReleased) 'flameBladeReleased': true,
       if (concentrationAffectedTargets.isNotEmpty)
         'concentrationAffectedTargets': concentrationAffectedTargets.toList(),
       if (sleepingTargets.isNotEmpty)
@@ -433,6 +436,9 @@ class CharacterState {
           const {},
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
       concentrationFromScroll: json['concentrationFromScroll'] == true,
+      flameBladeReleased:
+          json['concentrationSpellId'] != null &&
+          json['flameBladeReleased'] == true,
       concentrationAffectedTargets: affected,
       sleepingTargets: Set.unmodifiable(
         readConcentrationTargets(
@@ -920,6 +926,7 @@ class CharacterState {
     String? concentrationTarget,
     IncomingDamageType? concentrationDamageType,
     bool? concentrationFromScroll,
+    bool? flameBladeReleased,
     Set<String>? concentrationAffectedTargets,
     Set<String>? sleepingTargets,
     int? concentrationTurnsRemaining,
@@ -1063,6 +1070,12 @@ class CharacterState {
                     this.concentrationAffectedTargets,
               ),
             ),
+      flameBladeReleased:
+          !clearConcentration &&
+          (flameBladeReleased ??
+              (this.flameBladeReleased &&
+                  (concentrationSpellId == null ||
+                      concentrationSpellId == this.concentrationSpellId))),
       concentrationFromScroll:
           !clearConcentration &&
           (concentrationFromScroll ??

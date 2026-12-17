@@ -176,6 +176,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 - [x] Restore Mirror Image’s three duplicates for one minute without Concentration. A confirmed eligible attack hit rolls one d6 per duplicate. A 3 or higher redirects the hit and removes one duplicate before damage or reactions. Preserve the count through reload and clear it when the images expire. Confirm the attacker’s senses at the table. [2024 spell rules](https://www.dndbeyond.com/spells/2619060-mirror-image)
 
+- [x] Restore Flame Blade’s free-hand confirmation, Bonus Action casting, and ten-minute concentration. Resolve the separate Magic action attack with upcast Fire damage and critical dice. Preserve release and re-evocation across reload, with no further spell slot required. [2024 spell rules](https://www.dndbeyond.com/spells/2618899-flame-blade)
+
 ## 5. Scrolls, free casts, and summons
 
 - [x] Restore all 339 original bundled SRD spells as a searchable reference in Add Spell, with class/name search, level filtering, full rules/upgrade text, components/material costs, ritual and concentration flags. Preview before replacing a new-spell draft, preserve cancellation and clear prior draft automation. Save through the existing editor in creation, advancement and Spellbook; preserve details through character serialization. Nine focused reference checks plus the existing spell-editor check passed with clean analysis, including all source entries and narrow-screen layout. This is reference/template recovery; unsupported effect automation, automatic class eligibility/preparation and original UI/full parity remain open. See `recovery/BETA5-SPELL-REFERENCE.md`.
