@@ -9,6 +9,7 @@ import '../models/character_action.dart';
 import '../models/character_resource.dart';
 import '../models/character_session.dart';
 import '../models/character_state.dart';
+import '../models/spell.dart';
 import '../widgets/action_card.dart';
 import '../widgets/combat_summary.dart';
 import '../widgets/combat_action_card.dart';
@@ -130,6 +131,8 @@ class CombatModeView extends StatelessWidget {
   final bool createFontSlotAvailable;
   final bool slotToSorceryPointsAvailable;
   final VoidCallback? onHurlThroughHell;
+  final VoidCallback? onHurlFlame;
+  final bool hurlFlameAvailable;
   final bool hurlThroughHellAvailable;
   final VoidCallback? onRestoreHurlThroughHell;
   final bool restoreHurlThroughHellAvailable;
@@ -278,6 +281,8 @@ class CombatModeView extends StatelessWidget {
     this.createFontSlotAvailable = false,
     this.slotToSorceryPointsAvailable = false,
     this.onHurlThroughHell,
+    this.onHurlFlame,
+    this.hurlFlameAvailable = false,
     this.hurlThroughHellAvailable = false,
     this.onRestoreHurlThroughHell,
     this.restoreHurlThroughHellAvailable = false,
@@ -420,6 +425,7 @@ class CombatModeView extends StatelessWidget {
         const SizedBox(height: 8),
         for (final action in actions)
           if (showRollControls &&
+              !(action is Spell && action.isProduceFlame) &&
               (character.attackModifierFor(action) != null ||
                   action.damageFormula != null))
             CombatActionCard(
@@ -887,6 +893,11 @@ class CombatModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: createFontSlotAvailable ? onCreateFontSlot : null,
               child: const Text('Font of Magic · Create slot'),
+            ),
+          if (onHurlFlame != null)
+            OutlinedButton(
+              onPressed: hurlFlameAvailable ? onHurlFlame : null,
+              child: const Text('Hurl flame'),
             ),
           if (onHurlThroughHell != null)
             OutlinedButton(

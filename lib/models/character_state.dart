@@ -26,6 +26,10 @@ const waterWalkCondition = 'Water Walk';
 const poisonProtectionCondition = 'Protection from Poison';
 const mageArmorCondition = 'Mage Armor';
 const mirrorImageCondition = 'Mirror Image';
+const produceFlameCondition = 'Produce Flame';
+const shillelaghCondition = 'Shillelagh';
+
+typedef ShillelaghWeapon = ({String weaponId, Ability ability});
 const shieldSpellCondition = 'Shield spell';
 const barkskinCondition = 'Barkskin';
 const divineSenseCondition = 'Divine Sense';
@@ -166,6 +170,8 @@ class CharacterState {
   final IncomingDamageType? concentrationDamageType;
   final bool concentrationFromScroll;
   final bool flameBladeReleased;
+  final String? producedFlameSpellId;
+  final ShillelaghWeapon? shillelaghWeapon;
   final Set<String> concentrationAffectedTargets;
   final Set<String> sleepingTargets;
   final int? concentrationTurnsRemaining;
@@ -219,6 +225,8 @@ class CharacterState {
     this.concentrationDamageType,
     this.concentrationFromScroll = false,
     this.flameBladeReleased = false,
+    this.producedFlameSpellId,
+    this.shillelaghWeapon,
     this.concentrationAffectedTargets = const {},
     this.sleepingTargets = const {},
     this.concentrationTurnsRemaining,
@@ -322,6 +330,14 @@ class CharacterState {
       'concentrationDamageType': ?concentrationDamageType?.name,
       if (concentrationFromScroll) 'concentrationFromScroll': true,
       if (flameBladeReleased) 'flameBladeReleased': true,
+      if (hasTimedCondition(produceFlameCondition))
+        'producedFlameSpellId': ?producedFlameSpellId,
+      if (shillelaghWeapon case final weapon?
+          when hasTimedCondition(shillelaghCondition))
+        'shillelaghWeapon': {
+          'weaponId': weapon.weaponId,
+          'ability': weapon.ability.name,
+        },
       if (concentrationAffectedTargets.isNotEmpty)
         'concentrationAffectedTargets': concentrationAffectedTargets.toList(),
       if (sleepingTargets.isNotEmpty)
@@ -436,6 +452,16 @@ class CharacterState {
           const {},
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
       concentrationFromScroll: json['concentrationFromScroll'] == true,
+      shillelaghWeapon: switch (json['shillelaghWeapon']) {
+        {'weaponId': final String id, 'ability': final String ability}
+            when id.isNotEmpty &&
+                Ability.values.any((value) => value.name == ability) =>
+          (weaponId: id, ability: Ability.values.byName(ability)),
+        _ => null,
+      },
+      producedFlameSpellId: json['producedFlameSpellId'] is String
+          ? json['producedFlameSpellId'] as String
+          : null,
       flameBladeReleased:
           json['concentrationSpellId'] != null &&
           json['flameBladeReleased'] == true,
@@ -927,6 +953,8 @@ class CharacterState {
     IncomingDamageType? concentrationDamageType,
     bool? concentrationFromScroll,
     bool? flameBladeReleased,
+    String? producedFlameSpellId,
+    ShillelaghWeapon? shillelaghWeapon,
     Set<String>? concentrationAffectedTargets,
     Set<String>? sleepingTargets,
     int? concentrationTurnsRemaining,
@@ -1070,6 +1098,18 @@ class CharacterState {
                     this.concentrationAffectedTargets,
               ),
             ),
+      shillelaghWeapon:
+          (activeConditions ?? this.activeConditions).contains(
+            shillelaghCondition,
+          )
+          ? shillelaghWeapon ?? this.shillelaghWeapon
+          : null,
+      producedFlameSpellId:
+          (activeConditions ?? this.activeConditions).contains(
+            produceFlameCondition,
+          )
+          ? producedFlameSpellId ?? this.producedFlameSpellId
+          : null,
       flameBladeReleased:
           !clearConcentration &&
           (flameBladeReleased ??

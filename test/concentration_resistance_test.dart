@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/beta5_spell_reference.dart';
+import 'package:whetstone/content/origin_grants.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
@@ -16,6 +17,54 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Produce Flame separates the Bonus Action cast from repeat attacks',
+    (tester) async {
+      final spell = originSpell(
+        'quick',
+        'Produce Flame',
+        Ability.wisdom,
+        id: 'flame-test',
+      );
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 5,
+        spells: [spell],
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([15, 4, 5, 1]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      expect(session.usedCombatActions, {CombatActionCost.bonusAction});
+      expect(session.characterState.concentrationSpellId, isNull);
+      expect(session.characterState.conditionTurns[produceFlameCondition], 100);
+      expect(dice.index, 0);
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      final hurl = find.widgetWithText(OutlinedButton, 'Hurl flame');
+      await helpers.tap(tester, hurl);
+      await helpers.tap(tester, find.text('Roll spell attack'));
+      await helpers.tap(tester, find.text('Hit · Roll damage'));
+      expect(session.timeline.first.title, 'Produce Flame Damage: 9');
+      expect(session.timeline.first.detail, contains('Fire'));
+      expect(tester.widget<OutlinedButton>(hurl).onPressed, isNull);
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, hurl);
+      await helpers.tap(tester, find.text('Roll spell attack'));
+      expect(dice.index, 4);
+      expect(session.usedCombatActions, {CombatActionCost.action});
+      expect(session.characterState.conditionTurns[produceFlameCondition], 99);
+      final rest = RestPlan.forCharacter(
+        character: character,
+        currentState: session.characterState,
+        type: RestType.shortRest,
+      );
+      expect(rest.updatedState.producedFlameSpellId, isNull);
+    },
+  );
+
   testWidgets(
     'Flame Blade keeps its upcast tier through release and re-evocation',
     (tester) async {

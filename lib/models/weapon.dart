@@ -233,6 +233,31 @@ class Weapon extends CharacterAction {
     longRange: longRange,
   );
 
+  Weapon withAttackProfile({
+    required Ability ability,
+    required int attackModifier,
+    required String damageFormula,
+    required String? versatileDamageFormula,
+    required String damageType,
+  }) => Weapon(
+    id: id,
+    name: name,
+    attackModifier: attackModifier,
+    damage: '$damageFormula $damageType',
+    damageFormula: damageFormula,
+    damageType: damageType,
+    range: range,
+    versatileDamageFormula: versatileDamageFormula,
+    usesStrength: ability == Ability.strength,
+    attackAbilityOverride: ability,
+    ammunitionName: ammunitionName,
+    category: category,
+    mastery: mastery,
+    properties: properties,
+    normalRange: normalRange,
+    longRange: longRange,
+  );
+
   @override
   CharacterActionType get type => CharacterActionType.weapon;
 

@@ -29,6 +29,8 @@ class ActionDetailsDialog extends StatelessWidget {
   final bool freeMetamagic;
   final int? spellSaveDc;
   final VoidCallback? onRollDamage;
+  final VoidCallback? onHurlFlame;
+  final VoidCallback? onReleaseShillelagh;
   final String? spellDamageFormula;
   final String? spellRange;
   final String? spellComponents;
@@ -60,6 +62,8 @@ class ActionDetailsDialog extends StatelessWidget {
     this.freeMetamagic = false,
     this.spellSaveDc,
     this.onRollDamage,
+    this.onHurlFlame,
+    this.onReleaseShillelagh,
     this.spellDamageFormula,
     this.spellRange,
     this.spellComponents,
@@ -155,6 +159,13 @@ class ActionDetailsDialog extends StatelessWidget {
           onPressed: onCastQuickened,
           child: const Text('Quickened Spell'),
         ),
+      if (onReleaseShillelagh != null)
+        TextButton(
+          onPressed: onReleaseShillelagh,
+          child: const Text('Let go of the imbued weapon'),
+        ),
+      if (onHurlFlame != null)
+        TextButton(onPressed: onHurlFlame, child: const Text('Hurl flame')),
       if (onRollDamage != null)
         TextButton(onPressed: onRollDamage, child: const Text('Roll Damage')),
       if (onCastRitual != null)

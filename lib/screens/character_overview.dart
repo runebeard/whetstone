@@ -3034,7 +3034,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (mode == CharacterMode.combat) {
       setCombatActionUsed(CombatActionCost.action, true);
     }
-    await rollConcentratedMeleeSpellAttack(spell, state);
+    await rollPersistentSpellAttack(spell, state);
   }
 
   Future<bool> confirmFlameBlade({required bool evoke}) async =>
@@ -3117,13 +3117,68 @@ class _CharacterOverviewState extends State<CharacterOverview>
         detail: 'Bonus Action spent. Confirm movement at the table.',
       );
     }
-    if (attack) await rollConcentratedMeleeSpellAttack(spell, state);
+    if (attack) await rollPersistentSpellAttack(spell, state);
   }
 
-  Future<void> rollConcentratedMeleeSpellAttack(
+  Spell? get activeProducedFlame {
+    final id = characterState.producedFlameSpellId;
+    if (id == null ||
+        !characterState.hasTimedCondition(produceFlameCondition)) {
+      return null;
+    }
+    final spell =
+        character.spells.where((spell) => spell.id == id).firstOrNull ??
+        scrollReferenceSpellById(character, id);
+    return spell?.isProduceFlame == true ? spell : null;
+  }
+
+  bool get canHurlFlame =>
+      characterState.canConcentrate &&
+      !selfGaseous &&
+      (currentMode != CharacterMode.combat ||
+          !usedCombatActions.contains(CombatActionCost.action));
+
+  Future<void> hurlProducedFlame() async {
+    final spell = activeProducedFlame;
+    if (spell == null || !canHurlFlame) return;
+    final round = combatRound;
+    final mode = currentMode;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Produce Flame · Magic action'),
+        content: const Text('Confirm a creature or object within 60 ft.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll spell attack'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        combatRound != round ||
+        currentMode != mode ||
+        activeProducedFlame?.id != spell.id ||
+        !canHurlFlame) {
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    await rollPersistentSpellAttack(spell, characterState, producedFlame: true);
+  }
+
+  Future<void> rollPersistentSpellAttack(
     Spell spell,
-    CharacterState state,
-  ) async {
+    CharacterState state, {
+    bool producedFlame = false,
+  }) async {
     final mode = currentMode;
     final round = combatRound;
     final flameBlade = spell.isFlameBlade;
@@ -3137,7 +3192,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               : Ability.wisdom),
     );
     final fromScroll =
-        state.concentrationFromScroll || spell.isInventoryScrollReference;
+        (!producedFlame && state.concentrationFromScroll) ||
+        spell.isInventoryScrollReference;
     final roll = rollCheck(
       '${spell.name} Attack',
       fromScroll ? spell.scrollAttackBonus : caster.proficiencyBonus + modifier,
@@ -3170,15 +3226,29 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !hit ||
         currentMode != mode ||
         combatRound != round ||
-        characterState.concentrationSpellId != spell.id) {
+        (producedFlame
+            ? activeProducedFlame?.id != spell.id
+            : characterState.concentrationSpellId != spell.id)) {
       return;
     }
+    final cantripDice = switch (character.level) {
+      >= 17 => 4,
+      >= 11 => 3,
+      >= 5 => 2,
+      _ => 1,
+    };
+    final damageModifier = !producedFlame
+        ? modifier
+        : !fromScroll && character.benefitsFromPotentSpellcasting(spell)
+        ? character.abilityModifierFor(Ability.wisdom)
+        : 0;
     var dice = DiceExpression(
-      diceCount:
-          (state.concentrationSlotLevel ?? spell.level).clamp(2, 9) +
-          (flameBlade ? 1 : -1),
+      diceCount: producedFlame
+          ? (fromScroll ? 1 : cantripDice)
+          : (state.concentrationSlotLevel ?? spell.level).clamp(2, 9) +
+                (flameBlade ? 1 : -1),
       dieSides: flameBlade ? 6 : 8,
-      modifier: modifier,
+      modifier: damageModifier,
     );
     if (roll.isNaturalTwenty) dice = dice.withCriticalHitDice();
     final damage = dice.roll(spell.name, diceRoller);
@@ -3186,9 +3256,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     addRollNotice(
       title: '${spell.name} Damage',
       calculation:
-          '${dice.notation} · ${damage.dice.join(' + ')} ${modifier >= 0 ? '+$modifier' : modifier} = $total',
+          '${dice.notation} · ${damage.dice.join(' + ')}'
+          '${damageModifier == 0
+              ? ''
+              : damageModifier > 0
+              ? ' + $damageModifier'
+              : ' - ${damageModifier.abs()}'} = $total',
       total: total,
-      detail: flameBlade ? 'Fire damage' : 'Force damage',
+      detail: flameBlade || producedFlame ? 'Fire damage' : 'Force damage',
       tone: RollNoticeTone.damage,
     );
   }
@@ -4280,6 +4355,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ),
                   onTap: () => Navigator.pop(context, 'scroll'),
                 ),
+              if (spell.isShillelagh && activeShillelaghWeapon != null)
+                ListTile(
+                  title: const Text('Let go of the imbued weapon'),
+                  onTap: () => Navigator.pop(context, 'release-shillelagh'),
+                ),
               if (characterState.spellSummons[spell.id] case final summon?)
                 ListTile(
                   title: const Text('Dismiss Summon'),
@@ -4373,6 +4453,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         final updated = character.copyWith(sorcererSpellIds: ids);
         setState(() => character = updated);
         widget.onCharacterChanged(updated);
+      case 'release-shillelagh':
+        releaseShillelagh();
       case 'scroll':
         final scrollName = scrolls.length == 1
             ? scrolls.single.name
@@ -6378,7 +6460,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     HapticFeedback.selectionClick();
     final modifier = character.attackModifierFor(action);
-    if (modifier == null || (action is Spell && !action.isAvailableInCombat)) {
+    if (modifier == null ||
+        (action is Spell &&
+            (!action.isAvailableInCombat || action.isProduceFlame))) {
       showActionDetails(action);
       return;
     }
@@ -6581,8 +6665,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spellDamageFormula: action is Spell
             ? character.damageFormulaFor(action)
             : null,
+        onReleaseShillelagh: action is Spell && action.isShillelagh &&
+                activeShillelaghWeapon != null
+            ? () {
+                Navigator.pop(context);
+                releaseShillelagh();
+              }
+            : null,
+        onHurlFlame:
+            action is Spell &&
+                action.isProduceFlame &&
+                activeProducedFlame != null &&
+                canHurlFlame
+            ? () {
+                Navigator.pop(context);
+                hurlProducedFlame();
+              }
+            : null,
         onRollDamage:
             action is Spell &&
+                !action.isProduceFlame &&
                 action.isAvailableInCombat &&
                 DiceExpression.tryParse(
                       character.damageFormulaFor(action) ?? '',
@@ -8873,6 +8975,41 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
         return;
       }
+    }
+    if (spell.isShillelagh) {
+      await castShillelagh(
+        spell,
+        scrollName: scrollName,
+        useFreeCast: useFreeCast,
+      );
+      return;
+    }
+    if (spell.isProduceFlame) {
+      if (scrollName != null && !spendInventoryItem(scrollName)) return;
+      if (useFreeCast && !spendFreeCast(spell)) return;
+      trackSpellAction(spell);
+      updateCharacterState(
+        characterState.copyWith(
+          producedFlameSpellId: scrollName == null
+              ? spell.id
+              : '${Spell.inventoryScrollReferencePrefix}Produce Flame',
+          activeConditions: {
+            ...characterState.activeConditions,
+            produceFlameCondition,
+          },
+          conditionTurns: {
+            ...characterState.conditionTurns,
+            produceFlameCondition: extendingSpell(spell) ? 200 : 100,
+          },
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Produce Flame cast',
+        detail:
+            'Bright light within 20 ft., dim light for another 20 ft. Use a Magic action to hurl fire.',
+      );
+      return;
     }
     if (character.attackModifierFor(spell) != null ||
         ((spell.isEldritchBlast || spell.isScorchingRay) &&
@@ -14316,6 +14453,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var damageType = action is Spell
         ? effectiveSpellDamageType(action)
         : action.damageType;
+    if (action is Weapon && activeShillelaghWeapon?.weaponId == action.id) {
+      final useForce = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Shillelagh · Damage type'),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(action.damageType ?? 'Bludgeoning'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Force'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          useForce == null ||
+          activeShillelaghWeapon?.weaponId != action.id) {
+        return;
+      }
+      if (useForce) damageType = 'Force';
+    }
     if (action is Weapon && sacredWeaponAttackBonus(action) > 0) {
       final radiant = await chooseSacredWeaponRadiantDamage(action);
       if (!mounted || radiant == null) return;
@@ -23294,10 +23459,168 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool eligibleForShillelagh(Weapon weapon) =>
+      weapon.isMelee &&
+      const {
+        'club',
+        'quarterstaff',
+      }.contains(WeaponMastery.weaponType(weapon.name));
+
+  Iterable<Weapon> get heldWeaponEntries sync* {
+    final bond = characterState.pactWeaponBond;
+    final pactWeapon = bond == null ? null : resolvePactWeapon(character, bond);
+    for (final weapon in character.weapons) {
+      yield weapon.id == pactWeapon?.id ? pactWeapon! : weapon;
+    }
+    if (pactWeapon != null && bond!.ownedWeaponId == null) yield pactWeapon;
+  }
+
+  ShillelaghWeapon? get activeShillelaghWeapon =>
+      characterState.hasTimedCondition(shillelaghCondition)
+      ? characterState.shillelaghWeapon
+      : null;
+
+  Future<void> castShillelagh(
+    Spell spell, {
+    required String? scrollName,
+    required bool useFreeCast,
+  }) async {
+    final eligible = heldWeaponEntries.where(eligibleForShillelagh).toList();
+    if (eligible.isEmpty || activeWildShape != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add a Club or Quarterstaff you are holding.'),
+        ),
+      );
+      return;
+    }
+    final ability = spell.castingAbility ?? Ability.wisdom;
+    final selection = await showDialog<ShillelaghWeapon>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Shillelagh · Held weapon'),
+        children: [
+          for (final weapon in eligible) ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (
+                weaponId: weapon.id,
+                ability: ability,
+              )),
+              child: Text('${weapon.name} · Use ${ability.label}'),
+            ),
+            if (weapon.attackAbility != ability)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, (
+                  weaponId: weapon.id,
+                  ability: weapon.attackAbility,
+                )),
+                child: Text(
+                  '${weapon.name} · Keep ${weapon.attackAbility.label}',
+                ),
+              ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selection == null ||
+        activeWildShape != null ||
+        !heldWeaponEntries.any(
+          (weapon) =>
+              weapon.id == selection.weaponId && eligibleForShillelagh(weapon),
+        ) ||
+        !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+      return;
+    }
+    if (scrollName != null && !spendInventoryItem(scrollName)) return;
+    if (useFreeCast && !spendFreeCast(spell)) return;
+    trackSpellAction(spell);
+    updateCharacterState(
+      characterState.copyWith(
+        shillelaghWeapon: selection,
+        activeConditions: {
+          ...characterState.activeConditions,
+          shillelaghCondition,
+        },
+        conditionTurns: {
+          ...characterState.conditionTurns,
+          shillelaghCondition: extendingSpell(spell) ? 20 : 10,
+        },
+      ),
+    );
+    final weapon = eligible.firstWhere(
+      (weapon) => weapon.id == selection.weaponId,
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Shillelagh · ${weapon.name}',
+      detail: 'Use ${selection.ability.label} while holding the imbued weapon.',
+    );
+  }
+
+  void releaseShillelagh() {
+    if (activeShillelaghWeapon == null) return;
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {...characterState.activeConditions}
+          ..remove(shillelaghCondition),
+        conditionTurns: {...characterState.conditionTurns}
+          ..remove(shillelaghCondition),
+      ),
+    );
+    recordSessionEvent(SessionEventType.combat, 'Shillelagh ended');
+  }
+
+  Weapon applyShillelagh(Weapon weapon, ShillelaghWeapon? imbued) {
+    if (imbued == null ||
+        weapon.id != imbued.weaponId ||
+        !eligibleForShillelagh(weapon)) {
+      return weapon;
+    }
+    final oldAbility = character.abilityModifierFor(weapon.attackAbility);
+    final adjustment =
+        character.abilityModifierFor(imbued.ability) - oldAbility;
+    final (count, sides) = switch (character.level) {
+      >= 17 => (2, 6),
+      >= 11 => (1, 12),
+      >= 5 => (1, 10),
+      _ => (1, 8),
+    };
+    String upgraded(String? original) => DiceExpression(
+      diceCount: count,
+      dieSides: sides,
+      modifier:
+          (DiceExpression.tryParse(original ?? '')?.modifier ?? oldAbility) +
+          adjustment,
+    ).notation;
+    return weapon.withAttackProfile(
+      ability: imbued.ability,
+      attackModifier: weapon.attackModifier + adjustment,
+      damageFormula: upgraded(weapon.damageFormula ?? weapon.damage),
+      versatileDamageFormula: weapon.versatileDamageFormula == null
+          ? null
+          : upgraded(weapon.versatileDamageFormula),
+      damageType: weapon.damageType ?? 'Bludgeoning',
+    );
+  }
+
   Character get characterInCombat {
     final form = activeWildShape;
     final physical = characterForPhysicalChecks;
     if (form != null) return physical.copyWith(weapons: form.combatAttacks);
+    final imbued = activeShillelaghWeapon;
+    if (imbued != null) {
+      return physical.copyWith(
+        weapons: [
+          for (final weapon in heldWeaponEntries)
+            applyShillelagh(weapon, imbued),
+        ],
+      );
+    }
     final bond = characterState.pactWeaponBond;
     final weapon = bond == null ? null : resolvePactWeapon(character, bond);
     if (weapon == null) return physical;
@@ -24515,6 +24838,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onDamageTaken: promptConcentrationAfterDamage,
       adjustIncomingDamage: adjustIncomingDamage,
       resolveDamage: resolveDamageSurvival,
+      onHurlFlame: activeProducedFlame == null ? null : hurlProducedFlame,
+      hurlFlameAvailable: canHurlFlame,
       onHurlThroughHell: hasHurlThroughHell ? useHurlThroughHell : null,
       hurlThroughHellAvailable: hurlThroughHellAvailable,
       onActionTap: handleActionTap,

@@ -299,6 +299,22 @@ class Spell extends CharacterAction {
       !deriveAttackModifier &&
       normalizedName(name) == 'banishment';
 
+  bool get isShillelagh =>
+      isCantrip &&
+      !concentration &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      damageFormula == null &&
+      normalizedName(name) == 'shillelagh';
+
+  bool get isProduceFlame =>
+      isCantrip &&
+      !concentration &&
+      savingThrowAbility == null &&
+      rollModifier == null &&
+      (damageFormula == null || damageFormula == '1d8') &&
+      normalizedName(name) == 'produce flame';
+
   bool get isFlameBlade =>
       level == 2 &&
       concentration &&
