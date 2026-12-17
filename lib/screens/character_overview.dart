@@ -2200,6 +2200,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The wind fills a 60-ft. by 10-ft. Line. Moving toward you in the Line costs twice the distance. Resolve dispersed vapors and extinguished flames at the table.',
             if (spell.isWallOfFire)
               'Confirm the wall’s shape and damaging side at the table. Later damage uses no saving throw.',
+            if (spell.isCloudkill)
+              'The 20-ft.-radius Sphere is Heavily Obscured and moves 10 ft. away from you at the start of your turns. Strong wind ends the spell.',
             if (spell.isInsectPlague)
               'The swarm’s 20-ft.-radius Sphere is Lightly Obscured and Difficult Terrain. Confirm one save per affected creature each turn.',
             if (spell.isMoonbeam)
@@ -2283,6 +2285,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'repeat'),
               child: const Text('Roll Repeat Effect'),
+            ),
+          if (spell.isCloudkill)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'cloudkill-wind'),
+              child: const Text('Dispersed by strong wind'),
             ),
           if (spell.isSpikeGrowth)
             TextButton(
@@ -2574,6 +2581,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'repeat') {
       await rollDamage(spell, repeatingEffect: true);
+      return;
+    }
+    if (action == 'cloudkill-wind') {
+      updateCharacterState(characterState.copyWith(clearConcentration: true));
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Cloudkill dispersed',
+        detail: 'Strong wind ended the spell.',
+      );
       return;
     }
     if (action == 'spike-growth') {
@@ -11043,6 +11059,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isConjureAnimals ||
               spell.isSpiritGuardians ||
               spell.isInsectPlague ||
+              spell.isCloudkill ||
               spell.isDarkness ||
               spell.isSilence ||
               isFlySpell(spell) ||
@@ -15037,6 +15054,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }) async {
     final wallOfFire = action is Spell && action.isWallOfFire;
     final insectPlague = action is Spell && action.isInsectPlague;
+    final cloudkill = action is Spell && action.isCloudkill;
     if (wallOfFire && repeatingEffect) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -15263,14 +15281,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
         when formula.isNotEmpty &&
             !(wallOfFire && repeatingEffect) &&
             character.attackModifierFor(action) == null) {
-      final dc = scrollName == null
-          ? (action.isCircleGrant ||
-                    (castingSpell &&
-                        (wallOfFire || insectPlague || areaGuidance != null)) ||
-                    characterForPhysicalChecks.benefitsFromInnateSorcery(action)
-                ? characterForPhysicalChecks.spellSaveDc(action)
-                : null)
-          : action.scrollSaveDc;
+      final repeatFromScroll =
+          repeatingEffect &&
+          (characterState.concentrationFromScroll ||
+              action.isInventoryScrollReference);
+      final dc = scrollName != null || repeatFromScroll
+          ? action.scrollSaveDc
+          : action.isCircleGrant ||
+                ((castingSpell || repeatingEffect) &&
+                    (wallOfFire ||
+                        insectPlague ||
+                        cloudkill ||
+                        areaGuidance != null)) ||
+                characterForPhysicalChecks.benefitsFromInnateSorcery(action)
+          ? characterForPhysicalChecks.spellSaveDc(action)
+          : null;
       final result = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -15280,11 +15305,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
             '${areaGuidance == null ? '' : '$areaGuidance\n\n'}'
             '${wallOfFire && castingSpell ? 'Confirm the wall and choose its damaging side at the table.\n\n' : ''}'
             '${insectPlague && repeatingEffect ? 'Confirm that the creature entered the swarm for the first time this turn or ended its turn there, and has yet to save this turn.\n\n' : ''}'
+            '${cloudkill && castingSpell ? 'Choose a point within 120 ft. Confirm creatures in the 20-ft.-radius Sphere.\n\n' : ''}'
+            '${cloudkill && repeatingEffect ? 'Confirm the fog moved into the creature’s space, it entered the fog, or it ended its turn there. Confirm it has yet to save this turn.\n\n' : ''}'
             '${dc == null ? 'Did the target succeed on its ${ability.label} save?' : 'Did the target succeed on its DC $dc ${ability.label} save?'}'
             '\n${saveEffectFor(action, newCast: castingSpell)?.guidance ?? ''}',
           ),
           actions: [
-            if (castingSpell && (wallOfFire || insectPlague))
+            if (castingSpell && (wallOfFire || insectPlague || cloudkill))
               TextButton(
                 onPressed: () {
                   noInitialTarget = true;
@@ -15396,7 +15423,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final baseExpression = DiceExpression.tryParse(formula ?? '');
     if (baseExpression == null) return;
-    if (repeatingEffect && characterState.concentrationSpellId != action.id) {
+    if (repeatingEffect &&
+        (characterState.concentrationSpellId != action.id ||
+            !characterState.canConcentrate)) {
       return;
     }
     if (castingSpell &&
@@ -23836,6 +23865,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     rechargeBeastAbilities();
     applyHeroicWarrior();
     recordSessionEvent(SessionEventType.combat, 'Round $combatRound began');
+    if (activeConcentrationSpell?.isCloudkill == true) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Cloudkill moves 10 ft.',
+        detail:
+            'Move the sphere away from you and confirm creatures it enters.',
+      );
+    }
   }
 
   void setCombatActionUsed(CombatActionCost cost, bool used) {

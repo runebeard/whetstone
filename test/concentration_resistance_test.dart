@@ -923,6 +923,56 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Cloudkill retains its upcast, moves each turn, and can disperse',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Cloudkill',
+        id: 'cloudkill',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 11,
+        spells: [spell],
+        resources: fullCasterSlots(11),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller(List.filled(6, 5));
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 6 · 1 remaining'));
+      await helpers.tap(tester, find.text('No creature in the area'));
+      expect(session.characterState.concentrationTurnsRemaining, 100);
+      expect(dice.index, 0);
+      await helpers.tap(tester, find.text('Next Turn'));
+      expect(session.timeline.first.title, 'Cloudkill moves 10 ft.');
+      final saved = CharacterSession.fromJson(session.toJson());
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      final concentration = find.byTooltip('Concentration: Cloudkill');
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Roll Repeat Effect'));
+      expect(
+        find.textContaining(
+          'DC ${character.spellSaveDc(spell)} Constitution save',
+        ),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Successful save'));
+      expect(session.timeline.first.title, 'Cloudkill Repeat Effect: 15');
+      expect(session.timeline.first.detail, contains('poison damage'));
+      expect(session.usedCombatActions, isEmpty);
+      expect(session.characterState.resourceValues[spellSlotId(6)], 0);
+      expect(dice.index, 6);
+      await helpers.tap(tester, concentration);
+      await helpers.tap(tester, find.text('Dispersed by strong wind'));
+      expect(session.characterState.concentrationSpellId, isNull);
+      expect(session.timeline.first.title, 'Cloudkill dispersed');
+    },
+  );
+
   testWidgets('Gust of Wind holds its direction until the next turn', (
     tester,
   ) async {

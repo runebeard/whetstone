@@ -195,6 +195,14 @@ class Spell extends CharacterAction {
       damageFormula == '5d8' &&
       savingThrowAbility == Ability.dexterity;
 
+  bool get isCloudkill =>
+      normalizedName(name) == 'cloudkill' &&
+      level == 5 &&
+      concentration &&
+      _hasReferenceAttribution &&
+      damageFormula == '5d8' &&
+      savingThrowAbility == Ability.constitution;
+
   bool get isInsectPlague =>
       normalizedName(name) == 'insect plague' &&
       level == 5 &&
@@ -665,6 +673,12 @@ class Spell extends CharacterAction {
         formula: '5d8',
         type: 'fire',
         save: Ability.dexterity,
+        repeat: true,
+      ),
+      ('cloudkill', 5, true) => (
+        formula: '5d8',
+        type: 'poison',
+        save: Ability.constitution,
         repeat: true,
       ),
       ('insect plague', 5, true) => (
