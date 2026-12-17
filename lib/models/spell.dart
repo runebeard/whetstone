@@ -257,8 +257,12 @@ class Spell extends CharacterAction {
       (savingThrowAbility == null || savingThrowAbility == Ability.wisdom) &&
       normalizedName(name) == 'sleep';
 
+  bool get isFaerieFire =>
+      normalizedName(name) == 'faerie fire' &&
+      areaControlSave == Ability.dexterity;
+
   bool get tracksConcentrationTargets =>
-      isHoldSpell || isHypnoticPattern || isSleep;
+      isHoldSpell || isHypnoticPattern || isSleep || isFaerieFire;
 
   bool get isHoldSpell =>
       concentration &&

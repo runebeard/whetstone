@@ -733,7 +733,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   CheckRoll? pendingStudiedAttack;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects = {};
   ProneTargetAttack? proneTargetAttack;
-  String? armedShiningSmiteTarget;
+  String? armedLitTarget;
   String? armedVexTarget;
   late Character character;
   late CharacterState characterState;
@@ -880,7 +880,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (widget.initialSession.isInCombat) {
       vexTargets.addAll(widget.initialSession.vexTargets);
       proneTargetAttack = widget.initialSession.proneTargetAttack;
-      armedShiningSmiteTarget = widget.initialSession.armedShiningSmiteTarget;
+      armedLitTarget = widget.initialSession.armedLitTarget;
       targetMasteryEffects.addAll({
         for (final entry in widget.initialSession.targetMasteryEffects.entries)
           entry.key: {...entry.value},
@@ -1167,7 +1167,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         combatRound: combatRound,
         vexTargets: Map.unmodifiable(vexTargets),
         proneTargetAttack: proneTargetAttack,
-        armedShiningSmiteTarget: armedShiningSmiteTarget,
+        armedLitTarget: armedLitTarget,
         targetMasteryEffects: {
           for (final entry in targetMasteryEffects.entries)
             entry.key: {...entry.value},
@@ -2161,8 +2161,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 'Unconscious: ${characterState.sleepingTargets.join(', ')}',
             ] else if (spell.tracksConcentrationTargets &&
                 characterState.concentrationAffectedTargets.isNotEmpty)
-              '${spell.isHoldSpell ? 'Paralyzed' : 'Charmed and Incapacitated'}: '
+              '${spell.isFaerieFire
+                      ? 'Outlined'
+                      : spell.isHoldSpell
+                      ? 'Paralyzed'
+                      : 'Charmed and Incapacitated'}: '
                   '${characterState.concentrationAffectedTargets.join(', ')}',
+            if (spell.isFaerieFire)
+              'Outlined creatures and objects shed Dim Light and gain no benefit from being Invisible. Attacks have Advantage when the attacker can see the target.',
             if (spell.isEnsnaringStrike &&
                 characterState.concentrationAffectedTargets.isNotEmpty)
               'Restrained: ${characterState.concentrationAffectedTargets.join(', ')}',
@@ -2343,10 +2349,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'aim-shining-smite'),
               child: Text(
-                armedShiningSmiteTarget == shiningSmiteTarget
+                armedLitTarget == shiningSmiteTarget
                     ? 'Clear aim at lit target'
                     : 'Aim at lit target',
               ),
+            ),
+          if (spell.isFaerieFire &&
+              currentMode == CharacterMode.combat &&
+              characterState.concentrationAffectedTargets.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'aim-faerie-fire'),
+              child: const Text('Aim at outlined target'),
             ),
           if (spell.isFlameBlade)
             if (characterState.flameBladeReleased)
@@ -2376,6 +2389,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Use Spiritual Weapon'),
             ),
           if (spell.tracksConcentrationTargets &&
+              (!spell.isFaerieFire ||
+                  characterState.concentrationAffectedTargets.isEmpty) &&
               (!spell.isSleep ||
                   characterState.concentrationAffectedTargets.isEmpty ||
                   characterState.concentrationAffectedTargets
@@ -2632,14 +2647,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await rollHeatMetal(spell, repeating: true);
       return;
     }
+    if (action == 'aim-faerie-fire') {
+      await aimAtFaerieFireTarget(spell);
+      return;
+    }
     if (action == 'aim-shining-smite') {
       final target = shiningSmiteTarget;
       if (currentMode != CharacterMode.combat || target == null) return;
-      setState(
-        () => armedShiningSmiteTarget = armedShiningSmiteTarget == target
-            ? null
-            : target,
-      );
+      setState(() => armedLitTarget = armedLitTarget == target ? null : target);
       publishSession();
       return;
     }
@@ -9776,6 +9791,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ? characterState.concentrationTarget
       : null;
 
+  Future<void> aimAtFaerieFireTarget(Spell spell) async {
+    final state = characterState;
+    if (currentMode != CharacterMode.combat ||
+        state.concentrationSpellId != spell.id ||
+        !state.canConcentrate) {
+      return;
+    }
+    final target = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Faerie Fire · Visible target'),
+        children: [
+          for (final target in state.concentrationAffectedTargets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, target),
+              child: Text('I can see $target'),
+            ),
+          if (armedLitTarget != null)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, ''),
+              child: const Text('Clear aim at outlined target'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || target == null || !identical(state, characterState)) {
+      return;
+    }
+    setState(() => armedLitTarget = target.isEmpty ? null : target);
+    publishSession();
+  }
+
   Future<(String, bool)?> confirmSmiteHit(Spell spell) async {
     var name = '';
     final critical = await showDialog<bool>(
@@ -9849,7 +9896,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final (target, critical) = hit;
     if (spell.isShiningSmite) {
       startSpellConcentration(spell, slotLevel: level, fromScroll: fromScroll);
-      armedShiningSmiteTarget = null;
+      armedLitTarget = null;
       updateCharacterState(
         characterState.copyWith(concentrationTarget: target),
       );
@@ -10428,6 +10475,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> resolveInitialControlSaves(Spell spell) async {
     final state = characterState;
     if (state.concentrationSpellId != spell.id || !state.canConcentrate) return;
+    final save = spell.isFaerieFire ? 'Dexterity' : 'Wisdom';
     final capacity = spell.isHoldSpell
         ? ((state.concentrationSlotLevel ?? spell.level) - spell.level + 1)
               .clamp(1, 8)
@@ -10450,11 +10498,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                '${dc == null ? 'Confirm the' : 'DC $dc'} Wisdom saving throw. '
+                '${dc == null ? 'Confirm the' : 'DC $dc'} $save saving throw. '
                 '${spell.isHypnoticPattern
                     ? 'Include a creature in the 30-ft. cube that saw the pattern. Confirm immunity to Charmed at the table.'
                     : spell.isSleep
                     ? 'Choose a creature in the 5-ft.-radius Sphere. Creatures that cannot sleep or are immune to Exhaustion succeed automatically.'
+                    : spell.isFaerieFire
+                    ? 'Choose a creature in the 20-ft. Cube. Objects in the Cube are outlined automatically.'
                     : 'Choose a visible ${spell.level == 2 ? 'Humanoid' : 'creature'} within range.'}',
               ),
               if (effect != null) Text(effect.guidance),
@@ -10495,8 +10545,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             SessionEventType.combat,
             '${spell.name} cast',
             detail: capacity == null
-                ? 'Resolve Wisdom saves at the table for creatures that saw the pattern.'
-                : 'Resolve up to $capacity Wisdom saves at the table.',
+                ? 'Resolve $save saves at the table for affected creatures.'
+                : 'Resolve up to $capacity $save saves at the table.',
           );
           return;
         }
@@ -10513,7 +10563,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (failed) affected.add(label);
     }
     updateCharacterState(
-      affected.isEmpty
+      affected.isEmpty && !spell.isFaerieFire
           ? state.copyWith(clearConcentration: true)
           : state.copyWith(
               concentrationAffectedTargets: Set.unmodifiable(affected),
@@ -10524,6 +10574,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       '${spell.name} target save',
       detail: affected.isEmpty
           ? 'Successful save for every target.'
+          : spell.isFaerieFire
+          ? 'Failed save${dc == null ? '' : ' · DC $dc'} · ${affected.join(', ')}. Outlined targets gain no benefit from being Invisible.'
           : 'Failed save: ${affected.join(', ')}. '
                 '${spell.isHoldSpell
                     ? 'Each is paralyzed and repeats the save at the end of its turn.'
@@ -15613,13 +15665,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? proneTargetAttack
         : null;
     if (prone != null) proneTargetAttack = null;
+    final faerieFireActive =
+        activeConcentrationSpell?.isFaerieFire == true &&
+        characterState.canConcentrate;
     final litTarget =
         attackRoll &&
             currentMode == CharacterMode.combat &&
-            armedShiningSmiteTarget == shiningSmiteTarget
-        ? armedShiningSmiteTarget
+            (armedLitTarget == shiningSmiteTarget ||
+                (faerieFireActive &&
+                    characterState.concentrationAffectedTargets.contains(
+                      armedLitTarget,
+                    )))
+        ? armedLitTarget
         : null;
-    if (attackRoll) armedShiningSmiteTarget = null;
+    if (attackRoll) armedLitTarget = null;
     final confirmedAttackTarget =
         attackRoll && currentMode == CharacterMode.combat
         ? preciseTarget ??
@@ -15642,6 +15701,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         confirmedAttackTarget != null &&
         confirmedAttackTarget.toLowerCase() ==
             shiningSmiteTarget?.toLowerCase();
+    final faerieFireApplies =
+        faerieFireActive &&
+        litTarget != null &&
+        litTarget.toLowerCase() == confirmedAttackTarget?.toLowerCase();
     if (vexTarget != null) {
       vexTargets.remove(vexTarget);
       if (armedVexTarget == vexTarget) armedVexTarget = null;
@@ -15659,6 +15722,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         studiedTarget != null ||
         (proneApplies && prone.withinFiveFeet) ||
         shiningApplies ||
+        faerieFireApplies ||
         bloodiedFury;
     pendingClericVitalitySpellId = null;
     tacticalMindCheck = null;
@@ -15757,6 +15821,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (bloodiedFury) 'Bloodied Fury ·',
         if (proneApplies) 'Prone: ${prone.target} ·',
         if (shiningApplies) 'Shining Smite: $confirmedAttackTarget ·',
+        if (faerieFireApplies) 'Faerie Fire: $confirmedAttackTarget ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
         if (luckyAttempt)
           luckySpent
@@ -20004,7 +20069,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     proneTargetAttack = null;
-    armedShiningSmiteTarget = null;
+    armedLitTarget = null;
     armedVexTarget = null;
     if (restType == RestType.longRest) usedBeastDailyAbilities = {};
     expendedBeastAttacks = {};
@@ -21661,7 +21726,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     proneTargetAttack = null;
-    armedShiningSmiteTarget = null;
+    armedLitTarget = null;
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;
@@ -23411,7 +23476,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       targetMasteryEffects.removeWhere((_, effects) => effects.isEmpty);
       proneTargetAttack = null;
-      armedShiningSmiteTarget = null;
+      armedLitTarget = null;
       if (!vexTargets.containsKey(armedVexTarget)) armedVexTarget = null;
       usedCombatActions.clear();
       hasteActionSpent = false;
@@ -23512,7 +23577,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
     proneTargetAttack = null;
-    armedShiningSmiteTarget = null;
+    armedLitTarget = null;
     armedVexTarget = null;
     pendingPreciseHunterTarget = null;
     hordeBreakerUsedThisTurn = false;

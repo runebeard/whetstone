@@ -39,7 +39,7 @@ class CharacterSession {
   final Map<String, Set<WeaponMastery>> targetMasteryEffects;
   final String? armedVexTarget;
   final ProneTargetAttack? proneTargetAttack;
-  final String? armedShiningSmiteTarget;
+  final String? armedLitTarget;
   final Map<String, int> studiedAttackTargets;
   final String? armedStudiedAttackTarget;
   final int combatRound;
@@ -110,7 +110,7 @@ class CharacterSession {
     this.targetMasteryEffects = const {},
     this.armedVexTarget,
     this.proneTargetAttack,
-    this.armedShiningSmiteTarget,
+    this.armedLitTarget,
     this.studiedAttackTargets = const {},
     this.armedStudiedAttackTarget,
     this.combatRound = 1,
@@ -341,7 +341,7 @@ class CharacterSession {
           for (final entry in targetMasteryEffects.entries)
             entry.key: [for (final effect in entry.value) effect.name],
         },
-      if (isInCombat) 'armedShiningSmiteTarget': ?armedShiningSmiteTarget,
+      if (isInCombat) 'armedLitTarget': ?armedLitTarget,
       if (proneTargetAttack case final attack? when isInCombat)
         'proneTargetAttack': {
           'target': attack.target,
@@ -536,11 +536,13 @@ class CharacterSession {
       vexTargets: vex,
       targetMasteryEffects: masteryEffects,
       proneTargetAttack: proneAttack,
-      armedShiningSmiteTarget:
-          json['isInCombat'] == true &&
-              validVexTarget(json['armedShiningSmiteTarget'])
-          ? json['armedShiningSmiteTarget'] as String
-          : null,
+      armedLitTarget: switch (json['armedLitTarget'] ??
+          json['armedShiningSmiteTarget']) {
+        final String target
+            when json['isInCombat'] == true && validVexTarget(target) =>
+          target,
+        _ => null,
+      },
       armedVexTarget: vex.containsKey(json['armedVexTarget'])
           ? json['armedVexTarget'] as String
           : null,

@@ -108,7 +108,7 @@ void main() {
       await helpers.tap(tester, find.byTooltip('Concentration: Shining Smite'));
       await helpers.tap(tester, find.text('Aim at lit target'));
       final saved = CharacterSession.fromJson(session.toJson());
-      expect(saved.armedShiningSmiteTarget, 'Ogre');
+      expect(saved.armedLitTarget, 'Ogre');
       await lucky.show(tester, character, saved, dice, (s) => session = s);
       await helpers.tap(
         tester,
@@ -117,7 +117,7 @@ void main() {
       expect(session.timeline.first.title, 'Longsword Attack: 17');
       expect(session.timeline.first.detail, contains('Shining Smite: Ogre'));
       expect(session.timeline.first.detail, contains('Advantage'));
-      expect(session.armedShiningSmiteTarget, isNull);
+      expect(session.armedLitTarget, isNull);
       expect(session.characterState.resourceValues[spellSlotId(3)], 1);
       expect(dice.index, 8);
     },

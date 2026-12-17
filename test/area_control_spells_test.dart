@@ -6,6 +6,7 @@ import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/spell_slots.dart';
+import 'package:whetstone/models/weapon.dart';
 import 'package:whetstone/screens/character_overview.dart';
 
 import 'draconic_spell_grants_test.dart' as helpers;
@@ -108,6 +109,64 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Faerie Fire outlines failed saves and grants Advantage after confirming sight',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Faerie Fire',
+        id: 'faerie-fire',
+        castingAbility: Ability.wisdom,
+      ).withPrepared(true);
+      final character = seedCharacters.first.copyWith(
+        characterClass: 'Druid',
+        level: 3,
+        spells: [spell],
+        weapons: const [
+          Weapon(
+            id: 'club',
+            name: 'Club',
+            attackModifier: 5,
+            damage: '1d4',
+            damageFormula: '1d4',
+          ),
+        ],
+        resources: fullCasterSlots(3),
+        initiallyPinnedActionKeys: {spell.actionKey},
+      );
+      var session = lucky.sessionFor(character, combat: true);
+      final dice = SequenceDiceRoller([3, 4, 12]);
+      await lucky.show(tester, character, session, dice, (s) => session = s);
+      await helpers.tap(tester, find.text(spell.name).first);
+      await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Level 1 · 4 remaining'));
+      await tester.enterText(find.byType(TextField), 'Scout');
+      await helpers.tap(tester, find.text('Successful save'));
+      await tester.enterText(find.byType(TextField), 'Ogre');
+      await helpers.tap(tester, find.text('Failed save'));
+      await helpers.tap(tester, find.text('Done'));
+      expect(session.characterState.concentrationAffectedTargets, {'Ogre'});
+      final attack = find.byKey(const ValueKey('attack-attacks-weapon:club'));
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, attack);
+      expect(dice.index, 1);
+      await helpers.tap(tester, find.text('Next Turn'));
+      await helpers.tap(tester, find.byTooltip('Concentration: Faerie Fire'));
+      await helpers.tap(tester, find.text('Aim at outlined target'));
+      expect(find.text('I can see Scout'), findsNothing);
+      await helpers.tap(tester, find.text('I can see Ogre'));
+      final saved = CharacterSession.fromJson(session.toJson());
+      expect(saved.armedLitTarget, 'Ogre');
+      await lucky.show(tester, character, saved, dice, (s) => session = s);
+      await helpers.tap(tester, attack);
+      expect(session.timeline.first.title, 'Club Attack: 17');
+      expect(session.timeline.first.detail, contains('Faerie Fire: Ogre'));
+      expect(session.timeline.first.detail, contains('Advantage'));
+      expect(session.armedLitTarget, isNull);
+      expect(session.characterState.concentrationAffectedTargets, {'Ogre'});
+      expect(dice.index, 3);
+    },
+  );
+
   for (final (name, save, effect) in [
     ('Entangle', Ability.strength, 'Restrained'),
     ('Faerie Fire', Ability.dexterity, 'Invisible'),
@@ -155,6 +214,7 @@ void main() {
         findsOneWidget,
       );
       await helpers.tap(tester, find.text('Failed save'));
+      if (spell.isFaerieFire) await helpers.tap(tester, find.text('Done'));
       expect(session.characterState.concentrationTurnsRemaining, 10);
       expect(session.characterState.resourceValues[spellSlotId(1)], 3);
       expect(session.usedCombatActions, {CombatActionCost.action});
