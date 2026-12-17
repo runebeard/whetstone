@@ -6665,7 +6665,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spellDamageFormula: action is Spell
             ? character.damageFormulaFor(action)
             : null,
-        onReleaseShillelagh: action is Spell && action.isShillelagh &&
+        onReleaseShillelagh:
+            action is Spell &&
+                action.isShillelagh &&
                 activeShillelaghWeapon != null
             ? () {
                 Navigator.pop(context);
@@ -8433,6 +8435,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? magicWeaponTarget;
+    if (spell.isMagicWeapon) {
+      magicWeaponTarget = await chooseMagicWeaponTarget();
+      if (!mounted ||
+          magicWeaponTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? hitSpellTarget;
     if (spell.isEnsnaringStrike || spell.isHeatMetal) {
       final heatMetal = spell.isHeatMetal;
@@ -9156,6 +9167,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
           detail: '$hitSpellTarget becomes hot.',
         );
         await rollHeatMetal(spell, repeating: false);
+        return;
+      }
+      if (magicWeaponTarget != null) {
+        applyMagicWeaponCast(
+          spell,
+          magicWeaponTarget,
+          slotLevel ?? spell.level,
+        );
         return;
       }
       if (spell.isMirrorImage) {
@@ -23575,6 +23594,84 @@ class _CharacterOverviewState extends State<CharacterOverview>
     recordSessionEvent(SessionEventType.combat, 'Shillelagh ended');
   }
 
+  Future<String?> chooseMagicWeaponTarget() => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Magic Weapon · Touch a weapon'),
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(24, 4, 24, 8),
+          child: Text('Confirm the weapon is nonmagical and within reach.'),
+        ),
+        if (activeWildShape == null)
+          for (final weapon in character.weapons)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, weapon.id),
+              child: Text(weapon.name),
+            ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context, ''),
+          child: const Text('Another weapon · Track at the table'),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  void applyMagicWeaponCast(Spell spell, String weaponId, int tier) {
+    final target = character.weapons
+        .where((weapon) => weapon.id == weaponId)
+        .firstOrNull;
+    final active = {...characterState.activeConditions}
+      ..remove(magicWeaponCondition);
+    final turns = {...characterState.conditionTurns}
+      ..remove(magicWeaponCondition);
+    final bonus = tier >= 6
+        ? 3
+        : tier >= 3
+        ? 2
+        : 1;
+    if (target != null) {
+      active.add(magicWeaponCondition);
+      turns[magicWeaponCondition] = extendingSpell(spell) ? 1200 : 600;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: active,
+        conditionTurns: turns,
+        magicWeapon: target == null
+            ? null
+            : (weaponId: target.id, bonus: bonus),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Magic Weapon cast',
+      detail: target == null
+          ? 'Apply +$bonus to the confirmed weapon’s attack and damage rolls at the table.'
+          : '${target.name} gains +$bonus to its attack and damage rolls.',
+    );
+  }
+
+  Weapon applyMagicWeapon(Weapon weapon, MagicWeaponBonus? effect) {
+    if (effect == null || effect.weaponId != weapon.id) return weapon;
+    String? increased(String? original) =>
+        DiceExpression.tryParse(
+          original ?? '',
+        )?.withModifierBonus(effect.bonus).notation ??
+        original;
+    return weapon.withAttackProfile(
+      ability: weapon.attackAbility,
+      attackModifier: weapon.attackModifier + effect.bonus,
+      damageFormula: increased(weapon.damageFormula),
+      versatileDamageFormula: increased(weapon.versatileDamageFormula),
+      damageType: weapon.damageType,
+    );
+  }
+
   Weapon applyShillelagh(Weapon weapon, ShillelaghWeapon? imbued) {
     if (imbued == null ||
         weapon.id != imbued.weaponId ||
@@ -23613,11 +23710,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final physical = characterForPhysicalChecks;
     if (form != null) return physical.copyWith(weapons: form.combatAttacks);
     final imbued = activeShillelaghWeapon;
-    if (imbued != null) {
+    final magic = characterState.hasTimedCondition(magicWeaponCondition)
+        ? characterState.magicWeapon
+        : null;
+    if (imbued != null || magic != null) {
       return physical.copyWith(
         weapons: [
           for (final weapon in heldWeaponEntries)
-            applyShillelagh(weapon, imbued),
+            applyMagicWeapon(applyShillelagh(weapon, imbued), magic),
         ],
       );
     }

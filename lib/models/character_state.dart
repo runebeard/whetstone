@@ -28,8 +28,10 @@ const mageArmorCondition = 'Mage Armor';
 const mirrorImageCondition = 'Mirror Image';
 const produceFlameCondition = 'Produce Flame';
 const shillelaghCondition = 'Shillelagh';
+const magicWeaponCondition = 'Magic Weapon';
 
 typedef ShillelaghWeapon = ({String weaponId, Ability ability});
+typedef MagicWeaponBonus = ({String weaponId, int bonus});
 const shieldSpellCondition = 'Shield spell';
 const barkskinCondition = 'Barkskin';
 const divineSenseCondition = 'Divine Sense';
@@ -172,6 +174,7 @@ class CharacterState {
   final bool flameBladeReleased;
   final String? producedFlameSpellId;
   final ShillelaghWeapon? shillelaghWeapon;
+  final MagicWeaponBonus? magicWeapon;
   final Set<String> concentrationAffectedTargets;
   final Set<String> sleepingTargets;
   final int? concentrationTurnsRemaining;
@@ -227,6 +230,7 @@ class CharacterState {
     this.flameBladeReleased = false,
     this.producedFlameSpellId,
     this.shillelaghWeapon,
+    this.magicWeapon,
     this.concentrationAffectedTargets = const {},
     this.sleepingTargets = const {},
     this.concentrationTurnsRemaining,
@@ -332,6 +336,9 @@ class CharacterState {
       if (flameBladeReleased) 'flameBladeReleased': true,
       if (hasTimedCondition(produceFlameCondition))
         'producedFlameSpellId': ?producedFlameSpellId,
+      if (magicWeapon case final weapon?
+          when hasTimedCondition(magicWeaponCondition))
+        'magicWeapon': {'weaponId': weapon.weaponId, 'bonus': weapon.bonus},
       if (shillelaghWeapon case final weapon?
           when hasTimedCondition(shillelaghCondition))
         'shillelaghWeapon': {
@@ -452,6 +459,12 @@ class CharacterState {
           const {},
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
       concentrationFromScroll: json['concentrationFromScroll'] == true,
+      magicWeapon: switch (json['magicWeapon']) {
+        {'weaponId': final String id, 'bonus': final int bonus}
+            when id.isNotEmpty && bonus >= 1 && bonus <= 3 =>
+          (weaponId: id, bonus: bonus),
+        _ => null,
+      },
       shillelaghWeapon: switch (json['shillelaghWeapon']) {
         {'weaponId': final String id, 'ability': final String ability}
             when id.isNotEmpty &&
@@ -955,6 +968,7 @@ class CharacterState {
     bool? flameBladeReleased,
     String? producedFlameSpellId,
     ShillelaghWeapon? shillelaghWeapon,
+    MagicWeaponBonus? magicWeapon,
     Set<String>? concentrationAffectedTargets,
     Set<String>? sleepingTargets,
     int? concentrationTurnsRemaining,
@@ -1098,6 +1112,12 @@ class CharacterState {
                     this.concentrationAffectedTargets,
               ),
             ),
+      magicWeapon:
+          (activeConditions ?? this.activeConditions).contains(
+            magicWeaponCondition,
+          )
+          ? magicWeapon ?? this.magicWeapon
+          : null,
       shillelaghWeapon:
           (activeConditions ?? this.activeConditions).contains(
             shillelaghCondition,

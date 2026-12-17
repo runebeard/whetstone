@@ -299,6 +299,14 @@ class Spell extends CharacterAction {
       !deriveAttackModifier &&
       normalizedName(name) == 'banishment';
 
+  bool get isMagicWeapon =>
+      level == 2 &&
+      !concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'magic weapon';
+
   bool get isShillelagh =>
       isCantrip &&
       !concentration &&

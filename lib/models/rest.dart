@@ -274,6 +274,7 @@ class RestPlan {
         mirrorImageCondition,
         produceFlameCondition,
         shillelaghCondition,
+        magicWeaponCondition,
         barkskinCondition,
         freedomOfMovementCondition,
       ])

@@ -236,14 +236,16 @@ class Weapon extends CharacterAction {
   Weapon withAttackProfile({
     required Ability ability,
     required int attackModifier,
-    required String damageFormula,
+    required String? damageFormula,
     required String? versatileDamageFormula,
-    required String damageType,
+    required String? damageType,
   }) => Weapon(
     id: id,
     name: name,
     attackModifier: attackModifier,
-    damage: '$damageFormula $damageType',
+    damage: damageFormula == null
+        ? damage
+        : '$damageFormula${damageType == null ? '' : ' $damageType'}',
     damageFormula: damageFormula,
     damageType: damageType,
     range: range,
