@@ -2240,6 +2240,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'The wall is supported by existing stone. Its panels have AC 15 and are immune to Poison and Psychic damage. It becomes permanent if concentration lasts for the full duration.',
             if (spell.isDispelEvilAndGood)
               'Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you. Break Enchantment or Dismissal ends the spell.',
+            if (spell.isBless)
+              'Up to ${(characterState.concentrationSlotLevel ?? spell.level) + 2} initial targets add 1d4 to attacks and saves. ${trackingSelf ? 'Your own rolls include this bonus.' : 'Track yourself if you were among the targets.'}',
             if (spell.isAuraOfLife)
               'You and allies within 30 ft. have Necrotic Resistance and protection from maximum HP reduction. An ally at 0 HP who starts its turn in the aura regains 1 HP.',
             if (spell.isAntilifeShell)
@@ -2290,6 +2292,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ? () => Navigator.pop(context, 'magic-aura')
                   : null,
               child: const Text('Inspect visible aura'),
+            ),
+          if (spell.isBless)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'self-bless'),
+              child: Text(
+                trackingSelf ? 'Disable self Bless' : 'Track Bless on yourself',
+              ),
             ),
           if (isFlySpell(spell))
             TextButton(
@@ -2658,7 +2667,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    if (action == 'self-flight' || action == 'self-invisible') {
+    if (action == 'self-flight' ||
+        action == 'self-invisible' ||
+        action == 'self-bless') {
       updateCharacterState(
         characterState.copyWith(
           concentrationTarget: trackingSelf ? '' : 'Self',
@@ -5043,6 +5054,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var roll = rollCheck(
       'Concentration Save',
       save.modifier,
+      savingThrow: true,
       hasAdvantage: hasAdvantage,
       describe: (roll) => roll.total >= dc
           ? 'DC $dc · Concentration maintained'
@@ -6364,6 +6376,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final roll = rollCheck(
       label,
       check.modifier,
+      savingThrow: true,
       hasAdvantage: hasAdvantage,
       checkAbility: check.ability,
       darkLuckEligible: true,
@@ -6422,6 +6435,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     rollCheck(
       '$label · Indomitable',
       check.modifier + fighterLevel,
+      savingThrow: true,
       darkLuckEligible: true,
       checkAbility: check.ability,
       modeOverride: originalMode,
@@ -12026,6 +12040,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isAntilifeShell
         ? 600
         : spell.isHaste ||
+              spell.isBless ||
               spell.isDispelEvilAndGood ||
               spell.isHeroism ||
               spell.isMoonbeam ||
@@ -16822,6 +16837,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var roll = rollCheck(
       'Death Save',
       survivor ? character.proficiencyBonus : 0,
+      savingThrow: true,
       useSelectedMode: false,
       hasAdvantage: defyDeath,
       criticalThreshold: defyDeath ? 18 : 20,
@@ -17132,6 +17148,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool peerlessEligible = false,
     bool darkLuckEligible = false,
     bool attackRoll = false,
+    bool savingThrow = false,
     String? declaredTarget,
     bool strengthAttack = false,
     bool reactionAttack = false,
@@ -17290,6 +17307,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final first = diceRoller.rollD20();
     final second = mode == D20Mode.normal ? null : diceRoller.rollD20();
     onD20Rolled?.call(mode, [first, ?second]);
+    final blessBonus =
+        (attackRoll || savingThrow) &&
+            characterState.canConcentrate &&
+            characterState.concentrationTarget == 'Self' &&
+            activeConcentrationSpell?.isBless == true
+        ? diceRoller.rollDie(4)
+        : 0;
+    modifier += blessBonus;
     if (attackRoll) endSelfInvisibility('You made an attack roll.');
     final roll = CheckRoll(
       label: label,
@@ -17335,6 +17360,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (faerieFireApplies) 'Faerie Fire: $confirmedAttackTarget ·',
         if (guidedTarget != null) 'Guiding Bolt: $guidedTarget ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
+        if (blessBonus > 0) 'Bless d4 +$blessBonus ·',
         if (luckyAttempt)
           luckySpent
               ? 'Lucky · 1 Luck Point spent ·'
@@ -18618,6 +18644,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       rollCheck(
         '${choice.$2.label} Save · Countercharm',
         check.modifier,
+        savingThrow: true,
         useSelectedMode: false,
         checkAbility: choice.$2,
         darkLuckEligible: true,
