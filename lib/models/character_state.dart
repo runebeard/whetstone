@@ -673,8 +673,10 @@ class CharacterState {
       activeConcentrationSpellFor(character)?.isGaseousForm == true;
 
   Set<IncomingDamageType> concentrationResistancesFor(Character character) {
-    if (!canConcentrate || isRaging || concentrationTarget == null) return {};
+    if (!canConcentrate || isRaging) return {};
     final spell = activeConcentrationSpellFor(character);
+    if (spell?.isAuraOfLife == true) return {IncomingDamageType.necrotic};
+    if (concentrationTarget == null) return {};
     if (concentrationTarget == 'Self' &&
         (spell?.isStoneskin == true || spell?.isGaseousForm == true)) {
       return const {

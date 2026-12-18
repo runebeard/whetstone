@@ -207,6 +207,8 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 - [x] Record Entangle’s failed Strength saves by creature and track later Strength (Athletics) escape checks. Preserve restrained targets through reload and keep the Difficult Terrain and concentration after the last creature escapes. [2024 spell rules](https://www.dndbeyond.com/spells/2619186-entangle)
 
+- [x] Restore ordinary Death Ward and Aura of Life casting along with the Life Domain versions. Preserve the timed ward, apply Necrotic resistance to incoming damage, and confirm ally recovery in the aura. Restore Power Word Heal with full self-healing, condition cleanup, optional Reaction to stand, and Words of Creation combination with a second target. Twenty focused tests passed with clean analysis. [2024 Basic Rules](https://www.dndbeyond.com/sources/dnd/br-2024/spell-descriptions)
+
 ## 5. Scrolls, free casts, and summons
 
 - [x] Restore all 339 original bundled SRD spells as a searchable reference in Add Spell, with class/name search, level filtering, full rules/upgrade text, components/material costs, ritual and concentration flags. Preview before replacing a new-spell draft, preserve cancellation and clear prior draft automation. Save through the existing editor in creation, advancement and Spellbook; preserve details through character serialization. Nine focused reference checks plus the existing spell-editor check passed with clean analysis, including all source entries and narrow-screen layout. This is reference/template recovery; unsupported effect automation, automatic class eligibility/preparation and original UI/full parity remain open. See `recovery/BETA5-SPELL-REFERENCE.md`.

@@ -2238,6 +2238,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Confirm the wall’s shape and damaging side at the table. Later damage uses no saving throw.',
             if (spell.isWallOfStone)
               'The wall is supported by existing stone. Its panels have AC 15 and are immune to Poison and Psychic damage. It becomes permanent if concentration lasts for the full duration.',
+            if (spell.isAuraOfLife)
+              'You and allies within 30 ft. have Necrotic Resistance and protection from maximum HP reduction. An ally at 0 HP who starts its turn in the aura regains 1 HP.',
             if (spell.isAntilifeShell)
               'The 10-ft. Emanation blocks creatures from passing or reaching through, except Constructs and Undead. Spells and Ranged or Reach attacks can cross.',
             if (spell.isWallOfThorns)
@@ -2331,6 +2333,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             TextButton(
               onPressed: () => Navigator.pop(context, 'repeat'),
               child: const Text('Roll Repeat Effect'),
+            ),
+          if (spell.isAuraOfLife)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'aura-of-life-ally'),
+              child: const Text('Record ally recovery'),
             ),
           if (spell.isAntilifeShell)
             TextButton(
@@ -2678,6 +2685,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'repeat') {
       await rollDamage(spell, repeatingEffect: true);
+      return;
+    }
+    if (action == 'aura-of-life-ally') {
+      await recordAuraOfLifeRecovery(spell);
       return;
     }
     if (action == 'antilife-crossing') {
@@ -3799,6 +3810,41 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       creature = '';
     }
+  }
+
+  Future<void> recordAuraOfLifeRecovery(Spell spell) async {
+    final state = characterState;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Aura of Life · Ally recovery'),
+        content: const Text(
+          'Confirm that an ally with 0 HP started its turn within your aura. Apply 1 HP to that ally at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm recovery'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        !identical(state, characterState) ||
+        state.concentrationSpellId != spell.id ||
+        !state.canConcentrate) {
+      return;
+    }
+    recordSessionEvent(
+      SessionEventType.health,
+      'Aura of Life · Ally recovered 1 HP',
+      detail: 'An ally at 0 HP started its turn within the aura.',
+    );
   }
 
   Future<void> confirmAntilifeCrossing(Spell spell) async {
@@ -8292,6 +8338,143 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  Future<(bool, bool)?> choosePowerWordHealTargets({
+    required bool wordsOfCreation,
+  }) => showDialog<(bool, bool)>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(
+        wordsOfCreation
+            ? 'Power Word Heal · Words of Creation'
+            : 'Power Word Heal · Target',
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            wordsOfCreation
+                ? 'Confirm visible, eligible targets within range. Two targets must be within 10 ft. of each other.'
+                : 'Confirm a visible target within range that can regain HP.',
+          ),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context, (true, false)),
+          child: const Text('Yourself'),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context, (false, false)),
+          child: Text(wordsOfCreation ? 'One target' : 'Another creature'),
+        ),
+        if (wordsOfCreation) ...[
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, (true, true)),
+            child: const Text('Yourself and another creature'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, (false, true)),
+            child: const Text('Two eligible targets'),
+          ),
+        ],
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> applyPowerWordHeal(bool self, {required bool twoTargets}) async {
+    final healed = self ? characterState.maxHp - characterState.currentHp : 0;
+    const removed = {
+      'Charmed',
+      'Frightened',
+      'Paralyzed',
+      'Poisoned',
+      'Stunned',
+    };
+    if (self) {
+      final form = activeWildShape;
+      if (form != null && formConditionsState != null) {
+        final remaining = formConditionsState!.conditions.difference(removed);
+        setState(() {
+          formConditionsState = remaining.isEmpty
+              ? null
+              : FormConditionState(formName: form.name, conditions: remaining);
+        });
+      }
+      updateCharacterState(
+        characterState.copyWith(
+          currentHp: characterState.maxHp,
+          activeConditions: characterState.activeConditions.difference(removed),
+          conditionTurns: Map.of(characterState.conditionTurns)
+            ..removeWhere((condition, _) => removed.contains(condition)),
+        ),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.health,
+      'Power Word Heal',
+      detail:
+          '${twoTargets ? 'Two eligible targets confirmed. ' : ''}'
+          '${self ? 'Recovered $healed HP and ended eligible conditions. ' : ''}'
+          '${!self || twoTargets ? 'Restore full HP and end eligible conditions on the other target(s) at the table. ' : ''}'
+          'A Prone target may use its Reaction to stand.',
+    );
+    if (!self ||
+        !movementActorConditions.contains('Prone') ||
+        currentMode != CharacterMode.combat ||
+        usedCombatActions.contains(CombatActionCost.reaction) ||
+        !characterState.canConcentrate) {
+      return;
+    }
+    final round = combatRound;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Power Word Heal · Stand up'),
+        content: const Text('Use your Reaction to end Prone?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Remain Prone'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Stand with Reaction'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        combatRound != round ||
+        currentMode != CharacterMode.combat ||
+        usedCombatActions.contains(CombatActionCost.reaction) ||
+        !movementActorConditions.contains('Prone') ||
+        !characterState.canConcentrate) {
+      return;
+    }
+    final form = activeWildShape;
+    setCombatActionUsed(CombatActionCost.reaction, true);
+    if (form == null) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {...characterState.activeConditions}
+            ..remove('Prone'),
+          conditionTurns: {...characterState.conditionTurns}..remove('Prone'),
+        ),
+      );
+    } else {
+      final remaining = {...movementActorConditions}..remove('Prone');
+      setState(() {
+        formConditionsState = remaining.isEmpty
+            ? null
+            : FormConditionState(formName: form.name, conditions: remaining);
+      });
+    }
+    recordSessionEvent(SessionEventType.combat, 'Stood with Power Word Heal');
+  }
+
   Future<(bool, int)?> chooseHealingTargets(Spell spell) async {
     final mass = spell.name.startsWith('Mass ');
     final choice = await showDialog<String>(
@@ -8836,7 +9019,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     bool? twoCreationTargets;
-    if (spell.isBardCreationWord && scrollName == null) {
+    bool? powerWordHealSelf;
+    if (spell.isBardCreationWord &&
+        scrollName == null &&
+        spell.isPowerWordHeal) {
+      final choice = await choosePowerWordHealTargets(wordsOfCreation: true);
+      if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
+      (powerWordHealSelf, twoCreationTargets) = choice;
+    } else if (spell.isBardCreationWord && scrollName == null) {
       twoCreationTargets = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -8865,6 +9055,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !canSpendSpellAction(spell)) {
         return;
       }
+    }
+    if (spell.isPowerWordHeal && powerWordHealSelf == null) {
+      final choice = await choosePowerWordHealTargets(wordsOfCreation: false);
+      if (!mounted ||
+          choice == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      powerWordHealSelf = choice.$1;
     }
     if (spell.isInvocationSpell && useFreeCast) {
       final invocation = knownWarlockInvocations(
@@ -9071,7 +9270,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       companionWithoutConcentration = choice;
     }
     bool? deathWardTarget;
-    if (spell.isLifeDomainGrant && spell.name == 'Death Ward') {
+    if (spell.isDeathWard) {
       deathWardTarget = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -10211,6 +10410,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
           maximized:
               useFreeCast &&
               spell.id == WarlockInvocation.fiendishVigor.spellId,
+        );
+        return;
+      }
+      if (powerWordHealSelf != null) {
+        await applyPowerWordHeal(
+          powerWordHealSelf,
+          twoTargets: twoCreationTargets == true,
         );
         return;
       }
@@ -11661,6 +11867,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.areaControlSave != null
         ? 10
         : spell.isProtectionFromEvilAndGood ||
+              spell.isAuraOfLife ||
               spell.isFlameBlade ||
               spell.isNearDetection ||
               spell.isSpikeGrowth ||

@@ -213,6 +213,28 @@ class Spell extends CharacterAction {
       damageFormula == '5d8' &&
       savingThrowAbility == Ability.dexterity;
 
+  bool get isAuraOfLife =>
+      level == 4 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'aura of life';
+
+  bool get isDeathWard =>
+      level == 4 &&
+      !concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'death ward';
+
+  bool get isPowerWordHeal =>
+      level == 9 &&
+      !concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'power word heal';
+
   bool get isWallOfStone =>
       level == 5 &&
       concentration &&
