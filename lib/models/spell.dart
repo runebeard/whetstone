@@ -4,7 +4,7 @@ import 'character_action.dart';
 typedef _ReferenceDamage = ({
   String formula,
   String type,
-  Ability save,
+  Ability? save,
   bool repeat,
 });
 
@@ -67,6 +67,13 @@ class Spell extends CharacterAction {
       concentration &&
       damageFormula == null &&
       normalizedName(name) == 'spider climb';
+
+  bool get isChillTouch =>
+      isCantrip &&
+      !concentration &&
+      normalizedName(name) == 'chill touch' &&
+      damageFormula == '1d10' &&
+      damageType?.toLowerCase() == 'necrotic';
 
   bool get isEldritchBlast =>
       isCantrip &&
@@ -759,7 +766,23 @@ class Spell extends CharacterAction {
             id.startsWith('whetstone:quick:'))) {
       return this;
     }
-    final damage = switch ((normalizedName(name), level, concentration)) {
+    final _ReferenceDamage? damage = switch ((
+      normalizedName(name),
+      level,
+      concentration,
+    )) {
+      ('chill touch', 0, false) => (
+        formula: '1d10',
+        type: 'necrotic',
+        save: null,
+        repeat: false,
+      ),
+      ('poison spray', 0, false) => (
+        formula: '1d12',
+        type: 'poison',
+        save: null,
+        repeat: false,
+      ),
       ('burning hands', 1, false) => (
         formula: '3d6',
         type: 'fire',
@@ -866,19 +889,30 @@ class Spell extends CharacterAction {
         : summary,
     concentration: concentration,
     repeatableEffect: referenceDamage?.repeat ?? repeatableEffect,
-    rollEffectOnCast: referenceDamage != null || rollEffectOnCast,
+    rollEffectOnCast:
+        (referenceDamage != null && referenceDamage.save != null) ||
+        rollEffectOnCast,
     ritual: ritual,
     castingAbility: castingAbility,
-    deriveAttackModifier: deriveAttackModifier,
-    scaleCantripDamage: scaleCantripDamage,
+    deriveAttackModifier:
+        (referenceDamage != null && referenceDamage.save == null) ||
+        deriveAttackModifier,
+    scaleCantripDamage:
+        (referenceDamage != null && isCantrip) || scaleCantripDamage,
     additionalDicePerSlotLevel: referenceDamage == null
         ? additionalDicePerSlotLevel
-        : {'blade barrier', 'incendiary cloud'}.contains(normalizedName(name))
+        : isCantrip ||
+              {
+                'blade barrier',
+                'incendiary cloud',
+              }.contains(normalizedName(name))
         ? 0
         : 1,
     addCastingModifierToDamage: addCastingModifierToDamage,
     savingThrowAbility: referenceDamage?.save ?? savingThrowAbility,
-    halfDamageOnSave: referenceDamage != null || halfDamageOnSave,
+    halfDamageOnSave:
+        (referenceDamage != null && referenceDamage.save != null) ||
+        halfDamageOnSave,
     castingTime: castingTime,
     range: range,
     duration: duration,

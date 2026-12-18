@@ -141,6 +141,8 @@ void main() {
           }
         }
         final expectedDamage = switch (spell.name) {
+          'Chill Touch' => '1d10',
+          'Poison Spray' => '1d12',
           'Burning Hands' => '3d6',
           'Fireball' || 'Lightning Bolt' => '8d6',
           'Shatter' => '3d8',
@@ -157,7 +159,10 @@ void main() {
         };
         expect(spell.damageFormula, expectedDamage, reason: spell.name);
         expect(spell.rollModifier, isNull);
-        expect(spell.deriveAttackModifier, isFalse);
+        expect(
+          spell.deriveAttackModifier,
+          {'Chill Touch', 'Poison Spray'}.contains(spell.name),
+        );
         expect(spell.prepared, isFalse);
       }
     },

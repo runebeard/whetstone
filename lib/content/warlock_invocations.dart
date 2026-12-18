@@ -8,6 +8,21 @@ import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
 
 enum WarlockInvocation {
+  agonizingBlast(
+    'Agonizing Blast',
+    2,
+    'Add Charisma to the damage rolls of your chosen damaging Warlock cantrip.',
+  ),
+  eldritchSpear(
+    'Eldritch Spear',
+    2,
+    'Increase the chosen damaging Warlock cantrip’s range by 30 feet per Warlock level.',
+  ),
+  repellingBlast(
+    'Repelling Blast',
+    2,
+    'When the chosen Warlock cantrip hits a Large or smaller creature, you may push it up to 10 feet away.',
+  ),
   eldritchMind(
     'Eldritch Mind',
     1,
@@ -173,9 +188,18 @@ enum WarlockInvocation {
   final bool limitedSpell;
   final WarlockInvocation? prerequisite;
 
+  bool get requiresCantrip =>
+      const {agonizingBlast, eldritchSpear, repellingBlast}.contains(this);
+
   String get featureId => 'whetstone:warlock-invocation:$name';
   String get spellId => '${Spell.invocationSpellPrefix}$name';
   Feature get feature => Feature(id: featureId, name: label, summary: guidance);
+
+  Feature forCantrip(Spell spell) => Feature(
+    id: '$featureId/${spell.id}',
+    name: '$label · ${spell.name}',
+    summary: guidance,
+  );
 }
 
 int warlockInvocationLimit(int level) => const [
@@ -202,16 +226,37 @@ int warlockInvocationLimit(int level) => const [
   10,
 ][level.clamp(0, 20)];
 
-Set<WarlockInvocation> knownWarlockInvocations(Character character) {
+typedef SelectedWarlockInvocation = ({
+  WarlockInvocation choice,
+  Feature feature,
+});
+
+WarlockInvocation? invocationForFeature(Feature feature) => WarlockInvocation
+    .values
+    .where(
+      (choice) => choice.requiresCantrip
+          ? feature.id.startsWith('${choice.featureId}/') &&
+                feature.id.length > choice.featureId.length + 1
+          : feature.id == choice.featureId,
+    )
+    .firstOrNull;
+
+List<SelectedWarlockInvocation> selectedWarlockInvocations(
+  Character character,
+) {
   final level = character.levelInClass('Warlock');
-  final eligible = {
-    for (final choice in WarlockInvocation.values)
-      if (level >= choice.minimumLevel) choice.featureId: choice,
-  };
-  final choices = character.features
-      .map((feature) => eligible[feature.id])
-      .nonNulls
-      .toSet();
+  final distinct = <String, SelectedWarlockInvocation>{};
+  for (final feature in character.features) {
+    final choice = invocationForFeature(feature);
+    if (choice != null && level >= choice.minimumLevel) {
+      distinct.putIfAbsent(
+        feature.id,
+        () => (choice: choice, feature: feature),
+      );
+    }
+  }
+  final selections = distinct.values;
+  final choices = selections.map((selection) => selection.choice).toSet();
   bool meetsRequirements(
     WarlockInvocation choice,
     Set<WarlockInvocation> selected,
@@ -221,16 +266,93 @@ Set<WarlockInvocation> knownWarlockInvocations(Character character) {
         (selected.contains(required) && meetsRequirements(required, selected));
   }
 
-  final limited = choices
-      .where((choice) => meetsRequirements(choice, choices))
+  final limited = selections
+      .where((selection) => meetsRequirements(selection.choice, choices))
       .take(warlockInvocationLimit(level))
-      .toSet();
-  return limited.where((choice) => meetsRequirements(choice, limited)).toSet();
+      .toList();
+  final types = limited.map((selection) => selection.choice).toSet();
+  return limited
+      .where((selection) => meetsRequirements(selection.choice, types))
+      .toList();
 }
+
+Set<WarlockInvocation> knownWarlockInvocations(Character character) =>
+    selectedWarlockInvocations(
+      character,
+    ).map((selection) => selection.choice).toSet();
+
+int? invocationCantripRange(Spell spell) {
+  final match = RegExp(
+    r'^(\d+)\s*(?:feet|ft\.?)$',
+    caseSensitive: false,
+  ).firstMatch(spell.range?.trim() ?? '');
+  return int.tryParse(match?.group(1) ?? '');
+}
+
+bool eligibleInvocationCantrip(
+  Character character,
+  WarlockInvocation invocation,
+  Spell spell,
+) {
+  if (!invocation.requiresCantrip ||
+      character.levelInClass('Warlock') < invocation.minimumLevel ||
+      !spell.isCantrip ||
+      (!spell.isEldritchBlast && spell.damageFormula == null)) {
+    return false;
+  }
+  final reference = beta5SpellReferenceData[spell.name];
+  if (!spell.isPactTomeSpell &&
+      (!(reference?['classes'] as List? ?? const []).contains('Warlock') ||
+          spell.isClassGrant ||
+          spell.isOriginGrant ||
+          (spell.id.startsWith('whetstone:quick:') &&
+              !spell.id.startsWith('whetstone:quick:warlock:')))) {
+    return false;
+  }
+  if (spell.castingAbility != null &&
+      spell.castingAbility != Ability.charisma) {
+    return false;
+  }
+  if (spell.castingAbility == null &&
+      !spell.isEldritchBlast &&
+      character.characterClass != 'Warlock') {
+    return false;
+  }
+  if (invocation == WarlockInvocation.repellingBlast) {
+    return character.attackModifierFor(spell) != null;
+  }
+  return invocation != WarlockInvocation.eldritchSpear ||
+      (invocationCantripRange(spell) ?? 0) >= 10;
+}
+
+List<Spell> invocationCantripOptions(
+  Character character,
+  WarlockInvocation invocation,
+) {
+  final selected = selectedWarlockInvocations(
+    character,
+  ).map((selection) => selection.feature.id).toSet();
+  return [
+    for (final spell in character.spells)
+      if (eligibleInvocationCantrip(character, invocation, spell) &&
+          !selected.contains(invocation.forCantrip(spell).id))
+        spell,
+  ];
+}
+
+bool hasCantripInvocation(
+  Character character,
+  WarlockInvocation invocation,
+  Spell spell,
+) =>
+    eligibleInvocationCantrip(character, invocation, spell) &&
+    selectedWarlockInvocations(character).any(
+      (selection) => selection.feature.id == invocation.forCantrip(spell).id,
+    );
 
 List<WarlockInvocation> availableWarlockInvocations(Character character) {
   final level = character.levelInClass('Warlock');
-  if (knownWarlockInvocations(character).length >=
+  if (selectedWarlockInvocations(character).length >=
       warlockInvocationLimit(level)) {
     return [];
   }
@@ -246,7 +368,9 @@ List<WarlockInvocation> warlockInvocationAlternatives(
   return [
     for (final choice in WarlockInvocation.values)
       if (level >= choice.minimumLevel &&
-          !known.contains(choice) &&
+          (choice.requiresCantrip
+              ? invocationCantripOptions(character, choice).isNotEmpty
+              : !known.contains(choice)) &&
           (choice.prerequisite == null ||
               (choice.prerequisite != replacing &&
                   known.contains(choice.prerequisite))))
@@ -268,18 +392,35 @@ int warlockInvocationReplacements(Character character) {
       (character.warlockInvocationThroughLevel ?? level).clamp(1, level);
 }
 
-Character replaceWarlockInvocation(
+List<SelectedWarlockInvocation> replaceableWarlockInvocationSelections(
   Character character,
-  WarlockInvocation before,
-  WarlockInvocation after,
 ) {
-  final replacements = warlockInvocationReplacements(character);
-  if (replacements == 0 ||
-      !replaceableWarlockInvocations(character).contains(before) ||
+  final replaceable = replaceableWarlockInvocations(character);
+  return selectedWarlockInvocations(
+    character,
+  ).where((selection) => replaceable.contains(selection.choice)).toList();
+}
+
+Character replaceSelectedWarlockInvocation(
+  Character character,
+  SelectedWarlockInvocation before,
+  Feature after,
+) {
+  final next = invocationForFeature(after);
+  if (warlockInvocationReplacements(character) == 0 ||
+      !replaceableWarlockInvocationSelections(
+        character,
+      ).any((selection) => selection.feature.id == before.feature.id) ||
+      next == null ||
       !warlockInvocationAlternatives(
         character,
-        replacing: before,
-      ).contains(after)) {
+        replacing: before.choice,
+      ).contains(next) ||
+      (next.requiresCantrip &&
+          !invocationCantripOptions(
+            character,
+            next,
+          ).any((spell) => next.forCantrip(spell).id == after.id))) {
     throw ArgumentError(
       'Choose an eligible new invocation after gaining a Warlock level.',
     );
@@ -287,11 +428,29 @@ Character replaceWarlockInvocation(
   return character.copyWith(
     features: [
       for (final feature in character.features)
-        if (feature.id == before.featureId) after.feature else feature,
+        if (feature.id == before.feature.id) after else feature,
     ],
     warlockInvocationThroughLevel:
-        character.levelInClass('Warlock') - replacements + 1,
+        character.levelInClass('Warlock') -
+        warlockInvocationReplacements(character) +
+        1,
   );
+}
+
+Character replaceWarlockInvocation(
+  Character character,
+  WarlockInvocation before,
+  WarlockInvocation after,
+) {
+  final selected = selectedWarlockInvocations(
+    character,
+  ).where((selection) => selection.feature.id == before.featureId).firstOrNull;
+  if (selected == null || after.requiresCantrip) {
+    throw ArgumentError(
+      'Choose an eligible new invocation after gaining a Warlock level.',
+    );
+  }
+  return replaceSelectedWarlockInvocation(character, selected, after.feature);
 }
 
 List<Spell> warlockInvocationSpells(Character character) => [

@@ -1,3 +1,4 @@
+import '../content/warlock_invocations.dart';
 import 'ability.dart';
 import 'character_biography.dart';
 import 'built_in_class.dart';
@@ -930,6 +931,7 @@ class Character {
     bool raging = false,
     bool twoHanded = false,
     bool applyPotentSpellcasting = true,
+    bool applyCantripInvocation = true,
   }) {
     if (action is Weapon) {
       final formula = twoHanded
@@ -962,6 +964,10 @@ class Character {
         !(action.addCastingModifierToDamage &&
             castingAbility == Ability.wisdom)) {
       bonus += abilityModifierFor(Ability.wisdom);
+    }
+    if (applyCantripInvocation &&
+        hasCantripInvocation(this, WarlockInvocation.agonizingBlast, action)) {
+      bonus += abilityModifierFor(Ability.charisma);
     }
     final higherLevels = action.level <= 0 || action.level >= 9
         ? 0
@@ -1012,18 +1018,18 @@ class Character {
 
   String? rangeForSpell(Spell spell) {
     final range = spell.range;
-    if (range == null ||
-        levelInClass('Druid') < 15 ||
-        !benefitsFromPotentSpellcasting(spell)) {
-      return range;
-    }
-    final match = RegExp(
-      r'^(\d+)\s*(?:feet|ft\.?)$',
-      caseSensitive: false,
-    ).firstMatch(range.trim());
-    final distance = int.tryParse(match?.group(1) ?? '');
-    return distance != null && distance >= 10
-        ? '${distance + 300} feet'
+    final distance = invocationCantripRange(spell);
+    if (distance == null || distance < 10) return range;
+    final druidBonus =
+        levelInClass('Druid') >= 15 && benefitsFromPotentSpellcasting(spell)
+        ? 300
+        : 0;
+    final warlockBonus =
+        hasCantripInvocation(this, WarlockInvocation.eldritchSpear, spell)
+        ? levelInClass('Warlock') * 30
+        : 0;
+    return druidBonus + warlockBonus > 0
+        ? '${distance + druidBonus + warlockBonus} feet'
         : range;
   }
 

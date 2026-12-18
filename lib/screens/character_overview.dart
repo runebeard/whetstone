@@ -723,7 +723,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   CheckRoll? darkLuckRoll;
   late final DiceRoller diceRoller;
   String? pendingCriticalActionKey;
-  (String, int)? pendingAttackSlot;
+  (String, int, bool)? pendingAttackSlot;
   D20Mode nextRollMode = D20Mode.normal;
   bool luckyAdvantageArmed = false;
   String? pendingPreciseHunterTarget;
@@ -6029,7 +6029,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final remaining = character.features
         .where((current) => current.id != feature.id)
         .toList();
-    if (known.any((invocation) => invocation.featureId == feature.id)) {
+    if (invocationForFeature(feature) != null) {
       character = character.copyWith(features: remaining);
       saveSpellChanges(character.spells, pinnedActionKeys);
     } else {
@@ -10098,7 +10098,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if ((!spell.isVampiricTouch &&
             character.attackModifierFor(spell) != null) ||
-        ((spell.isEldritchBlast ||
+        (((spell.deriveAttackModifier && !spell.isVampiricTouch) ||
+                spell.isEldritchBlast ||
                 spell.isScorchingRay ||
                 spell.isGuidingBolt) &&
             scrollName != null)) {
@@ -14414,7 +14415,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     pendingAttackSlot = slotLevel == null
         ? null
-        : (action.actionKey, slotLevel);
+        : (action.actionKey, slotLevel, scrollName != null);
     if (retaliation && !canRetaliate) return;
     if (action case Weapon(ammunitionName: final name?)) {
       if (!spendInventoryItem(name)) return;
@@ -14561,6 +14562,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
         detail: hitEffect,
       );
     }
+    if (action is Spell && action.isChillTouch && !roll.isNaturalOne) {
+      await recordChillTouchHit(
+        action,
+        critical: roll.isNaturalTwenty,
+        fromScroll: scrollName != null,
+      );
+      if (!mounted) return;
+    } else if (action is Spell &&
+        scrollName == null &&
+        !roll.isNaturalOne &&
+        hasCantripInvocation(
+          character,
+          WarlockInvocation.repellingBlast,
+          action,
+        )) {
+      await offerRepellingBlast(action, confirmedHit: roll.isNaturalTwenty);
+      if (!mounted) return;
+    }
     if (action is Spell &&
         scrollName == null &&
         !roll.isNaturalOne &&
@@ -14629,6 +14648,110 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> recordChillTouchHit(
+    Spell spell, {
+    required bool critical,
+    required bool fromScroll,
+  }) async {
+    final repels =
+        !fromScroll &&
+        hasCantripInvocation(
+          character,
+          WarlockInvocation.repellingBlast,
+          spell,
+        );
+    final round = combatRound;
+    final mode = currentMode;
+    final hit = critical && !repels
+        ? 'hit'
+        : await showDialog<String>(
+            context: context,
+            builder: (context) => SimpleDialog(
+              title: const Text('Chill Touch · Confirm the hit'),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'A hit prevents the creature from regaining HP until the end of your next turn.',
+                  ),
+                ),
+                if (!critical)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Miss'),
+                  ),
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, 'hit'),
+                  child: const Text('Hit'),
+                ),
+                if (repels)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, 'push'),
+                    child: const Text('Hit · Push Large or smaller creature'),
+                  ),
+              ],
+            ),
+          );
+    if (!mounted ||
+        hit == null ||
+        combatRound != round ||
+        currentMode != mode) {
+      return;
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Chill Touch · Healing blocked',
+      detail:
+          '${hit == 'push' ? 'Repelling Blast pushes the creature up to 10 ft. away. ' : ''}The creature cannot regain HP until the end of your next turn.',
+    );
+  }
+
+  Future<void> offerRepellingBlast(
+    Spell spell, {
+    required bool confirmedHit,
+  }) async {
+    final round = combatRound;
+    final mode = currentMode;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Repelling Blast · ${spell.name}'),
+        content: Text(
+          confirmedHit
+              ? 'Confirm the creature you hit is Large or smaller.'
+              : 'Confirm the attack hit a Large or smaller creature.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Skip'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Push up to 10 feet'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        combatRound != round ||
+        currentMode != mode ||
+        !hasCantripInvocation(
+          character,
+          WarlockInvocation.repellingBlast,
+          spell,
+        )) {
+      return;
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Repelling Blast',
+      detail:
+          '${spell.name} · Push the confirmed creature up to 10 ft. directly away from you.',
+    );
+  }
+
   Future<void> resolveSpellProjectiles(
     Spell spell,
     int modifier, {
@@ -14649,7 +14772,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
             _ => 1,
           };
     final damage =
-        DiceExpression.tryParse(character.damageFormulaFor(spell) ?? '') ??
+        DiceExpression.tryParse(
+          character.damageFormulaFor(
+                spell,
+                applyCantripInvocation: !fromScroll,
+              ) ??
+              '',
+        ) ??
         (ray
             ? const DiceExpression(diceCount: 2, dieSides: 6)
             : const DiceExpression(diceCount: 1, dieSides: 10));
@@ -14747,6 +14876,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         detail: ray ? 'Fire damage' : 'Force damage',
         tone: RollNoticeTone.damage,
       );
+      if (!fromScroll &&
+          hasCantripInvocation(
+            character,
+            WarlockInvocation.repellingBlast,
+            spell,
+          )) {
+        await offerRepellingBlast(spell, confirmedHit: true);
+      }
     }
   }
 
@@ -16361,6 +16498,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       slotLevel: slotLevel,
       raging: characterState.isRaging,
       applyPotentSpellcasting: scrollName == null,
+      applyCantripInvocation:
+          scrollName == null && !(useAttackSlot && attackSlot!.$3),
     );
     if (movingHitFormula != null) {
       formula = DiceExpression.tryParse(movingHitFormula)
@@ -21578,6 +21717,42 @@ class _CharacterOverviewState extends State<CharacterOverview>
           )
           .firstOrNull;
 
+  Future<Feature?> chooseInvocationFeature(WarlockInvocation invocation) async {
+    if (!invocation.requiresCantrip) return invocation.feature;
+    final spell = await showDialog<Spell>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('${invocation.label} · Choose Warlock cantrip'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm the selected cantrip is known as a Warlock spell. Choose a different eligible cantrip each time you gain this invocation.',
+            ),
+          ),
+          for (final spell in invocationCantripOptions(character, invocation))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, spell),
+              child: Text(spell.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        spell == null ||
+        !invocationCantripOptions(
+          character,
+          invocation,
+        ).any((candidate) => candidate.id == spell.id)) {
+      return null;
+    }
+    return invocation.forCantrip(spell);
+  }
+
   Future<WarlockInvocation?> pickWarlockInvocation(
     String title,
     Iterable<WarlockInvocation> choices,
@@ -21659,8 +21834,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !availableWarlockInvocations(character).contains(invocation)) {
       return;
     }
+    final feature = await chooseInvocationFeature(invocation);
+    if (!mounted ||
+        feature == null ||
+        !availableWarlockInvocations(character).contains(invocation)) {
+      return;
+    }
     character = character.copyWith(
-      features: [...character.features, invocation.feature],
+      features: [...character.features, feature],
       warlockInvocationThroughLevel:
           character.warlockInvocationThroughLevel ??
           character.levelInClass('Warlock'),
@@ -21670,31 +21851,50 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> changeWarlockInvocation() async {
     if (warlockInvocationReplacements(character) == 0) return;
-    final old = await pickWarlockInvocation(
-      'Replace an Eldritch Invocation',
-      replaceableWarlockInvocations(character),
+    final old = await showDialog<SelectedWarlockInvocation>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Replace an Eldritch Invocation'),
+        children: [
+          for (final selection in replaceableWarlockInvocationSelections(
+            character,
+          ))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, selection),
+              child: Text(selection.feature.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
     );
     if (!mounted || old == null) return;
     final replacement = await pickWarlockInvocation(
-      'Replace ${old.label}',
-      warlockInvocationAlternatives(character, replacing: old),
+      'Replace ${old.feature.name}',
+      warlockInvocationAlternatives(character, replacing: old.choice),
     );
     if (!mounted ||
         replacement == null ||
         warlockInvocationReplacements(character) == 0 ||
-        !replaceableWarlockInvocations(character).contains(old) ||
+        !replaceableWarlockInvocationSelections(
+          character,
+        ).any((selection) => selection.feature.id == old.feature.id) ||
         !warlockInvocationAlternatives(
           character,
-          replacing: old,
+          replacing: old.choice,
         ).contains(replacement)) {
       return;
     }
-    character = replaceWarlockInvocation(character, old, replacement);
+    final feature = await chooseInvocationFeature(replacement);
+    if (!mounted || feature == null) return;
+    character = replaceSelectedWarlockInvocation(character, old, feature);
     saveSpellChanges(character.spells, characterState.pinnedActionKeys);
     recordSessionEvent(
       SessionEventType.resource,
       'Eldritch Invocation replaced',
-      detail: '${old.label} → ${replacement.label}',
+      detail: '${old.feature.name} → ${feature.name}',
     );
   }
 
