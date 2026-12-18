@@ -277,6 +277,7 @@ class RestPlan {
         magicWeaponCondition,
         barkskinCondition,
         freedomOfMovementCondition,
+        regenerateCondition,
       ])
         if (restConditions.contains(effect))
           effect: (currentState.conditionTurns[effect] ?? 0) - elapsedTurns,
@@ -317,6 +318,19 @@ class RestPlan {
     var temporaryHp = currentState.temporaryHp;
     var deathSaveSuccesses = currentState.deathSaveSuccesses;
     var deathSaveFailures = currentState.deathSaveFailures;
+    if (currentState.hasTimedCondition(regenerateCondition) &&
+        currentState.deathSaveFailures < 3 &&
+        currentHp < currentState.maxHp) {
+      final elapsed = (currentState.conditionTurns[regenerateCondition]! - 1)
+          .clamp(0, elapsedTurns);
+      final healing = elapsed.clamp(0, currentState.maxHp - currentHp);
+      currentHp += healing;
+      if (healing > 0) {
+        deathSaveSuccesses = 0;
+        deathSaveFailures = 0;
+        changes.add('Regenerate restored $healing HP during the rest');
+      }
+    }
 
     final hitDiceSpent = currentState.hitDiceSpent;
     if (currentState.relentlessRageAttempts > 0) {

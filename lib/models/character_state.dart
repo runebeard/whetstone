@@ -19,6 +19,7 @@ const dashingCondition = 'Dashing';
 const disengagingCondition = 'Disengaging';
 const naturesSanctuaryCondition = 'Nature’s Sanctuary';
 const freedomOfMovementCondition = 'Freedom of Movement';
+const regenerateCondition = 'Regenerate';
 const longstriderCondition = 'Longstrider';
 const jumpSpellCondition = 'Jump';
 const waterBreathingCondition = 'Water Breathing';

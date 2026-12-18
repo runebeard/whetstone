@@ -2238,6 +2238,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Confirm the wall’s shape and damaging side at the table. Later damage uses no saving throw.',
             if (spell.isWallOfStone)
               'The wall is supported by existing stone. Its panels have AC 15 and are immune to Poison and Psychic damage. It becomes permanent if concentration lasts for the full duration.',
+            if (spell.isDispelEvilAndGood)
+              'Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you. Break Enchantment or Dismissal ends the spell.',
             if (spell.isAuraOfLife)
               'You and allies within 30 ft. have Necrotic Resistance and protection from maximum HP reduction. An ally at 0 HP who starts its turn in the aura regains 1 HP.',
             if (spell.isAntilifeShell)
@@ -2334,6 +2336,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
               onPressed: () => Navigator.pop(context, 'repeat'),
               child: const Text('Roll Repeat Effect'),
             ),
+          if (spell.isDispelEvilAndGood) ...[
+            TextButton(
+              onPressed: canRepeatConcentratedAttack(spell)
+                  ? () => Navigator.pop(context, 'break-enchantment')
+                  : null,
+              child: const Text('Break Enchantment'),
+            ),
+            TextButton(
+              onPressed: canRepeatConcentratedAttack(spell)
+                  ? () => Navigator.pop(context, 'dismiss-creature')
+                  : null,
+              child: const Text('Dismissal'),
+            ),
+          ],
           if (spell.isAuraOfLife)
             TextButton(
               onPressed: () => Navigator.pop(context, 'aura-of-life-ally'),
@@ -2685,6 +2701,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'repeat') {
       await rollDamage(spell, repeatingEffect: true);
+      return;
+    }
+    if (action == 'break-enchantment' || action == 'dismiss-creature') {
+      await useDispelEvilAndGood(spell, dismiss: action == 'dismiss-creature');
       return;
     }
     if (action == 'aura-of-life-ally') {
@@ -3810,6 +3830,101 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       creature = '';
     }
+  }
+
+  Future<void> useDispelEvilAndGood(
+    Spell spell, {
+    required bool dismiss,
+  }) async {
+    final state = characterState;
+    if (!canRepeatConcentratedAttack(spell)) return;
+    final dc = controlSaveDc(spell, state);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(
+          dismiss
+              ? 'Dispel Evil and Good · Dismissal'
+              : 'Dispel Evil and Good · Break Enchantment',
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              dismiss
+                  ? 'Confirm a visible Celestial, Elemental, Fey, Fiend or Undead within 5 ft. Resolve its ${dc == null ? '' : 'DC $dc '}Charisma saving throw.'
+                  : 'Confirm the target is touched and the selected effects were caused by a Celestial, Elemental, Fey, Fiend or Undead. Possession and other creatures are resolved at the table.',
+            ),
+          ),
+          if (dismiss) ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'failed'),
+              child: const Text('Save failed'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'succeeded'),
+              child: const Text('Save succeeded'),
+            ),
+          ] else ...[
+            for (final condition in ['Charmed', 'Frightened'])
+              if (state.activeConditions.contains(condition))
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, condition),
+                  child: Text('Yourself · End $condition'),
+                ),
+            if (state.activeConditions.containsAll({'Charmed', 'Frightened'}))
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, 'both'),
+                child: const Text('Yourself · End Charmed and Frightened'),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'table'),
+              child: const Text('Other creature or possession'),
+            ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        !identical(state, characterState) ||
+        !canRepeatConcentratedAttack(spell)) {
+      return;
+    }
+    final removed = switch (choice) {
+      'Charmed' => {'Charmed'},
+      'Frightened' => {'Frightened'},
+      'both' => {'Charmed', 'Frightened'},
+      _ => <String>{},
+    };
+    if (currentMode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    updateCharacterState(
+      state.copyWith(
+        clearConcentration: true,
+        activeConditions: state.activeConditions.difference(removed),
+        conditionTurns: Map.of(state.conditionTurns)
+          ..removeWhere((condition, _) => removed.contains(condition)),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      dismiss
+          ? 'Dispel Evil and Good · Dismissal'
+          : 'Dispel Evil and Good · Break Enchantment',
+      detail: dismiss
+          ? (choice == 'failed'
+                ? 'Failed save. If away from its home plane, return the creature there. Fey return to the Feywild and Undead to the Shadowfell.'
+                : 'Successful save. The target remains.')
+          : removed.isEmpty
+          ? 'End the confirmed possession, Charmed or Frightened effects at the table.'
+          : 'Ended ${removed.join(' and ')} on yourself.',
+    );
   }
 
   Future<void> recordAuraOfLifeRecovery(Spell spell) async {
@@ -7925,7 +8040,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return false;
     }
-    if ((spell.isOriginGrant ||
+    if ((spell.isRegenerate ||
+            spell.isOriginGrant ||
             spell.isPaladinGrant ||
             spell.isFiendGrant ||
             spell.isPatronContact ||
@@ -8336,6 +8452,49 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Ranger' when spell.name == 'Cure Wounds' => Ability.wisdom,
       _ => null,
     };
+  }
+
+  void applyRegenerate(bool self, Spell spell, int? slotLevel) {
+    final lifeLevel = character.subclasses['Cleric'] == 'Life Domain'
+        ? character.levelInClass('Cleric')
+        : 0;
+    final heal =
+        15 +
+        List<int>.generate(
+          4,
+          (_) => lifeLevel >= 17 ? 8 : rollHealerHealingDie(8),
+        ).fold<int>(0, (sum, die) => sum + die) +
+        (lifeLevel >= 3 && slotLevel != null ? slotLevel + 2 : 0);
+    final ownHeal = self
+        ? heal
+        : lifeLevel >= 6 && slotLevel != null
+        ? slotLevel + 2
+        : 0;
+    final restored = ownHeal
+        .clamp(0, characterState.maxHp - characterState.currentHp)
+        .toInt();
+    final duration = extendingSpell(spell) ? 1200 : 600;
+    final previous = characterState.conditionTurns[regenerateCondition] ?? 0;
+    updateCharacterState(
+      characterState.copyWith(
+        currentHp: characterState.currentHp + restored,
+        activeConditions: {
+          ...characterState.activeConditions,
+          if (self) regenerateCondition,
+        },
+        conditionTurns: {
+          ...characterState.conditionTurns,
+          if (self) regenerateCondition: math.max(previous, duration),
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      'Regenerate · $heal HP',
+      detail:
+          '${self ? 'Recovered $restored HP. Regain 1 HP at the start of your turns.' : 'Apply the healing and regeneration to the other creature at the table. ${restored > 0 ? 'Blessed Healer restored $restored of your HP. ' : ''}'} '
+          'Severed body parts regrow after two minutes.',
+    );
   }
 
   Future<(bool, bool)?> choosePowerWordHealTargets({
@@ -9268,6 +9427,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
+    }
+    bool? regenerateTarget;
+    if (spell.isRegenerate) {
+      regenerateTarget = await chooseSpellSelfTarget(
+        'Regenerate · Target',
+        'Confirm a creature you touched when the one-minute casting completed. It regains HP now and on each of its turns for the next hour.',
+      );
+      if (!mounted ||
+          regenerateTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
     }
     bool? deathWardTarget;
     if (spell.isDeathWard) {
@@ -10418,6 +10589,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
           powerWordHealSelf,
           twoTargets: twoCreationTargets == true,
         );
+        return;
+      }
+      if (regenerateTarget != null) {
+        applyRegenerate(regenerateTarget, spell, slotLevel);
         return;
       }
       if (deathWardTarget != null) {
@@ -11850,6 +12025,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isAntilifeShell
         ? 600
         : spell.isHaste ||
+              spell.isDispelEvilAndGood ||
               spell.isHeroism ||
               spell.isMoonbeam ||
               spell.isSunbeam ||
@@ -24731,6 +24907,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var updated = characterState
         .advanceConcentrationTurn()
         .advanceConditionTurn();
+    if (updated.hasTimedCondition(regenerateCondition) &&
+        updated.currentHp < updated.maxHp &&
+        updated.deathSaveFailures < 3 &&
+        updated.exhaustionLevel < 6) {
+      updated = updated.copyWith(
+        currentHp: updated.currentHp + 1,
+        deathSaveSuccesses: 0,
+        deathSaveFailures: 0,
+      );
+      recordSessionEvent(
+        SessionEventType.health,
+        'Regenerate · Recovered 1 HP',
+      );
+    }
     final heroismHp = updated.heroismTemporaryHpFor(character);
     if (heroismHp > updated.temporaryHp) {
       updated = updated.copyWith(temporaryHp: heroismHp);

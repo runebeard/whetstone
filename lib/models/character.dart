@@ -1038,6 +1038,7 @@ class Character {
             !spell.isConjureElemental &&
             !spell.isConjureCelestial &&
             !spell.isWallOfStone &&
+            !spell.isDispelEvilAndGood &&
             !spell.isFlamingSphere &&
             !spell.isSpiritGuardians &&
             !spell.isBanishment &&

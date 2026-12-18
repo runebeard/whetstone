@@ -213,6 +213,20 @@ class Spell extends CharacterAction {
       damageFormula == '5d8' &&
       savingThrowAbility == Ability.dexterity;
 
+  bool get isRegenerate =>
+      level == 7 &&
+      !concentration &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier &&
+      normalizedName(name) == 'regenerate';
+
+  bool get isDispelEvilAndGood =>
+      level == 5 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'dispel evil and good';
+
   bool get isAuraOfLife =>
       level == 4 &&
       concentration &&
