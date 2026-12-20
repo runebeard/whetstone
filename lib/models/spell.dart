@@ -141,6 +141,18 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'fog cloud';
 
+  bool get isLightCantrip =>
+      level == 0 &&
+      !concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'light';
+
+  bool get isDaylight =>
+      level == 3 &&
+      !concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'daylight';
+
   bool get isDarkness =>
       level == 2 &&
       concentration &&

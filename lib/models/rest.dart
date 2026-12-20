@@ -186,6 +186,11 @@ class RestPlan {
         : character.origin?.speciesId == 'elf'
         ? 2400
         : 4800;
+    final lightsBefore = currentState.spellLights;
+    currentState = currentState.advanceSpellLights(elapsedTurns);
+    for (final light in lightsBefore) {
+      if (light.turns <= elapsedTurns) changes.add('Ended ${light.label}');
+    }
     final aidBefore = currentState.aidBonus;
     currentState = currentState.advanceAidTime(elapsedTurns);
     if (currentState.aidBonus != aidBefore) {

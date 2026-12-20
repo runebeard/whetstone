@@ -6,6 +6,7 @@ import 'built_in_class.dart';
 import 'metamagic.dart';
 import 'pact_weapon_bond.dart';
 import 'spell.dart';
+import 'spell_light.dart';
 
 const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
 const ragingCondition = 'Raging';
@@ -137,6 +138,7 @@ class CharacterState {
   final int currentHp;
   final int maxHp;
   final Map<int, int> aidTurns;
+  final List<SpellLight> spellLights;
   int get aidBonus => aidTurns.keys.fold(
     0,
     (maximum, bonus) => bonus > maximum ? bonus : maximum,
@@ -211,6 +213,7 @@ class CharacterState {
     required this.currentHp,
     required this.maxHp,
     this.aidTurns = const {},
+    this.spellLights = const [],
     required this.temporaryHp,
     this.mageArmorShieldWielded = false,
     this.mirrorImageDuplicates = 0,
@@ -302,6 +305,8 @@ class CharacterState {
     return {
       'currentHp': currentHp,
       'maxHp': maxHp,
+      if (spellLights.isNotEmpty)
+        'spellLights': spellLights.map((light) => light.toJson()).toList(),
       if (aidTurns.isNotEmpty)
         'aidTurns': {
           for (final entry in aidTurns.entries) '${entry.key}': entry.value,
@@ -415,6 +420,20 @@ class CharacterState {
     final affected = readConcentrationTargets(
       json['concentrationAffectedTargets'] ?? json['heldTargets'],
     );
+    final savedLights = json['spellLights'];
+    final lights = <String, SpellLight>{};
+    if (savedLights is List) {
+      for (final value in savedLights) {
+        final light = SpellLight.fromJson(value);
+        if (light == null) continue;
+        if (light.kind == SpellLightKind.light) {
+          lights.removeWhere(
+            (_, previous) => previous.kind == SpellLightKind.light,
+          );
+        }
+        lights[light.key] = light;
+      }
+    }
     final savedAid = json['aidTurns'];
     final aid = <int, int>{};
     if (savedAid is Map) {
@@ -437,6 +456,7 @@ class CharacterState {
       currentHp: json['currentHp'] as int,
       maxHp: json['maxHp'] as int,
       aidTurns: Map.unmodifiable(aid),
+      spellLights: List.unmodifiable(lights.values),
       temporaryHp: json['temporaryHp'] as int,
       mageArmorShieldWielded: json['mageArmorShieldWielded'] == true,
       mirrorImageDuplicates: switch (json['mirrorImageDuplicates']) {
@@ -1027,6 +1047,42 @@ class CharacterState {
     );
   }
 
+  CharacterState castSpellLight(SpellLight light) => copyWith(
+    spellLights: List.unmodifiable([
+      for (final existing in spellLights)
+        if (existing.key != light.key &&
+            !(light.kind == SpellLightKind.light &&
+                existing.kind == SpellLightKind.light))
+          existing,
+      light,
+    ]),
+  );
+
+  CharacterState changeSpellLight(
+    String key, {
+    bool? covered,
+    bool end = false,
+  }) => copyWith(
+    spellLights: List.unmodifiable([
+      for (final light in spellLights)
+        if (light.key != key)
+          light
+        else if (!end)
+          light.copyWith(covered: light.kind.canCover ? covered : false),
+    ]),
+  );
+
+  CharacterState advanceSpellLights(int elapsedTurns) {
+    if (elapsedTurns <= 0 || spellLights.isEmpty) return this;
+    return copyWith(
+      spellLights: List.unmodifiable([
+        for (final light in spellLights)
+          if (light.turns > elapsedTurns)
+            light.copyWith(turns: light.turns - elapsedTurns),
+      ]),
+    );
+  }
+
   CharacterState applyAid(int bonus, int turns) {
     if (bonus < 5 ||
         bonus > 40 ||
@@ -1073,6 +1129,7 @@ class CharacterState {
   CharacterState advanceConditionTurn() {
     if (conditionTurns.isEmpty &&
         aidTurns.isEmpty &&
+        spellLights.isEmpty &&
         searingSmites.isEmpty &&
         !isRaging) {
       return this;
@@ -1099,7 +1156,7 @@ class CharacterState {
           if (entry.value > 1) entry.key: entry.value - 1,
       },
     );
-    final advanced = updated.advanceAidTime(1);
+    final advanced = updated.advanceAidTime(1).advanceSpellLights(1);
     return advanced.isRaging && advanced.rageTurnsElapsed >= 100
         ? advanced.endRage()
         : advanced;
@@ -1122,6 +1179,7 @@ class CharacterState {
     int? currentHp,
     int? maxHp,
     Map<int, int>? aidTurns,
+    List<SpellLight>? spellLights,
     int? temporaryHp,
     bool? mageArmorShieldWielded,
     int? mirrorImageDuplicates,
@@ -1193,6 +1251,7 @@ class CharacterState {
       currentHp: currentHp ?? this.currentHp,
       maxHp: maxHp ?? this.maxHp,
       aidTurns: aidTurns ?? this.aidTurns,
+      spellLights: spellLights ?? this.spellLights,
       temporaryHp: temporaryHp ?? this.temporaryHp,
       mirrorImageDuplicates:
           (activeConditions ?? this.activeConditions).contains(

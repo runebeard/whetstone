@@ -84,6 +84,7 @@ import '../models/rest.dart';
 import '../models/roll_notice.dart';
 import '../models/skill.dart';
 import '../models/spell.dart';
+import '../models/spell_light.dart';
 import '../models/spell_slots.dart';
 import '../models/weapon.dart';
 import '../models/session_event.dart';
@@ -8538,6 +8539,217 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  Future<SpellLight?> chooseSpellLight(Spell spell) async {
+    var kind = spell.isDaylight
+        ? SpellLightKind.daylightPoint
+        : SpellLightKind.light;
+    var target = '';
+    var color = '';
+    return showDialog<SpellLight>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          scrollable: true,
+          title: Text('${spell.name} · Light source'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (spell.isDaylight)
+                DropdownButtonFormField<SpellLightKind>(
+                  initialValue: kind,
+                  decoration: const InputDecoration(labelText: 'Source'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: SpellLightKind.daylightPoint,
+                      child: Text('Point within 60 ft.'),
+                    ),
+                    DropdownMenuItem(
+                      value: SpellLightKind.daylightObject,
+                      child: Text('Unattended object'),
+                    ),
+                  ],
+                  onChanged: (value) => update(
+                    () => kind = value ?? SpellLightKind.daylightPoint,
+                  ),
+                ),
+              Text(
+                spell.isDaylight
+                    ? 'Confirm a point within range or an object that is not worn or carried. Sunlight extends 60 ft. and dim light another 60 ft.'
+                    : 'Confirm a Large or smaller object you touch, not worn or carried by another creature. Bright light extends 20 ft. and dim light another 20 ft.',
+              ),
+              TextField(
+                decoration: InputDecoration(
+                  labelText: spell.isDaylight ? 'Source name' : 'Object name',
+                ),
+                maxLength: 60,
+                onChanged: (value) => update(() => target = value.trim()),
+              ),
+              if (spell.isLightCantrip)
+                TextField(
+                  decoration: const InputDecoration(
+                    labelText: 'Light color (optional)',
+                  ),
+                  maxLength: 30,
+                  onChanged: (value) => color = value.trim(),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: target.isEmpty
+                  ? null
+                  : () => Navigator.pop(
+                      context,
+                      SpellLight(
+                        kind: kind,
+                        target: target,
+                        color: color,
+                        turns: extendingSpell(spell) ? 1200 : 600,
+                      ),
+                    ),
+              child: const Text('Confirm source'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> manageSpellLights() async {
+    final initial = characterState;
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Magical lights'),
+        children: [
+          for (final light in initial.spellLights)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, light.key),
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(light.label),
+                subtitle: Text(
+                  '${light.illumination} · ${light.turns} turns remaining',
+                ),
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null || !identical(initial, characterState)) {
+      return;
+    }
+    final light = initial.spellLights.firstWhere(
+      (light) => light.key == selected,
+    );
+    final eligibleDarkness =
+        light.kind != SpellLightKind.light &&
+        !light.covered &&
+        activeConcentrationSpell?.isDarkness == true &&
+        (initial.concentrationSlotLevel ?? 2) <= 3;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(light.label),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              '${light.illumination}. ${light.turns} turns remaining. '
+              '${light.kind == SpellLightKind.light ? 'Overlapping magical Darkness can dispel this Light.' : 'This sunlight dispels overlapping Darkness of level 3 or lower.'}',
+            ),
+          ),
+          if (light.kind.canCover)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'cover'),
+              child: Text(
+                light.covered ? 'Uncover object' : 'Cover with opaque object',
+              ),
+            ),
+          if (eligibleDarkness)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'darkness'),
+              child: const Text('Confirm overlap · Dispel your Darkness'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'end'),
+            child: const Text('Confirm spell has ended'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null || !identical(initial, characterState)) {
+      return;
+    }
+    if (action == 'darkness') {
+      updateCharacterState(initial.copyWith(clearConcentration: true));
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Daylight dispels Darkness',
+        detail: light.label,
+      );
+    } else {
+      final end = action == 'end';
+      updateCharacterState(
+        initial.changeSpellLight(light.key, covered: !light.covered, end: end),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        end
+            ? '${light.label} ended'
+            : '${light.label} ${light.covered ? 'uncovered' : 'covered'}',
+      );
+    }
+  }
+
+  Future<void> confirmDarknessLightOverlap() async {
+    final initial = characterState;
+    final light = initial.spellLights
+        .where((light) => light.kind == SpellLightKind.light && !light.covered)
+        .firstOrNull;
+    if (light == null) return;
+    final overlaps = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Darkness · Overlapping Light'),
+        content: Text(
+          'Does your Darkness overlap the light shed by ${light.target}? If it does, that Light spell is dispelled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No overlap'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm overlap'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || overlaps != true || !identical(initial, characterState)) {
+      return;
+    }
+    updateCharacterState(initial.changeSpellLight(light.key, end: true));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Darkness dispels Light',
+      detail: light.label,
+    );
+  }
+
   Future<String?> chooseCantripTarget(Spell spell) async {
     final guidance = spell.isGuidance;
     final self = await chooseSpellSelfTarget(
@@ -9899,6 +10111,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    SpellLight? spellLight;
+    if (spell.isLightCantrip || spell.isDaylight) {
+      spellLight = await chooseSpellLight(spell);
+      if (!mounted ||
+          spellLight == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? cantripTarget;
     if (spell.isGuidance || spell.isResistanceCantrip) {
       cantripTarget = await chooseCantripTarget(spell);
@@ -10759,6 +10980,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
         return;
       }
+      if (spellLight != null) {
+        updateCharacterState(characterState.castSpellLight(spellLight));
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${spell.name} cast',
+          detail: '${spellLight.label} · ${spellLight.illumination}',
+        );
+        return;
+      }
+      if (spell.isDarkness) await confirmDarknessLightOverlap();
       if (cantripTarget != null) {
         recordSessionEvent(
           SessionEventType.combat,
@@ -29011,6 +29242,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (characterState.spellLights.isNotEmpty)
+              IconButton(
+                tooltip:
+                    'Magical lights · ${characterState.spellLights.length}',
+                icon: const Icon(Icons.light_mode_outlined),
+                onPressed: manageSpellLights,
+              ),
             if (characterState.activeFireShield != null)
               IconButton(
                 tooltip: characterState.activeFireShield,
