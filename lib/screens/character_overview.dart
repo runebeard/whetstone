@@ -8467,6 +8467,78 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  Future<String?> chooseFireShield() => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Fire Shield · Choose flames'),
+      children: [
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context, warmFireShieldCondition),
+          child: const Text('Warm · Cold Resistance, Fire retaliation'),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context, chillFireShieldCondition),
+          child: const Text('Chill · Fire Resistance, Cold retaliation'),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> manageFireShield() async {
+    final state = characterState;
+    final shield = state.activeFireShield;
+    if (shield == null) return;
+    final damageType = shield == warmFireShieldCondition ? 'Fire' : 'Cold';
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(shield),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              '${state.conditionTurns[shield]} turns remaining. Bright Light 10 ft., Dim Light another 10 ft. When a creature within 5 ft. hits you with a melee attack roll, roll 2d8 $damageType damage to that creature. No action or reaction is spent.',
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'hit'),
+            child: const Text('Confirm melee hit within 5 ft.'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'end'),
+            child: const Text('Confirm the shield has ended'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || !identical(state, characterState)) return;
+    if (choice == 'end') {
+      updateCharacterState(state.withFireShield(null));
+      recordSessionEvent(SessionEventType.combat, 'Fire Shield ended');
+      return;
+    }
+    final roll = const DiceExpression(
+      diceCount: 2,
+      dieSides: 8,
+    ).roll('Fire Shield', diceRoller);
+    addRollNotice(
+      title: 'Fire Shield Damage',
+      calculation: '2d8 · ${roll.dice.join(' + ')}',
+      total: roll.total,
+      detail:
+          '$damageType · Confirmed melee hit within 5 feet. Apply damage to the attacker.',
+      tone: RollNoticeTone.damage,
+    );
+  }
+
   void applyAidCasting(Spell spell, {required bool self, int? slotLevel}) {
     final bonus = 5 * ((slotLevel ?? spell.level).clamp(2, 9) - 1);
     final duration = extendingSpell(spell) ? 9600 : 4800;
@@ -9723,6 +9795,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    String? fireShield;
+    if (spell.isFireShield) {
+      fireShield = await chooseFireShield();
+      if (!mounted ||
+          fireShield == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     bool? aidSelf;
     if (spell.isAid) {
       aidSelf = await chooseSpellSelfTarget(
@@ -10561,6 +10642,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           magicWeaponTarget,
           slotLevel ?? spell.level,
+        );
+        return;
+      }
+      if (fireShield != null) {
+        updateCharacterState(
+          characterState.withFireShield(
+            fireShield,
+            turns: extendingSpell(spell) ? 200 : 100,
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          '$fireShield cast',
+          detail:
+              'Resistance and retaliation active for ${extendingSpell(spell) ? 20 : 10} minutes. Bright Light 10 ft., Dim Light another 10 ft.',
         );
         return;
       }
@@ -28767,6 +28863,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (characterState.activeFireShield != null)
+              IconButton(
+                tooltip: characterState.activeFireShield,
+                icon: const Icon(Icons.local_fire_department_outlined),
+                onPressed: manageFireShield,
+              ),
             if (characterState.aidBonus > 0)
               IconButton(
                 tooltip: 'Aid · +${characterState.aidBonus} HP',

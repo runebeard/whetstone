@@ -277,6 +277,8 @@ class RestPlan {
         poisonProtectionCondition,
         mageArmorCondition,
         mirrorImageCondition,
+        warmFireShieldCondition,
+        chillFireShieldCondition,
         produceFlameCondition,
         shillelaghCondition,
         magicWeaponCondition,

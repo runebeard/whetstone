@@ -27,6 +27,8 @@ const waterWalkCondition = 'Water Walk';
 const poisonProtectionCondition = 'Protection from Poison';
 const mageArmorCondition = 'Mage Armor';
 const mirrorImageCondition = 'Mirror Image';
+const warmFireShieldCondition = 'Fire Shield · Warm';
+const chillFireShieldCondition = 'Fire Shield · Chill';
 const produceFlameCondition = 'Produce Flame';
 const shillelaghCondition = 'Shillelagh';
 const magicWeaponCondition = 'Magic Weapon';
@@ -726,6 +728,8 @@ class CharacterState {
   Set<IncomingDamageType> classResistancesFor(Character character) => {
     ...beastResistancesFor(character),
     ...concentrationResistancesFor(character),
+    if (hasTimedCondition(warmFireShieldCondition)) IncomingDamageType.cold,
+    if (hasTimedCondition(chillFireShieldCondition)) IncomingDamageType.fire,
     for (final type in IncomingDamageType.values)
       if (character.origin?.resistances.contains(type.name) ?? false) type,
     ?landResistanceFor(character),
@@ -759,6 +763,26 @@ class CharacterState {
   bool hasTimedCondition(String condition) =>
       activeConditions.contains(condition) &&
       (conditionTurns[condition] ?? 0) > 0;
+
+  String? get activeFireShield => hasTimedCondition(warmFireShieldCondition)
+      ? warmFireShieldCondition
+      : hasTimedCondition(chillFireShieldCondition)
+      ? chillFireShieldCondition
+      : null;
+
+  CharacterState withFireShield(String? condition, {int turns = 100}) {
+    final effects = {...activeConditions}
+      ..removeAll({warmFireShieldCondition, chillFireShieldCondition});
+    final timers = {...conditionTurns}
+      ..remove(warmFireShieldCondition)
+      ..remove(chillFireShieldCondition);
+    if (condition == warmFireShieldCondition ||
+        condition == chillFireShieldCondition) {
+      effects.add(condition!);
+      timers[condition] = turns;
+    }
+    return copyWith(activeConditions: effects, conditionTurns: timers);
+  }
 
   bool get hasPoisonProtection => hasTimedCondition(poisonProtectionCondition);
 
