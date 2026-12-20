@@ -18,6 +18,7 @@ class CombatSummary extends StatefulWidget {
   final CharacterState characterState;
   final IncomingDamageType? additionalResistance;
   final Set<IncomingDamageType> additionalResistances;
+  final bool needsTypedDamage;
   final int? formArmourClass;
   final int? magicArmourClass;
   final int armourClassBonus;
@@ -27,7 +28,7 @@ class CombatSummary extends StatefulWidget {
   final ValueChanged<CharacterState> onChanged;
   final ValueChanged<int>? onDamageTaken;
   final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
-  final Future<int?> Function(int)? adjustIncomingDamage;
+  final Future<int?> Function(int, IncomingDamageType)? adjustIncomingDamage;
   final int Function()? rollD20;
   final VoidCallback? onInitiativeRollStarted;
   final D20Mode initiativeMode;
@@ -44,6 +45,7 @@ class CombatSummary extends StatefulWidget {
     required this.characterState,
     this.additionalResistance,
     this.additionalResistances = const {},
+    this.needsTypedDamage = false,
     this.formArmourClass,
     this.magicArmourClass,
     this.armourClassBonus = 0,
@@ -122,7 +124,7 @@ class _CombatSummaryState extends State<CombatSummary> {
     var amount = damage;
     final adjust = widget.adjustIncomingDamage;
     if (adjust != null) {
-      final adjusted = await adjust(damage);
+      final adjusted = await adjust(damage, type);
       if (!mounted || adjusted == null) return;
       amount = adjusted;
     }
@@ -343,6 +345,7 @@ class _CombatSummaryState extends State<CombatSummary> {
                         characterState.activeConditions.contains(
                           superiorDefenseCondition,
                         ) ||
+                        widget.needsTypedDamage ||
                         characterState.isRaging ||
                         characterState.hasPoisonProtection ||
                         characterState.fiendishResistance != null ||

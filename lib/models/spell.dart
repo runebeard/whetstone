@@ -242,6 +242,18 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'dispel evil and good';
 
+  bool get isGuidance =>
+      level == 0 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'guidance';
+
+  bool get isResistanceCantrip =>
+      level == 0 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'resistance';
+
   bool get isBless =>
       level == 1 &&
       concentration &&

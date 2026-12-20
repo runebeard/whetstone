@@ -1635,6 +1635,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       modifier,
       peerlessEligible: true,
       checkAbility: effectiveSkill.ability,
+      skillName: effectiveSkill.name,
       darkLuckEligible: true,
       minimumRoll: reliable ? 10 : null,
       minimumRollReason: reliable ? 'Reliable Talent' : null,
@@ -4494,7 +4495,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final expression = DiceExpression(diceCount: dice, dieSides: 6);
     final damage = expression.roll('Falling', diceRoller);
-    final adjusted = await adjustIncomingDamage(damage.total, falling: true);
+    final adjusted = await adjustIncomingDamage(
+      damage.total,
+      IncomingDamageType.bludgeoning,
+      falling: true,
+    );
     if (!mounted ||
         adjusted == null ||
         currentMode != mode ||
@@ -4601,7 +4606,73 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return redirected;
   }
 
-  Future<int?> adjustIncomingDamage(int damage, {bool falling = false}) async {
+  Future<int?> adjustIncomingDamage(
+    int damage,
+    IncomingDamageType type, {
+    bool falling = false,
+  }) async {
+    final adjusted = await adjustIncomingDamageBeforeResistance(
+      damage,
+      falling: falling,
+    );
+    if (!mounted ||
+        adjusted == null ||
+        adjusted <= 0 ||
+        characterState.resistanceCantripTypeFor(character) != type) {
+      return adjusted;
+    }
+    final state = characterState;
+    final used = state.hasTimedCondition(resistanceCantripUsedCondition);
+    final reduce = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Resistance · Damage reduction'),
+        content: Text(
+          used
+              ? 'You have already reduced damage this turn. Confirm a different creature’s turn has begun before applying the cantrip again.'
+              : 'Reduce this $adjusted ${type.label} damage by 1d4 if this is your first Resistance reduction on the current turn. No action or reaction is spent.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Apply without reduction'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(used ? 'Confirm new turn · Reduce 1d4' : 'Reduce 1d4'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !identical(state, characterState)) return null;
+    if (reduce != true) return adjusted;
+    final die = diceRoller.rollDie(4);
+    final remaining = (adjusted - die).clamp(0, adjusted);
+    updateCharacterState(
+      state.copyWith(
+        activeConditions: {
+          ...state.activeConditions,
+          resistanceCantripUsedCondition,
+        },
+        conditionTurns: {
+          ...state.conditionTurns,
+          resistanceCantripUsedCondition: 1,
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Resistance · ${type.label}',
+      detail:
+          '$adjusted → $remaining damage before damage resistance · d4 $die. Once-per-turn reduction confirmed.',
+    );
+    return remaining;
+  }
+
+  Future<int?> adjustIncomingDamageBeforeResistance(
+    int damage, {
+    bool falling = false,
+  }) async {
     if (!falling &&
         damage > 0 &&
         characterState.activeMirrorImageDuplicates > 0) {
@@ -8467,6 +8538,39 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  Future<String?> chooseCantripTarget(Spell spell) async {
+    final guidance = spell.isGuidance;
+    final self = await chooseSpellSelfTarget(
+      '${spell.name} · Target',
+      guidance
+          ? 'Confirm the willing creature you touch. Choose a skill for its ability checks.'
+          : 'Confirm the willing creature you touch. Choose a damage type for its once-per-turn reduction.',
+    );
+    if (!mounted || self == null) return null;
+    final options = guidance
+        ? standardSkills.map((s) => s.name)
+        : CharacterState.resistanceCantripTypes.map((type) => type.label);
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(guidance ? 'Guidance · Skill' : 'Resistance · Damage type'),
+        children: [
+          for (final option in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Text(option),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (selected == null) return null;
+    return '${self ? 'Self' : 'Other creature'} · $selected';
+  }
+
   Future<String?> chooseFireShield() => showDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
@@ -9795,6 +9899,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    String? cantripTarget;
+    if (spell.isGuidance || spell.isResistanceCantrip) {
+      cantripTarget = await chooseCantripTarget(spell);
+      if (!mounted ||
+          cantripTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? fireShield;
     if (spell.isFireShield) {
       fireShield = await chooseFireShield();
@@ -10564,7 +10677,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 selfShadowCast
             ? 'Self'
-            : hitSpellTarget ??
+            : cantripTarget ??
+                  hitSpellTarget ??
                   gaseousTarget ??
                   levitateTarget ??
                   climbTarget ??
@@ -10642,6 +10756,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           magicWeaponTarget,
           slotLevel ?? spell.level,
+        );
+        return;
+      }
+      if (cantripTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${spell.name} cast',
+          detail:
+              '$cantripTarget · ${extendingSpell(spell) ? 'Two minutes' : 'One minute'} of concentration. ${cantripTarget.startsWith('Self · ') ? 'Tracked on your sheet.' : 'Resolve the other creature’s effect at the table.'}',
         );
         return;
       }
@@ -12434,6 +12557,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? 600
         : spell.isHaste ||
               spell.isBless ||
+              spell.isGuidance ||
+              spell.isResistanceCantrip ||
               spell.isDispelEvilAndGood ||
               spell.isHeroism ||
               spell.isMoonbeam ||
@@ -17538,6 +17663,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool useSelectedMode = true,
     bool allowLucky = true,
     Ability? checkAbility,
+    String? skillName,
     int? minimumTotal,
     bool peerlessEligible = false,
     bool darkLuckEligible = false,
@@ -17708,7 +17834,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
             activeConcentrationSpell?.isBless == true
         ? diceRoller.rollDie(4)
         : 0;
-    modifier += blessBonus;
+    final guidanceBonus =
+        skillName != null &&
+            !attackRoll &&
+            !savingThrow &&
+            characterState.canConcentrate &&
+            activeConcentrationSpell?.isGuidance == true &&
+            characterState.concentrationTarget == 'Self · $skillName'
+        ? diceRoller.rollDie(4)
+        : 0;
+    modifier += blessBonus + guidanceBonus;
     if (attackRoll) endSelfInvisibility('You made an attack roll.');
     final roll = CheckRoll(
       label: label,
@@ -17755,6 +17890,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (guidedTarget != null) 'Guiding Bolt: $guidedTarget ·',
         if (exhaustionPenalty > 0) 'Exhaustion −$exhaustionPenalty ·',
         if (blessBonus > 0) 'Bless d4 +$blessBonus ·',
+        if (guidanceBonus > 0) 'Guidance d4 +$guidanceBonus ·',
         if (luckyAttempt)
           luckySpent
               ? 'Lucky · 1 Luck Point spent ·'
@@ -21197,6 +21333,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     // Reduction dialogs can spend resources before the HP widget rebuilds.
     // Keep those committed expenditures when applying its damage snapshot.
     damaged = damaged.copyWith(resourceValues: characterState.resourceValues);
+    if (characterState.hasTimedCondition(resistanceCantripUsedCondition)) {
+      damaged = damaged.copyWith(
+        activeConditions: {
+          ...damaged.activeConditions,
+          resistanceCantripUsedCondition,
+        },
+        conditionTurns: {
+          ...damaged.conditionTurns,
+          resistanceCantripUsedCondition: 1,
+        },
+      );
+    }
     final before = characterState;
     var resolved = await resolveRelentlessRage(damaged, damage);
     resolved = await resolveGiftOfTheProtectors(before, resolved, damage);

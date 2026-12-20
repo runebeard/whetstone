@@ -52,7 +52,7 @@ class CombatModeView extends StatelessWidget {
   final ValueChanged<CharacterState> onCharacterStateChanged;
   final ValueChanged<int>? onDamageTaken;
   final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
-  final Future<int?> Function(int)? adjustIncomingDamage;
+  final Future<int?> Function(int, IncomingDamageType)? adjustIncomingDamage;
   final ValueChanged<CharacterAction> onActionTap;
   final ValueChanged<CharacterAction> onActionDetails;
   final ValueChanged<CharacterAction> onAttackRoll;
@@ -507,6 +507,8 @@ class CombatModeView extends StatelessWidget {
                 state.conditionProtectionsFor(character),
             walkingSpeed: walkingSpeed,
             matchingClimbAndSwim: matchingClimbAndSwim,
+            needsTypedDamage:
+                characterState.resistanceCantripTypeFor(character) != null,
             additionalResistances: characterState.classResistancesFor(
               character,
             ),

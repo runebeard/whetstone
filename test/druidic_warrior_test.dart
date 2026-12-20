@@ -205,6 +205,8 @@ void main() {
       await helpers.tap(tester, find.text('Spellbook'));
       await helpers.tap(tester, find.text('Guidance'));
       await helpers.tap(tester, find.text('Cast'));
+      await helpers.tap(tester, find.text('Yourself'));
+      await helpers.tap(tester, find.text('Athletics').last);
       expect(
         s.characterState.concentrationSpellId,
         druidicWarriorSpellId('Guidance'),

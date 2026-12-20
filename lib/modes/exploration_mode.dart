@@ -26,7 +26,7 @@ class ExplorationModeView extends StatelessWidget {
   final Widget? companionCards;
   final ValueChanged<CharacterState> onCharacterStateChanged;
   final ValueChanged<int>? onDamageTaken;
-  final Future<int?> Function(int)? adjustIncomingDamage;
+  final Future<int?> Function(int, IncomingDamageType)? adjustIncomingDamage;
   final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
   final List<InventoryItem> inventory;
   final VoidCallback? onManagePurse;
@@ -185,6 +185,8 @@ class ExplorationModeView extends StatelessWidget {
                 state.conditionProtectionsFor(character),
             walkingSpeed: walkingSpeed,
             matchingClimbAndSwim: matchingClimbAndSwim,
+            needsTypedDamage:
+                characterState.resistanceCantripTypeFor(character) != null,
             additionalResistances: characterState.classResistancesFor(
               character,
             ),

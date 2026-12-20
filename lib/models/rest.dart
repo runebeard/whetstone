@@ -279,6 +279,7 @@ class RestPlan {
         mirrorImageCondition,
         warmFireShieldCondition,
         chillFireShieldCondition,
+        resistanceCantripUsedCondition,
         produceFlameCondition,
         shillelaghCondition,
         magicWeaponCondition,

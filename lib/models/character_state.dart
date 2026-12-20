@@ -49,6 +49,7 @@ const sacredWeaponCondition = 'Sacred Weapon';
 const smiteOfProtectionCondition = 'Smite of Protection';
 const holyNimbusCondition = 'Holy Nimbus';
 const deathWardCondition = 'Death Ward';
+const resistanceCantripUsedCondition = 'Resistance · Used this turn';
 const steadyAimCondition = 'Steady Aim';
 const superiorDefenseCondition = 'Superior Defense';
 const innateSorceryCondition = 'Innate Sorcery';
@@ -661,6 +662,20 @@ class CharacterState {
     };
   }
 
+  static const resistanceCantripTypes = {
+    IncomingDamageType.acid,
+    IncomingDamageType.bludgeoning,
+    IncomingDamageType.cold,
+    IncomingDamageType.fire,
+    IncomingDamageType.lightning,
+    IncomingDamageType.necrotic,
+    IncomingDamageType.piercing,
+    IncomingDamageType.poison,
+    IncomingDamageType.radiant,
+    IncomingDamageType.slashing,
+    IncomingDamageType.thunder,
+  };
+
   static const protectedEnergyTypes = {
     IncomingDamageType.acid,
     IncomingDamageType.cold,
@@ -699,6 +714,15 @@ class CharacterState {
         .where((ability) => concentrationTarget == 'Self · ${ability.label}')
         .firstOrNull;
   }
+
+  IncomingDamageType? resistanceCantripTypeFor(Character character) =>
+      canConcentrate &&
+          !isRaging &&
+          activeConcentrationSpellFor(character)?.isResistanceCantrip == true
+      ? resistanceCantripTypes
+            .where((type) => concentrationTarget == 'Self · ${type.label}')
+            .firstOrNull
+      : null;
 
   bool hasSelfGaseousFormFor(Character character) =>
       concentrationTarget == 'Self' &&
