@@ -9160,6 +9160,222 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return (self, condition);
   }
 
+  Future<void> castTrueStrike(
+    Spell spell, {
+    String? scrollName,
+    Ability? scrollCastingAbility,
+    required bool useFreeCast,
+  }) async {
+    if (activeWildShape != null) return;
+    var ability = scrollCastingAbility ?? spell.castingAbility;
+    if (ability == null) {
+      final options = scrollCastingClasses(
+        character,
+        spell,
+      ).map((entry) => quickCastingAbility(entry.type)).nonNulls.toSet();
+      if (options.length == 1) {
+        ability = options.single;
+      } else {
+        ability = await showDialog<Ability>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('True Strike · Casting ability'),
+            children: [
+              for (final choice
+                  in options.isEmpty
+                      ? [Ability.intelligence, Ability.wisdom, Ability.charisma]
+                      : options)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context, choice),
+                  child: Text(choice.label),
+                ),
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+    if (!mounted ||
+        ability == null ||
+        !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+      return;
+    }
+    final actor = characterInCombat;
+    final state = characterState;
+    final round = combatRound;
+    final mode = currentMode;
+    final weapons = actor.weapons
+        .where(
+          (weapon) =>
+              DiceExpression.tryParse(weapon.damageFormula ?? '') != null,
+        )
+        .toList();
+    if (weapons.isEmpty) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'True Strike · No weapon available',
+        detail: 'Add an eligible weapon with a damage formula first.',
+      );
+      return;
+    }
+    final selected = await showDialog<(Weapon, bool)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('True Strike · Weapon'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Choose a weapon worth at least 1 CP with which you are proficient. Confirm it is available and the intended target is in reach or range.',
+            ),
+          ),
+          for (final weapon in weapons) ...[
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (weapon, false)),
+              child: Text(weapon.name),
+            ),
+            if (DiceExpression.tryParse(weapon.versatileDamageFormula ?? '') !=
+                null)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, (weapon, true)),
+                child: Text('${weapon.name} · Two hands'),
+              ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        !identical(state, characterState) ||
+        combatRound != round ||
+        currentMode != mode ||
+        !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+      return;
+    }
+    final (weapon, twoHanded) = selected;
+    final ammo = weapon.ammunitionName;
+    bool available(String name) => inventory.any(
+      (item) => matchesAmmunition(item, name) && item.quantity > 0,
+    );
+    if ((ammo != null && !available(ammo)) ||
+        (scrollName != null && !available(scrollName))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Required ammunition or scroll is unavailable.'),
+        ),
+      );
+      return;
+    }
+    final difference =
+        actor.abilityModifierFor(ability) -
+        actor.abilityModifierFor(weapon.attackAbility);
+    final weaponDamage = DiceExpression.tryParse(
+      actor.damageFormulaFor(weapon, twoHanded: twoHanded) ?? '',
+    );
+    if (weaponDamage == null) return;
+    if (scrollName != null && !spendInventoryItem(scrollName)) return;
+    if (useFreeCast && !spendFreeCast(spell)) return;
+    if (ammo != null && !spendInventoryItem(ammo)) return;
+    trackSpellAction(spell);
+    pendingAttackSlot = null;
+    pendingCriticalActionKey = null;
+    final attack = rollCheck(
+      'True Strike · ${weapon.name} Attack',
+      (actor.attackModifierFor(weapon) ?? weapon.attackModifier) +
+          difference +
+          sacredWeaponAttackBonus(weapon),
+      attackRoll: true,
+      criticalThreshold: character.weaponCriticalThreshold,
+      peerlessEligible: true,
+      strengthAttack: ability == Ability.strength,
+      hasAdvantage: consumeSteadyAimAdvantage(),
+    );
+    if (attack.isNaturalOne) return;
+    final critical = attack.naturalRoll >= character.weaponCriticalThreshold;
+    if (critical) offerRemarkableAthleteMovement();
+    final radiant = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('True Strike · Attack ${attack.total}'),
+        content: Text(
+          critical
+              ? 'Critical hit. Choose the damage type.'
+              : 'Confirm the hit against the target’s AC and choose its damage type.',
+        ),
+        actions: [
+          if (!critical)
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Miss'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Hit · ${weapon.damageType ?? 'Weapon damage'}'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Hit · Radiant'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        radiant == null ||
+        currentMode != mode ||
+        combatRound != round) {
+      return;
+    }
+    final agonizing =
+        scrollName == null &&
+            hasCantripInvocation(
+              character,
+              WarlockInvocation.agonizingBlast,
+              spell,
+            )
+        ? character.abilityModifierFor(Ability.charisma)
+        : 0;
+    var damage = weaponDamage.withModifierBonus(difference + agonizing);
+    if (critical) damage = damage.withCriticalHitDice();
+    final amount = damage.roll(spell.name, diceRoller);
+    final extraDice = switch (character.level) {
+      >= 17 => 3,
+      >= 11 => 2,
+      >= 5 => 1,
+      _ => 0,
+    };
+    final extra = extraDice == 0
+        ? 0
+        : DiceExpression(
+            diceCount: extraDice * (critical ? 2 : 1),
+            dieSides: 6,
+          ).roll('True Strike Radiant', diceRoller).total;
+    final main = math.max(0, amount.total);
+    final type = radiant ? 'Radiant' : weapon.damageType ?? 'Weapon';
+    addRollNotice(
+      title: 'True Strike Damage',
+      calculation: '$main $type${extra > 0 ? ' + $extra Radiant' : ''}',
+      total: main + extra,
+      detail:
+          '${damage.notation} · ${ability.label}${agonizing == 0 ? '' : ' · Agonizing Blast $agonizing'}. Apply target defenses and qualifying weapon effects at the table.',
+      tone: RollNoticeTone.damage,
+    );
+    if (scrollName == null &&
+        hasCantripInvocation(
+          character,
+          WarlockInvocation.repellingBlast,
+          spell,
+        )) {
+      await offerRepellingBlast(spell, confirmedHit: true);
+    }
+  }
+
   Future<void> castSpell(
     Spell spell, {
     bool asRitual = false,
@@ -9186,6 +9402,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!canSpendSpellAction(spell, fromScroll: scrollName != null)) return;
+    if (spell.isTrueStrike) {
+      await castTrueStrike(
+        spell,
+        scrollName: scrollName,
+        scrollCastingAbility: scrollCastingAbility,
+        useFreeCast: useFreeCast,
+      );
+      return;
+    }
     if (spell.id == WarlockInvocation.pactOfTheChain.spellId &&
         scrollName == null) {
       await summonPactFamiliar(spell);

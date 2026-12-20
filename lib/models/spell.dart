@@ -68,6 +68,14 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'spider climb';
 
+  bool get isTrueStrike =>
+      isCantrip &&
+      !concentration &&
+      normalizedName(name) == 'true strike' &&
+      damageFormula == null &&
+      rollModifier == null &&
+      !deriveAttackModifier;
+
   bool get isChillTouch =>
       isCantrip &&
       !concentration &&

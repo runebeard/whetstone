@@ -297,7 +297,9 @@ bool eligibleInvocationCantrip(
   if (!invocation.requiresCantrip ||
       character.levelInClass('Warlock') < invocation.minimumLevel ||
       !spell.isCantrip ||
-      (!spell.isEldritchBlast && spell.damageFormula == null)) {
+      (!spell.isEldritchBlast &&
+          !spell.isTrueStrike &&
+          spell.damageFormula == null)) {
     return false;
   }
   final reference = beta5SpellReferenceData[spell.name];
@@ -319,7 +321,7 @@ bool eligibleInvocationCantrip(
     return false;
   }
   if (invocation == WarlockInvocation.repellingBlast) {
-    return character.attackModifierFor(spell) != null;
+    return spell.isTrueStrike || character.attackModifierFor(spell) != null;
   }
   return invocation != WarlockInvocation.eldritchSpear ||
       (invocationCantripRange(spell) ?? 0) >= 10;
