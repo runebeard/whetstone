@@ -292,6 +292,7 @@ void main() {
           await helpers.tap(tester, find.text('Spellbook'));
           await helpers.tap(tester, find.text('Silent Image').first);
           await helpers.tap(tester, find.text('Use Free Cast'));
+          await helpers.tap(tester, find.text('Confirm illusion'));
           expect(
             s.characterState.resourceValues[free('background', 'Silent Image')],
             0,

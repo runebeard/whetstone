@@ -1039,6 +1039,8 @@ class Character {
         (spell.savingThrowAbility == null &&
             spell.areaControlSave == null &&
             !spell.isCounterspell &&
+            !spell.isDisguiseSelf &&
+            !spell.isSilentImage &&
             !spell.isConjureAnimals &&
             !spell.isConjureWoodlandBeings &&
             !spell.isConjureElemental &&

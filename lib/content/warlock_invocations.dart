@@ -66,13 +66,13 @@ enum WarlockInvocation {
   maskOfManyFaces(
     'Mask of Many Faces',
     2,
-    'Cast Disguise Self at will. Describe the disguise at the table.',
+    'Cast Disguise Self at will. Record the disguise and its one-hour duration. Physical inspection and Study checks reveal the illusion.',
     spellName: 'Disguise Self',
   ),
   mistyVisions(
     'Misty Visions',
     2,
-    'Cast Silent Image at will. Resolve the illusion and inspections at the table.',
+    'Cast Silent Image at will. Track the image during concentration and move it with a Magic action. Resolve inspections at the table.',
     spellName: 'Silent Image',
   ),
   otherworldlyLeap(

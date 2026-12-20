@@ -28,6 +28,10 @@ const waterWalkCondition = 'Water Walk';
 const poisonProtectionCondition = 'Protection from Poison';
 const mageArmorCondition = 'Mage Armor';
 const mirrorImageCondition = 'Mirror Image';
+const disguiseSelfPrefix = 'Disguise Self · ';
+const blinkCondition = 'Blink';
+const blinkRolledCondition = 'Blink · End-of-turn roll made';
+const blinkEtherealCondition = 'Blink · Ethereal Plane';
 const warmFireShieldCondition = 'Fire Shield · Warm';
 const chillFireShieldCondition = 'Fire Shield · Chill';
 const produceFlameCondition = 'Produce Flame';
@@ -807,6 +811,67 @@ class CharacterState {
   bool hasTimedCondition(String condition) =>
       activeConditions.contains(condition) &&
       (conditionTurns[condition] ?? 0) > 0;
+
+  String? get activeDisguiseSelf => activeConditions
+      .where(
+        (condition) =>
+            condition.startsWith(disguiseSelfPrefix) &&
+            hasTimedCondition(condition),
+      )
+      .firstOrNull;
+
+  CharacterState withDisguiseSelf(String? description, {int turns = 600}) {
+    final conditions = {...activeConditions}
+      ..removeWhere((condition) => condition.startsWith(disguiseSelfPrefix));
+    final timers = {...conditionTurns}
+      ..removeWhere((condition, _) => condition.startsWith(disguiseSelfPrefix));
+    if (description != null) {
+      final label = '$disguiseSelfPrefix$description';
+      conditions.add(label);
+      timers[label] = turns;
+    }
+    return copyWith(activeConditions: conditions, conditionTurns: timers);
+  }
+
+  bool get blinkActive => hasTimedCondition(blinkCondition);
+  bool get blinkRolled =>
+      blinkActive && hasTimedCondition(blinkRolledCondition);
+  bool get blinkEthereal =>
+      blinkActive && hasTimedCondition(blinkEtherealCondition);
+
+  CharacterState withBlink({int turns = 10}) {
+    final conditions = {...activeConditions}
+      ..removeAll({
+        blinkCondition,
+        blinkRolledCondition,
+        blinkEtherealCondition,
+      });
+    final timers = {...conditionTurns}
+      ..remove(blinkCondition)
+      ..remove(blinkRolledCondition)
+      ..remove(blinkEtherealCondition);
+    if (turns > 0) {
+      conditions.add(blinkCondition);
+      timers[blinkCondition] = turns;
+    }
+    return copyWith(activeConditions: conditions, conditionTurns: timers);
+  }
+
+  CharacterState recordBlinkRoll(int die) {
+    if (!blinkActive || blinkRolled || die < 1 || die > 6) return this;
+    return copyWith(
+      activeConditions: {
+        ...activeConditions,
+        blinkRolledCondition,
+        if (die >= 4) blinkEtherealCondition,
+      },
+      conditionTurns: {
+        ...conditionTurns,
+        blinkRolledCondition: 1,
+        if (die >= 4) blinkEtherealCondition: 1,
+      },
+    );
+  }
 
   String? get activeFireShield => hasTimedCondition(warmFireShieldCondition)
       ? warmFireShieldCondition

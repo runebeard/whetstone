@@ -2173,6 +2173,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isSilentImage)
+              'Visual image no larger than a 15-ft. cube. Move it within range with a Magic action. Physical interaction reveals the illusion; Study permits an Intelligence (Investigation) check against ${characterState.concentrationFromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell) ?? 'your spell save DC'}.',
             if (spell.isAlterSelf)
               switch (activeAlterSelf?.$1) {
                 AlterSelfForm.aquatic =>
@@ -2299,6 +2301,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context, 'duration'),
             child: const Text('Set Turn Limit'),
           ),
+          if (spell.isSilentImage)
+            TextButton(
+              onPressed: canInspectMagicAura(spell)
+                  ? () => Navigator.pop(context, 'move-image')
+                  : null,
+              child: const Text('Move image · Magic action'),
+            ),
           if (spell.isAlterSelf)
             TextButton(
               onPressed: canInspectMagicAura(spell)
@@ -2675,6 +2684,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'target') {
       await setConcentrationTarget(spell);
+      return;
+    }
+    if (action == 'move-image') {
+      await moveSilentImage(spell);
       return;
     }
     if (action == 'alter-self') {
@@ -8562,6 +8575,198 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  Future<String?> chooseIllusionDescription(
+    Spell spell, {
+    bool moving = false,
+  }) {
+    var description = '';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(
+          moving ? 'Silent Image · Move image' : '${spell.name} · Appearance',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              spell.isDisguiseSelf
+                  ? 'Confirm the same basic arrangement of limbs, and a height no more than one foot different. Clothing and carried equipment appear different, but physical inspection reveals the illusion.'
+                  : 'Confirm a purely visual image no larger than a 15-ft. cube at a spot within range. Describe its appearance and position.',
+            ),
+            TextField(
+              decoration: InputDecoration(
+                labelText: moving
+                    ? 'New location and appearance'
+                    : 'Description (optional)',
+              ),
+              maxLength: 80,
+              onChanged: (value) => description = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              description.isEmpty ? 'Described at table' : description,
+            ),
+            child: Text(moving ? 'Confirm Magic action' : 'Confirm illusion'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> manageDisguiseSelf() async {
+    final state = characterState;
+    final disguise = state.activeDisguiseSelf;
+    if (disguise == null) return;
+    final ended = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Disguise Self'),
+        content: Text(
+          '$disguise\n${state.conditionTurns[disguise]} turns remaining. Physical inspection reveals the illusion; a creature may Study it with an Intelligence (Investigation) check.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm spell has ended'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || ended != true || !identical(state, characterState)) return;
+    updateCharacterState(state.withDisguiseSelf(null));
+    recordSessionEvent(SessionEventType.combat, 'Disguise Self ended');
+  }
+
+  Future<void> moveSilentImage(Spell spell) async {
+    if (!canInspectMagicAura(spell)) return;
+    final state = characterState;
+    final mode = currentMode;
+    final round = combatRound;
+    final description = await chooseIllusionDescription(spell, moving: true);
+    if (!mounted ||
+        description == null ||
+        !identical(state, characterState) ||
+        mode != currentMode ||
+        round != combatRound ||
+        !canInspectMagicAura(spell)) {
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    updateCharacterState(
+      state.copyWith(concentrationTarget: 'Image · $description'),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Silent Image · Moved',
+      detail:
+          '$description · Magic action. Original concentration and slot preserved.',
+    );
+  }
+
+  Future<bool?> chooseBlinkPlane() => showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Blink · Current plane'),
+      content: const Text(
+        'Blink ends instantly if you cast it while already on the Ethereal Plane. Confirm your current plane.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Already on Ethereal Plane'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('On another plane'),
+        ),
+      ],
+    ),
+  );
+
+  void rollBlink() {
+    final state = characterState;
+    if (!state.blinkActive || state.blinkRolled) return;
+    final die = diceRoller.rollDie(6);
+    updateCharacterState(state.recordBlinkRoll(die));
+    recordSessionEvent(
+      SessionEventType.roll,
+      'Blink · ${die >= 4 ? 'Shift to Ethereal Plane' : 'Remain on current plane'}',
+      detail:
+          'End-of-turn d6: $die. ${die >= 4 ? 'Only creatures on the Ethereal Plane can affect you until you return.' : 'Stay where you are.'}',
+    );
+  }
+
+  Future<void> manageBlink() async {
+    final state = characterState;
+    if (!state.blinkActive) return;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Blink'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              '${state.conditionTurns[blinkCondition]} turns remaining. '
+              '${state.blinkEthereal
+                  ? 'On the Ethereal Plane. You can perceive the plane you left within 60 ft.; only Ethereal creatures affect you.'
+                  : state.blinkRolled
+                  ? 'The end-of-turn roll has been resolved.'
+                  : 'At the end of your turn, roll 1d6; 4–6 shifts you to the Ethereal Plane.'}'
+              ' Next Turn resolves any outstanding roll and returns you before your new turn.',
+            ),
+          ),
+          if (currentMode == CharacterMode.combat && !state.blinkRolled)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'roll'),
+              child: const Text('Roll end-of-turn Blink'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'end'),
+            child: const Text('Confirm spell has ended'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null || !identical(state, characterState)) return;
+    if (action == 'roll') {
+      rollBlink();
+    } else {
+      updateCharacterState(state.withBlink(turns: 0));
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Blink ended',
+        detail: state.blinkEthereal
+            ? 'Return to an unoccupied visible space within 10 ft. of the departure space, or the nearest available space.'
+            : null,
+      );
+    }
+  }
+
   (AlterSelfForm, Ability)? get activeAlterSelf =>
       activeConcentrationSpell?.isAlterSelf == true &&
           characterState.canConcentrate &&
@@ -10234,6 +10439,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    String? illusionDescription;
+    if (spell.isSilentImage || spell.isDisguiseSelf) {
+      illusionDescription = await chooseIllusionDescription(spell);
+      if (!mounted ||
+          illusionDescription == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
+    bool? blinkAlreadyEthereal;
+    if (spell.isBlink) {
+      blinkAlreadyEthereal = await chooseBlinkPlane();
+      if (!mounted ||
+          blinkAlreadyEthereal == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? alterSelfTarget;
     if (spell.isAlterSelf) {
       final ability = await chooseAlterSelfAbility(spell, scrollCastingAbility);
@@ -11033,7 +11256,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 selfShadowCast
             ? 'Self'
-            : alterSelfTarget ??
+            : (illusionDescription != null && spell.isSilentImage
+                      ? 'Image · $illusionDescription'
+                      : null) ??
+                  alterSelfTarget ??
                   cantripTarget ??
                   hitSpellTarget ??
                   gaseousTarget ??
@@ -11113,6 +11339,41 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           magicWeaponTarget,
           slotLevel ?? spell.level,
+        );
+        return;
+      }
+      if (illusionDescription != null) {
+        final dc = scrollName == null
+            ? character.spellSaveDc(spell)
+            : spell.scrollSaveDc;
+        if (spell.isDisguiseSelf) {
+          updateCharacterState(
+            characterState.withDisguiseSelf(
+              '$illusionDescription · Investigation ${dc == null ? 'DC at table' : 'DC $dc'}',
+              turns: extendingSpell(spell) ? 1200 : 600,
+            ),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${spell.name} cast',
+          detail:
+              '$illusionDescription · Study/Intelligence (Investigation) ${dc == null ? 'against the spell save DC' : 'DC $dc'}. Physical interaction reveals the illusion.',
+        );
+        return;
+      }
+      if (blinkAlreadyEthereal != null) {
+        if (!blinkAlreadyEthereal) {
+          updateCharacterState(
+            characterState.withBlink(turns: extendingSpell(spell) ? 20 : 10),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Blink cast',
+          detail: blinkAlreadyEthereal
+              ? 'The spell ends immediately on the Ethereal Plane.'
+              : 'Roll 1d6 at the end of each turn; 4–6 shifts you to the Ethereal Plane until your next turn.',
         );
         return;
       }
@@ -12955,6 +13216,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : spell.isProtectionFromEvilAndGood ||
               spell.isAuraOfLife ||
               spell.isFlameBlade ||
+              spell.isSilentImage ||
               spell.isNearDetection ||
               spell.isSpikeGrowth ||
               spell.isCallLightning ||
@@ -25994,6 +26256,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void advanceCombatTurn() {
+    if (characterState.blinkActive && !characterState.blinkRolled) rollBlink();
+    if (characterState.blinkEthereal) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Blink · Return',
+        detail:
+            'Return to an unoccupied visible space within 10 ft. of where you left, or the nearest available space.',
+      );
+    }
     strokeOfLuckRoll = null;
     strokeOfLuckAttackKey = null;
     pendingPreciseHunterTarget = null;
@@ -29412,6 +29683,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (characterState.activeDisguiseSelf != null)
+              IconButton(
+                tooltip: 'Disguise Self · Active illusion',
+                icon: const Icon(Icons.face_retouching_natural),
+                onPressed: manageDisguiseSelf,
+              ),
+            if (characterState.blinkActive)
+              IconButton(
+                tooltip: characterState.blinkEthereal
+                    ? 'Blink · Ethereal Plane'
+                    : 'Blink · ${characterState.conditionTurns[blinkCondition]} turns',
+                icon: const Icon(Icons.blur_on),
+                onPressed: manageBlink,
+              ),
             if (characterState.spellLights.isNotEmpty)
               IconButton(
                 tooltip:

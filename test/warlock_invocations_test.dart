@@ -433,6 +433,7 @@ void main() {
       await helpers.tap(tester, find.text('Next Turn'));
       await helpers.tap(tester, find.text('Silent Image').first);
       await helpers.tap(tester, find.text('Cast at Will'));
+      await helpers.tap(tester, find.text('Confirm illusion'));
       expect(session.characterState.concentrationSpellId, image.id);
       expect(session.characterState.concentrationTurnsRemaining, 100);
       expect(session.characterState.resourceValues[spellSlotId(2)], 2);
