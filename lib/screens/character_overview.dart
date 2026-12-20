@@ -2187,6 +2187,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isDancingLights)
+              'Each light sheds Dim Light in a 10-ft. radius. Keep lights within 20 ft. of one another and within spell range. A Bonus Action moves the lights up to 60 ft.',
+            if (spell.isDetectThoughts)
+              'Sense or read eligible thinking creatures within 30 ft. Stone, dirt or wood 1 ft. thick, metal 1 in. thick, or thin lead blocks detection. Probe deeper on the next turn after reading; a successful Wisdom save or later successful Arcana check ends concentration.',
             if (spell.isSilentImage)
               'Visual image no larger than a 15-ft. cube. Move it within range with a Magic action. Physical interaction reveals the illusion; Study permits an Intelligence (Investigation) check against ${characterState.concentrationFromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell) ?? 'your spell save DC'}.',
             if (spell.isAlterSelf)
@@ -2317,6 +2321,41 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context, 'duration'),
             child: const Text('Set Turn Limit'),
           ),
+          if (spell.isDancingLights) ...[
+            TextButton(
+              onPressed: canMoveDancingLights(spell)
+                  ? () => Navigator.pop(context, 'move-lights')
+                  : null,
+              child: const Text('Move lights · Bonus Action'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'lost-light'),
+              child: const Text('Confirm light out of range'),
+            ),
+          ],
+          if (spell.isDetectThoughts) ...[
+            TextButton(
+              onPressed: canInspectMagicAura(spell)
+                  ? () => Navigator.pop(context, 'thoughts')
+                  : null,
+              child: const Text('Sense or read thoughts · Magic action'),
+            ),
+            if (characterState.concentrationTarget?.startsWith('Read · ') ==
+                true)
+              TextButton(
+                onPressed:
+                    canInspectMagicAura(spell) && !concentrationStartedThisTurn
+                    ? () => Navigator.pop(context, 'probe-thoughts')
+                    : null,
+                child: const Text('Probe deeper · Magic action'),
+              ),
+            if (characterState.concentrationTarget?.startsWith('Probed · ') ==
+                true)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'escape-thoughts'),
+                child: const Text('Resolve target Arcana check'),
+              ),
+          ],
           if (spell.isSilentImage)
             TextButton(
               onPressed: canInspectMagicAura(spell)
@@ -2700,6 +2739,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'target') {
       await setConcentrationTarget(spell);
+      return;
+    }
+    if (action == 'move-lights' || action == 'lost-light') {
+      await manageDancingLights(spell, lost: action == 'lost-light');
+      return;
+    }
+    if (action == 'thoughts' ||
+        action == 'probe-thoughts' ||
+        action == 'escape-thoughts') {
+      await manageDetectThoughts(spell, action);
       return;
     }
     if (action == 'move-image') {
@@ -8594,6 +8643,225 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  Future<String?> chooseDancingLights() => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Dancing Lights · Form'),
+      children: [
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text(
+            'Confirm the lights appear within range, within 20 feet of one another. Each sheds Dim Light for 10 feet.',
+          ),
+        ),
+        for (var count = 1; count <= 4; count++)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'Lights · $count'),
+            child: Text('$count torch-size ${count == 1 ? 'light' : 'lights'}'),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context, 'Medium humanoid form'),
+          child: const Text('One glowing Medium humanoid form'),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  bool canMoveDancingLights(Spell spell) =>
+      characterState.concentrationSpellId == spell.id &&
+      characterState.canConcentrate &&
+      (currentMode != CharacterMode.combat ||
+          !usedCombatActions.contains(CombatActionCost.bonusAction));
+
+  Future<void> manageDancingLights(Spell spell, {required bool lost}) async {
+    if (!lost && !canMoveDancingLights(spell)) return;
+    final state = characterState;
+    final mode = currentMode;
+    final round = combatRound;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          lost ? 'Dancing Lights · Light lost' : 'Dancing Lights · Move',
+        ),
+        content: Text(
+          lost
+              ? 'Confirm one light has exceeded the spell’s range and vanished.'
+              : 'Confirm the lights move up to 60 feet, remain within range and within 20 feet of one another. Resolve their exact locations at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(lost ? 'Confirm vanished' : 'Confirm Bonus Action'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        !identical(state, characterState) ||
+        mode != currentMode ||
+        round != combatRound ||
+        (!lost && !canMoveDancingLights(spell))) {
+      return;
+    }
+    if (lost) {
+      final target = state.concentrationTarget ?? '';
+      final count = int.tryParse(target.split(' · ').last) ?? 1;
+      updateCharacterState(
+        count <= 1
+            ? state.copyWith(clearConcentration: true)
+            : state.copyWith(concentrationTarget: 'Lights · ${count - 1}'),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Dancing Lights · Light vanished',
+      );
+    } else {
+      if (mode == CharacterMode.combat) {
+        setCombatActionUsed(CombatActionCost.bonusAction, true);
+      }
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Dancing Lights · Moved',
+        detail: 'Up to 60 feet. Original concentration duration preserved.',
+      );
+    }
+  }
+
+  Future<String?> chooseThoughtsEffect() async {
+    final choice = await showDialog<bool>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Detect Thoughts · Effect'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Sense thoughts within 30 ft.'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Read a creature’s surface thoughts'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return null;
+    if (!choice) return 'Sense Thoughts';
+    final name = await enterAttackTarget(
+      'Detect Thoughts',
+      description:
+          'Confirm a visible or sensed creature within 30 feet that knows a language or is telepathic. Resolve its surface thoughts at the table.',
+    );
+    return name == null || name.isEmpty ? null : 'Read · $name';
+  }
+
+  Future<void> manageDetectThoughts(Spell spell, String action) async {
+    final escape = action == 'escape-thoughts';
+    if (!escape && !canInspectMagicAura(spell)) return;
+    final state = characterState;
+    final mode = currentMode;
+    final round = combatRound;
+    if (action == 'thoughts') {
+      final effect = await chooseThoughtsEffect();
+      if (!mounted ||
+          effect == null ||
+          !identical(state, characterState) ||
+          mode != currentMode ||
+          round != combatRound ||
+          !canInspectMagicAura(spell)) {
+        return;
+      }
+      if (mode == CharacterMode.combat) {
+        setCombatActionUsed(CombatActionCost.action, true);
+      }
+      concentrationStartedThisTurn = mode == CharacterMode.combat;
+      updateCharacterState(state.copyWith(concentrationTarget: effect));
+      recordSessionEvent(SessionEventType.combat, 'Detect Thoughts · $effect');
+      return;
+    }
+    final target = state.concentrationTarget;
+    final prefix = escape ? 'Probed · ' : 'Read · ';
+    if (target == null ||
+        !target.startsWith(prefix) ||
+        (!escape && concentrationStartedThisTurn)) {
+      return;
+    }
+    final name = target.substring(prefix.length);
+    final dc = state.concentrationFromScroll
+        ? spell.scrollSaveDc
+        : character.spellSaveDc(spell);
+    final successful = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          escape
+              ? 'Detect Thoughts · Arcana check'
+              : 'Detect Thoughts · Probe deeper',
+        ),
+        content: Text(
+          escape
+              ? 'Confirm $name uses its action to attempt an Intelligence (Arcana) check against ${dc == null ? 'the spell save DC' : 'DC $dc'}. Success ends the spell.'
+              : 'Confirm this is your next turn after reading $name. It makes a Wisdom save against ${dc == null ? 'the spell save DC' : 'DC $dc'} and knows you are probing. Resolve its thoughts at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Failed'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Succeeded'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        successful == null ||
+        !identical(state, characterState) ||
+        mode != currentMode ||
+        round != combatRound ||
+        (!escape && !canInspectMagicAura(spell))) {
+      return;
+    }
+    if (!escape && mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    if (successful) {
+      updateCharacterState(state.copyWith(clearConcentration: true));
+    } else if (!escape) {
+      updateCharacterState(
+        state.copyWith(concentrationTarget: 'Probed · $name'),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Detect Thoughts · ${escape ? 'Arcana check' : 'Wisdom save'}',
+      detail:
+          '$name · ${successful
+              ? 'Succeeded; concentration ended.'
+              : escape
+              ? 'Failed; probing continues.'
+              : 'Failed; discern reasoning, emotions and something prominent in its mind.'}',
+    );
+  }
+
   Future<void> manageSanctuary() async {
     final state = characterState;
     final ward = state.activeSanctuary;
@@ -10514,6 +10782,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    String? utilityEffect;
+    if (spell.isDancingLights || spell.isDetectThoughts) {
+      utilityEffect = spell.isDancingLights
+          ? await chooseDancingLights()
+          : await chooseThoughtsEffect();
+      if (!mounted ||
+          utilityEffect == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     bool? sanctuarySelf;
     if (spell.isSanctuary) {
       sanctuarySelf = await chooseSpellSelfTarget(
@@ -11343,7 +11622,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 selfShadowCast
             ? 'Self'
-            : (illusionDescription != null && spell.isSilentImage
+            : utilityEffect ??
+                  (illusionDescription != null && spell.isSilentImage
                       ? 'Image · $illusionDescription'
                       : null) ??
                   alterSelfTarget ??
@@ -11426,6 +11706,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           magicWeaponTarget,
           slotLevel ?? spell.level,
+        );
+        return;
+      }
+      if (utilityEffect != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${spell.name} cast',
+          detail: utilityEffect,
         );
         return;
       }
@@ -13278,7 +13566,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     }
     concentrationStartedThisTurn =
-        (spell.isMoonbeam ||
+        (spell.isDetectThoughts ||
+            spell.isMoonbeam ||
             spell.isGustOfWind ||
             spell.isSpiritualWeapon ||
             spell.isConjureFey ||
@@ -13302,6 +13591,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : spell.isHaste ||
               spell.isBless ||
               spell.isBlur ||
+              spell.isDancingLights ||
+              spell.isDetectThoughts ||
               spell.isGuidance ||
               spell.isResistanceCantrip ||
               spell.isDispelEvilAndGood ||

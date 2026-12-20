@@ -141,6 +141,18 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'fog cloud';
 
+  bool get isDancingLights =>
+      level == 0 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'dancing lights';
+
+  bool get isDetectThoughts =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'detect thoughts';
+
   bool get isSanctuary =>
       level == 1 &&
       !concentration &&
