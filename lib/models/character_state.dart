@@ -28,6 +28,7 @@ const waterWalkCondition = 'Water Walk';
 const poisonProtectionCondition = 'Protection from Poison';
 const mageArmorCondition = 'Mage Armor';
 const mirrorImageCondition = 'Mirror Image';
+const sanctuaryPrefix = 'Sanctuary · ';
 const disguiseSelfPrefix = 'Disguise Self · ';
 const blinkCondition = 'Blink';
 const blinkRolledCondition = 'Blink · End-of-turn roll made';
@@ -811,6 +812,27 @@ class CharacterState {
   bool hasTimedCondition(String condition) =>
       activeConditions.contains(condition) &&
       (conditionTurns[condition] ?? 0) > 0;
+
+  String? get activeSanctuary => activeConditions
+      .where(
+        (condition) =>
+            condition.startsWith(sanctuaryPrefix) &&
+            hasTimedCondition(condition),
+      )
+      .firstOrNull;
+
+  CharacterState withSanctuary(String? dc, {int turns = 10}) {
+    final conditions = {...activeConditions}
+      ..removeWhere((condition) => condition.startsWith(sanctuaryPrefix));
+    final timers = {...conditionTurns}
+      ..removeWhere((condition, _) => condition.startsWith(sanctuaryPrefix));
+    if (dc != null) {
+      final label = '$sanctuaryPrefix$dc';
+      conditions.add(label);
+      timers[label] = turns;
+    }
+    return copyWith(activeConditions: conditions, conditionTurns: timers);
+  }
 
   String? get activeDisguiseSelf => activeConditions
       .where(

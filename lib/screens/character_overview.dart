@@ -2122,8 +2122,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Spell? get activeConcentrationSpell =>
       characterState.activeConcentrationSpellFor(character);
 
-  void endSelfInvisibility(String reason) {
-    if (!characterState.hasSelfInvisibilityFor(character)) return;
+  void endSelfOffensiveEffects(
+    String reason, {
+    bool preserveInvisibility = false,
+  }) {
+    if (characterState.activeSanctuary != null) {
+      updateCharacterState(characterState.withSanctuary(null));
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Sanctuary ended',
+        detail: reason,
+      );
+    }
+    if (preserveInvisibility ||
+        !characterState.hasSelfInvisibilityFor(character)) {
+      return;
+    }
     final extraTargets =
         characterState.concentrationTarget == 'Self and others';
     updateCharacterState(
@@ -2188,6 +2202,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               },
             if (spell.isShiningSmite)
               'The target sheds bright light within 5 ft., grants Advantage to attacks against it, and cannot benefit from Invisibility.',
+            if (spell.isBlur)
+              'Attacks against you have Disadvantage unless the attacker perceives you using Blindsight or Truesight. Confirm this when resolving incoming attacks.',
             if (spell.isGaseousForm)
               'A gaseous creature hovers, resists Bludgeoning, Piercing and Slashing damage, and cannot attack or cast. Resolve narrow passages, liquids, and use of carried objects at the table.',
             if (spell.isLevitate)
@@ -8258,8 +8274,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void trackSpellAction(Spell spell, {bool newCast = true}) {
-    if (newCast && characterState.concentrationSpellId != spell.id) {
-      endSelfInvisibility('You cast ${spell.name}.');
+    if (newCast) {
+      endSelfOffensiveEffects(
+        'You cast ${spell.name}.',
+        preserveInvisibility: characterState.concentrationSpellId == spell.id,
+      );
     }
     if (newCast) pendingClericVitalitySpellId = null;
     if (newCast) elementalAffinityUsedSpellIds.remove(spell.id);
@@ -8573,6 +8592,62 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Ranger' when spell.name == 'Cure Wounds' => Ability.wisdom,
       _ => null,
     };
+  }
+
+  Future<void> manageSanctuary() async {
+    final state = characterState;
+    final ward = state.activeSanctuary;
+    if (ward == null) return;
+    final action = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(ward),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              '${state.conditionTurns[ward]} turns remaining. Confirm a creature is targeting you with an attack roll or damaging spell. It must make a Wisdom save. Area effects are unaffected. The ward ends if you attack, cast a spell or deal damage.',
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'failed'),
+            child: const Text('Failed Wisdom save'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'succeeded'),
+            child: const Text('Successful Wisdom save'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'end'),
+            child: const Text('Confirm ward has ended'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || action == null || !identical(state, characterState)) {
+      return;
+    }
+    if (action == 'end') {
+      updateCharacterState(state.withSanctuary(null));
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Sanctuary ended',
+        detail: 'Ward ended as confirmed at the table.',
+      );
+    } else {
+      final failed = action == 'failed';
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Sanctuary · ${failed ? 'Failed' : 'Successful'} Wisdom save',
+        detail: failed
+            ? 'The attacker must choose a new target or lose the attack or damaging spell.'
+            : 'The attacker may target you.',
+      );
+    }
   }
 
   Future<String?> chooseIllusionDescription(
@@ -10439,6 +10514,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    bool? sanctuarySelf;
+    if (spell.isSanctuary) {
+      sanctuarySelf = await chooseSpellSelfTarget(
+        'Sanctuary · Target',
+        'Confirm a creature within 30 feet. Targeted attacks and damaging spells require a Wisdom save to target it.',
+      );
+      if (!mounted ||
+          sanctuarySelf == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? illusionDescription;
     if (spell.isSilentImage || spell.isDisguiseSelf) {
       illusionDescription = await chooseIllusionDescription(spell);
@@ -11339,6 +11426,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           magicWeaponTarget,
           slotLevel ?? spell.level,
+        );
+        return;
+      }
+      if (sanctuarySelf != null) {
+        final dc = scrollName == null
+            ? character.spellSaveDc(spell)
+            : spell.scrollSaveDc;
+        if (sanctuarySelf) {
+          updateCharacterState(
+            characterState.withSanctuary(
+              dc == null ? 'DC at table' : 'DC $dc',
+              turns: extendingSpell(spell) ? 20 : 10,
+            ),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Sanctuary cast',
+          detail:
+              '${sanctuarySelf ? 'Self ward tracked.' : 'Apply the ward to the other target at the table.'} Wisdom save ${dc == null ? 'DC at table' : 'DC $dc'} for eligible targeted attacks or damaging spells.',
         );
         return;
       }
@@ -13194,6 +13301,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? 600
         : spell.isHaste ||
               spell.isBless ||
+              spell.isBlur ||
               spell.isGuidance ||
               spell.isResistanceCantrip ||
               spell.isDispelEvilAndGood ||
@@ -17891,7 +17999,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final coldTotal = cold.total.clamp(0, 999999);
       final coldDamage = halfDamage ? coldTotal ~/ 2 : coldTotal;
       if (bludgeoningDamage + coldDamage > 0) {
-        endSelfInvisibility('You dealt damage.');
+        endSelfOffensiveEffects('You dealt damage.');
       }
       addRollNotice(
         title: 'Ice Storm Damage',
@@ -17909,7 +18017,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final total = halfDamage
         ? (adjustedTotal < 0 ? 0 : adjustedTotal ~/ 2)
         : adjustedTotal;
-    if (total > 0) endSelfInvisibility('You dealt damage.');
+    if (total > 0) endSelfOffensiveEffects('You dealt damage.');
     final dice = roll.dice.join(' + ');
     final modifier = expression.modifier;
     final modifierText = modifier == 0
@@ -18138,7 +18246,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     final secondaryDamage = halfDamage ? secondaryTotal ~/ 2 : secondaryTotal;
     final total = primaryDamage + secondaryDamage;
-    if (total > 0) endSelfInvisibility('You dealt damage.');
+    if (total > 0) endSelfOffensiveEffects('You dealt damage.');
     addRollNotice(
       title: '${spell.name} Damage',
       calculation:
@@ -18507,7 +18615,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? diceRoller.rollDie(4)
         : 0;
     modifier += blessBonus + guidanceBonus;
-    if (attackRoll) endSelfInvisibility('You made an attack roll.');
+    if (attackRoll) endSelfOffensiveEffects('You made an attack roll.');
     final roll = CheckRoll(
       label: label,
       naturalRoll: mode.select(first, second),
@@ -29683,6 +29791,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (characterState.activeSanctuary != null)
+              IconButton(
+                tooltip: 'Sanctuary · Ward',
+                icon: const Icon(Icons.shield_outlined),
+                onPressed: manageSanctuary,
+              ),
             if (characterState.activeDisguiseSelf != null)
               IconButton(
                 tooltip: 'Disguise Self · Active illusion',

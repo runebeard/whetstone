@@ -282,6 +282,7 @@ class RestPlan {
         poisonProtectionCondition,
         mageArmorCondition,
         mirrorImageCondition,
+        ?currentState.activeSanctuary,
         ?currentState.activeDisguiseSelf,
         blinkCondition,
         blinkRolledCondition,
