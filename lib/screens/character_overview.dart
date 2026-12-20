@@ -85,6 +85,7 @@ import '../models/roll_notice.dart';
 import '../models/skill.dart';
 import '../models/spell.dart';
 import '../models/spell_light.dart';
+import '../models/alter_self.dart';
 import '../models/spell_slots.dart';
 import '../models/weapon.dart';
 import '../models/session_event.dart';
@@ -247,9 +248,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell != null;
     final spellFlight = selfConcentration && isFlySpell(spell);
     final spellClimb = selfConcentration && spell.isSpiderClimb;
-    final swimmingMatchesWalking = characterState.hasTimedCondition(
-      freedomOfMovementCondition,
-    );
+    final swimmingMatchesWalking =
+        characterState.hasTimedCondition(freedomOfMovementCondition) ||
+        activeAlterSelf?.$1 == AlterSelfForm.aquatic;
     if (form != null) {
       final fly = form.flyingSpeed;
       final swim = form.swimmingSpeed;
@@ -2172,6 +2173,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isAlterSelf)
+              switch (activeAlterSelf?.$1) {
+                AlterSelfForm.aquatic =>
+                  'Aquatic Adaptation · Breathe underwater and gain Swim Speed equal to walking Speed.',
+                AlterSelfForm.appearance =>
+                  'Change Appearance · Confirm appearance with the table. Size, basic shape and statistics are preserved.',
+                AlterSelfForm(:final damageType, :final label)
+                    when damageType != null =>
+                  '$label · Unarmed damage 1d6 $damageType using the casting ability.',
+                _ => 'Choose a transformation to track.',
+              },
             if (spell.isShiningSmite)
               'The target sheds bright light within 5 ft., grants Advantage to attacks against it, and cannot benefit from Invisibility.',
             if (spell.isGaseousForm)
@@ -2287,6 +2299,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context, 'duration'),
             child: const Text('Set Turn Limit'),
           ),
+          if (spell.isAlterSelf)
+            TextButton(
+              onPressed: canInspectMagicAura(spell)
+                  ? () => Navigator.pop(context, 'alter-self')
+                  : null,
+              child: const Text('Change transformation · Magic action'),
+            ),
           if (detection == 'detect magic')
             TextButton(
               onPressed: canInspectMagicAura(spell)
@@ -2656,6 +2675,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'target') {
       await setConcentrationTarget(spell);
+      return;
+    }
+    if (action == 'alter-self') {
+      await changeAlterSelf(spell);
       return;
     }
     if (action == 'magic-aura') {
@@ -8539,6 +8562,106 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  (AlterSelfForm, Ability)? get activeAlterSelf =>
+      activeConcentrationSpell?.isAlterSelf == true &&
+          characterState.canConcentrate &&
+          !characterState.isRaging
+      ? AlterSelfForm.fromTarget(characterState.concentrationTarget)
+      : null;
+
+  Future<Ability?> chooseAlterSelfAbility(
+    Spell spell,
+    Ability? fromScroll,
+  ) async {
+    final configured = fromScroll ?? spell.castingAbility;
+    if (configured != null) return configured;
+    final options = scrollCastingClasses(
+      character,
+      spell,
+    ).map((entry) => quickCastingAbility(entry.type)).nonNulls.toSet();
+    if (options.length == 1) return options.single;
+    return showDialog<Ability>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Alter Self · Casting ability'),
+        children: [
+          for (final ability
+              in options.isEmpty
+                  ? [Ability.intelligence, Ability.wisdom, Ability.charisma]
+                  : options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, ability),
+              child: Text(ability.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<AlterSelfForm?> chooseAlterSelfForm() => showDialog<AlterSelfForm>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Alter Self · Transformation'),
+      children: [
+        for (final form in AlterSelfForm.values)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, form),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(form.label),
+              subtitle: Text(switch (form) {
+                AlterSelfForm.aquatic =>
+                  'Breathe underwater · Swim Speed equals Speed',
+                AlterSelfForm.appearance =>
+                  'Appearance, voice and features · Same size and statistics',
+                _ =>
+                  'Natural weapon · 1d6 ${form.damageType} · Spellcasting ability',
+              }),
+            ),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> changeAlterSelf(Spell spell) async {
+    if (!canInspectMagicAura(spell)) return;
+    final state = characterState;
+    final mode = currentMode;
+    final round = combatRound;
+    final ability =
+        activeAlterSelf?.$2 ?? await chooseAlterSelfAbility(spell, null);
+    if (!mounted || ability == null) return;
+    final form = await chooseAlterSelfForm();
+    if (!mounted ||
+        form == null ||
+        !identical(state, characterState) ||
+        mode != currentMode ||
+        round != combatRound ||
+        !canInspectMagicAura(spell)) {
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    updateCharacterState(
+      state.copyWith(concentrationTarget: form.target(ability)),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Alter Self · ${form.label}',
+      detail:
+          'Magic action · Original concentration duration and spell slot preserved.',
+    );
+  }
+
   Future<SpellLight?> chooseSpellLight(Spell spell) async {
     var kind = spell.isDaylight
         ? SpellLightKind.daylightPoint
@@ -10111,6 +10234,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    String? alterSelfTarget;
+    if (spell.isAlterSelf) {
+      final ability = await chooseAlterSelfAbility(spell, scrollCastingAbility);
+      if (!mounted || ability == null) return;
+      final form = await chooseAlterSelfForm();
+      if (!mounted ||
+          form == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      alterSelfTarget = form.target(ability);
+    }
     SpellLight? spellLight;
     if (spell.isLightCantrip || spell.isDaylight) {
       spellLight = await chooseSpellLight(spell);
@@ -10898,7 +11033,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 selfShadowCast
             ? 'Self'
-            : cantripTarget ??
+            : alterSelfTarget ??
+                  cantripTarget ??
                   hitSpellTarget ??
                   gaseousTarget ??
                   levitateTarget ??
@@ -10977,6 +11113,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           magicWeaponTarget,
           slotLevel ?? spell.level,
+        );
+        return;
+      }
+      if (alterSelfTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Alter Self cast',
+          detail: alterSelfTarget,
         );
         return;
       }
@@ -12776,6 +12920,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
         : spell.isProtectionFromEnergy ||
+              spell.isAlterSelf ||
               spell.isStoneskin ||
               spell.isEnhanceAbility ||
               spell.isSpiderClimb ||
@@ -14774,6 +14919,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || eligible == null || !canUse()) return;
       martialArts = eligible;
     }
+    final alteration = activeWildShape == null ? activeAlterSelf : null;
+    final naturalChoice = alteration?.$1.damageType == null
+        ? null
+        : 'Damage · ${alteration!.$1.label}';
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -14789,6 +14938,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ),
           for (final option in [
             'Damage',
+            ?naturalChoice,
             'Grapple',
             'Shove · Prone',
             'Shove · Push',
@@ -14805,6 +14955,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || choice == null || !canUse()) return;
+    final natural = naturalChoice != null && choice == naturalChoice;
+    if (natural && activeAlterSelf != alteration) return;
     if (asHasteAction) {
       spendHasteAction();
     } else if (asReaction) {
@@ -14822,17 +14974,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final strength = character.abilityModifierFor(Ability.strength);
     final dexterity = character.abilityModifierFor(Ability.dexterity);
     final useDexterity = martialArts && dexterity > strength;
-    final modifier = useDexterity ? dexterity : strength;
-    final abilityLabel = useDexterity ? 'Dexterity' : 'Strength';
-    if (choice == 'Damage') {
-      final brutal = !useDexterity && !asReaction && spendBrutalStrike();
+    final ability = natural
+        ? alteration!.$2
+        : useDexterity
+        ? Ability.dexterity
+        : Ability.strength;
+    final modifier = character.abilityModifierFor(ability);
+    final usesStrength = ability == Ability.strength;
+    final abilityLabel = ability.label;
+    if (choice == 'Damage' || natural) {
+      final brutal = usesStrength && !asReaction && spendBrutalStrike();
       final attack = rollCheck(
         'Unarmed Strike Attack',
         modifier + character.proficiencyBonus,
         modeOverride: brutal ? D20Mode.normal : null,
         allowLucky: !brutal,
         describe: brutal ? (_) => 'Brutal Strike · Advantage forgone' : null,
-        strengthAttack: !useDexterity,
+        strengthAttack: usesStrength,
         reactionAttack: asReaction,
         peerlessEligible: true,
         attackRoll: true,
@@ -14854,7 +15012,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Miss'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(context, 'bludgeoning'),
+              onPressed: () => Navigator.pop(
+                context,
+                natural ? alteration!.$1.damageType : 'bludgeoning',
+              ),
               child: const Text('Hit · Apply unarmed damage'),
             ),
             if (character.levelInClass('Monk') >= 6)
@@ -14866,12 +15027,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ),
       );
       if (!mounted || hit == null) return;
-      final rage = characterState.isRaging && !useDexterity
+      final rage = characterState.isRaging && usesStrength
           ? character.rageDamageBonus
           : 0;
       final critical = attack.naturalRoll >= character.weaponCriticalThreshold;
       final tavernBrawler = character.origin?.hasFeat('tavernBrawler') ?? false;
-      final dieSides = martialArts
+      final dieSides = natural
+          ? 6
+          : martialArts
           ? character.martialArtsDieSides
           : tavernBrawler
           ? 4
@@ -14880,7 +15043,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? DiceExpression(
               diceCount: critical ? 2 : 1,
               dieSides: dieSides,
-            ).roll(martialArts ? 'Martial Arts' : 'Tavern Brawler', diceRoller)
+            ).roll(
+              natural
+                  ? 'Alter Self'
+                  : martialArts
+                  ? 'Martial Arts'
+                  : 'Tavern Brawler',
+              diceRoller,
+            )
           : null;
       final rerolls = <String>[];
       if (tavernBrawler && dice != null) {
@@ -14919,7 +15089,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       if (!mounted) return;
       await resolveFrenzy(
-        usesStrength: !useDexterity,
+        usesStrength: usesStrength,
         critical: critical,
         damageType: hit,
       );

@@ -122,7 +122,7 @@ enum WarlockInvocation {
   masterOfMyriadForms(
     'Master of Myriad Forms',
     5,
-    'Cast Alter Self without spending a spell slot. Resolve the chosen transformation at the table.',
+    'Cast Alter Self without spending a spell slot. Choose Aquatic Adaptation, Change Appearance or Natural Weapons. Switch transformations with a Magic action while concentrating.',
     spellName: 'Alter Self',
   ),
   oneWithShadows(
