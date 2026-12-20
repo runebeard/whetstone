@@ -361,8 +361,8 @@ class _CharacterVaultState extends State<CharacterVault> {
     final session = sessions[character.id]!;
     final state = session.characterState;
     final editableCharacter = character.copyWith(
-      currentHp: state.currentHp,
-      maxHp: state.maxHp,
+      currentHp: state.currentHp.clamp(0, state.baseMaxHp),
+      maxHp: state.baseMaxHp,
       armourClass: state.armourClass,
       initiativeModifier: state.initiativeModifier,
       initiallyPinnedActionKeys: state.pinnedActionKeys,
@@ -402,15 +402,18 @@ class _CharacterVaultState extends State<CharacterVault> {
                 resource.maximum,
               ),
     };
+    final maximum = updated.maxHp + state.aidBonus;
+    final updatedHp = updated.currentHp == editableCharacter.currentHp
+        ? state.currentHp.clamp(0, maximum)
+        : updated.currentHp;
     final updatedState = state.copyWith(
       clearConcentration:
-          updated.currentHp <= 0 ||
-          state.activeConcentrationSpellFor(updated) == null,
+          updatedHp <= 0 || state.activeConcentrationSpellFor(updated) == null,
       spellSummons: {
         for (final spell in updated.spells)
           spell.id: ?state.spellSummons[spell.id],
       },
-      currentHp: updated.currentHp,
+      currentHp: updatedHp,
       activeConditions: {
         for (final condition in state.activeConditions)
           if ((condition != innateSorceryCondition ||
@@ -418,7 +421,7 @@ class _CharacterVaultState extends State<CharacterVault> {
               (condition != dragonWingsCondition || updated.hasDragonWings))
             condition,
       },
-      maxHp: updated.maxHp,
+      maxHp: maximum,
       clearWildShape: updated.levelInClass('Druid') < 2,
       clearWildCompanion: updated.levelInClass('Druid') < 2,
       armourClass: updated.armourClass,
@@ -841,8 +844,8 @@ class _CharacterVaultState extends State<CharacterVault> {
     final copy = source.copyWith(
       id: 'character-${DateTime.now().microsecondsSinceEpoch}',
       name: nextCopyName(source.name),
-      currentHp: state.maxHp,
-      maxHp: state.maxHp,
+      currentHp: state.baseMaxHp,
+      maxHp: state.baseMaxHp,
       armourClass: state.armourClass,
       initiativeModifier: state.initiativeModifier,
       status: 'Exploring',

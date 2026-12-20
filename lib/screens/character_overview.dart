@@ -1692,8 +1692,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> advanceCharacter() async {
     final editableCharacter = character.copyWith(
-      currentHp: characterState.currentHp,
-      maxHp: characterState.maxHp,
+      currentHp: characterState.currentHp.clamp(0, characterState.baseMaxHp),
+      maxHp: characterState.baseMaxHp,
       armourClass: characterState.armourClass,
       initiativeModifier: characterState.initiativeModifier,
       initiallyPinnedActionKeys: characterState.pinnedActionKeys,
@@ -1806,9 +1806,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             .toInt();
       }
     }
-    final currentHp = characterState.currentHp > updated.maxHp
-        ? updated.maxHp
-        : characterState.currentHp;
+    final maximum = updated.maxHp + characterState.aidBonus;
+    final currentHp = characterState.currentHp.clamp(0, maximum);
     final updatedState = characterState.copyWith(
       currentHp: currentHp,
       druidicWarriorReplacementsRemaining: hasDruidicWarrior(updated)
@@ -1821,7 +1820,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         for (final spell in updated.spells)
           spell.id: ?characterState.spellSummons[spell.id],
       },
-      maxHp: updated.maxHp,
+      maxHp: maximum,
       clearWildShape: updated.levelInClass('Druid') < 2,
       clearWildCompanion: updated.levelInClass('Druid') < 2,
       initiativeModifier: updated.initiativeModifier,
@@ -8468,6 +8467,63 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  void applyAidCasting(Spell spell, {required bool self, int? slotLevel}) {
+    final bonus = 5 * ((slotLevel ?? spell.level).clamp(2, 9) - 1);
+    final duration = extendingSpell(spell) ? 9600 : 4800;
+    final previous = characterState.aidBonus;
+    if (self) {
+      updateCharacterState(characterState.applyAid(bonus, duration));
+    }
+    final increase = characterState.aidBonus - previous;
+    recordSessionEvent(
+      SessionEventType.health,
+      'Aid cast · +$bonus HP',
+      detail: self
+          ? 'Your tracked current and maximum HP increased by $increase. Active Aid bonus: +${characterState.aidBonus} HP. Resolve other targets at the table.'
+          : 'Apply +$bonus current and maximum HP to the confirmed other targets at the table.',
+    );
+  }
+
+  Future<void> manageAid() async {
+    final state = characterState;
+    if (state.aidTurns.isEmpty) return;
+    final endedTier = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Aid · Active effects'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Base maximum HP: ${state.baseMaxHp}. Active bonus: +${state.aidBonus} HP. Only the strongest ongoing casting applies. Select a casting if the table confirms it has ended.',
+            ),
+          ),
+          for (final entry in state.aidTurns.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, entry.key),
+              child: Text(
+                'End +${entry.key} HP · ${entry.value} turns remaining',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || endedTier == null || !identical(state, characterState)) {
+      return;
+    }
+    updateCharacterState(state.endAid(endedTier));
+    recordSessionEvent(
+      SessionEventType.health,
+      'Aid · Casting ended',
+      detail:
+          '+$endedTier HP effect ended. Active bonus: +${characterState.aidBonus} HP.',
+    );
+  }
+
   void applyRegenerate(bool self, Spell spell, int? slotLevel) {
     final lifeLevel = character.subclasses['Cleric'] == 'Life Domain'
         ? character.levelInClass('Cleric')
@@ -9667,6 +9723,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    bool? aidSelf;
+    if (spell.isAid) {
+      aidSelf = await chooseSpellSelfTarget(
+        'Aid · Targets',
+        'Confirm up to three creatures within 30 feet. Each gains current and maximum HP for eight hours. Are you one of the targets?',
+      );
+      if (!mounted ||
+          aidSelf == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     bool? regenerateTarget;
     if (spell.isRegenerate) {
       regenerateTarget = await chooseSpellSelfTarget(
@@ -10829,6 +10897,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
           powerWordHealSelf,
           twoTargets: twoCreationTargets == true,
         );
+        return;
+      }
+      if (aidSelf != null) {
+        applyAidCasting(spell, self: aidSelf, slotLevel: slotLevel);
         return;
       }
       if (regenerateTarget != null) {
@@ -13363,7 +13435,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final maximum = characterState.maxHp + (choice == 'apply' ? adjustment : 0);
-    if (maximum < 1 || maximum > 999) {
+    final baseMaximum = maximum - characterState.aidBonus;
+    if (baseMaximum < 1 || baseMaximum > 999) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
@@ -13376,8 +13449,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final hp = characterState.currentHp.clamp(0, maximum);
     final updated = character.copyWith(
       draconicHpBonus: target,
-      maxHp: maximum,
-      currentHp: hp,
+      maxHp: baseMaximum,
+      currentHp: hp.clamp(0, baseMaximum),
     );
     setState(() => character = updated);
     widget.onCharacterChanged(updated);
@@ -28694,6 +28767,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (characterState.aidBonus > 0)
+              IconButton(
+                tooltip: 'Aid · +${characterState.aidBonus} HP',
+                icon: const Icon(Icons.health_and_safety_outlined),
+                onPressed: manageAid,
+              ),
             if (currentMode == CharacterMode.combat &&
                 guidingBoltTargets.isNotEmpty)
               IconButton(

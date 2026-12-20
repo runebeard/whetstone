@@ -167,7 +167,7 @@ class _CombatSummaryState extends State<CombatSummary> {
   }
 
   void changeMaxHp(int newMaxHp) {
-    if (newMaxHp <= 0) {
+    if (newMaxHp <= characterState.aidBonus) {
       return;
     }
 
@@ -182,11 +182,16 @@ class _CombatSummaryState extends State<CombatSummary> {
   Future<void> editMaxHp(BuildContext context) async {
     final newMaxHp = await showDialog<int>(
       context: context,
-      builder: (context) => StatEditDialog(initialValue: characterState.maxHp),
+      builder: (context) => StatEditDialog(
+        initialValue: characterState.baseMaxHp,
+        title: characterState.aidBonus > 0
+            ? 'Base maximum HP · Aid tracked separately'
+            : null,
+      ),
     );
 
     if (newMaxHp != null) {
-      changeMaxHp(newMaxHp);
+      changeMaxHp(newMaxHp + characterState.aidBonus);
     }
   }
 

@@ -133,6 +133,12 @@ enum DruidLand {
 class CharacterState {
   final int currentHp;
   final int maxHp;
+  final Map<int, int> aidTurns;
+  int get aidBonus => aidTurns.keys.fold(
+    0,
+    (maximum, bonus) => bonus > maximum ? bonus : maximum,
+  );
+  int get baseMaxHp => maxHp - aidBonus;
   final int temporaryHp;
   final bool mageArmorShieldWielded;
   final int mirrorImageDuplicates;
@@ -201,6 +207,7 @@ class CharacterState {
   const CharacterState({
     required this.currentHp,
     required this.maxHp,
+    this.aidTurns = const {},
     required this.temporaryHp,
     this.mageArmorShieldWielded = false,
     this.mirrorImageDuplicates = 0,
@@ -292,6 +299,10 @@ class CharacterState {
     return {
       'currentHp': currentHp,
       'maxHp': maxHp,
+      if (aidTurns.isNotEmpty)
+        'aidTurns': {
+          for (final entry in aidTurns.entries) '${entry.key}': entry.value,
+        },
       'temporaryHp': temporaryHp,
       if (mageArmorShieldWielded) 'mageArmorShieldWielded': true,
       if (activeMirrorImageDuplicates > 0)
@@ -401,9 +412,28 @@ class CharacterState {
     final affected = readConcentrationTargets(
       json['concentrationAffectedTargets'] ?? json['heldTargets'],
     );
+    final savedAid = json['aidTurns'];
+    final aid = <int, int>{};
+    if (savedAid is Map) {
+      for (final entry in savedAid.entries) {
+        final bonus = int.tryParse(entry.key.toString());
+        final turns = entry.value;
+        if (bonus != null &&
+            bonus >= 5 &&
+            bonus <= 40 &&
+            bonus % 5 == 0 &&
+            bonus < (json['maxHp'] as int) &&
+            turns is int &&
+            turns > 0 &&
+            turns <= 9600) {
+          aid[bonus] = turns;
+        }
+      }
+    }
     return CharacterState(
       currentHp: json['currentHp'] as int,
       maxHp: json['maxHp'] as int,
+      aidTurns: Map.unmodifiable(aid),
       temporaryHp: json['temporaryHp'] as int,
       mageArmorShieldWielded: json['mageArmorShieldWielded'] == true,
       mirrorImageDuplicates: switch (json['mirrorImageDuplicates']) {
@@ -949,8 +979,54 @@ class CharacterState {
     );
   }
 
+  CharacterState applyAid(int bonus, int turns) {
+    if (bonus < 5 ||
+        bonus > 40 ||
+        bonus % 5 != 0 ||
+        turns < 1 ||
+        turns > 9600 ||
+        deathSaveFailures >= 3) {
+      return this;
+    }
+    final previous = aidTurns[bonus] ?? 0;
+    return _withAid({...aidTurns, bonus: turns > previous ? turns : previous});
+  }
+
+  CharacterState advanceAidTime(int turns) {
+    if (turns <= 0 || aidTurns.isEmpty) return this;
+    return _withAid({
+      for (final entry in aidTurns.entries)
+        if (entry.value > turns) entry.key: entry.value - turns,
+    });
+  }
+
+  CharacterState endAid(int bonus) => !aidTurns.containsKey(bonus)
+      ? this
+      : _withAid({...aidTurns}..remove(bonus));
+
+  CharacterState _withAid(Map<int, int> next) {
+    final newBonus = next.keys.fold(
+      0,
+      (maximum, value) => value > maximum ? value : maximum,
+    );
+    final delta = newBonus - aidBonus;
+    final maximum = maxHp + delta;
+    final hp = (currentHp + delta).clamp(0, maximum);
+    final changedDownedState = (currentHp == 0) != (hp == 0);
+    return copyWith(
+      maxHp: maximum,
+      currentHp: hp,
+      aidTurns: Map.unmodifiable(next),
+      deathSaveSuccesses: changedDownedState ? 0 : deathSaveSuccesses,
+      deathSaveFailures: changedDownedState ? 0 : deathSaveFailures,
+    );
+  }
+
   CharacterState advanceConditionTurn() {
-    if (conditionTurns.isEmpty && searingSmites.isEmpty && !isRaging) {
+    if (conditionTurns.isEmpty &&
+        aidTurns.isEmpty &&
+        searingSmites.isEmpty &&
+        !isRaging) {
       return this;
     }
     final updated = copyWith(
@@ -975,9 +1051,10 @@ class CharacterState {
           if (entry.value > 1) entry.key: entry.value - 1,
       },
     );
-    return updated.isRaging && updated.rageTurnsElapsed >= 100
-        ? updated.endRage()
-        : updated;
+    final advanced = updated.advanceAidTime(1);
+    return advanced.isRaging && advanced.rageTurnsElapsed >= 100
+        ? advanced.endRage()
+        : advanced;
   }
 
   CharacterState advanceConcentrationTurn() {
@@ -996,6 +1073,7 @@ class CharacterState {
     bool clearDragonCompanion = false,
     int? currentHp,
     int? maxHp,
+    Map<int, int>? aidTurns,
     int? temporaryHp,
     bool? mageArmorShieldWielded,
     int? mirrorImageDuplicates,
@@ -1066,6 +1144,7 @@ class CharacterState {
           : dragonCompanionSpellId ?? this.dragonCompanionSpellId,
       currentHp: currentHp ?? this.currentHp,
       maxHp: maxHp ?? this.maxHp,
+      aidTurns: aidTurns ?? this.aidTurns,
       temporaryHp: temporaryHp ?? this.temporaryHp,
       mirrorImageDuplicates:
           (activeConditions ?? this.activeConditions).contains(

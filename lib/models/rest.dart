@@ -181,6 +181,16 @@ class RestPlan {
       );
     }
     final changes = <String>[];
+    final elapsedTurns = type == RestType.shortRest
+        ? 600
+        : character.origin?.speciesId == 'elf'
+        ? 2400
+        : 4800;
+    final aidBefore = currentState.aidBonus;
+    currentState = currentState.advanceAidTime(elapsedTurns);
+    if (currentState.aidBonus != aidBefore) {
+      changes.add('Aid bonus: +$aidBefore → +${currentState.aidBonus} HP');
+    }
     final interventionRests = type == RestType.longRest
         ? (currentState.divineInterventionRestsRemaining - 1).clamp(0, 8)
         : currentState.divineInterventionRestsRemaining;
@@ -224,11 +234,6 @@ class RestPlan {
           c.startsWith(hunterMultiattackDefensePrefix) ||
           c.startsWith(hunterSuperiorDefensePrefix),
     );
-    final elapsedTurns = type == RestType.shortRest
-        ? 600
-        : character.origin?.speciesId == 'elf'
-        ? 2400
-        : 4800;
     final concentrating = currentState.activeConcentrationSpellFor(character);
     final isMark =
         concentrating != null &&

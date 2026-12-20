@@ -248,6 +248,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'bless';
 
+  bool get isAid =>
+      level == 2 &&
+      !concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'aid';
+
   bool get isAuraOfLife =>
       level == 4 &&
       concentration &&

@@ -213,6 +213,7 @@ Run `flutter analyze` and the relevant Flutter tests after each implementation i
 
 - [x] Restore Bless for ordinary and granted casts, with a one-minute concentration timer and explicit self-target tracking from Concentration. Add one d4 to the tracked caster’s attacks and saving throws while the effect lasts, including Concentration saves. Preserve the toggle and slot-based target capacity through reload, including Twinned Spell. Other targets apply their bonuses at the table. [2024 Bless rules](https://www.dndbeyond.com/spells/2618933-bless)
 
+- [x] Restore Aid with slot-scaled current and maximum HP, strongest-only overlapping castings, an eight-hour timer, Extended Spell duration, rest and combat expiry, saved effects and explicit removal. Base maximum HP remains distinct during editing, advancement and duplication. Confirm other targets at the table. Forty-five focused Aid, rest, Life Domain and Draconic HP tests passed with clean analysis.
 - [x] Restore True Strike with a confirmed proficient weapon, casting ability substitution, one Magic action, weapon damage type or Radiant choice, and level-based Radiant dice. Apply critical dice and supported Agonizing Blast/Repelling Blast selections without generating extra Attack action attacks. Confirm weapon properties, mastery and other hit effects at the table. Twelve focused tests passed with clean analysis. [2024 True Strike rules](https://www.dndbeyond.com/spells/2619204-true-strike)
 
 ## 5. Scrolls, free casts, and summons
