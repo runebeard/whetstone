@@ -785,6 +785,13 @@ class Character {
     );
   }
 
+  bool hasOriginFeat(String id) =>
+      origin?.hasFeat(id) == true ||
+      selectedWarlockLessonFeats(this).contains(id);
+
+  int get originHpPerLevel =>
+      (origin?.speciesId == 'dwarf' ? 1 : 0) + (hasOriginFeat('tough') ? 2 : 0);
+
   SkillProficiency proficiencyFor(Skill skill) {
     return skillProficiencies[skill.id] ?? SkillProficiency.none;
   }

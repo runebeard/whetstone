@@ -661,11 +661,11 @@ class CombatModeView extends StatelessWidget {
             Text('Beast Multiattack: $beastMultiattackCount attacks remaining'),
             if (beastMultiattackDetails != null) Text(beastMultiattackDetails!),
           ],
-          if (character.origin?.hasFeat('tavernBrawler') == true)
+          if (character.hasOriginFeat('tavernBrawler'))
             Text(
               'Tavern Brawler Push: ${tavernBrawlerPushUsedThisTurn ? 'unavailable this turn' : 'available after your Attack-action hit deals damage'}',
             ),
-          if (character.origin?.hasFeat('healer') == true)
+          if (character.hasOriginFeat('healer'))
             OutlinedButton(
               onPressed: onBattleMedic,
               child: const Text('Healer · Battle Medic'),

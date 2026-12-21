@@ -8,6 +8,7 @@ import '../models/skill.dart';
 import '../models/spell.dart';
 import 'origin_equipment.dart';
 import 'origin_spell_metadata.dart';
+import 'warlock_invocations.dart';
 
 const originGrantPrefix = 'whetstone:origin:';
 
@@ -318,7 +319,9 @@ Character withHeroicWarriorResource(Character character) {
 
 Character withOriginGrants(Character character) {
   final origin = character.origin;
-  if (origin == null) return withHeroicWarriorResource(character);
+  if (origin == null) {
+    return withHeroicWarriorResource(withWarlockLessonLuck(character));
+  }
   final grants = originSpellGrants(character);
   final expected = {for (final g in grants) originSpellId(g.$1, g.$2)};
   final spells = [
@@ -410,41 +413,42 @@ Character withOriginGrants(Character character) {
       if (removed.contains(s.actionKey)) s.id,
   };
   return withHeroicWarriorResource(
-    character.copyWith(
-      spells: spells,
-      clericCantripIds: character.clericCantripIds.difference(removedIds),
-      druidCantripIds: character.druidCantripIds.difference(removedIds),
-      sorcererSpellIds: character.sorcererSpellIds.difference(removedIds),
-      resources: [
-        for (final r in character.resources)
-          if (!r.id.startsWith(originGrantPrefix) &&
-              !r.id.startsWith('whetstone:free-cast:$originGrantPrefix'))
-            r,
-        ...resources,
-      ],
-      features: [
-        for (final f in character.features)
-          if (!f.id.startsWith(originGrantPrefix)) f,
-        Feature(
-          id: '${originGrantPrefix}species',
-          name:
-              '${origin.speciesName}${origin.lineage.isEmpty ? '' : ' · ${origin.lineage}'}',
-          summary:
-              speciesTraitGuidance[origin.speciesId] ??
-              'Use the selected species rules at the table.',
-        ),
-        for (final feat in origin.featSlots.entries)
+    withWarlockLessonLuck(
+      character.copyWith(
+        spells: spells,
+        clericCantripIds: character.clericCantripIds.difference(removedIds),
+        druidCantripIds: character.druidCantripIds.difference(removedIds),
+        sorcererSpellIds: character.sorcererSpellIds.difference(removedIds),
+        resources: [
+          for (final r in character.resources)
+            if (!r.id.startsWith(originGrantPrefix) &&
+                !r.id.startsWith('whetstone:free-cast:$originGrantPrefix'))
+              r,
+          ...resources,
+        ],
+        features: [
+          for (final f in character.features)
+            if (!f.id.startsWith(originGrantPrefix)) f,
           Feature(
-            id: '${originGrantPrefix}feat:${feat.key}',
+            id: '${originGrantPrefix}species',
             name:
-                '${originFeats[feat.value] ?? feat.value}${feat.value == 'magicInitiate' ? ' (${origin.magicClassFor(feat.key)})' : ''}',
+                '${origin.speciesName}${origin.lineage.isEmpty ? '' : ' · ${origin.lineage}'}',
             summary:
-                originFeatGuidance[feat.value] ??
-                'Resolve this feat at the table.',
+                speciesTraitGuidance[origin.speciesId] ??
+                'Use the selected species rules at the table.',
           ),
-      ],
-      initiallyPinnedActionKeys: character.initiallyPinnedActionKeys.difference(
-        removed,
+          for (final feat in origin.featSlots.entries)
+            Feature(
+              id: '${originGrantPrefix}feat:${feat.key}',
+              name:
+                  '${originFeats[feat.value] ?? feat.value}${feat.value == 'magicInitiate' ? ' (${origin.magicClassFor(feat.key)})' : ''}',
+              summary:
+                  originFeatGuidance[feat.value] ??
+                  'Resolve this feat at the table.',
+            ),
+        ],
+        initiallyPinnedActionKeys: character.initiallyPinnedActionKeys
+            .difference(removed),
       ),
     ),
   );

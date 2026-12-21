@@ -1,5 +1,6 @@
 import '../models/ability.dart';
 import '../models/character.dart';
+import '../models/character_origin.dart';
 import '../models/character_resource.dart';
 import '../models/feature.dart';
 import '../models/spell.dart';
@@ -62,6 +63,11 @@ enum WarlockInvocation {
     'Cast False Life on yourself without a spell slot. Gain 12 temporary HP from the maximum dice result, or keep a higher existing amount.',
     spellName: 'False Life',
     selfOnly: true,
+  ),
+  lessonsOfTheFirstOnes(
+    'Lessons of the First Ones',
+    2,
+    'Gain an Origin feat. You may take this invocation again, choosing a different feat each time.',
   ),
   maskOfManyFaces(
     'Mask of Many Faces',
@@ -191,6 +197,8 @@ enum WarlockInvocation {
   bool get requiresCantrip =>
       const {agonizingBlast, eldritchSpear, repellingBlast}.contains(this);
 
+  bool get requiresOriginFeat => this == lessonsOfTheFirstOnes;
+
   String get featureId => 'whetstone:warlock-invocation:$name';
   String get spellId => '${Spell.invocationSpellPrefix}$name';
   Feature get feature => Feature(id: featureId, name: label, summary: guidance);
@@ -199,6 +207,67 @@ enum WarlockInvocation {
     id: '$featureId/${spell.id}',
     name: '$label · ${spell.name}',
     summary: guidance,
+  );
+}
+
+const warlockLessonFeats = {
+  'alert',
+  'healer',
+  'lucky',
+  'savageAttacker',
+  'tavernBrawler',
+  'tough',
+};
+
+String? warlockLessonFeat(Feature feature) {
+  final prefix = '${WarlockInvocation.lessonsOfTheFirstOnes.featureId}/';
+  if (!feature.id.startsWith(prefix)) return null;
+  final id = feature.id.substring(prefix.length);
+  return warlockLessonFeats.contains(id) ? id : null;
+}
+
+Feature warlockLessonFeature(String feat) {
+  if (!warlockLessonFeats.contains(feat)) {
+    throw ArgumentError.value(feat, 'feat');
+  }
+  final invocation = WarlockInvocation.lessonsOfTheFirstOnes;
+  return Feature(
+    id: '${invocation.featureId}/$feat',
+    name: '${invocation.label} · ${originFeats[feat]}',
+    summary: originFeatGuidance[feat]!,
+  );
+}
+
+Set<String> selectedWarlockLessonFeats(Character character) => {
+  for (final selection in selectedWarlockInvocations(character))
+    if (warlockLessonFeat(selection.feature) case final String feat) feat,
+};
+
+Set<String> availableWarlockLessonFeats(Character character) {
+  if (character.levelInClass('Warlock') < 2) return {};
+  return warlockLessonFeats
+      .difference(character.origin?.featSlots.values.toSet() ?? {})
+      .difference(selectedWarlockLessonFeats(character));
+}
+
+/// Adjust permanent HP and initiative when changing the invocation loadout.
+Character applyWarlockLessonChanges(Character before, Character after) {
+  final hpDelta =
+      after.level *
+      2 *
+      ((after.hasOriginFeat('tough') ? 1 : 0) -
+          (before.hasOriginFeat('tough') ? 1 : 0));
+  final initiativeDelta =
+      after.proficiencyBonus *
+      ((after.hasOriginFeat('alert') ? 1 : 0) -
+          (before.hasOriginFeat('alert') ? 1 : 0));
+  final maxHp = (after.maxHp + hpDelta).clamp(1, 99999);
+  return after.copyWith(
+    maxHp: maxHp,
+    currentHp: after.currentHp == 0
+        ? 0
+        : (after.currentHp + hpDelta).clamp(1, maxHp),
+    initiativeModifier: after.initiativeModifier + initiativeDelta,
   );
 }
 
@@ -237,6 +306,8 @@ WarlockInvocation? invocationForFeature(Feature feature) => WarlockInvocation
       (choice) => choice.requiresCantrip
           ? feature.id.startsWith('${choice.featureId}/') &&
                 feature.id.length > choice.featureId.length + 1
+          : choice.requiresOriginFeat
+          ? warlockLessonFeat(feature) != null
           : feature.id == choice.featureId,
     )
     .firstOrNull;
@@ -248,6 +319,10 @@ List<SelectedWarlockInvocation> selectedWarlockInvocations(
   final distinct = <String, SelectedWarlockInvocation>{};
   for (final feature in character.features) {
     final choice = invocationForFeature(feature);
+    final lesson = warlockLessonFeat(feature);
+    if (lesson != null && character.origin?.hasFeat(lesson) == true) {
+      continue;
+    }
     if (choice != null && level >= choice.minimumLevel) {
       distinct.putIfAbsent(
         feature.id,
@@ -372,6 +447,8 @@ List<WarlockInvocation> warlockInvocationAlternatives(
       if (level >= choice.minimumLevel &&
           (choice.requiresCantrip
               ? invocationCantripOptions(character, choice).isNotEmpty
+              : choice.requiresOriginFeat
+              ? availableWarlockLessonFeats(character).isNotEmpty
               : !known.contains(choice)) &&
           (choice.prerequisite == null ||
               (choice.prerequisite != replacing &&
@@ -422,7 +499,11 @@ Character replaceSelectedWarlockInvocation(
           !invocationCantripOptions(
             character,
             next,
-          ).any((spell) => next.forCantrip(spell).id == after.id))) {
+          ).any((spell) => next.forCantrip(spell).id == after.id)) ||
+      (next.requiresOriginFeat &&
+          !availableWarlockLessonFeats(
+            character,
+          ).contains(warlockLessonFeat(after)))) {
     throw ArgumentError(
       'Choose an eligible new invocation after gaining a Warlock level.',
     );
@@ -447,7 +528,7 @@ Character replaceWarlockInvocation(
   final selected = selectedWarlockInvocations(
     character,
   ).where((selection) => selection.feature.id == before.featureId).firstOrNull;
-  if (selected == null || after.requiresCantrip) {
+  if (selected == null || after.requiresCantrip || after.requiresOriginFeat) {
     throw ArgumentError(
       'Choose an eligible new invocation after gaining a Warlock level.',
     );
@@ -550,31 +631,55 @@ bool hasBookOfShadows(Character character) =>
 int giftOfTheProtectorsCapacity(Character character) =>
     character.abilityModifierFor(Ability.charisma).clamp(1, 10);
 
+Character withWarlockLessonLuck(Character character) {
+  final luckId = '${originGrantPrefix}luck';
+  final lessonLuck = selectedWarlockLessonFeats(character).contains('lucky');
+  final originLuck = character.origin?.hasFeat('lucky') == true;
+  if (!lessonLuck && originLuck) return character;
+  return character.copyWith(
+    resources: [
+      for (final resource in character.resources)
+        if (resource.id != luckId) resource,
+      if (lessonLuck)
+        CharacterResource(
+          id: luckId,
+          name: 'Luck Points',
+          maximum: character.proficiencyBonus,
+          initialValue: character.proficiencyBonus,
+          rechargePeriod: RechargePeriod.longRest,
+        ),
+    ],
+  );
+}
+
 Character withWarlockInvocationResources(Character character) {
   final id = 'whetstone:free-cast:${WarlockInvocation.giftOfTheDepths.spellId}';
   final hasGift = knownWarlockInvocations(
     character,
   ).contains(WarlockInvocation.giftOfTheDepths);
-  return character.copyWith(
-    resources: [
-      for (final resource in character.resources)
-        if (resource.id != id && resource.id != giftOfTheProtectorsId) resource,
-      if (hasGiftOfTheProtectors(character))
-        const CharacterResource(
-          id: giftOfTheProtectorsId,
-          name: 'Gift of the Protectors',
-          maximum: 1,
-          initialValue: 1,
-          rechargePeriod: RechargePeriod.longRest,
-        ),
-      if (hasGift)
-        CharacterResource(
-          id: id,
-          name: 'Gift of the Depths · Water Breathing',
-          maximum: 1,
-          initialValue: 1,
-          rechargePeriod: RechargePeriod.longRest,
-        ),
-    ],
+  return withWarlockLessonLuck(
+    character.copyWith(
+      resources: [
+        for (final resource in character.resources)
+          if (resource.id != id && resource.id != giftOfTheProtectorsId)
+            resource,
+        if (hasGiftOfTheProtectors(character))
+          const CharacterResource(
+            id: giftOfTheProtectorsId,
+            name: 'Gift of the Protectors',
+            maximum: 1,
+            initialValue: 1,
+            rechargePeriod: RechargePeriod.longRest,
+          ),
+        if (hasGift)
+          CharacterResource(
+            id: id,
+            name: 'Gift of the Depths · Water Breathing',
+            maximum: 1,
+            initialValue: 1,
+            rechargePeriod: RechargePeriod.longRest,
+          ),
+      ],
+    ),
   );
 }

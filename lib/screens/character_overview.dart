@@ -6252,11 +6252,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       builder: (context) => SafeArea(
         child: Wrap(
           children: [
-            ListTile(
-              leading: const Icon(Icons.edit_outlined),
-              title: const Text('Edit Feature'),
-              onTap: () => Navigator.pop(context, 'edit'),
-            ),
+            if (warlockLessonFeat(feature) == null)
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Edit Feature'),
+                onTap: () => Navigator.pop(context, 'edit'),
+              ),
             ListTile(
               leading: Icon(
                 isPinned ? Icons.push_pin_outlined : Icons.push_pin,
@@ -6359,8 +6360,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .where((current) => current.id != feature.id)
         .toList();
     if (invocationForFeature(feature) != null) {
-      character = character.copyWith(features: remaining);
-      saveSpellChanges(character.spells, pinnedActionKeys);
+      saveInvocationChanges(
+        character.copyWith(features: remaining),
+        pinnedActionKeys,
+      );
     } else {
       saveFeatureChanges(remaining, pinnedActionKeys);
     }
@@ -7658,9 +7661,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         action: action,
         onHealerKitUses:
             action is Feature &&
-                action.id.startsWith(originGrantPrefix) &&
-                action.name == 'Healer' &&
-                character.origin?.hasFeat('healer') == true
+                ((action.id.startsWith(originGrantPrefix) &&
+                        action.name == 'Healer') ||
+                    warlockLessonFeat(action) == 'healer') &&
+                character.hasOriginFeat('healer')
             ? () {
                 Navigator.pop(context);
                 editHealerKitUses();
@@ -7668,9 +7672,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             : null,
         onBattleMedic:
             action is Feature &&
-                action.id.startsWith(originGrantPrefix) &&
-                action.name == 'Healer' &&
-                character.origin?.hasFeat('healer') == true
+                ((action.id.startsWith(originGrantPrefix) &&
+                        action.name == 'Healer') ||
+                    warlockLessonFeat(action) == 'healer') &&
+                character.hasOriginFeat('healer')
             ? () {
                 Navigator.pop(context);
                 useHealersKit();
@@ -10364,7 +10369,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   int rollHealerHealingDie(int sides) {
     final first = diceRoller.rollDie(sides);
-    return first == 1 && character.origin?.hasFeat('healer') == true
+    return first == 1 && character.hasOriginFeat('healer')
         ? diceRoller.rollDie(sides)
         : first;
   }
@@ -10412,7 +10417,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool eligible() =>
         mounted &&
         characterState.canConcentrate &&
-        (stabilize || character.origin?.hasFeat('healer') == true);
+        (stabilize || character.hasOriginFeat('healer'));
     void explain(String message) => ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(message)));
@@ -15360,8 +15365,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     eldritchSmiteUsedThisTurn = false;
     lifedrinkerUsedThisTurn = false;
     savageAttackerUsedThisTurn = false;
-    tavernBrawlerPushUsedThisTurn =
-        character.origin?.hasFeat('tavernBrawler') == true;
+    tavernBrawlerPushUsedThisTurn = character.hasOriginFeat('tavernBrawler');
     stunningStrikeUsedThisTurn = false;
     flurryAttacksRemaining = 0;
     steadyAimAttackPending = false;
@@ -16603,7 +16607,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         currentMode == CharacterMode.combat &&
         activeWildShape == null &&
         characterState.canConcentrate &&
-        character.origin?.hasFeat('tavernBrawler') == true &&
+        character.hasOriginFeat('tavernBrawler') &&
         !tavernBrawlerPushUsedThisTurn;
     if (!eligible()) return;
     final confirmed = await showDialog<bool>(
@@ -16806,7 +16810,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? character.rageDamageBonus
           : 0;
       final critical = attack.naturalRoll >= character.weaponCriticalThreshold;
-      final tavernBrawler = character.origin?.hasFeat('tavernBrawler') ?? false;
+      final tavernBrawler = character.hasOriginFeat('tavernBrawler');
       final dieSides = natural
           ? 6
           : martialArts
@@ -18842,7 +18846,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         currentMode == CharacterMode.combat &&
         activeWildShape == null &&
         characterState.canConcentrate &&
-        character.origin?.hasFeat('savageAttacker') == true &&
+        character.hasOriginFeat('savageAttacker') &&
         !savageAttackerUsedThisTurn;
     if (!eligible()) return (expression.roll(weapon.name, diceRoller), '');
     final use = await showDialog<bool>(
@@ -19737,7 +19741,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   CharacterResource? get luckPool => resourceWithId('${originGrantPrefix}luck');
   bool get canUseLucky =>
-      character.origin?.hasFeat('lucky') == true &&
+      character.hasOriginFeat('lucky') &&
       luckPool != null &&
       remainingUses(luckPool!) > 0 &&
       characterState.exhaustionLevel < 6 &&
@@ -19761,7 +19765,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> showLucky() async {
     final pool = luckPool;
-    if (pool == null || character.origin?.hasFeat('lucky') != true) return;
+    if (pool == null || !character.hasOriginFeat('lucky')) return;
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -20985,7 +20989,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (resource.id == '${originGrantPrefix}luck' &&
-        character.origin?.hasFeat('lucky') == true) {
+        character.hasOriginFeat('lucky')) {
       await showLucky();
       return;
     }
@@ -24502,6 +24506,31 @@ class _CharacterOverviewState extends State<CharacterOverview>
           .firstOrNull;
 
   Future<Feature?> chooseInvocationFeature(WarlockInvocation invocation) async {
+    if (invocation.requiresOriginFeat) {
+      final feat = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Lessons of the First Ones · Origin Feat'),
+          children: [
+            for (final id in availableWarlockLessonFeats(character))
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, id),
+                child: Text(originFeats[id]!),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          feat == null ||
+          !availableWarlockLessonFeats(character).contains(feat)) {
+        return null;
+      }
+      return warlockLessonFeature(feat);
+    }
     if (!invocation.requiresCantrip) return invocation.feature;
     final spell = await showDialog<Spell>(
       context: context,
@@ -24624,13 +24653,40 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !availableWarlockInvocations(character).contains(invocation)) {
       return;
     }
-    character = character.copyWith(
+    final updated = character.copyWith(
       features: [...character.features, feature],
       warlockInvocationThroughLevel:
           character.warlockInvocationThroughLevel ??
           character.levelInClass('Warlock'),
     );
-    saveSpellChanges(character.spells, characterState.pinnedActionKeys);
+    saveInvocationChanges(updated, characterState.pinnedActionKeys);
+  }
+
+  void saveInvocationChanges(Character requested, Set<String> pins) {
+    final previous = character;
+    final updated = applyWarlockLessonChanges(previous, requested);
+    final hpDelta = updated.maxHp - previous.maxHp;
+    final initiativeDelta =
+        updated.initiativeModifier - previous.initiativeModifier;
+    final maximum = (characterState.maxHp + hpDelta).clamp(1, 99999);
+    final values = {...characterState.resourceValues};
+    final luck = '${originGrantPrefix}luck';
+    if (updated.hasOriginFeat('lucky') && !previous.hasOriginFeat('lucky')) {
+      values[luck] = updated.proficiencyBonus;
+    } else if (!updated.hasOriginFeat('lucky')) {
+      values.remove(luck);
+    }
+    if (!updated.hasOriginFeat('lucky')) luckyAdvantageArmed = false;
+    characterState = characterState.copyWith(
+      maxHp: maximum,
+      currentHp: characterState.currentHp == 0
+          ? 0
+          : (characterState.currentHp + hpDelta).clamp(1, maximum),
+      initiativeModifier: characterState.initiativeModifier + initiativeDelta,
+      resourceValues: values,
+    );
+    character = updated;
+    saveSpellChanges(character.spells, pins);
   }
 
   Future<void> changeWarlockInvocation() async {
@@ -24673,8 +24729,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final feature = await chooseInvocationFeature(replacement);
     if (!mounted || feature == null) return;
-    character = replaceSelectedWarlockInvocation(character, old, feature);
-    saveSpellChanges(character.spells, characterState.pinnedActionKeys);
+    saveInvocationChanges(
+      replaceSelectedWarlockInvocation(character, old, feature),
+      characterState.pinnedActionKeys,
+    );
     recordSessionEvent(
       SessionEventType.resource,
       'Eldritch Invocation replaced',
@@ -26227,7 +26285,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail: '$total',
     );
     if (firstInitiative &&
-        character.origin?.hasFeat('alert') == true &&
+        character.hasOriginFeat('alert') &&
         characterState.canConcentrate &&
         combatRound == 1) {
       await offerAlertInitiativeSwap(total);
@@ -26376,7 +26434,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         combatRound != 1 ||
         combatInitiative != total ||
         !characterState.canConcentrate ||
-        character.origin?.hasFeat('alert') != true) {
+        !character.hasOriginFeat('alert')) {
       return;
     }
     final (name, allyTotal) = swap;
@@ -29739,7 +29797,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onActionDetails: showActionDetails,
       onAttackRoll: rollAttack,
       onUnarmedStrike: activeWildShape == null ? useUnarmedStrike : null,
-      onBattleMedic: character.origin?.hasFeat('healer') == true
+      onBattleMedic: character.hasOriginFeat('healer')
           ? () => useHealersKit()
           : null,
       onCuttingWords: hasCuttingWords ? useCuttingWords : null,
@@ -31562,7 +31620,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   resourceWithId('${originGrantPrefix}adrenaline')!,
                 ),
               ),
-            if (character.origin?.hasFeat('lucky') == true && luckPool != null)
+            if (character.hasOriginFeat('lucky') && luckPool != null)
               IconButton(
                 key: const ValueKey('lucky-menu'),
                 tooltip: luckyAdvantageArmed

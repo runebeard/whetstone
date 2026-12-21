@@ -686,8 +686,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
     final maximumHp =
         enteredHp +
-        (widget.character.origin?.hpPerLevel ?? 0) *
-            (level - widget.character.level) +
+        widget.character.originHpPerLevel * (level - widget.character.level) +
         modifierChange(Ability.constitution) * level +
         (applyDraconicHpAdjustment ? draconicHpAdjustment : 0);
     if (maximumHp < 1 || maximumHp > 999) {
@@ -936,7 +935,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             initiativeModifier:
                 current.initiativeModifier +
                 modifierChange(Ability.dexterity) +
-                (current.origin?.hasFeat('alert') == true
+                (current.hasOriginFeat('alert')
                     ? proficiency - current.proficiencyBonus
                     : 0),
             proficiencyBonus: proficiency,

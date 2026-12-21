@@ -382,7 +382,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
             abilityScores,
             proficiency,
           );
-    final character = Character(
+    var character = Character(
       id:
           widget.character?.id ??
           'character-${DateTime.now().microsecondsSinceEpoch}',
@@ -521,6 +521,30 @@ class _CharacterEditorState extends State<CharacterEditor> {
       ],
       journalEntries: [...?widget.character?.journalEntries],
     );
+    if (isEditing) {
+      final old = widget.character!;
+      final lostToughLesson =
+          old.hasOriginFeat('tough') &&
+          old.origin?.hasFeat('tough') != true &&
+          !character.hasOriginFeat('tough');
+      final lostAlertLesson =
+          old.hasOriginFeat('alert') &&
+          old.origin?.hasFeat('alert') != true &&
+          !character.hasOriginFeat('alert');
+      if (lostToughLesson || lostAlertLesson) {
+        final hp = max(
+          1,
+          character.maxHp - (lostToughLesson ? old.level * 2 : 0),
+        );
+        character = character.copyWith(
+          maxHp: hp,
+          currentHp: min(character.currentHp, hp),
+          initiativeModifier:
+              character.initiativeModifier -
+              (lostAlertLesson ? proficiency : 0),
+        );
+      }
+    }
     Navigator.pop(
       context,
       withBuiltInSpellGrants(
@@ -2005,8 +2029,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
     return previous.initiativeModifier +
         dexterity -
         previous.abilityModifierFor(Ability.dexterity) +
-        (previous.origin?.hasFeat('alert') == true &&
-                origin?.hasFeat('alert') == true
+        (previous.hasOriginFeat('alert') &&
+                (origin?.hasFeat('alert') == true ||
+                    previous.origin?.hasFeat('alert') != true)
             ? proficiency - previous.proficiencyBonus
             : 0);
   }
