@@ -2187,6 +2187,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isEnlargeReduce)
+              'Enlarge or Reduce changes size by one category. Self: Strength checks and saves, and damage from affected weapons or Unarmed Strikes, are adjusted automatically. Resolve object size, dropped equipment, and other targets at the table.',
             if (spell.isDancingLights)
               'Each light sheds Dim Light in a 10-ft. radius. Keep lights within 20 ft. of one another and within spell range. A Bonus Action moves the lights up to 60 ft.',
             if (spell.isDetectThoughts)
@@ -2321,6 +2323,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context, 'duration'),
             child: const Text('Set Turn Limit'),
           ),
+          if (spell.isEnlargeReduce && selfSizeChange != 0)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'restore-weapon-size'),
+              child: const Text('Weapon returned to normal size'),
+            ),
           if (spell.isDancingLights) ...[
             TextButton(
               onPressed: canMoveDancingLights(spell)
@@ -2739,6 +2746,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'target') {
       await setConcentrationTarget(spell);
+      return;
+    }
+    if (action == 'restore-weapon-size') {
+      await restoreWeaponSize(spell);
       return;
     }
     if (action == 'move-lights' || action == 'lost-light') {
@@ -6544,7 +6555,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
             (characterState.activeConditions.contains(dodgingCondition) ||
                 characterState.hasSelfHasteFor(character))) ||
         (characterState.isRaging && check.ability == Ability.strength);
-    final originalMode = prospectiveD20Mode(hasAdvantage: hasAdvantage);
+    final originalMode = prospectiveD20Mode(
+      hasAdvantage:
+          hasAdvantage ||
+          (check.ability == Ability.strength && selfSizeChange > 0),
+      hasDisadvantage: check.ability == Ability.strength && selfSizeChange < 0,
+    );
     final roll = rollCheck(
       label,
       check.modifier,
@@ -8643,6 +8659,156 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  int get selfSizeChange {
+    if (activeConcentrationSpell?.isEnlargeReduce != true ||
+        !characterState.canConcentrate) {
+      return 0;
+    }
+    return switch (characterState.concentrationTarget) {
+      'Self · Enlarge' => 1,
+      'Self · Reduce' => -1,
+      _ => 0,
+    };
+  }
+
+  Future<String?> chooseSizeTarget(
+    Spell spell, {
+    required bool fromScroll,
+  }) async {
+    final effect = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Enlarge/Reduce · Effect'),
+        children: [
+          for (final option in ['Enlarge', 'Reduce'])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Text(option),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || effect == null) return null;
+    final dc = fromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell);
+    final target = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('$effect · Target'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm a visible target within range. An object must be neither worn nor carried. For yourself, confirm your carried weapons change size as well.',
+            ),
+          ),
+          for (final option in [
+            'Yourself',
+            'Willing creature or unattended object',
+            'Unwilling creature',
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, option),
+              child: Text(option),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || target == null) return null;
+    if (target == 'Yourself') return 'Self · $effect';
+    if (target != 'Unwilling creature') return 'Other target · $effect';
+    final successful = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$effect · Constitution save'),
+        content: Text(
+          'Resolve the unwilling target’s Constitution save against ${dc == null ? 'the spell save DC' : 'DC $dc'}.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Failed save'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Successful save'),
+          ),
+        ],
+      ),
+    );
+    if (successful == null) return null;
+    return successful ? 'Successful save' : 'Other target · $effect';
+  }
+
+  Future<void> restoreWeaponSize(Spell spell) async {
+    final state = characterState;
+    final weapon = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Weapon returned to normal size'),
+        children: [
+          for (final weapon in character.weapons.where(
+            (weapon) => state.concentrationAffectedTargets.contains(weapon.id),
+          ))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, weapon.id),
+              child: Text(weapon.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        weapon == null ||
+        !identical(state, characterState) ||
+        state.concentrationSpellId != spell.id) {
+      return;
+    }
+    updateCharacterState(
+      state.copyWith(
+        concentrationAffectedTargets: state.concentrationAffectedTargets
+            .difference({weapon}),
+      ),
+    );
+  }
+
+  (int, String) sizeAdjustedDamage(
+    int base, {
+    required bool critical,
+    Weapon? weapon,
+  }) {
+    final change = selfSizeChange;
+    if (change == 0 ||
+        (weapon != null &&
+            !characterState.concentrationAffectedTargets.contains(weapon.id))) {
+      return (base, '');
+    }
+    final count = change > 0 && critical ? 2 : 1;
+    final roll = DiceExpression(
+      diceCount: count,
+      dieSides: 4,
+    ).roll('Enlarge/Reduce', diceRoller);
+    final adjusted = math.max(change < 0 ? 1 : 0, base + change * roll.total);
+    return (
+      adjusted,
+      ' · ${change > 0 ? 'Enlarge +' : 'Reduce −'}${count}d4 (${roll.dice.join(' + ')}) → $adjusted',
+    );
+  }
+
   Future<String?> chooseDancingLights() => showDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
@@ -10471,14 +10637,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
             diceCount: extraDice * (critical ? 2 : 1),
             dieSides: 6,
           ).roll('True Strike Radiant', diceRoller).total;
-    final main = math.max(0, amount.total);
+    final (main, sizeDetails) = sizeAdjustedDamage(
+      math.max(0, amount.total),
+      critical: critical,
+      weapon: weapon,
+    );
     final type = radiant ? 'Radiant' : weapon.damageType ?? 'Weapon';
     addRollNotice(
       title: 'True Strike Damage',
       calculation: '$main $type${extra > 0 ? ' + $extra Radiant' : ''}',
       total: main + extra,
       detail:
-          '${damage.notation} · ${ability.label}${agonizing == 0 ? '' : ' · Agonizing Blast $agonizing'}. Apply target defenses and qualifying weapon effects at the table.',
+          '${damage.notation} · ${ability.label}${agonizing == 0 ? '' : ' · Agonizing Blast $agonizing'}$sizeDetails. Apply target defenses and qualifying weapon effects at the table.',
       tone: RollNoticeTone.damage,
     );
     if (scrollName == null &&
@@ -10781,6 +10951,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
+    }
+    String? sizeTarget;
+    if (spell.isEnlargeReduce) {
+      sizeTarget = await chooseSizeTarget(
+        spell,
+        fromScroll: scrollName != null,
+      );
+      if (!mounted ||
+          sizeTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
     }
     String? utilityEffect;
     if (spell.isDancingLights || spell.isDetectThoughts) {
@@ -11622,7 +11804,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 selfShadowCast
             ? 'Self'
-            : utilityEffect ??
+            : sizeTarget ??
+                  utilityEffect ??
                   (illusionDescription != null && spell.isSilentImage
                       ? 'Image · $illusionDescription'
                       : null) ??
@@ -11706,6 +11889,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           magicWeaponTarget,
           slotLevel ?? spell.level,
+        );
+        return;
+      }
+      if (sizeTarget != null) {
+        if (sizeTarget == 'Successful save') {
+          updateCharacterState(
+            characterState.copyWith(clearConcentration: true),
+          );
+        } else if (selfSizeChange != 0) {
+          updateCharacterState(
+            characterState.copyWith(
+              concentrationAffectedTargets: {
+                for (final weapon in character.weapons) weapon.id,
+              },
+            ),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          '${spell.name} cast',
+          detail: sizeTarget,
         );
         return;
       }
@@ -13591,6 +13795,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : spell.isHaste ||
               spell.isBless ||
               spell.isBlur ||
+              spell.isEnlargeReduce ||
               spell.isDancingLights ||
               spell.isDetectThoughts ||
               spell.isGuidance ||
@@ -15728,11 +15933,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
       }
       final base = dice?.total ?? 1;
-      final damage = (base + modifier + rage).clamp(0, 999999);
+      final baseDamage = (base + modifier + rage).clamp(0, 999999);
+      final (damage, sizeDetails) = sizeAdjustedDamage(
+        baseDamage,
+        critical: critical,
+      );
       addRollNotice(
         title: 'Unarmed Strike Damage',
         calculation:
-            '${dice == null ? '1' : '${critical ? 2 : 1}d$dieSides (${dice.dice.join(' + ')})'} + $modifier $abilityLabel modifier + $rage Rage = $damage${rerolls.isEmpty ? '' : ' · Tavern Brawler rerolls: ${rerolls.join(', ')}'}',
+            '${dice == null ? '1' : '${critical ? 2 : 1}d$dieSides (${dice.dice.join(' + ')})'} + $modifier $abilityLabel modifier + $rage Rage = $baseDamage${rerolls.isEmpty ? '' : ' · Tavern Brawler rerolls: ${rerolls.join(', ')}'}$sizeDetails',
         total: damage,
         tone: RollNoticeTone.damage,
         detail: hit,
@@ -17490,11 +17699,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       expression = expression.withCriticalHitDice();
     }
     final damage = expression.roll(mastery, diceRoller);
+    final (total, sizeDetails) = sizeAdjustedDamage(
+      damage.total,
+      critical: attack.naturalRoll >= character.weaponCriticalThreshold,
+      weapon: weapon,
+    );
     addRollNotice(
       title: '${weapon.name} $mastery Damage',
       calculation:
-          '${expression.notation} · ${damage.dice.join(' + ')} = ${damage.total}',
-      total: damage.total,
+          '${expression.notation} · ${damage.dice.join(' + ')} = ${damage.total}$sizeDetails',
+      total: total,
       tone: RollNoticeTone.damage,
       detail: damageType,
     );
@@ -18305,9 +18519,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final adjustedTotal = action is Spell && affinityBonus != 0
         ? roll.total.clamp(0, 999999)
         : roll.total;
-    final total = halfDamage
+    final beforeSize = halfDamage
         ? (adjustedTotal < 0 ? 0 : adjustedTotal ~/ 2)
         : adjustedTotal;
+    final (total, sizeDetails) = action is Weapon
+        ? sizeAdjustedDamage(beforeSize, critical: critical, weapon: action)
+        : (beforeSize, '');
     if (total > 0) endSelfOffensiveEffects('You dealt damage.');
     final dice = roll.dice.join(' + ');
     final modifier = expression.modifier;
@@ -18325,7 +18542,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       calculation:
           '${expression.notation}: $dice$modifierText = ${roll.total}$savageDetails'
           '${adjustedTotal != roll.total ? ' → $adjustedTotal minimum damage' : ''}'
-          '${halfDamage ? ' → $total after save' : ''}',
+          '${halfDamage ? ' → $beforeSize after save' : ''}$sizeDetails',
       total: total,
       detail:
           '${damageType == null ? 'Damage' : '$damageType damage'}'
@@ -18801,6 +19018,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         prone.target.toLowerCase() == confirmedAttackTarget?.toLowerCase() &&
         targetMasteryEffects[prone.target]?.contains(WeaponMastery.topple) ==
             true;
+    final sizeStrength = !attackRoll && checkAbility == Ability.strength
+        ? selfSizeChange
+        : 0;
     final proneDisadvantage = proneApplies && !prone.withinFiveFeet;
     final shiningApplies =
         confirmedAttackTarget != null &&
@@ -18833,7 +19053,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (proneApplies && prone.withinFiveFeet) ||
         shiningApplies ||
         faerieFireApplies ||
-        bloodiedFury;
+        bloodiedFury ||
+        sizeStrength > 0;
     pendingClericVitalitySpellId = null;
     tacticalMindCheck = null;
     peerlessSkillRoll = null;
@@ -18852,7 +19073,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final selectedMode = useSelectedMode ? nextRollMode : D20Mode.normal;
     final baseMode = prospectiveD20Mode(
       hasAdvantage: hasAdvantage,
-      hasDisadvantage: proneDisadvantage,
+      hasDisadvantage: proneDisadvantage || sizeStrength < 0,
       useSelectedMode: useSelectedMode,
       includeLucky: false,
     );
@@ -18860,7 +19081,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         modeOverride ??
         prospectiveD20Mode(
           hasAdvantage: hasAdvantage,
-          hasDisadvantage: proneDisadvantage,
+          hasDisadvantage: proneDisadvantage || sizeStrength < 0,
           useSelectedMode: useSelectedMode,
           includeLucky: allowLucky,
         );

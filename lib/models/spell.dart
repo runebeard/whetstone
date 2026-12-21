@@ -141,6 +141,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'fog cloud';
 
+  bool get isEnlargeReduce =>
+      level == 2 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'enlarge/reduce';
+
   bool get isDancingLights =>
       level == 0 &&
       concentration &&
