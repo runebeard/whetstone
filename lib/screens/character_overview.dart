@@ -192,6 +192,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .firstOrNull;
   }
 
+  bool get selfResilientSphere =>
+      characterState.hasSelfResilientSphereFor(character);
   bool get selfGaseous => characterState.hasSelfGaseousFormFor(character);
   bool get cloudMovementOnly => selfGaseous || characterState.windWalkCloud;
   int get cloudFlySpeed => characterState.windWalkCloud
@@ -246,11 +248,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     movementFormStats?.walkingSpeed ?? character.baseWalkingSpeed,
   );
 
-  int get recordedWalkingSpeed => movementBlocked || cloudMovementOnly
+  int get recordedWalkingSpeed =>
+      movementBlocked || cloudMovementOnly || selfResilientSphere
       ? 0
       : turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
 
   Map<String, int> get alternateMovementSpeeds {
+    if (selfResilientSphere) return {};
     if (cloudMovementOnly) return {'Flying': cloudFlySpeed};
     final form = movementFormStats;
     final walking = recordedWalkingSpeed;
@@ -343,7 +347,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Map<MovementMode, MovementAllowance> get movementSegmentAllowances {
-    if (movementBlocked) return {};
+    if (movementBlocked || selfResilientSphere) return {};
     final alternate = alternateMovementSpeeds;
     MovementAllowance allowanceFor(int? matchingSpeed) {
       final hasMatchingSpeed = matchingSpeed != null && matchingSpeed > 0;
@@ -522,6 +526,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   ].map(turnMovement.remainingFor).reduce(math.max);
 
   bool get canUseSpellJump =>
+      !selfResilientSphere &&
       currentMode == CharacterMode.combat &&
       !cloudMovementOnly &&
       characterState.hasTimedCondition(jumpSpellCondition) &&
@@ -544,6 +549,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.canConcentrate;
 
   bool get canUseTreeStride =>
+      !selfResilientSphere &&
       !cloudMovementOnly &&
       currentMode == CharacterMode.combat &&
       treeStrideActive &&
@@ -605,6 +611,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get canCrossWaterWalkSurface =>
+      !selfResilientSphere &&
       !cloudMovementOnly &&
       currentMode == CharacterMode.combat &&
       characterState.hasTimedCondition(waterWalkCondition) &&
@@ -2514,6 +2521,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you. Break Enchantment or Dismissal ends the spell.',
             if (spell.isBless)
               'Up to ${(characterState.concentrationSlotLevel ?? spell.level) + 2} initial targets add 1d4 to attacks and saves. ${trackingSelf ? 'Your own rolls include this bonus.' : 'Track yourself if you were among the targets.'}',
+            if (spell.isResilientSphere)
+              'Nothing passes through the sphere. An enclosed creature can breathe and spend an Action to roll it up to half Speed. Outside effects cannot harm its contents; creatures inside cannot damage anything outside. Disintegrate destroys the barrier without harming its contents.',
             if (spell.isGlobeOfInvulnerability)
               'The immobile 10-ft. barrier blocks outside spells of level ${(characterState.concentrationSlotLevel ?? spell.level) - 1} or lower from affecting creatures and objects within it. The same protection applies to spell areas of effect.',
             if (spell.isAuraOfLife)
@@ -2736,6 +2745,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ? () => Navigator.pop(context, 'dismiss-creature')
                   : null,
               child: const Text('Dismissal'),
+            ),
+          ],
+          if (spell.isResilientSphere) ...[
+            if (characterState.concentrationTarget == 'Unwilling creature')
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'sphere-save'),
+                child: const Text('Resolve Dexterity save'),
+              ),
+            if (selfResilientSphere)
+              TextButton(
+                onPressed: canInspectMagicAura(spell)
+                    ? () => Navigator.pop(context, 'sphere-roll')
+                    : null,
+                child: const Text('Roll sphere · Action'),
+              ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'sphere-destroyed'),
+              child: const Text('Destroyed by Disintegrate'),
             ),
           ],
           if (spell.isGlobeOfInvulnerability)
@@ -3113,6 +3140,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
         action == 'probe-thoughts' ||
         action == 'escape-thoughts') {
       await manageDetectThoughts(spell, action);
+      return;
+    }
+    if (action == 'sphere-save') {
+      await resolveResilientSphereSave(spell);
+      return;
+    }
+    if (action == 'sphere-roll') {
+      await rollResilientSphere(spell);
+      return;
+    }
+    if (action == 'sphere-destroyed') {
+      if (characterState.concentrationSpellId == spell.id) {
+        updateCharacterState(characterState.copyWith(clearConcentration: true));
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Resilient Sphere · Destroyed by Disintegrate',
+          detail: 'The contents are unharmed.',
+        );
+      }
       return;
     }
     if (action == 'globe-check') {
@@ -3609,6 +3655,100 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail: self
           ? '$distance ft. of movement spent.'
           : 'Magic action spent. Confirm the target stayed within range.',
+    );
+  }
+
+  Future<void> rollResilientSphere(Spell spell) async {
+    if (!selfResilientSphere ||
+        !canInspectMagicAura(spell) ||
+        movementBlocked) {
+      return;
+    }
+    final state = characterState;
+    final round = combatRound;
+    final mode = currentMode;
+    final maximum =
+        (turnMovement.walkingSpeeds[movementActorKey] ??
+            movementReferenceSpeed) ~/
+        2;
+    if (maximum == 0) return;
+    final feet = await showDialog<int>(
+      context: context,
+      builder: (_) => StatEditDialog(
+        title: 'Roll sphere · Feet (1–$maximum)',
+        initialValue: maximum,
+      ),
+    );
+    if (!mounted ||
+        feet == null ||
+        !identical(state, characterState) ||
+        mode != currentMode ||
+        round != combatRound ||
+        !selfResilientSphere ||
+        !canInspectMagicAura(spell) ||
+        movementBlocked) {
+      return;
+    }
+    if (feet > maximum) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('The sphere can roll up to $maximum feet.')),
+      );
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Resilient Sphere · Rolled $feet ft.',
+      detail: 'Action spent. Confirm the sphere’s location at the table.',
+    );
+  }
+
+  Future<void> resolveResilientSphereSave(Spell spell) async {
+    final state = characterState;
+    if (state.concentrationSpellId != spell.id ||
+        state.concentrationTarget != 'Unwilling creature') {
+      return;
+    }
+    final dc = controlSaveDc(spell, state);
+    final succeeded = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Resilient Sphere · Dexterity save'),
+        content: Text(
+          '${dc == null ? 'Confirm the' : 'DC $dc'} Dexterity save. A successful save prevents enclosure.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Save failed'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save succeeded'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || succeeded == null || !identical(state, characterState)) {
+      return;
+    }
+    updateCharacterState(
+      succeeded
+          ? state.copyWith(clearConcentration: true)
+          : state.copyWith(concentrationTarget: 'Affected creature'),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Resilient Sphere · Target save',
+      detail: succeeded
+          ? 'Successful save. The target is unaffected.'
+          : 'Failed save. The target is enclosed.',
     );
   }
 
@@ -5100,6 +5240,43 @@ class _CharacterOverviewState extends State<CharacterOverview>
     IncomingDamageType type, {
     bool falling = false,
   }) async {
+    if (selfResilientSphere && damage > 0) {
+      final state = characterState;
+      final outside = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Resilient Sphere · Damage source'),
+          content: const Text(
+            'Confirm whether this damage originates from outside the sphere. Effects originating inside can still harm its contents.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Inside sphere'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Outside sphere'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || outside == null || !identical(state, characterState)) {
+        return null;
+      }
+      if (outside) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Resilient Sphere · Damage prevented',
+          detail: '$damage ${type.label} damage originated outside the sphere.',
+        );
+        return 0;
+      }
+    }
     if (characterState.immuneToDamage(type)) {
       recordSessionEvent(
         SessionEventType.combat,
@@ -12590,6 +12767,35 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       gaseousTarget = self ? 'Self' : 'Other creature';
     }
+    String? resilientSphereTarget;
+    if (spell.isResilientSphere) {
+      resilientSphereTarget = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Resilient Sphere · Large or smaller target'),
+          children: [
+            for (final target in [
+              'Self',
+              'Willing creature or object',
+              'Unwilling creature',
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, target),
+                child: Text(target),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          resilientSphereTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? levitateTarget;
     if (spell.isLevitate && character.attackModifierFor(spell) == null) {
       levitateTarget = spell.id == WarlockInvocation.ascendantStep.spellId
@@ -13300,6 +13506,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   cantripTarget ??
                   hitSpellTarget ??
                   gaseousTarget ??
+                  resilientSphereTarget ??
                   levitateTarget ??
                   climbTarget ??
                   enhancementTarget ??
@@ -13620,6 +13827,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Apply each dart to its chosen target. Shield can block this damage.',
           tone: RollNoticeTone.damage,
         );
+        return;
+      }
+      if (resilientSphereTarget != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Resilient Sphere cast',
+          detail: resilientSphereTarget == 'Unwilling creature'
+              ? 'Resolve the target’s Dexterity save.'
+              : '$resilientSphereTarget enclosed in the sphere.',
+        );
+        if (resilientSphereTarget == 'Unwilling creature') {
+          await resolveResilientSphereSave(spell);
+        }
         return;
       }
       if (levitateTarget != null) {
@@ -15838,6 +16058,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isBlur ||
               spell.isFleshToStone ||
               spell.isGlobeOfInvulnerability ||
+              spell.isResilientSphere ||
               spell.isDelayedBlastFireball ||
               spell.isBeaconOfHope ||
               spell.isGreaterInvisibility ||
@@ -31320,7 +31541,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         actor: movementActorLabel,
         blockedBy: speedBlockingCondition,
         onEditSpent: editMovementSpent,
-        onRecordFall: cloudMovementOnly ? null : recordFall,
+        onRecordFall: cloudMovementOnly || selfResilientSphere
+            ? null
+            : recordFall,
         standCost:
             !cloudMovementOnly && movementActorConditions.contains('Prone')
             ? standUpMovementCost
@@ -31340,11 +31563,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onWaterWalkCrossing: canCrossWaterWalkSurface
             ? crossWaterWalkSurface
             : null,
-        onEdit: speedBlockingCondition == null && !cloudMovementOnly
+        onEdit:
+            speedBlockingCondition == null &&
+                !cloudMovementOnly &&
+                !selfResilientSphere
             ? editTurnWalkingSpeed
             : null,
         onDash:
-            speedBlockingCondition == null &&
+            !selfResilientSphere &&
+                speedBlockingCondition == null &&
                 characterState.canConcentrate &&
                 canUseNonMagicAction
             ? () => chooseCombatAction(preset: 'Dash')
@@ -31357,6 +31584,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               )
             : null,
         spellDashAvailable:
+            !selfResilientSphere &&
             speedBlockingCondition == null &&
             characterState.canConcentrate &&
             !usedCombatActions.contains(CombatActionCost.bonusAction),

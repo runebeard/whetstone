@@ -845,6 +845,11 @@ class CharacterState {
             .firstOrNull
       : null;
 
+  bool hasSelfResilientSphereFor(Character character) =>
+      canConcentrate &&
+      concentrationTarget == 'Self' &&
+      activeConcentrationSpellFor(character)?.isResilientSphere == true;
+
   bool hasSelfGaseousFormFor(Character character) =>
       concentrationTarget == 'Self' &&
       canConcentrate &&

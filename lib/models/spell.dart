@@ -398,6 +398,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'aid';
 
+  bool get isResilientSphere =>
+      level == 4 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'resilient sphere';
+
   bool get isGlobeOfInvulnerability =>
       level == 6 &&
       concentration &&
