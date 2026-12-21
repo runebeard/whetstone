@@ -311,6 +311,9 @@ class RestPlan {
         passwallCondition,
         ropeTrickCondition,
         ...currentState.activeMagicCircles,
+        ...currentState.activePrivateSanctums.where(
+          currentState.conditionTurns.containsKey,
+        ),
         telepathicBondCondition,
         etherealnessCondition,
         windWalkCondition,

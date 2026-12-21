@@ -22,6 +22,8 @@ const nondetectionCondition = 'Nondetection';
 const passwallCondition = 'Passwall';
 const ropeTrickCondition = 'Rope Trick';
 const magicCirclePrefix = 'Magic Circle · ';
+const privateSanctumPrefix = 'Private Sanctum · ';
+const permanentSanctumSuffix = ' · Permanent';
 const telepathicBondCondition = 'Telepathic Bond';
 const mindBlankCondition = 'Mind Blank';
 const trueSeeingCondition = 'True Seeing';
@@ -956,7 +958,16 @@ class CharacterState {
         condition.startsWith(magicCirclePrefix) && hasTimedCondition(condition),
   );
 
+  Iterable<String> get activePrivateSanctums => activeConditions.where(
+    (condition) =>
+        condition.startsWith(privateSanctumPrefix) &&
+        (hasTimedCondition(condition) ||
+            condition.endsWith(permanentSanctumSuffix)),
+  );
+
   List<String> get timedSpellGuidance => [
+    for (final sanctum in activePrivateSanctums)
+      '$sanctum${conditionTurns[sanctum] == null ? ' · Until dispelled' : ' · ${conditionTurns[sanctum]} turns remain.'}',
     for (final circle in activeMagicCircles)
       '$circle · ${conditionTurns[circle]} turns remain. Chosen creature types cannot cross in the barred direction willingly, require a Charisma save for planar travel, have Disadvantage on attacks against protected targets, and cannot possess, Charm or Frighten them.',
     if (hasTimedCondition(nondetectionCondition))

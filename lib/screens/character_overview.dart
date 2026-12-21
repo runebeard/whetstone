@@ -2313,6 +2313,145 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<(String, int, bool)?> choosePrivateSanctum({required bool canUpcast}) {
+    const properties = [
+      'Sound blocked',
+      'Vision blocked',
+      'Divination sensors blocked',
+      'Divination targeting blocked',
+      'Teleportation blocked',
+      'Planar travel blocked',
+    ];
+    final selected = <String>{};
+    final highest = canUpcast
+        ? castingResources
+              .where((resource) => remainingUses(resource) > 0)
+              .map(spellSlotLevel)
+              .whereType<int>()
+              .fold(4, math.max)
+        : 4;
+    final maximum = (highest.clamp(4, 9) - 3) * 100;
+    var location = '';
+    int? size = 100;
+    var permanent = false;
+    return showDialog<(String, int, bool)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Private Sanctum · Ward'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm the completed ten-minute casting and choose the protected area within 120 feet.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Ward location (optional)',
+                ),
+                maxLength: 100,
+                onChanged: (value) => location = value.trim(),
+              ),
+              TextFormField(
+                initialValue: '100',
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Cube side (5–$maximum ft.)',
+                ),
+                onChanged: (value) => update(() => size = int.tryParse(value)),
+              ),
+              for (final property in properties)
+                CheckboxListTile(
+                  title: Text(property),
+                  value: selected.contains(property),
+                  onChanged: (checked) => update(() {
+                    if (checked == true) {
+                      selected.add(property);
+                    } else {
+                      selected.remove(property);
+                    }
+                  }),
+                ),
+              SwitchListTile(
+                title: const Text('Permanent ward'),
+                subtitle: const Text(
+                  'Confirm 365 consecutive daily castings on this same spot, including this casting.',
+                ),
+                value: permanent,
+                onChanged: (checked) => update(() => permanent = checked),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed:
+                  selected.isEmpty ||
+                      size == null ||
+                      size! < 5 ||
+                      size! > maximum
+                  ? null
+                  : () {
+                      final cube = size!;
+                      Navigator.pop(context, (
+                        '$privateSanctumPrefix${location.isEmpty ? 'Casting area' : location} · $cube-ft. cube · ${properties.where(selected.contains).join(', ')}',
+                        4 + (cube - 1) ~/ 100,
+                        permanent,
+                      ));
+                    },
+              child: const Text('Confirm ward'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> manageAreaWards() async {
+    final state = characterState;
+    final wards = [...state.activeMagicCircles, ...state.activePrivateSanctums];
+    if (wards.isEmpty) return;
+    final ward = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Active area wards'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Choose a ward the table confirms has been dispelled or otherwise ended.',
+            ),
+          ),
+          for (final ward in wards)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, ward),
+              child: Text(ward),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || ward == null || !identical(state, characterState)) return;
+    updateCharacterState(
+      state.copyWith(
+        activeConditions: {...state.activeConditions}..remove(ward),
+        conditionTurns: {...state.conditionTurns}..remove(ward),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Area ward ended',
+      detail: ward,
+    );
+  }
+
   Future<String?> chooseMagicCircle(Spell spell, {required bool fromScroll}) {
     const creatureTypes = ['Celestial', 'Elemental', 'Fey', 'Fiend', 'Undead'];
     final selected = <String>{};
@@ -13120,6 +13259,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    (String, int, bool)? privateSanctum;
+    if (spell.isPrivateSanctum) {
+      final canUpcast =
+          scrollName == null && !useFreeCast && tracksSlotsFor(spell);
+      privateSanctum = await choosePrivateSanctum(canUpcast: canUpcast);
+      if (!mounted ||
+          privateSanctum == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? magicCircle;
     if (spell.isMagicCircle) {
       magicCircle = await chooseMagicCircle(
@@ -13554,6 +13704,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
           tracksSlotsFor(spell)) {
         final slot = etherealnessTarget == 'others'
             ? await chooseAvailableSlot(8, 'Etherealness slot level')
+            : privateSanctum != null
+            ? await chooseAvailableSlot(
+                privateSanctum.$2,
+                'Private Sanctum slot level',
+              )
             : await chooseTrackedSlot(spell);
         slotLevel = slot?.$1;
         if (!mounted ||
@@ -13632,6 +13787,35 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (privateSanctum != null) {
+        final (ward, _, permanent) = privateSanctum;
+        final permanentWard = '$ward$permanentSanctumSuffix';
+        if (permanent ||
+            !characterState.activeConditions.contains(permanentWard)) {
+          final conditions = {...characterState.activeConditions};
+          final timers = {...characterState.conditionTurns};
+          if (permanent) {
+            conditions.remove(ward);
+            timers.remove(ward);
+            conditions.add(permanentWard);
+          } else {
+            conditions.add(ward);
+            timers[ward] = 14400;
+          }
+          updateCharacterState(
+            characterState.copyWith(
+              activeConditions: conditions,
+              conditionTurns: timers,
+            ),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Private Sanctum cast',
+          detail: '$ward · ${permanent ? 'Permanent ward' : '24 hours'}',
+        );
+        return;
+      }
       if (magicCircle != null) {
         final turns =
             ((slotLevel ?? spell.level) - 2) *
@@ -33431,6 +33615,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   onPressed: showLucky,
                 ),
             ],
+            if (characterState.activeMagicCircles.isNotEmpty ||
+                characterState.activePrivateSanctums.isNotEmpty)
+              IconButton(
+                tooltip: 'Area wards',
+                icon: const Icon(Icons.shield_outlined),
+                onPressed: manageAreaWards,
+              ),
             if (characterState.windWalkActive ||
                 characterState.windWalkDescentPending)
               IconButton(
