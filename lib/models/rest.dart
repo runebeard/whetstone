@@ -305,6 +305,7 @@ class RestPlan {
         mirrorImageCondition,
         ?currentState.activeSanctuary,
         ?currentState.activeWardingBond,
+        foresightCondition,
         ?currentState.activeDisguiseSelf,
         blinkCondition,
         blinkRolledCondition,

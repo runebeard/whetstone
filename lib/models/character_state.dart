@@ -10,6 +10,7 @@ import 'spell_light.dart';
 
 const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
 const wardingBondConditionPrefix = 'Warding Bond · ';
+const foresightCondition = 'Foresight';
 const ragingCondition = 'Raging';
 const recklessAttackCondition = 'Reckless Attack';
 const dodgingCondition = 'Dodging';

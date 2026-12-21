@@ -12068,6 +12068,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       Spell.normalizedName(spell.name),
       spell.level,
     )) {
+      ('foresight', 9) => (
+        condition: foresightCondition,
+        baseTurns: 4800,
+        prompt:
+            'Confirm the completed one-minute casting and a willing creature you touch. The target has Advantage on D20 Tests, and attacks against the target have Disadvantage. Recasting ends the previous effect.',
+        self: 'Yourself',
+        others: 'Another creature',
+        ownEffect:
+            'Advantage on your D20 Tests is tracked. Apply Disadvantage to incoming attacks at the table.',
+        otherEffect:
+            'Apply both effects to the confirmed target at the table. Any previous Foresight you cast has ended.',
+      ),
       ('darkvision', 2) => (
         condition: darkvisionSpellCondition,
         baseTurns: 4800,
@@ -12930,7 +12942,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (timedSpellEffects != null && timedSpellSelf != null) {
         final timedEffect = timedSpellEffects.condition;
         final protectsFromPoison = timedEffect == poisonProtectionCondition;
-        if (timedSpellSelf) {
+        if (timedEffect == foresightCondition) {
+          final cleared = characterState.copyWith(
+            activeConditions: {...characterState.activeConditions}
+              ..remove(foresightCondition),
+          );
+          updateCharacterState(
+            timedSpellSelf
+                ? cleared.copyWith(
+                    activeConditions: {
+                      ...cleared.activeConditions,
+                      foresightCondition,
+                    },
+                    conditionTurns: {
+                      ...cleared.conditionTurns,
+                      foresightCondition: timedSpellTurns,
+                    },
+                  )
+                : cleared,
+          );
+        } else if (timedSpellSelf) {
           final previous = characterState.conditionTurns[timedEffect] ?? 0;
           updateCharacterState(
             characterState.copyWith(
@@ -19919,6 +19950,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final selected = useSelectedMode ? nextRollMode : D20Mode.normal;
     final advantage =
         hasAdvantage ||
+        characterState.hasTimedCondition(foresightCondition) ||
         selected == D20Mode.advantage ||
         (includeLucky && luckyAdvantageArmed && canUseLucky);
     final disadvantage = hasDisadvantage || selected == D20Mode.disadvantage;

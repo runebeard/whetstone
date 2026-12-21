@@ -525,12 +525,17 @@ class CombatModeView extends StatelessWidget {
                 character.levelInClass('Barbarian') >= 7 ||
                     character.championLevel >= 3 ||
                     characterState.hasSelfInvisibilityFor(character) ||
+                    characterState.hasTimedCondition(foresightCondition) ||
                     characterState.enhancedAbilityFor(character) ==
                         Ability.dexterity
                 ? D20Mode.advantage
                 : D20Mode.normal,
           ),
           ?formReferenceCard,
+          if (characterState.hasTimedCondition(foresightCondition))
+            const Text(
+              'Foresight · Advantage on D20 Tests; attacks against you have Disadvantage.',
+            ),
           if (characterState.hasTimedCondition(darkvisionSpellCondition))
             const Text('Darkvision spell · 150 ft.'),
           if (characterState.hasTimedCondition(featherFallCondition))
