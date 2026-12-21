@@ -2230,8 +2230,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
                       ? 'Restrained'
                       : spell.isHoldSpell
                       ? 'Paralyzed'
+                      : spell.isBane
+                      ? 'Baned'
+                      : spell.isSlowSpell
+                      ? 'Slowed'
+                      : spell.isConfusion
+                      ? 'Confused'
+                      : spell.isCompulsion
+                      ? 'Charmed'
                       : 'Charmed and Incapacitated'}: '
                   '${characterState.concentrationAffectedTargets.join(', ')}',
+            if (spell.isBane)
+              'Each affected target subtracts 1d4 from its attacks and saving throws; use the penalty control when the target makes a roll.',
+            if (spell.isSlowSpell)
+              'Half Speed, −2 AC and Dexterity saves, no Reactions, only one action or Bonus Action and one Attack-action attack. Somatic spells have a 25% failure chance.',
+            if (spell.isConfusion)
+              'Affected targets cannot take Bonus Actions or Reactions. Roll behavior at the start of each target turn and repeat its Wisdom save at the end.',
+            if (spell.isCompulsion)
+              'Designate a horizontal direction with a Bonus Action. Charmed targets move as far as possible in that direction on their next turn via the safest route, then repeat their Wisdom saves.',
             if (spell.isEntangle)
               'The plants turn the 20-ft. square into Difficult Terrain while you concentrate.',
             if (spell.isFaerieFire)
@@ -2626,7 +2642,47 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   : null,
               child: const Text('Use Spiritual Weapon'),
             ),
+          if (spell.isBane &&
+              characterState.concentrationAffectedTargets.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'bane-penalty'),
+              child: const Text('Roll target Bane penalty'),
+            ),
+          if (spell.isSlowSpell &&
+              characterState.concentrationAffectedTargets.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'slow-spell-failure'),
+              child: const Text('Check target Somatic spell'),
+            ),
+          if (spell.isConfusion &&
+              characterState.concentrationAffectedTargets.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'confusion-behavior'),
+              child: const Text('Roll target behavior'),
+            ),
+          if (spell.isCompulsion &&
+              characterState.concentrationAffectedTargets.isNotEmpty)
+            TextButton(
+              onPressed: canRepeatConcentrationBonusAction(spell)
+                  ? () => Navigator.pop(context, 'compulsion-direction')
+                  : null,
+              child: const Text('Designate direction · Bonus Action'),
+            ),
+          if ((spell.isBane ||
+                  spell.isSlowSpell ||
+                  spell.isConfusion ||
+                  spell.isCompulsion) &&
+              characterState.concentrationAffectedTargets.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'control-confirm-end'),
+              child: const Text('Confirm effect ended on target'),
+            ),
           if (spell.tracksConcentrationTargets &&
+              (!spell.isBane ||
+                  characterState.concentrationAffectedTargets.isEmpty) &&
+              (!spell.isCompulsion ||
+                  characterState.concentrationAffectedTargets.isEmpty ||
+                  characterState.concentrationTarget != null) &&
               (!spell.isFaerieFire ||
                   characterState.concentrationAffectedTargets.isEmpty) &&
               (!spell.isSleep ||
@@ -2650,6 +2706,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     ? 'End effect on a target'
                     : spell.isEntangle
                     ? 'Record Athletics escape check'
+                    : spell.isCompulsion
+                    ? 'Record save after movement'
                     : 'Record end-of-turn save',
               ),
             ),
@@ -2883,6 +2941,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'levitate-move') {
       await moveLevitatingTarget(spell);
+      return;
+    }
+    if (action == 'bane-penalty' ||
+        action == 'slow-spell-failure' ||
+        action == 'confusion-behavior' ||
+        action == 'compulsion-direction' ||
+        action == 'control-confirm-end') {
+      await manageTargetControl(spell, action);
       return;
     }
     if (action == 'control-initial') {
@@ -13331,6 +13397,144 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ? spell.scrollSaveDc
       : characterForPhysicalChecks.spellSaveDc(spell);
 
+  Future<void> manageTargetControl(Spell spell, String action) async {
+    final state = characterState;
+    if (!state.canConcentrate ||
+        state.concentrationSpellId != spell.id ||
+        state.concentrationAffectedTargets.isEmpty) {
+      return;
+    }
+    final mode = currentMode;
+    final round = combatRound;
+    if (action == 'compulsion-direction') {
+      if (!canRepeatConcentrationBonusAction(spell)) return;
+      final direction = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Compulsion · Direction'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Confirm the chosen direction is horizontal to you. Targets use as much movement as possible via the safest route on their next turns.',
+              ),
+            ),
+            for (final direction in [
+              'North',
+              'Northeast',
+              'East',
+              'Southeast',
+              'South',
+              'Southwest',
+              'West',
+              'Northwest',
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, direction),
+                child: Text(direction),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          direction == null ||
+          !identical(state, characterState) ||
+          mode != currentMode ||
+          round != combatRound ||
+          !canRepeatConcentrationBonusAction(spell)) {
+        return;
+      }
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+      updateCharacterState(
+        state.copyWith(concentrationTarget: 'Direction · $direction'),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Compulsion · $direction',
+        detail:
+            'Bonus Action spent. Confirm each Charmed target’s movement and subsequent Wisdom save.',
+      );
+      return;
+    }
+    final guide = switch (action) {
+      'bane-penalty' =>
+        'Confirm the affected target just made an attack roll or saving throw. Subtract the rolled d4.',
+      'slow-spell-failure' =>
+        'Confirm the affected target is casting a spell with a Somatic component. A 1 on d4 means the spell fails.',
+      'confusion-behavior' =>
+        'Confirm this is the start of the affected target’s turn. Roll its behavior once.',
+      _ => 'Confirm the spell’s effect ended for this target at the table.',
+    };
+    final target = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(spell.name),
+        children: [
+          Padding(padding: const EdgeInsets.all(16), child: Text(guide)),
+          for (final name in state.concentrationAffectedTargets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, name),
+              child: Text(name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        target == null ||
+        !identical(state, characterState) ||
+        mode != currentMode ||
+        round != combatRound) {
+      return;
+    }
+    if (action == 'control-confirm-end') {
+      releaseConcentrationTarget(state, target);
+      recordSessionEvent(
+        SessionEventType.combat,
+        '${spell.name} · Effect ended',
+        detail: target,
+      );
+    } else if (action == 'bane-penalty') {
+      final die = diceRoller.rollDie(4);
+      recordSessionEvent(
+        SessionEventType.roll,
+        'Bane · Penalty −$die',
+        detail:
+            '$target subtracts $die from its confirmed attack roll or saving throw.',
+      );
+    } else if (action == 'slow-spell-failure') {
+      final die = diceRoller.rollDie(4);
+      recordSessionEvent(
+        SessionEventType.roll,
+        'Slow · ${die == 1 ? 'Spell fails' : 'Spell can proceed'}',
+        detail:
+            '$target rolled $die on d4. Resolve the confirmed cast at the table.',
+      );
+    } else {
+      final die = diceRoller.rollDie(10);
+      final behavior = switch (die) {
+        1 =>
+          'No action. All movement toward ${['north', 'east', 'south', 'west'][diceRoller.rollDie(4) - 1]}.',
+        <= 6 => 'No movement or actions.',
+        <= 8 =>
+          'No movement. Make one melee attack against a random creature within reach, or take no action if none is in reach.',
+        _ => 'Choose behavior normally.',
+      };
+      recordSessionEvent(
+        SessionEventType.roll,
+        'Confusion · Behavior $die',
+        detail: '$target: $behavior No Bonus Actions or Reactions.',
+      );
+    }
+  }
+
   Future<void> resolveInitialControlSaves(Spell spell) async {
     final state = characterState;
     if (state.concentrationSpellId != spell.id || !state.canConcentrate) return;
@@ -13338,6 +13542,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final capacity = spell.isHoldSpell
         ? ((state.concentrationSlotLevel ?? spell.level) - spell.level + 1)
               .clamp(1, 8)
+        : spell.isBane
+        ? ((state.concentrationSlotLevel ?? spell.level) + 2).clamp(3, 11)
+        : spell.isSlowSpell
+        ? 6
         : null;
     final dc = controlSaveDc(spell, state);
     final effect = saveEffectFor(spell);
@@ -13366,6 +13574,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     ? 'Choose a creature in the 20-ft. Cube. Objects in the Cube are outlined automatically.'
                     : spell.isEntangle
                     ? 'Choose a creature other than yourself in the 20-ft. square when you cast the spell.'
+                    : spell.isSlowSpell
+                    ? 'Choose up to six creatures in the 40-ft. Cube within range.'
+                    : spell.isConfusion
+                    ? 'Choose a creature in the ${10 + 5 * ((state.concentrationSlotLevel ?? 4) - 4).clamp(0, 5)}-ft.-radius Sphere.'
+                    : spell.isBane || spell.isCompulsion
+                    ? 'Choose a visible creature within range.'
                     : 'Choose a visible ${spell.level == 2 ? 'Humanoid' : 'creature'} within range.'}',
               ),
               if (effect != null) Text(effect.guidance),
@@ -13444,6 +13658,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     ? 'Each is paralyzed and repeats the save at the end of its turn.'
                     : spell.isSleep
                     ? 'Each is incapacitated and repeats the save at the end of its next turn.'
+                    : spell.isBane
+                    ? 'Each subtracts 1d4 from attacks and saves.'
+                    : spell.isSlowSpell
+                    ? 'Each has halved Speed, −2 AC and Dexterity saves, and limited actions.'
+                    : spell.isConfusion
+                    ? 'Each rolls its behavior at the start of its turns and repeats the save at the end.'
+                    : spell.isCompulsion
+                    ? 'Each is Charmed and follows confirmed directions.'
                     : 'Each is Charmed and Incapacitated with Speed 0.'}',
     );
   }
@@ -13460,7 +13682,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(
-          '${spell.name} · ${spell.isEntangle ? 'Athletics escape' : 'End-of-turn save'}',
+          '${spell.name} · ${spell.isEntangle
+              ? 'Athletics escape'
+              : spell.isCompulsion
+              ? 'Save after movement'
+              : 'End-of-turn save'}',
         ),
         children: [
           Padding(
@@ -13468,6 +13694,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             child: Text(
               spell.isEntangle
                   ? 'Confirm the creature used an action for a ${dc == null ? '' : 'DC $dc '}Strength (Athletics) check to escape.'
+                  : spell.isCompulsion
+                  ? 'Confirm the creature moved as directed by Compulsion, then record its ${dc == null ? '' : 'DC $dc '}Wisdom save.'
                   : 'Record the ${dc == null ? '' : 'DC $dc '}Wisdom save for a creature ending its turn.',
             ),
           ),
@@ -13514,7 +13742,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? 'Successful save. The effect ends on $target.'
           : spell.isSleep
           ? 'Failed save. $target is now Unconscious.'
-          : 'Failed save. $target remains paralyzed.',
+          : spell.isHoldSpell
+          ? 'Failed save. $target remains paralyzed.'
+          : 'Failed save. The effect continues on $target.',
     );
   }
 

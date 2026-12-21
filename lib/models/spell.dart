@@ -15,6 +15,8 @@ class Spell extends CharacterAction {
         'gust of wind' => Ability.strength,
         'faerie fire' || 'sleet storm' || 'web' => Ability.dexterity,
         'stinking cloud' => Ability.constitution,
+        'bane' => Ability.charisma,
+        'slow' || 'confusion' || 'compulsion' => Ability.wisdom,
         _ => null,
       };
 
@@ -22,7 +24,8 @@ class Spell extends CharacterAction {
     final spellName = normalizedName(name);
     final expectedLevel = switch (spellName) {
       'web' || 'gust of wind' => 2,
-      'sleet storm' || 'stinking cloud' => 3,
+      'sleet storm' || 'stinking cloud' || 'slow' => 3,
+      'confusion' || 'compulsion' => 4,
       _ => 1,
     };
     final ability = areaControlSaveFor(spellName);
@@ -512,8 +515,25 @@ class Spell extends CharacterAction {
       normalizedName(name) == 'faerie fire' &&
       areaControlSave == Ability.dexterity;
 
+  bool get isBane =>
+      normalizedName(name) == 'bane' && areaControlSave == Ability.charisma;
+  bool get isSlowSpell =>
+      normalizedName(name) == 'slow' && areaControlSave == Ability.wisdom;
+  bool get isConfusion =>
+      normalizedName(name) == 'confusion' && areaControlSave == Ability.wisdom;
+  bool get isCompulsion =>
+      normalizedName(name) == 'compulsion' && areaControlSave == Ability.wisdom;
+
   bool get tracksConcentrationTargets =>
-      isHoldSpell || isHypnoticPattern || isSleep || isFaerieFire || isEntangle;
+      isHoldSpell ||
+      isHypnoticPattern ||
+      isSleep ||
+      isFaerieFire ||
+      isEntangle ||
+      isBane ||
+      isSlowSpell ||
+      isConfusion ||
+      isCompulsion;
 
   bool get isHoldSpell =>
       concentration &&
