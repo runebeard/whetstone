@@ -24,6 +24,7 @@ const ropeTrickCondition = 'Rope Trick';
 const magicCirclePrefix = 'Magic Circle · ';
 const privateSanctumPrefix = 'Private Sanctum · ';
 const forbiddancePrefix = 'Forbiddance · ';
+const forcecagePrefix = 'Forcecage · ';
 const permanentWardSuffix = ' · Permanent';
 const telepathicBondCondition = 'Telepathic Bond';
 const mindBlankCondition = 'Mind Blank';
@@ -973,7 +974,14 @@ class CharacterState {
             condition.endsWith(permanentWardSuffix)),
   );
 
+  Iterable<String> get activeForcecages => conditionTurns.keys.where(
+    (condition) =>
+        condition.startsWith(forcecagePrefix) && hasTimedCondition(condition),
+  );
+
   List<String> get timedSpellGuidance => [
+    for (final cage in activeForcecages)
+      '$cage · ${conditionTurns[cage]} turns remain. Nonmagical and Ethereal escape are blocked; teleportation and planar travel require a Charisma save. Dispel Magic has no effect.',
     for (final ward in activeForbiddances)
       '$ward${conditionTurns[ward] == null ? ' · Until dispelled' : ' · ${conditionTurns[ward]} turns remain.'} Blocks teleportation into the ward and planar entry. Use Area wards to resolve 5d10 damage for chosen creature types.',
     for (final sanctum in activePrivateSanctums)

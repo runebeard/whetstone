@@ -2577,15 +2577,102 @@ class _CharacterOverviewState extends State<CharacterOverview>
     endSelfOffensiveEffects('You dealt Forbiddance damage.');
   }
 
+  Future<String?> chooseForcecage(Spell spell, {required bool fromScroll}) {
+    var location = '';
+    final dc = fromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell);
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Forcecage · Shape'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Confirm the area within 100 feet and consumed ruby dust worth at least 1,500 GP. A barred cage may be up to 20 ft. on a side. A solid box may be up to 10 ft. on a side and blocks matter and spells.',
+            ),
+            TextField(
+              decoration: const InputDecoration(
+                labelText: 'Prison location (optional)',
+              ),
+              maxLength: 100,
+              onChanged: (value) => location = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          for (final shape in ['Barred cage', 'Solid box'])
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                '$forcecagePrefix$shape · ${location.isEmpty ? 'Casting area' : location} · DC ${dc ?? 'table'}',
+              ),
+              child: Text(shape),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> resolveForcecageEscape(String cage) async {
+    final state = characterState;
+    if (!state.activeForcecages.contains(cage)) return;
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Forcecage · Escape'),
+        content: Text(
+          '$cage\n\nChoose the confirmed escape method and result. Teleportation or interplanar travel requires a Charisma save; Dispel Magic cannot end the cage.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(context, 'Nonmagical or Ethereal travel blocked'),
+            child: const Text('Nonmagical/Ethereal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(
+              context,
+              'Charisma save failed. Escape magic wasted.',
+            ),
+            child: const Text('Save failed'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              'Charisma save succeeded. Resolve the magical exit.',
+            ),
+            child: const Text('Save succeeded'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || result == null || !identical(state, characterState)) return;
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Forcecage · Escape resolved',
+      detail: '$cage · $result',
+    );
+  }
+
   Future<void> manageAreaWards() async {
     final state = characterState;
     final wards = [
       ...state.activeMagicCircles,
       ...state.activePrivateSanctums,
       ...state.activeForbiddances,
+      ...state.activeForcecages,
     ];
     if (wards.isEmpty) return;
-    final selection = await showDialog<(String, bool)>(
+    final selection = await showDialog<(String, String)>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Active area wards'),
@@ -2593,17 +2680,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'Resolve damage for an eligible Forbiddance trigger, or select an ended ward.',
+              'Resolve an eligible damage or escape trigger, or select an ended ward.',
             ),
           ),
           for (final ward in state.activeForbiddances)
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, (ward, true)),
+              onPressed: () => Navigator.pop(context, (ward, 'damage')),
               child: Text('Resolve damage · $ward'),
+            ),
+          for (final cage in state.activeForcecages)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (cage, 'escape')),
+              child: Text('Resolve escape · $cage'),
             ),
           for (final ward in wards)
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, (ward, false)),
+              onPressed: () => Navigator.pop(context, (ward, 'end')),
               child: Text(ward),
             ),
           SimpleDialogOption(
@@ -2616,9 +2708,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || selection == null || !identical(state, characterState)) {
       return;
     }
-    final (ward, damage) = selection;
-    if (damage) {
+    final (ward, action) = selection;
+    if (action == 'damage') {
       await rollForbiddanceDamage(ward);
+      return;
+    }
+    if (action == 'escape') {
+      await resolveForcecageEscape(ward);
       return;
     }
     updateCharacterState(
@@ -13441,6 +13537,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? forcecage;
+    if (spell.isForcecage) {
+      forcecage = await chooseForcecage(spell, fromScroll: scrollName != null);
+      if (!mounted ||
+          forcecage == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     (String, bool)? forbiddance;
     if (spell.isForbiddance) {
       forbiddance = await chooseForbiddance(asRitual: asRitual);
@@ -13978,6 +14083,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (forcecage != null) {
+        final turns = extendingSpell(spell) ? 1200 : 600;
+        final previous = characterState.conditionTurns[forcecage] ?? 0;
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {...characterState.activeConditions, forcecage},
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              forcecage: math.max(turns, previous),
+            },
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Forcecage cast',
+          detail:
+              '$forcecage · $turns turns. Confirm creatures entirely inside are trapped; partial or oversized creatures are pushed outside.',
+        );
+        return;
+      }
       if (forbiddance != null) {
         final (ward, permanent) = forbiddance;
         applyAreaWard(ward, permanent: permanent);
@@ -33799,7 +33924,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ],
             if (characterState.activeMagicCircles.isNotEmpty ||
                 characterState.activePrivateSanctums.isNotEmpty ||
-                characterState.activeForbiddances.isNotEmpty)
+                characterState.activeForbiddances.isNotEmpty ||
+                characterState.activeForcecages.isNotEmpty)
               IconButton(
                 tooltip: 'Area wards',
                 icon: const Icon(Icons.shield_outlined),

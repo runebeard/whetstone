@@ -311,6 +311,7 @@ class RestPlan {
         passwallCondition,
         ropeTrickCondition,
         ...currentState.activeMagicCircles,
+        ...currentState.activeForcecages,
         ...currentState.activeForbiddances.where(
           currentState.conditionTurns.containsKey,
         ),
