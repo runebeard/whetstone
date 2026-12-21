@@ -306,6 +306,7 @@ class RestPlan {
         ?currentState.activeSanctuary,
         ?currentState.activeWardingBond,
         foresightCondition,
+        glibnessCondition,
         etherealnessCondition,
         windWalkCondition,
         windWalkReturningCondition,

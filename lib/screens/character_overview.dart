@@ -6085,6 +6085,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : rollCheck(
               label,
               character.abilityModifierFor(ability),
+              checkAbility: ability,
               describe: describe,
             );
       canCast = roll.total >= checkDc;
@@ -12786,6 +12787,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Psychic damage immunity and Charmed immunity are tracked. Resolve mind reading, location detection and other mental protections at the table.',
         otherEffect:
             'Apply the immunity and mental protections to the confirmed other creature at the table.',
+      ),
+      ('glibness', 8) => (
+        condition: glibnessCondition,
+        baseTurns: 600,
+        prompt: 'For one hour, you can replace a Charisma check die with 15.',
+        self: 'Yourself',
+        others: null,
+        ownEffect:
+            'Charisma checks use at least 15 on the die. Magic that detects truth indicates that you are truthful; resolve this at the table.',
+        otherEffect: null,
       ),
       ('foresight', 9) => (
         condition: foresightCondition,
@@ -20911,6 +20922,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String Function(CheckRoll)? describe,
     void Function(D20Mode, List<int>)? onD20Rolled,
   }) {
+    if (!attackRoll &&
+        !savingThrow &&
+        checkAbility == Ability.charisma &&
+        characterState.hasTimedCondition(glibnessCondition) &&
+        (minimumRoll ?? 0) < 15) {
+      minimumRoll = 15;
+      minimumRollReason = 'Glibness';
+    }
     strokeOfLuckAttackKey = null;
     strokeOfLuckRoll = null;
     final exhaustionPenalty = applyExhaustion
