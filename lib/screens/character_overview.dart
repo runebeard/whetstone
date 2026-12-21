@@ -2411,11 +2411,181 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  void applyAreaWard(String ward, {required bool permanent}) {
+    final permanentWard = '$ward$permanentWardSuffix';
+    if (!permanent && characterState.activeConditions.contains(permanentWard)) {
+      return;
+    }
+    final conditions = {...characterState.activeConditions};
+    final timers = {...characterState.conditionTurns};
+    if (permanent) {
+      conditions.remove(ward);
+      timers.remove(ward);
+      conditions.add(permanentWard);
+    } else {
+      conditions.add(ward);
+      timers[ward] = 14400;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: conditions,
+        conditionTurns: timers,
+      ),
+    );
+  }
+
+  Future<(String, bool)?> chooseForbiddance({required bool asRitual}) {
+    const types = [
+      'Aberration',
+      'Celestial',
+      'Elemental',
+      'Fey',
+      'Fiend',
+      'Undead',
+    ];
+    final selected = <String>{};
+    var damage = 'Radiant';
+    var location = '';
+    var password = '';
+    var permanent = false;
+    return showDialog<(String, bool)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Forbiddance · Ward'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Confirm the completed ${asRitual ? 'twenty-minute ritual' : 'ten-minute casting'}, ruby dust worth at least 1,000 GP, and nonoverlapping area of up to 40,000 sq. ft. and 30 ft. high.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Ward location (optional)',
+                ),
+                maxLength: 100,
+                onChanged: (value) => location = value.trim(),
+              ),
+              for (final type in types)
+                CheckboxListTile(
+                  title: Text(type),
+                  value: selected.contains(type),
+                  onChanged: (checked) => update(() {
+                    if (checked == true) {
+                      selected.add(type);
+                    } else {
+                      selected.remove(type);
+                    }
+                  }),
+                ),
+              DropdownButtonFormField<String>(
+                initialValue: damage,
+                decoration: const InputDecoration(labelText: 'Damage type'),
+                items: [
+                  for (final type in ['Radiant', 'Necrotic'])
+                    DropdownMenuItem(value: type, child: Text(type)),
+                ],
+                onChanged: (value) => update(() => damage = value ?? 'Radiant'),
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Creature password (optional)',
+                ),
+                maxLength: 100,
+                onChanged: (value) => password = value.trim(),
+              ),
+              SwitchListTile(
+                title: const Text('Permanent ward'),
+                subtitle: const Text(
+                  'Confirm 30 consecutive daily castings on this same spot and consumed ruby dust on this casting.',
+                ),
+                value: permanent,
+                onChanged: (value) => update(() => permanent = value),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, (
+                      '$forbiddancePrefix$damage · ${location.isEmpty ? 'Casting area' : location} · ${types.where(selected.contains).join(', ')}${password.isEmpty ? '' : ' · Password: $password'}',
+                      permanent,
+                    )),
+              child: const Text('Confirm ward'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> rollForbiddanceDamage(String ward) async {
+    final state = characterState;
+    if (!state.activeForbiddances.contains(ward)) return;
+    final eligible = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Forbiddance · Damage'),
+        content: Text(
+          '$ward\n\nConfirm a creature of a chosen type entered for the first time this turn or ended its turn in the ward, and has not been protected by speaking the ward password on entry.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Ineligible or password spoken'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll 5d10'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || eligible == null || !identical(state, characterState)) {
+      return;
+    }
+    if (!eligible) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Forbiddance · No damage',
+        detail: ward,
+      );
+      return;
+    }
+    final type = ward.startsWith('${forbiddancePrefix}Necrotic · ')
+        ? 'Necrotic'
+        : 'Radiant';
+    const expression = DiceExpression(diceCount: 5, dieSides: 10);
+    final roll = expression.roll('Forbiddance', diceRoller);
+    addRollNotice(
+      title: 'Forbiddance Damage',
+      calculation: '${expression.notation} = ${roll.total}',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail: '$type · ${roll.dice.join(', ')} · $ward',
+    );
+    endSelfOffensiveEffects('You dealt Forbiddance damage.');
+  }
+
   Future<void> manageAreaWards() async {
     final state = characterState;
-    final wards = [...state.activeMagicCircles, ...state.activePrivateSanctums];
+    final wards = [
+      ...state.activeMagicCircles,
+      ...state.activePrivateSanctums,
+      ...state.activeForbiddances,
+    ];
     if (wards.isEmpty) return;
-    final ward = await showDialog<String>(
+    final selection = await showDialog<(String, bool)>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Active area wards'),
@@ -2423,12 +2593,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           const Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'Choose a ward the table confirms has been dispelled or otherwise ended.',
+              'Resolve damage for an eligible Forbiddance trigger, or select an ended ward.',
             ),
           ),
+          for (final ward in state.activeForbiddances)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (ward, true)),
+              child: Text('Resolve damage · $ward'),
+            ),
           for (final ward in wards)
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, ward),
+              onPressed: () => Navigator.pop(context, (ward, false)),
               child: Text(ward),
             ),
           SimpleDialogOption(
@@ -2438,7 +2613,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ],
       ),
     );
-    if (!mounted || ward == null || !identical(state, characterState)) return;
+    if (!mounted || selection == null || !identical(state, characterState)) {
+      return;
+    }
+    final (ward, damage) = selection;
+    if (damage) {
+      await rollForbiddanceDamage(ward);
+      return;
+    }
     updateCharacterState(
       state.copyWith(
         activeConditions: {...state.activeConditions}..remove(ward),
@@ -13259,6 +13441,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    (String, bool)? forbiddance;
+    if (spell.isForbiddance) {
+      forbiddance = await chooseForbiddance(asRitual: asRitual);
+      if (!mounted ||
+          forbiddance == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     (String, int, bool)? privateSanctum;
     if (spell.isPrivateSanctum) {
       final canUpcast =
@@ -13787,28 +13978,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (forbiddance != null) {
+        final (ward, permanent) = forbiddance;
+        applyAreaWard(ward, permanent: permanent);
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Forbiddance cast',
+          detail: '$ward · ${permanent ? 'Permanent ward' : '24 hours'}',
+        );
+        return;
+      }
       if (privateSanctum != null) {
         final (ward, _, permanent) = privateSanctum;
-        final permanentWard = '$ward$permanentSanctumSuffix';
-        if (permanent ||
-            !characterState.activeConditions.contains(permanentWard)) {
-          final conditions = {...characterState.activeConditions};
-          final timers = {...characterState.conditionTurns};
-          if (permanent) {
-            conditions.remove(ward);
-            timers.remove(ward);
-            conditions.add(permanentWard);
-          } else {
-            conditions.add(ward);
-            timers[ward] = 14400;
-          }
-          updateCharacterState(
-            characterState.copyWith(
-              activeConditions: conditions,
-              conditionTurns: timers,
-            ),
-          );
-        }
+        applyAreaWard(ward, permanent: permanent);
         recordSessionEvent(
           SessionEventType.combat,
           'Private Sanctum cast',
@@ -33616,7 +33798,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 ),
             ],
             if (characterState.activeMagicCircles.isNotEmpty ||
-                characterState.activePrivateSanctums.isNotEmpty)
+                characterState.activePrivateSanctums.isNotEmpty ||
+                characterState.activeForbiddances.isNotEmpty)
               IconButton(
                 tooltip: 'Area wards',
                 icon: const Icon(Icons.shield_outlined),

@@ -23,7 +23,8 @@ const passwallCondition = 'Passwall';
 const ropeTrickCondition = 'Rope Trick';
 const magicCirclePrefix = 'Magic Circle · ';
 const privateSanctumPrefix = 'Private Sanctum · ';
-const permanentSanctumSuffix = ' · Permanent';
+const forbiddancePrefix = 'Forbiddance · ';
+const permanentWardSuffix = ' · Permanent';
 const telepathicBondCondition = 'Telepathic Bond';
 const mindBlankCondition = 'Mind Blank';
 const trueSeeingCondition = 'True Seeing';
@@ -962,10 +963,19 @@ class CharacterState {
     (condition) =>
         condition.startsWith(privateSanctumPrefix) &&
         (hasTimedCondition(condition) ||
-            condition.endsWith(permanentSanctumSuffix)),
+            condition.endsWith(permanentWardSuffix)),
+  );
+
+  Iterable<String> get activeForbiddances => activeConditions.where(
+    (condition) =>
+        condition.startsWith(forbiddancePrefix) &&
+        (hasTimedCondition(condition) ||
+            condition.endsWith(permanentWardSuffix)),
   );
 
   List<String> get timedSpellGuidance => [
+    for (final ward in activeForbiddances)
+      '$ward${conditionTurns[ward] == null ? ' · Until dispelled' : ' · ${conditionTurns[ward]} turns remain.'} Blocks teleportation into the ward and planar entry. Use Area wards to resolve 5d10 damage for chosen creature types.',
     for (final sanctum in activePrivateSanctums)
       '$sanctum${conditionTurns[sanctum] == null ? ' · Until dispelled' : ' · ${conditionTurns[sanctum]} turns remain.'}',
     for (final circle in activeMagicCircles)
