@@ -160,6 +160,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ? 'Character'
       : 'Wild Shape: ${activeWildShape!.name}';
   bool get usesRovingSpeeds => activeWildShape == null && character.hasRoving;
+  bool get usesSecondStoryWork =>
+      activeWildShape == null && character.hasSecondStoryWork;
   bool get hasGiftOfTheDepths => knownWarlockInvocations(
     character,
   ).contains(WarlockInvocation.giftOfTheDepths);
@@ -283,7 +285,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return {
       if (originFlight || wingsSpeed != null)
         'Flying': math.max(originFlight ? walking : 0, wingsSpeed ?? 0),
-      if (usesRovingSpeeds || spellClimb) 'Climbing': walking,
+      if (usesRovingSpeeds || usesSecondStoryWork || spellClimb)
+        'Climbing': walking,
       if (usesRovingSpeeds || hasGiftOfTheDepths || swimmingMatchesWalking)
         'Swimming': walking,
     };
@@ -398,12 +401,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (mode == MovementMode.longJump && running && runningLeap != null) {
       return runningLeap;
     }
-    final strength = form?.strength ?? character.scoreFor(Ability.strength);
+    final ability =
+        usesSecondStoryWork &&
+            character.scoreFor(Ability.dexterity) >
+                character.scoreFor(Ability.strength)
+        ? Ability.dexterity
+        : Ability.strength;
+    final score = form?.strength ?? character.scoreFor(ability);
     return mode.jumpLimit(
-      strength: strength,
+      strength: score,
       modifier: form == null
-          ? character.abilityModifierFor(Ability.strength)
-          : strength ~/ 2 - 5,
+          ? character.abilityModifierFor(ability)
+          : score ~/ 2 - 5,
       running: running,
     );
   }
@@ -29102,6 +29111,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       formArmourClass: activeWildShape?.armourClass,
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
+      matchingClimb: usesSecondStoryWork,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
       onCharacterStateChanged: updateCharacterState,
@@ -30272,6 +30282,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       armourClassBonus: hasSmiteOfProtectionCover ? 2 : 0,
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
+      matchingClimb: usesSecondStoryWork,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
       formFixedDamage: activeFormFixedDamage,

@@ -39,6 +39,63 @@ Future<void> dash(WidgetTester t, int speed) =>
     helpers.tap(t, find.text('Dash +$speed ft.'));
 
 void main() {
+  testWidgets('Thief Second-Story Work grants climbing and Dexterity jumps', (
+    tester,
+  ) async {
+    final base = seedCharacters.first;
+    final character = base.copyWith(
+      characterClass: 'Rogue',
+      level: 3,
+      subclasses: {'Rogue': 'Thief'},
+      walkingSpeedOverride: 30,
+      abilityScores: {
+        ...base.abilityScores,
+        Ability.strength: 8,
+        Ability.dexterity: 18,
+      },
+    );
+    expect(character.hasSecondStoryWork, isTrue);
+    expect(character.copyWith(level: 2).hasSecondStoryWork, isFalse);
+    var session = lucky.sessionFor(character, combat: true);
+    await lucky.show(
+      tester,
+      character,
+      session,
+      RecordedDice([]),
+      (value) => session = value,
+    );
+    expect(find.text('Climb Speed: 30 ft.'), findsOneWidget);
+    final record = find.widgetWithText(OutlinedButton, 'Record movement');
+    final save = find.widgetWithText(FilledButton, 'Save movement');
+    Future<void> mode(String label) async {
+      await helpers.tap(tester, record);
+      await helpers.tap(
+        tester,
+        find.byType(DropdownButtonFormField<MovementMode>),
+      );
+      await helpers.tap(tester, find.text(label).last);
+    }
+
+    await mode('Climbing');
+    await tester.enterText(find.byType(TextField), '10');
+    await helpers.tap(tester, save);
+    expect(session.turnMovement!.spentFeet, 10);
+    await mode('Long Jump');
+    expect(find.text('Maximum standard jump: 9 ft.'), findsOneWidget);
+    await helpers.tap(
+      tester,
+      find.text('At least 10 ft. on foot immediately before jumping'),
+    );
+    expect(find.text('Maximum standard jump: 18 ft.'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '18');
+    await helpers.tap(tester, save);
+    expect(session.turnMovement!.spentFeet, 28);
+    expect(
+      CharacterSession.fromJson(session.toJson()).turnMovement!.spentFeet,
+      28,
+    );
+  });
+
   testWidgets(
     'Upcast Gaseous Form can end on the caster and keep concentration',
     (tester) async {

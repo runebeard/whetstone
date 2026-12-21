@@ -25,6 +25,7 @@ class CombatSummary extends StatefulWidget {
   final Map<String, String> Function(CharacterState)? conditionProtections;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
+  final bool matchingClimb;
   final ValueChanged<CharacterState> onChanged;
   final ValueChanged<int>? onDamageTaken;
   final FutureOr<CharacterState> Function(CharacterState, int)? resolveDamage;
@@ -52,6 +53,7 @@ class CombatSummary extends StatefulWidget {
     this.conditionProtections,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
+    this.matchingClimb = false,
     required this.onChanged,
     this.onDamageTaken,
     this.resolveDamage,
@@ -399,10 +401,13 @@ class _CombatSummaryState extends State<CombatSummary> {
                     ),
                     if (widget.matchingClimbAndSwim)
                       Text('Climb and Swim Speeds: $speed ft.')
-                    else if (characterState.hasTimedCondition(
-                      freedomOfMovementCondition,
-                    ))
-                      Text('Swim Speed: $speed ft.'),
+                    else ...[
+                      if (widget.matchingClimb) Text('Climb Speed: $speed ft.'),
+                      if (characterState.hasTimedCondition(
+                        freedomOfMovementCondition,
+                      ))
+                        Text('Swim Speed: $speed ft.'),
+                    ],
                   ],
                 ),
               ),

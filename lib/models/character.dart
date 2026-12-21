@@ -154,6 +154,9 @@ class Character {
   final bool rovingWithoutHeavyArmour;
   final bool heavyArmourConfirmed;
   final bool monkUnarmoredConfirmed;
+  bool get hasSecondStoryWork =>
+      levelInClass('Rogue') >= 3 && subclasses['Rogue'] == 'Thief';
+
   bool get hasRoving => levelInClass('Ranger') >= 6;
   int get rovingSpeedBonus =>
       hasRoving && rovingWithoutHeavyArmour && !heavyArmourConfirmed ? 10 : 0;

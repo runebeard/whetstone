@@ -22,6 +22,7 @@ class ExplorationModeView extends StatelessWidget {
   final int? formArmourClass;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
+  final bool matchingClimb;
   final Widget? formReferenceCard;
   final Widget? companionCards;
   final ValueChanged<CharacterState> onCharacterStateChanged;
@@ -83,6 +84,7 @@ class ExplorationModeView extends StatelessWidget {
     this.formArmourClass,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
+    this.matchingClimb = false,
     this.formReferenceCard,
     this.companionCards,
     required this.onCharacterStateChanged,
@@ -185,6 +187,7 @@ class ExplorationModeView extends StatelessWidget {
                 state.conditionProtectionsFor(character),
             walkingSpeed: walkingSpeed,
             matchingClimbAndSwim: matchingClimbAndSwim,
+            matchingClimb: matchingClimb,
             needsTypedDamage:
                 characterState.resistanceCantripTypeFor(character) != null,
             additionalResistances: characterState.classResistancesFor(
