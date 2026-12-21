@@ -173,6 +173,7 @@ class RestPlan {
     required RestType type,
     required Character character,
     required CharacterState currentState,
+    int? durationTurns,
   }) {
     if (currentState.exhaustionLevel >= 6) {
       return RestPlan(
@@ -182,11 +183,13 @@ class RestPlan {
       );
     }
     final changes = <String>[];
-    final elapsedTurns = type == RestType.shortRest
-        ? 600
-        : character.origin?.speciesId == 'elf'
-        ? 2400
-        : 4800;
+    final elapsedTurns =
+        durationTurns ??
+        (type == RestType.shortRest
+            ? 600
+            : character.origin?.speciesId == 'elf'
+            ? 2400
+            : 4800);
     final lightsBefore = currentState.spellLights;
     currentState = currentState.advanceSpellLights(elapsedTurns);
     for (final light in lightsBefore) {
@@ -429,6 +432,9 @@ class RestPlan {
     return RestPlan(
       type: type,
       updatedState: currentState.endDragonCompanion().copyWith(
+        prayerHealingReceived: type == RestType.longRest
+            ? false
+            : currentState.prayerHealingReceived,
         searingSmites: const [],
         clearConcentration: endConcentration,
         concentrationTurnsRemaining: concentrationRemaining,

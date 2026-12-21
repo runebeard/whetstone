@@ -145,6 +145,7 @@ class CharacterState {
   final Map<int, int> aidTurns;
   final Map<int, int> feastTurns;
   final bool feastPending;
+  final bool prayerHealingReceived;
   final List<SpellLight> spellLights;
   int get aidBonus => aidTurns.keys.fold(
     0,
@@ -227,6 +228,7 @@ class CharacterState {
     this.aidTurns = const {},
     this.feastTurns = const {},
     this.feastPending = false,
+    this.prayerHealingReceived = false,
     this.spellLights = const [],
     required this.temporaryHp,
     this.mageArmorShieldWielded = false,
@@ -330,6 +332,7 @@ class CharacterState {
           for (final entry in feastTurns.entries) '${entry.key}': entry.value,
         },
       if (feastPending) 'feastPending': true,
+      if (prayerHealingReceived) 'prayerHealingReceived': true,
       'temporaryHp': temporaryHp,
       if (mageArmorShieldWielded) 'mageArmorShieldWielded': true,
       if (activeMirrorImageDuplicates > 0)
@@ -498,6 +501,7 @@ class CharacterState {
       aidTurns: Map.unmodifiable(aid),
       feastTurns: Map.unmodifiable(feast),
       feastPending: json['feastPending'] == true,
+      prayerHealingReceived: json['prayerHealingReceived'] == true,
       spellLights: List.unmodifiable(lights.values),
       temporaryHp: json['temporaryHp'] as int,
       mageArmorShieldWielded: json['mageArmorShieldWielded'] == true,
@@ -1351,6 +1355,7 @@ class CharacterState {
     Map<int, int>? aidTurns,
     Map<int, int>? feastTurns,
     bool? feastPending,
+    bool? prayerHealingReceived,
     List<SpellLight>? spellLights,
     int? temporaryHp,
     bool? mageArmorShieldWielded,
@@ -1425,6 +1430,8 @@ class CharacterState {
       aidTurns: aidTurns ?? this.aidTurns,
       feastTurns: feastTurns ?? this.feastTurns,
       feastPending: feastPending ?? this.feastPending,
+      prayerHealingReceived:
+          prayerHealingReceived ?? this.prayerHealingReceived,
       spellLights: spellLights ?? this.spellLights,
       temporaryHp: temporaryHp ?? this.temporaryHp,
       mirrorImageDuplicates:

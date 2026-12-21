@@ -8374,7 +8374,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return false;
     }
-    if ((spell.isRegenerate ||
+    if ((spell.isPrayerOfHealing ||
+            spell.isRegenerate ||
             spell.isHeroesFeast ||
             spell.isOriginGrant ||
             spell.isPaladinGrant ||
@@ -9915,6 +9916,76 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<String?> choosePrayerTargets() => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Prayer of Healing · Targets'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            'Confirm up to five eligible creatures remain within 30 feet for the entire ten-minute casting. Each gains Short Rest benefits and healing, and cannot receive this spell again until completing a Long Rest. ${characterState.prayerHealingReceived ? 'You have already received Prayer of Healing since your last Long Rest.' : ''}',
+          ),
+        ),
+        if (!characterState.prayerHealingReceived) ...[
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'self'),
+            child: const Text('Heal yourself'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'both'),
+            child: const Text('Heal yourself and other creatures'),
+          ),
+        ],
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context, 'others'),
+          child: const Text('Heal other creatures'),
+        ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> applyPrayerOfHealing(String targets, int? slotLevel) async {
+    final self = targets != 'others' && !characterState.prayerHealingReceived;
+    final others = targets != 'self';
+    final lifeLevel = character.subclasses['Cleric'] == 'Life Domain'
+        ? character.levelInClass('Cleric')
+        : 0;
+    final count = (slotLevel ?? 2).clamp(2, 9);
+    final rolls = List.generate(
+      count,
+      (_) => lifeLevel >= 17 ? 8 : rollHealerHealingDie(8),
+    );
+    final disciple = slotLevel != null && lifeLevel >= 3 ? slotLevel + 2 : 0;
+    final blessed = others && slotLevel != null && lifeLevel >= 6
+        ? slotLevel + 2
+        : 0;
+    final healing = rolls.fold(0, (sum, die) => sum + die) + disciple;
+    // Casting for ten minutes requires concentration on the casting itself.
+    updateCharacterState(characterState.copyWith(clearConcentration: true));
+    recordSessionEvent(
+      SessionEventType.health,
+      'Prayer of Healing · $healing HP',
+      detail:
+          '$count d8 (${rolls.join(' + ')})${disciple > 0 ? ' + $disciple Disciple of Life' : ''}. ${others ? 'Other eligible recipients gain healing and ten-minute Short Rest benefits at the table. ' : ''}${blessed > 0 ? 'Blessed Healer restores up to $blessed HP to you.' : ''}',
+    );
+    if (self) {
+      await takeRest(RestType.shortRest, prayerHealing: healing + blessed);
+    } else if (blessed > 0) {
+      final gain = blessed.clamp(
+        0,
+        characterState.maxHp - characterState.currentHp,
+      );
+      updateCharacterState(
+        characterState.copyWith(currentHp: characterState.currentHp + gain),
+      );
+    }
+  }
+
   Future<void> manageHeroesFeast() async {
     final state = characterState;
     final outcome = await showDialog<String>(
@@ -11379,6 +11450,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? prayerTargets;
+    if (spell.isPrayerOfHealing) {
+      prayerTargets = await choosePrayerTargets();
+      if (!mounted ||
+          prayerTargets == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     bool? feastSelf;
     if (spell.isHeroesFeast) {
       feastSelf = await chooseSpellSelfTarget(
@@ -12714,6 +12794,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
           powerWordHealSelf,
           twoTargets: twoCreationTargets == true,
         );
+        return;
+      }
+      if (prayerTargets != null) {
+        await applyPrayerOfHealing(prayerTargets, slotLevel);
         return;
       }
       if (feastSelf != null) {
@@ -24123,7 +24207,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<void> takeRest(RestType restType) async {
+  Future<void> takeRest(RestType restType, {int? prayerHealing}) async {
     if (characterState.exhaustionLevel >= 6) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -24147,6 +24231,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       type: restType,
       character: character,
       currentState: characterState,
+      durationTurns: prayerHealing == null ? null : 100,
     );
     final canSpend =
         restType == RestType.shortRest &&
@@ -24159,7 +24244,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       context: context,
       builder: (context) => RestConfirmationDialog(
         plan: preview,
+        fromPrayerOfHealing: prayerHealing != null,
         additionalBenefits: [
+          if (prayerHealing != null)
+            'Prayer of Healing restores up to $prayerHealing additional HP. Optional Hit Dice may be skipped.',
           if (expendedBeastAttacks.isNotEmpty)
             'Recharge expended Beast abilities',
           if (restType == RestType.longRest &&
@@ -24210,19 +24298,37 @@ class _CharacterOverviewState extends State<CharacterOverview>
             : const {},
       ),
     );
-    if (!mounted || counts == null) return;
+    if (!mounted || (counts == null && prayerHealing == null)) return;
 
     var plan =
         RestPlan.forCharacter(
           type: restType,
           character: character,
           currentState: characterState,
+          durationTurns: prayerHealing == null ? null : 100,
         ).spendHitDice(
           character: character,
-          countsBySize: counts,
+          countsBySize: counts ?? const {},
           roller: diceRoller,
         );
-    if (useSorcerousRestoration) plan = plan.recoverSorceryPoints(character);
+    if (counts != null && useSorcerousRestoration) {
+      plan = plan.recoverSorceryPoints(character);
+    }
+    if (prayerHealing != null) {
+      final state = plan.updatedState;
+      final healed = prayerHealing.clamp(0, state.maxHp - state.currentHp);
+      plan = RestPlan(
+        type: restType,
+        updatedState: state.copyWith(
+          currentHp: state.currentHp + healed,
+          prayerHealingReceived: true,
+        ),
+        changes: [
+          ...plan.changes,
+          'Prayer of Healing restored $healed HP. Ten-minute Short Rest benefits.',
+        ],
+      );
+    }
     resetTurnMovement();
     brutalStrike = BrutalStrikeState.available;
     vexTargets.clear();

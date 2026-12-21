@@ -5,6 +5,7 @@ import '../models/built_in_class.dart';
 
 class RestConfirmationDialog extends StatefulWidget {
   final RestPlan plan;
+  final bool fromPrayerOfHealing;
   final bool canChangeMastery;
   final bool canUseNaturalRecovery;
   final bool canChooseDruidLand;
@@ -19,6 +20,7 @@ class RestConfirmationDialog extends StatefulWidget {
   const RestConfirmationDialog({
     super.key,
     required this.plan,
+    this.fromPrayerOfHealing = false,
     this.canChangeMastery = false,
     this.canUseNaturalRecovery = false,
     this.canChooseDruidLand = false,
@@ -60,7 +62,11 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
         .toList();
 
     return AlertDialog(
-      title: Text('${plan.type.label}?'),
+      title: Text(
+        widget.fromPrayerOfHealing
+            ? 'Prayer of Healing · Short Rest benefits'
+            : '${plan.type.label}?',
+      ),
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,7 +180,11 @@ class _RestConfirmationDialogState extends State<RestConfirmationDialog> {
         if (canConfirm)
           FilledButton(
             onPressed: () => Navigator.pop(context, hitDice),
-            child: Text('Take ${plan.type.label}'),
+            child: Text(
+              widget.fromPrayerOfHealing
+                  ? 'Apply rest benefits'
+                  : 'Take ${plan.type.label}',
+            ),
           ),
       ],
     );
