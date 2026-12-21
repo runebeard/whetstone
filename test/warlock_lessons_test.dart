@@ -15,6 +15,46 @@ import 'quick_create_test.dart' as quick;
 import 'quick_warlock_progression_test.dart' as warlock;
 
 void main() {
+  test(
+    'Incorrect captured headings cannot grant high-level spells as Lesson cantrips',
+    () {
+      for (final invalid in ['Mind Spike', 'Tasha’s Hideous Laughter']) {
+        expect(
+          () => warlockLessonFeature(
+            'magicInitiate',
+            choices: [
+              'Wizard',
+              'intelligence',
+              invalid,
+              'Fire Bolt',
+              'Magic Missile',
+            ],
+          ),
+          throwsArgumentError,
+        );
+      }
+      final valid = warlockLessonFeature(
+        'magicInitiate',
+        choices: [
+          'Wizard',
+          'intelligence',
+          'Fire Bolt',
+          'Mage Hand',
+          'Tasha’s Hideous Laughter',
+        ],
+      );
+      final base = warlock.buildWarlock(5);
+      final character = withBuiltInSpellGrants(
+        base.copyWith(features: [...base.features, valid]),
+      );
+      final spell = character.spells.singleWhere(
+        (spell) => spell.name == 'Tasha’s Hideous Laughter',
+      );
+      expect(spell.level, 1);
+      expect(spell.concentration, isTrue);
+    },
+  );
+
   testWidgets(
     'Advancing a Warlock can replace a Lesson spell without refreshing its spent free cast',
     (tester) async {

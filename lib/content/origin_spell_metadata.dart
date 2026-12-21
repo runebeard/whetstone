@@ -935,12 +935,12 @@ const Map<String, Map<String, Object?>> originSpellMetadata = {
     "duration": "1 round",
   },
   "Mind Spike": {
-    "level": 0,
+    "level": 2,
     "classes": ["Sorcerer", "Warlock", "Wizard"],
     "castingTime": "Action",
     "range": "120 feet",
     "components": "S",
-    "duration": "1 Hour",
+    "duration": "Concentration, up to 1 hour",
   },
   "Minor Illusion": {
     "level": 0,
@@ -1001,11 +1001,11 @@ const Map<String, Map<String, Object?>> originSpellMetadata = {
   },
   "Phantasmal Force": {
     "level": 2,
-    "classes": ["Bard", "Sorcerer", "Warlock", "Wizard"],
+    "classes": ["Bard", "Sorcerer", "Wizard"],
     "castingTime": "Action",
     "range": "60 feet (10 ft. Square)",
     "components": "V, S, M (a bit of fleece)",
-    "duration": "1 Minute",
+    "duration": "Concentration, up to 1 minute",
   },
   "Phantom Steed": {
     "level": 3,
@@ -1232,7 +1232,7 @@ const Map<String, Map<String, Object?>> originSpellMetadata = {
     "castingTime": "Bonus Action",
     "range": "Self",
     "components": "V",
-    "duration": "1 Minute",
+    "duration": "Concentration, up to 1 minute",
   },
   "Shocking Grasp": {
     "level": 0,
@@ -1379,12 +1379,12 @@ const Map<String, Map<String, Object?>> originSpellMetadata = {
     "duration": "Concentration , up to 8 hours",
   },
   "Tasha’s Hideous Laughter": {
-    "level": 0,
-    "classes": ["Bard", "Paladin", "Warlock", "Wizard"],
+    "level": 1,
+    "classes": ["Bard", "Warlock", "Wizard"],
     "castingTime": "Action",
     "range": "30 feet",
     "components": "V, S, M (a tart and a feather)",
-    "duration": "1 Minute",
+    "duration": "Concentration, up to 1 minute",
   },
   "Tenser’s Floating Disk": {
     "level": 1,

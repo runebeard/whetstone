@@ -124,7 +124,15 @@ List<(String, String, Ability, int)> originSpellGrants(Character character) {
     if (ability == null) continue;
     for (var i = 1; i <= 3; i++) {
       final name = origin.choices['${slot.key}.spell$i'];
-      if (name != null) add('feat:${slot.key}', name, ability, i == 3 ? 1 : 0);
+      final metadata = originSpellMetadata[name];
+      if (name != null &&
+          metadata != null &&
+          metadata['level'] == (i == 3 ? 1 : 0) &&
+          (metadata['classes'] as List).contains(
+            origin.magicClassFor(slot.key),
+          )) {
+        add('feat:${slot.key}', name, ability, i == 3 ? 1 : 0);
+      }
     }
   }
   return result;

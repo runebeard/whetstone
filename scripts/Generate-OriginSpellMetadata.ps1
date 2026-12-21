@@ -22,6 +22,20 @@ foreach ($match in [regex]::Matches($html, $pattern, 'Singleline')) {
     }
     $result[$name] = $entry
 }
+# The captured web headings disagree with the original Beta 5 bundled SRD for
+# these entries. Preserve the recovered spell level, class list and duration.
+$corrections = @{
+    'Mind Spike' = @{ level = 2; duration = 'Concentration, up to 1 hour' }
+    "Tasha$([char]0x2019)s Hideous Laughter" = @{ level = 1; classes = @('Bard', 'Warlock', 'Wizard'); duration = 'Concentration, up to 1 minute' }
+    'Phantasmal Force' = @{ classes = @('Bard', 'Sorcerer', 'Wizard'); duration = 'Concentration, up to 1 minute' }
+    'Shining Smite' = @{ duration = 'Concentration, up to 1 minute' }
+}
+foreach ($name in $corrections.Keys) {
+    if (!$result.Contains($name)) { continue }
+    foreach ($field in $corrections[$name].Keys) {
+        $result[$name][$field] = $corrections[$name][$field]
+    }
+}
 if ($result.Count -lt 50) { throw "Only $($result.Count) spells found; source format may have changed." }
 $json = $result | ConvertTo-Json -Depth 5
 $output = Join-Path $PSScriptRoot '../lib/content/origin_spell_metadata.dart'
