@@ -2189,6 +2189,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isBeaconOfHope)
+              'Chosen creatures have Advantage on Wisdom and Death Saving Throws and regain the maximum possible HP from healing. Self Wisdom saves and supported self-healing rolls are tracked; confirm the other targets and their healing at the table.',
             if (spell.isFleshToStone)
               'Target: ${characterState.concentrationAffectedTargets.firstOrNull ?? 'Choose a creature'}. Three failed saves cause Petrified; three successful saves end the spell. Maintain concentration for the full duration to make the petrification lasting.',
             if (spell.isPolymorph)
@@ -6687,7 +6689,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final originalMode = prospectiveD20Mode(
       hasAdvantage:
           hasAdvantage ||
-          (check.ability == Ability.strength && selfSizeChange > 0),
+          (check.ability == Ability.strength && selfSizeChange > 0) ||
+          (check.ability == Ability.wisdom && selfBeaconOfHope),
       hasDisadvantage: check.ability == Ability.strength && selfSizeChange < 0,
     );
     final roll = rollCheck(
@@ -7028,7 +7031,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             0) {
       return;
     }
-    final die = diceRoller.rollDie(sides);
+    final die = selfBeaconOfHope ? sides : diceRoller.rollDie(sides);
     final constitution = character.abilityModifierFor(Ability.constitution);
     final healing = (die + constitution).clamp(
       1,
@@ -8788,6 +8791,96 @@ class _CharacterOverviewState extends State<CharacterOverview>
     };
   }
 
+  bool get selfBeaconOfHope =>
+      characterState.canConcentrate &&
+      activeConcentrationSpell?.isBeaconOfHope == true &&
+      characterState.concentrationTarget == 'Self';
+
+  Future<(int, int)?> chooseMassHealAllocation() {
+    var self = 0;
+    var others = 0;
+    return showDialog<(int, int)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Mass Heal · Allocate healing'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Allocate up to 700 HP among visible creatures within 60 feet. Healed creatures also lose Blinded, Deafened and Poisoned. Divide the other-creature amount at the table.',
+              ),
+              TextField(
+                decoration: const InputDecoration(labelText: 'Your healing HP'),
+                keyboardType: TextInputType.number,
+                onChanged: (value) => update(
+                  () => self = value.isEmpty ? 0 : int.tryParse(value) ?? -1,
+                ),
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Other creatures’ total healing HP',
+                ),
+                keyboardType: TextInputType.number,
+                onChanged: (value) => update(
+                  () => others = value.isEmpty ? 0 : int.tryParse(value) ?? -1,
+                ),
+              ),
+              Text('Allocated: ${self + others} / 700'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed:
+                  self >= 0 &&
+                      others >= 0 &&
+                      self + others > 0 &&
+                      self + others <= 700
+                  ? () => Navigator.pop(context, (self, others))
+                  : null,
+              child: const Text('Confirm healing'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void applyMassHeal((int, int) allocation, int? slotLevel) {
+    final (self, others) = allocation;
+    final lifeLevel = character.subclasses['Cleric'] == 'Life Domain'
+        ? character.levelInClass('Cleric')
+        : 0;
+    final disciple = slotLevel != null && lifeLevel >= 3 ? slotLevel + 2 : 0;
+    final blessed = others > 0 && slotLevel != null && lifeLevel >= 6
+        ? slotLevel + 2
+        : 0;
+    final missing = characterState.maxHp - characterState.currentHp;
+    final selfGain = self > 0 ? (self + disciple).clamp(0, missing) : 0;
+    final blessedGain = blessed.clamp(0, missing - selfGain);
+    const healConditions = {'Blinded', 'Deafened', 'Poisoned'};
+    final cleared = self > 0
+        ? characterState.activeConditions.intersection(healConditions)
+        : const <String>{};
+    updateCharacterState(
+      characterState.copyWith(
+        currentHp: characterState.currentHp + selfGain + blessedGain,
+        activeConditions: characterState.activeConditions.difference(cleared),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      'Mass Heal · ${self + others} allocated HP',
+      detail:
+          '$selfGain HP restored to you. ${others > 0 ? 'Apply $others HP among other creatures, plus $disciple Disciple of Life HP per eligible healed creature. ' : ''}${blessedGain > 0 ? 'Blessed Healer restored $blessedGain HP to you. ' : ''}${cleared.isNotEmpty ? 'Ended on you: ${cleared.join(', ')}. ' : ''}Confirm other creatures’ condition removal at the table.',
+    );
+  }
+
   int get selfSizeChange {
     if (activeConcentrationSpell?.isEnlargeReduce != true ||
         !characterState.canConcentrate) {
@@ -10320,7 +10413,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             characterState.currentHp >= characterState.maxHp)) {
       return;
     }
-    final die = stabilize ? 0 : rollHealerHealingDie(sides);
+    final die = stabilize
+        ? 0
+        : self && selfBeaconOfHope
+        ? sides
+        : rollHealerHealingDie(sides);
     final healing = stabilize ? 0 : die + character.proficiencyBonus;
     final gain = self
         ? healing.clamp(0, characterState.maxHp - characterState.currentHp)
@@ -10394,9 +10491,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Mass Cure Wounds' => (5 + level - 5, 8),
       _ => (0, 0),
     };
+    final (self, others) = targets;
+    final beacon = self && selfBeaconOfHope;
     final rolls = [
       for (var i = 0; i < count; i++)
-        supreme ? sides : rollHealerHealingDie(sides),
+        supreme || (beacon && others == 0)
+            ? sides
+            : rollHealerHealingDie(sides),
     ];
     final modifier = ability == null
         ? 0
@@ -10412,9 +10513,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? 2 + slotLevel
         : 0;
     final healing = baseHealing + disciple;
-    final (self, others) = targets;
+    final selfBase = beacon && !fixedHealing
+        ? math.max(0, count * sides + modifier)
+        : baseHealing;
+    final selfHealing =
+        selfBase +
+        (life && slotLevel != null && selfBase > 0 ? 2 + slotLevel : 0);
     final selfGain = self
-        ? healing.clamp(0, characterState.maxHp - characterState.currentHp)
+        ? selfHealing.clamp(0, characterState.maxHp - characterState.currentHp)
         : 0;
     final blessed =
         slotLevel != null && clericLevel >= 6 && others > 0 && healing > 0
@@ -10441,6 +10547,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '$calculation'
           '${disciple > 0 ? ' + Disciple of Life $disciple' : ''} = $healing healing per target. '
           '${supreme && count > 0 ? 'Supreme Healing maximized the dice. ' : ''}'
+          '${beacon && count > 0 ? 'Beacon of Hope maximized your healing to $selfHealing HP. ' : ''}'
           '$selfGain HP restored to you by the spell. '
           '${cleared.isNotEmpty ? 'Ended on you: ${cleared.join(', ')}. ' : ''}'
           '${others > 0 ? 'Apply $healing HP to each of $others confirmed other targets at the table. ' : ''}'
@@ -11080,6 +11187,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
+    }
+    bool? beaconSelf;
+    if (spell.isBeaconOfHope) {
+      beaconSelf = await chooseSpellSelfTarget(
+        'Beacon of Hope · Targets',
+        'Choose any number of creatures within 30 feet. Include yourself to track the effect here.',
+      );
+      if (!mounted ||
+          beaconSelf == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
+    (int, int)? massHealAllocation;
+    if (spell.isMassHeal) {
+      massHealAllocation = await chooseMassHealAllocation();
+      if (!mounted ||
+          massHealAllocation == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
     }
     String? sizeTarget;
     if (spell.isEnlargeReduce) {
@@ -11931,9 +12059,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
             shieldOfFaithTarget == true ||
                 hasteTarget == true ||
                 heroismTarget == true ||
+                beaconSelf == true ||
                 selfShadowCast
             ? 'Self'
-            : sizeTarget ??
+            : (beaconSelf == false ? 'Other creatures' : null) ??
+                  sizeTarget ??
                   utilityEffect ??
                   (illusionDescription != null && spell.isSilentImage
                       ? 'Image · $illusionDescription'
@@ -12019,6 +12149,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
           magicWeaponTarget,
           slotLevel ?? spell.level,
         );
+        return;
+      }
+      if (beaconSelf != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Beacon of Hope cast',
+          detail: beaconSelf
+              ? 'Your Wisdom saves and healing benefit. Confirm other chosen creatures at the table.'
+              : 'Apply the benefits to the other chosen creatures at the table.',
+        );
+        return;
+      }
+      if (massHealAllocation != null) {
+        applyMassHeal(massHealAllocation, slotLevel);
         return;
       }
       if (sizeTarget != null) {
@@ -14344,6 +14488,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isBless ||
               spell.isBlur ||
               spell.isFleshToStone ||
+              spell.isBeaconOfHope ||
               spell.isEnlargeReduce ||
               spell.isDancingLights ||
               spell.isDetectThoughts ||
@@ -19603,7 +19748,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         shiningApplies ||
         faerieFireApplies ||
         bloodiedFury ||
-        sizeStrength > 0;
+        sizeStrength > 0 ||
+        (savingThrow && checkAbility == Ability.wisdom && selfBeaconOfHope);
     pendingClericVitalitySpellId = null;
     tacticalMindCheck = null;
     peerlessSkillRoll = null;
@@ -23453,7 +23599,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    final roll = diceRoller.rollDie(10);
+    final roll = selfBeaconOfHope ? 10 : diceRoller.rollDie(10);
     final fighterLevel = character.levelInClass('Fighter');
     final bonus = fighterLevel > 0 ? fighterLevel : character.level;
     final hp = (characterState.currentHp + roll + bonus).clamp(

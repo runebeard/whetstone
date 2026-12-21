@@ -144,6 +144,17 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'fog cloud';
 
+  bool get isBeaconOfHope =>
+      level == 3 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'beacon of hope';
+  bool get isMassHeal =>
+      level == 9 &&
+      !concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'mass heal';
+
   bool get isFleshToStone =>
       level == 6 &&
       concentration &&
