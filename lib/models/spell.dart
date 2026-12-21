@@ -65,6 +65,11 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'invisibility';
 
+  bool get isDelayedBlastFireball =>
+      level == 7 &&
+      concentration &&
+      normalizedName(name) == 'delayed blast fireball';
+
   bool get isWardingBond =>
       level == 2 &&
       !concentration &&
@@ -894,7 +899,7 @@ class Spell extends CharacterAction {
   bool get canMoveConcentrationTarget =>
       concentration &&
       switch (name.trim().toLowerCase().replaceAll('’', "'")) {
-        'hex' || "hunter's mark" => true,
+        'hex' || "hunter's mark" || 'delayed blast fireball' => true,
         _ => false,
       };
 

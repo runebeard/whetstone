@@ -1443,6 +1443,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
             updatedState.concentrationTurnsRemaining) {
       pendingPreciseHunterTarget = null;
     }
+    final previousBlastDice = characterState.delayedBlastDice;
+    final detonates =
+        previousBlastDice != null && updatedState.delayedBlastDice == null;
+    final blastTarget = characterState.concentrationTarget;
+    final blastType = characterState.concentrationDamageType?.label ?? 'Fire';
+    final blastDc = activeConcentrationSpell == null
+        ? null
+        : characterState.concentrationFromScroll
+        ? activeConcentrationSpell!.scrollSaveDc
+        : character.spellSaveDc(activeConcentrationSpell!);
+    final blastRemaining = characterState.concentrationTurnsRemaining ?? 1;
     final wallDisappears =
         activeConcentrationSpell?.isWallOfStone == true &&
         updatedState.concentrationSpellId !=
@@ -1473,6 +1484,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       trimTimeline();
     });
+    if (detonates) {
+      final count =
+          previousBlastDice +
+          (completedRest ? math.max(0, blastRemaining - 1) : 0);
+      final roll = DiceExpression(
+        diceCount: count.clamp(12, 34).toInt(),
+        dieSides: 6,
+      ).roll('Delayed Blast Fireball', diceRoller);
+      addRollNotice(
+        title: 'Delayed Blast Fireball · Detonation',
+        calculation: '${roll.expression.notation} (${roll.dice.join(' + ')})',
+        total: roll.total,
+        tone: RollNoticeTone.damage,
+        detail:
+            '${blastTarget ?? 'Bead location'} · $blastType · Dexterity ${blastDc == null ? 'save' : 'DC $blastDc'} · ${roll.total ~/ 2} on success. Apply to creatures within 20 ft. and resolve ignited objects at the table.',
+      );
+    }
     if (updatedState.currentHp == 0 &&
         updatedState.deathSaveFailures >= 3 &&
         character.spells.any((spell) => spell.isPactTomeSpell)) {
@@ -2197,6 +2225,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isDelayedBlastFireball)
+              'Bead: ${characterState.delayedBlastDice ?? 12}d6 accumulated damage. It gains 1d6 each turn that concentration continues. A creature touching it makes a Dexterity save; failure detonates it. On success it may throw the bead up to 40 ft.; collision with a creature or solid object detonates it. Move Target only for a confirmed successful throw without collision.',
             if (spell.isGreaterInvisibility)
               'The touched creature remains Invisible for up to one minute, including when it attacks, casts spells or deals damage. Confirm whether individual creatures can see the target when resolving attack Advantage or Disadvantage.',
             if (spell.isBeaconOfHope)
@@ -2351,12 +2381,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'end'),
-            child: const Text('End Concentration'),
+            child: Text(
+              spell.isDelayedBlastFireball
+                  ? 'Detonate bead'
+                  : 'End Concentration',
+            ),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, 'duration'),
-            child: const Text('Set Turn Limit'),
-          ),
+          if (!spell.isDelayedBlastFireball)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'duration'),
+              child: const Text('Set Turn Limit'),
+            ),
           if (spell.isFleshToStone &&
               PetrificationProgress.fromLabel(
                     characterState.concentrationTarget,
@@ -9939,6 +9974,46 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<String?> chooseDelayedBlastLocation() async {
+    var location = '';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delayed Blast Fireball · Place bead'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Confirm the chosen point within range. The glowing bead accumulates damage while concentration continues and explodes when the spell ends.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              maxLength: 60,
+              decoration: const InputDecoration(
+                labelText: 'Bead location (optional)',
+              ),
+              onChanged: (value) => location = value.trim(),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              location.isEmpty ? 'Confirmed point' : location,
+            ),
+            child: const Text('Place bead'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<String?> chooseWardingBondTarget() async {
     var target = '';
     return showDialog<String>(
@@ -11617,6 +11692,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? delayedBeadTarget;
+    if (spell.isDelayedBlastFireball) {
+      delayedBeadTarget = await chooseDelayedBlastLocation();
+      if (!mounted ||
+          delayedBeadTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? wardingBondTarget;
     if (spell.isWardingBond) {
       wardingBondTarget = await chooseWardingBondTarget();
@@ -12490,6 +12574,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ? 'Self'
             : (greaterInvisibleSelf == false ? 'Other creature' : null) ??
                   (beaconSelf == false ? 'Other creatures' : null) ??
+                  delayedBeadTarget ??
                   sizeTarget ??
                   utilityEffect ??
                   (illusionDescription != null && spell.isSilentImage
@@ -12512,6 +12597,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (spell.isDelayedBlastFireball) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Delayed Blast Fireball · Bead placed',
+          detail:
+              '${delayedBeadTarget ?? 'Confirmed point'} · ${characterState.delayedBlastDice ?? 12}d6 initially; damage is rolled only when concentration ends.',
+        );
+        return;
+      }
       if (counterspell) {
         await resolveCounterspell(spell, fromScroll: scrollName != null);
         return;
@@ -14944,6 +15038,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool fromScroll = false,
   }) {
     if (!characterState.canConcentrate || characterState.isRaging) return;
+    if (characterState.concentrationSpellId == spell.id &&
+        characterState.delayedBlastDice != null) {
+      updateCharacterState(characterState.copyWith(clearConcentration: true));
+    }
     if (spell.isWallOfStone &&
         characterState.concentrationSpellId == spell.id) {
       recordSessionEvent(
@@ -14980,6 +15078,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isBless ||
               spell.isBlur ||
               spell.isFleshToStone ||
+              spell.isDelayedBlastFireball ||
               spell.isBeaconOfHope ||
               spell.isGreaterInvisibility ||
               spell.isEnlargeReduce ||
@@ -15080,6 +15179,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           .copyWith(clearConcentration: true)
           .copyWith(
             concentrationSpellId: spell.id,
+            delayedBlastDice: spell.isDelayedBlastFireball
+                ? 12 + ((slotLevel ?? spell.level) - 7).clamp(0, 2)
+                : null,
             concentrationDamageType: damageType,
             concentrationFromScroll: fromScroll,
             extendedConcentration: extendingSpell(spell),
@@ -19185,6 +19287,20 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool useFreeCast = false,
     String? scrollName,
   }) async {
+    if (action is Spell && action.isDelayedBlastFireball) {
+      if (activeConcentrationSpell?.id == action.id) {
+        await showConcentration(action);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Cast Delayed Blast Fireball to place a bead and begin accumulating damage.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     final wallOfFire = action is Spell && action.isWallOfFire;
     final insectPlague = action is Spell && action.isInsectPlague;
     final movingCloud =

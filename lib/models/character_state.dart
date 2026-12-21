@@ -208,6 +208,7 @@ class CharacterState {
   final Map<String, String> spellDamageTypes;
   final Map<String, SpellSaveEffect> spellSaveEffects;
   final int? concentrationSlotLevel;
+  final int? delayedBlastDice;
   final String? concentrationTarget;
   final IncomingDamageType? concentrationDamageType;
   final bool concentrationFromScroll;
@@ -270,6 +271,7 @@ class CharacterState {
     this.spellDamageTypes = const {},
     this.spellSaveEffects = const {},
     this.concentrationSlotLevel,
+    this.delayedBlastDice,
     this.concentrationTarget,
     this.concentrationDamageType,
     this.concentrationFromScroll = false,
@@ -389,6 +391,7 @@ class CharacterState {
           (key, value) => MapEntry(key, value.toJson()),
         ),
       'concentrationSlotLevel': ?concentrationSlotLevel,
+      'delayedBlastDice': ?delayedBlastDice,
       'concentrationTarget': ?concentrationTarget,
       'concentrationDamageType': ?concentrationDamageType?.name,
       if (concentrationFromScroll) 'concentrationFromScroll': true,
@@ -586,6 +589,9 @@ class CharacterState {
               ?.cast<String, String>() ??
           const {},
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
+      delayedBlastDice: json['concentrationSpellId'] != null
+          ? (json['delayedBlastDice'] as int?)?.clamp(12, 34)
+          : null,
       concentrationFromScroll: json['concentrationFromScroll'] == true,
       searingSmites: switch (json['searingSmites']) {
         final List<Object?> values => [
@@ -1400,7 +1406,12 @@ class CharacterState {
     if (concentrationSpellId == null || remaining == null) return this;
     return remaining <= 1
         ? copyWith(clearConcentration: true)
-        : copyWith(concentrationTurnsRemaining: remaining - 1);
+        : copyWith(
+            concentrationTurnsRemaining: remaining - 1,
+            delayedBlastDice: delayedBlastDice == null
+                ? null
+                : (delayedBlastDice! + 1).clamp(12, 34),
+          );
   }
 
   CharacterState copyWith({
@@ -1447,6 +1458,7 @@ class CharacterState {
     Map<String, String>? spellDamageTypes,
     Map<String, SpellSaveEffect>? spellSaveEffects,
     int? concentrationSlotLevel,
+    int? delayedBlastDice,
     String? concentrationTarget,
     IncomingDamageType? concentrationDamageType,
     bool? concentrationFromScroll,
@@ -1571,6 +1583,13 @@ class CharacterState {
                       concentrationSpellId == this.concentrationSpellId)))
             entry.key: entry.value,
       },
+      delayedBlastDice:
+          clearConcentration ||
+              (concentrationSpellId != null &&
+                  concentrationSpellId != this.concentrationSpellId &&
+                  delayedBlastDice == null)
+          ? null
+          : delayedBlastDice ?? this.delayedBlastDice,
       concentrationTurnsRemaining:
           clearConcentration || concentrationTurnsRemaining == 0
           ? null
