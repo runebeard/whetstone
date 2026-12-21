@@ -65,6 +65,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'invisibility';
 
+  bool get isGreaterInvisibility =>
+      level == 4 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'greater invisibility';
+
   bool get isSpiderClimb =>
       level == 2 &&
       concentration &&

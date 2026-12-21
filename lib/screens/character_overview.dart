@@ -2137,6 +2137,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     }
     if (preserveInvisibility ||
+        activeConcentrationSpell?.isGreaterInvisibility == true ||
         !characterState.hasSelfInvisibilityFor(character)) {
       return;
     }
@@ -2189,6 +2190,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isGreaterInvisibility)
+              'The touched creature remains Invisible for up to one minute, including when it attacks, casts spells or deals damage. Confirm whether individual creatures can see the target when resolving attack Advantage or Disadvantage.',
             if (spell.isBeaconOfHope)
               'Chosen creatures have Advantage on Wisdom and Death Saving Throws and regain the maximum possible HP from healing. Self Wisdom saves and supported self-healing rolls are tracked; confirm the other targets and their healing at the table.',
             if (spell.isFleshToStone)
@@ -11337,6 +11340,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted || choice == null || !canSpendSpellAction(spell)) return;
       companionWithoutConcentration = choice;
     }
+    bool? greaterInvisibleSelf;
+    if (spell.isGreaterInvisibility) {
+      greaterInvisibleSelf = await chooseSpellSelfTarget(
+        'Greater Invisibility · Target',
+        'Confirm the creature you touch. It remains Invisible while you concentrate, even when it attacks, casts or deals damage.',
+      );
+      if (!mounted ||
+          greaterInvisibleSelf == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     bool? beaconSelf;
     if (spell.isBeaconOfHope) {
       beaconSelf = await chooseSpellSelfTarget(
@@ -12230,9 +12245,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 hasteTarget == true ||
                 heroismTarget == true ||
                 beaconSelf == true ||
+                greaterInvisibleSelf == true ||
                 selfShadowCast
             ? 'Self'
-            : (beaconSelf == false ? 'Other creatures' : null) ??
+            : (greaterInvisibleSelf == false ? 'Other creature' : null) ??
+                  (beaconSelf == false ? 'Other creatures' : null) ??
                   sizeTarget ??
                   utilityEffect ??
                   (illusionDescription != null && spell.isSilentImage
@@ -12318,6 +12335,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
           spell,
           magicWeaponTarget,
           slotLevel ?? spell.level,
+        );
+        return;
+      }
+      if (greaterInvisibleSelf != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Greater Invisibility cast',
+          detail: greaterInvisibleSelf
+              ? 'Self Invisibility tracked; attacks and casts do not end it.'
+              : 'Apply the condition to the other touched creature at the table.',
         );
         return;
       }
@@ -14676,6 +14703,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isBlur ||
               spell.isFleshToStone ||
               spell.isBeaconOfHope ||
+              spell.isGreaterInvisibility ||
               spell.isEnlargeReduce ||
               spell.isDancingLights ||
               spell.isDetectThoughts ||

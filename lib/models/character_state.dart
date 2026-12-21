@@ -768,7 +768,9 @@ class CharacterState {
       canConcentrate &&
       (concentrationTarget == 'Self' ||
           concentrationTarget == 'Self and others') &&
-      activeConcentrationSpellFor(character)?.isInvisibility == true;
+      (activeConcentrationSpellFor(character)?.isInvisibility == true ||
+          activeConcentrationSpellFor(character)?.isGreaterInvisibility ==
+              true);
 
   Ability? enhancedAbilityFor(Character character) {
     if (!canConcentrate ||
