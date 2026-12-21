@@ -402,7 +402,7 @@ class _CharacterVaultState extends State<CharacterVault> {
                 resource.maximum,
               ),
     };
-    final maximum = updated.maxHp + state.aidBonus;
+    final maximum = updated.maxHp + state.maximumHpBonus;
     final updatedHp = updated.currentHp == editableCharacter.currentHp
         ? state.currentHp.clamp(0, maximum)
         : updated.currentHp;

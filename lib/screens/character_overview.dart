@@ -1811,7 +1811,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             .toInt();
       }
     }
-    final maximum = updated.maxHp + characterState.aidBonus;
+    final maximum = updated.maxHp + characterState.maximumHpBonus;
     final currentHp = characterState.currentHp.clamp(0, maximum);
     final updatedState = characterState.copyWith(
       currentHp: currentHp,
@@ -8375,6 +8375,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return false;
     }
     if ((spell.isRegenerate ||
+            spell.isHeroesFeast ||
             spell.isOriginGrant ||
             spell.isPaladinGrant ||
             spell.isFiendGrant ||
@@ -9914,6 +9915,83 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> manageHeroesFeast() async {
+    final state = characterState;
+    final outcome = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Heroes’ Feast'),
+        children: [
+          if (state.feastPending) ...[
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'The feast was conjured. Confirm you participated in its one-hour meal before applying the benefits.',
+              ),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'meal'),
+              child: const Text('Confirm one-hour meal completed'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'discard'),
+              child: const Text('Confirm feast ended without partaking'),
+            ),
+          ],
+          if (state.feastBonus > 0) ...[
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                'Active bonus +${state.feastBonus} maximum and current HP. Resistance to Poison and immunity to Frightened and Poisoned. Only the strongest ongoing feast bonus applies.',
+              ),
+            ),
+            for (final entry in state.feastTurns.entries)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, 'end:${entry.key}'),
+                child: Text(
+                  'End +${entry.key} HP · ${entry.value} turns remaining',
+                ),
+              ),
+          ],
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || outcome == null || !identical(state, characterState)) {
+      return;
+    }
+    if (outcome == 'discard') {
+      updateCharacterState(state.copyWith(feastPending: false));
+      return;
+    }
+    if (outcome == 'meal') {
+      if (state.deathSaveFailures >= 3) return;
+      final dice = List.generate(2, (_) => diceRoller.rollDie(10));
+      final bonus = dice.fold(0, (sum, die) => sum + die);
+      updateCharacterState(state.applyHeroesFeast(bonus, 14400));
+      recordSessionEvent(
+        SessionEventType.health,
+        'Heroes’ Feast · +${characterState.feastBonus} HP',
+        detail:
+            '2d10 (${dice.join(' + ')}) = $bonus. Poison Resistance, Frightened and Poisoned immunity for 24 hours.',
+      );
+      return;
+    }
+    final bonus = int.tryParse(outcome.split(':').last);
+    if (bonus != null) {
+      updateCharacterState(state.endHeroesFeast(bonus));
+      recordSessionEvent(
+        SessionEventType.health,
+        'Heroes’ Feast · Benefits ended',
+        detail:
+            'Ended +$bonus HP casting. Remaining active bonus: +${characterState.feastBonus} HP.',
+      );
+    }
+  }
+
   void applyAidCasting(Spell spell, {required bool self, int? slotLevel}) {
     final bonus = 5 * ((slotLevel ?? spell.level).clamp(2, 9) - 1);
     final duration = extendingSpell(spell) ? 9600 : 4800;
@@ -11301,6 +11379,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    bool? feastSelf;
+    if (spell.isHeroesFeast) {
+      feastSelf = await chooseSpellSelfTarget(
+        'Heroes’ Feast · Guests',
+        'Confirm the ten-minute casting and consumed gem-encrusted bowl worth at least 1,000 GP. Up to twelve creatures may partake; the benefits begin after the one-hour meal.',
+      );
+      if (!mounted ||
+          feastSelf == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     bool? aidSelf;
     if (spell.isAid) {
       aidSelf = await chooseSpellSelfTarget(
@@ -12623,6 +12713,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         await applyPowerWordHeal(
           powerWordHealSelf,
           twoTargets: twoCreationTargets == true,
+        );
+        return;
+      }
+      if (feastSelf != null) {
+        if (feastSelf) {
+          updateCharacterState(characterState.copyWith(feastPending: true));
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Heroes’ Feast conjured',
+          detail: feastSelf
+              ? 'Confirm the completed meal from the Feast control to apply your 24-hour benefits. Resolve other guests at the table.'
+              : 'Resolve the one-hour meal and benefits for the other guests at the table.',
         );
         return;
       }
@@ -15592,7 +15695,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final maximum = characterState.maxHp + (choice == 'apply' ? adjustment : 0);
-    final baseMaximum = maximum - characterState.aidBonus;
+    final baseMaximum = maximum - characterState.maximumHpBonus;
     if (baseMaximum < 1 || baseMaximum > 999) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -31011,6 +31114,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
+            if (characterState.feastPending || characterState.feastBonus > 0)
+              IconButton(
+                tooltip: characterState.feastPending
+                    ? 'Heroes’ Feast · Pending meal'
+                    : 'Heroes’ Feast · Active benefits',
+                icon: const Icon(Icons.restaurant),
+                onPressed: manageHeroesFeast,
+              ),
             if (characterState.activeSanctuary != null)
               IconButton(
                 tooltip: 'Sanctuary · Ward',

@@ -143,12 +143,19 @@ class CharacterState {
   final int currentHp;
   final int maxHp;
   final Map<int, int> aidTurns;
+  final Map<int, int> feastTurns;
+  final bool feastPending;
   final List<SpellLight> spellLights;
   int get aidBonus => aidTurns.keys.fold(
     0,
     (maximum, bonus) => bonus > maximum ? bonus : maximum,
   );
-  int get baseMaxHp => maxHp - aidBonus;
+  int get feastBonus => feastTurns.keys.fold(
+    0,
+    (maximum, bonus) => bonus > maximum ? bonus : maximum,
+  );
+  int get maximumHpBonus => aidBonus + feastBonus;
+  int get baseMaxHp => maxHp - maximumHpBonus;
   final int temporaryHp;
   final bool mageArmorShieldWielded;
   final int mirrorImageDuplicates;
@@ -218,6 +225,8 @@ class CharacterState {
     required this.currentHp,
     required this.maxHp,
     this.aidTurns = const {},
+    this.feastTurns = const {},
+    this.feastPending = false,
     this.spellLights = const [],
     required this.temporaryHp,
     this.mageArmorShieldWielded = false,
@@ -316,6 +325,11 @@ class CharacterState {
         'aidTurns': {
           for (final entry in aidTurns.entries) '${entry.key}': entry.value,
         },
+      if (feastTurns.isNotEmpty)
+        'feastTurns': {
+          for (final entry in feastTurns.entries) '${entry.key}': entry.value,
+        },
+      if (feastPending) 'feastPending': true,
       'temporaryHp': temporaryHp,
       if (mageArmorShieldWielded) 'mageArmorShieldWielded': true,
       if (activeMirrorImageDuplicates > 0)
@@ -457,10 +471,33 @@ class CharacterState {
         }
       }
     }
+    final feast = <int, int>{};
+    final aidMaximum = aid.keys.fold(
+      0,
+      (maximum, bonus) => bonus > maximum ? bonus : maximum,
+    );
+    final savedFeast = json['feastTurns'];
+    if (savedFeast is Map) {
+      for (final entry in savedFeast.entries) {
+        final bonus = int.tryParse(entry.key.toString());
+        final turns = entry.value;
+        if (bonus != null &&
+            bonus >= 2 &&
+            bonus <= 20 &&
+            bonus + aidMaximum < (json['maxHp'] as int) &&
+            turns is int &&
+            turns > 0 &&
+            turns <= 14400) {
+          feast[bonus] = turns;
+        }
+      }
+    }
     return CharacterState(
       currentHp: json['currentHp'] as int,
       maxHp: json['maxHp'] as int,
       aidTurns: Map.unmodifiable(aid),
+      feastTurns: Map.unmodifiable(feast),
+      feastPending: json['feastPending'] == true,
       spellLights: List.unmodifiable(lights.values),
       temporaryHp: json['temporaryHp'] as int,
       mageArmorShieldWielded: json['mageArmorShieldWielded'] == true,
@@ -777,6 +814,7 @@ class CharacterState {
   Set<IncomingDamageType> classResistancesFor(Character character) => {
     ...beastResistancesFor(character),
     ...concentrationResistancesFor(character),
+    if (feastBonus > 0) IncomingDamageType.poison,
     if (hasTimedCondition(warmFireShieldCondition)) IncomingDamageType.cold,
     if (hasTimedCondition(chillFireShieldCondition)) IncomingDamageType.fire,
     for (final type in IncomingDamageType.values)
@@ -962,7 +1000,8 @@ class CharacterState {
   }) =>
       type == additionalResistance ||
           additionalResistances.contains(type) ||
-          (type == IncomingDamageType.poison && hasPoisonProtection) ||
+          (type == IncomingDamageType.poison &&
+              (hasPoisonProtection || feastBonus > 0)) ||
           (fiendishResistance != null &&
               fiendishResistance != IncomingDamageType.force &&
               fiendishResistance != IncomingDamageType.other &&
@@ -1021,6 +1060,8 @@ class CharacterState {
   Map<String, String> conditionProtectionsFor(Character character) => {
     if (hasSelfHeroismFor(character)) 'Frightened': 'Heroism',
     ...paladinConditionAurasFor(character),
+    if (feastBonus > 0) 'Frightened': 'Heroes’ Feast',
+    if (feastBonus > 0) 'Poisoned': 'Heroes’ Feast',
   };
 
   int heroismTemporaryHpFor(Character character) {
@@ -1195,19 +1236,57 @@ class CharacterState {
       ? this
       : _withAid({...aidTurns}..remove(bonus));
 
-  CharacterState _withAid(Map<int, int> next) {
-    final newBonus = next.keys.fold(
+  CharacterState applyHeroesFeast(int bonus, int turns) {
+    if (bonus < 2 ||
+        bonus > 20 ||
+        turns < 1 ||
+        turns > 14400 ||
+        deathSaveFailures >= 3) {
+      return this;
+    }
+    final previous = feastTurns[bonus] ?? 0;
+    return _withMaximumHpBonuses(aidTurns, {
+      ...feastTurns,
+      bonus: turns > previous ? turns : previous,
+    }).copyWith(
+      feastPending: false,
+      activeConditions: activeConditions.difference({'Frightened', 'Poisoned'}),
+    );
+  }
+
+  CharacterState advanceFeastTime(int turns) {
+    if (turns <= 0 || feastTurns.isEmpty) return this;
+    return _withMaximumHpBonuses(aidTurns, {
+      for (final entry in feastTurns.entries)
+        if (entry.value > turns) entry.key: entry.value - turns,
+    });
+  }
+
+  CharacterState endHeroesFeast(int bonus) => !feastTurns.containsKey(bonus)
+      ? this
+      : _withMaximumHpBonuses(aidTurns, {...feastTurns}..remove(bonus));
+
+  CharacterState _withAid(Map<int, int> next) =>
+      _withMaximumHpBonuses(next, feastTurns);
+
+  CharacterState _withMaximumHpBonuses(Map<int, int> aid, Map<int, int> feast) {
+    final newAidBonus = aid.keys.fold(
       0,
       (maximum, value) => value > maximum ? value : maximum,
     );
-    final delta = newBonus - aidBonus;
+    final newFeastBonus = feast.keys.fold(
+      0,
+      (maximum, value) => value > maximum ? value : maximum,
+    );
+    final delta = newAidBonus + newFeastBonus - maximumHpBonus;
     final maximum = maxHp + delta;
     final hp = (currentHp + delta).clamp(0, maximum);
     final changedDownedState = (currentHp == 0) != (hp == 0);
     return copyWith(
       maxHp: maximum,
       currentHp: hp,
-      aidTurns: Map.unmodifiable(next),
+      aidTurns: Map.unmodifiable(aid),
+      feastTurns: Map.unmodifiable(feast),
       deathSaveSuccesses: changedDownedState ? 0 : deathSaveSuccesses,
       deathSaveFailures: changedDownedState ? 0 : deathSaveFailures,
     );
@@ -1216,6 +1295,7 @@ class CharacterState {
   CharacterState advanceConditionTurn() {
     if (conditionTurns.isEmpty &&
         aidTurns.isEmpty &&
+        feastTurns.isEmpty &&
         spellLights.isEmpty &&
         searingSmites.isEmpty &&
         !isRaging) {
@@ -1243,7 +1323,10 @@ class CharacterState {
           if (entry.value > 1) entry.key: entry.value - 1,
       },
     );
-    final advanced = updated.advanceAidTime(1).advanceSpellLights(1);
+    final advanced = updated
+        .advanceAidTime(1)
+        .advanceFeastTime(1)
+        .advanceSpellLights(1);
     return advanced.isRaging && advanced.rageTurnsElapsed >= 100
         ? advanced.endRage()
         : advanced;
@@ -1266,6 +1349,8 @@ class CharacterState {
     int? currentHp,
     int? maxHp,
     Map<int, int>? aidTurns,
+    Map<int, int>? feastTurns,
+    bool? feastPending,
     List<SpellLight>? spellLights,
     int? temporaryHp,
     bool? mageArmorShieldWielded,
@@ -1338,6 +1423,8 @@ class CharacterState {
       currentHp: currentHp ?? this.currentHp,
       maxHp: maxHp ?? this.maxHp,
       aidTurns: aidTurns ?? this.aidTurns,
+      feastTurns: feastTurns ?? this.feastTurns,
+      feastPending: feastPending ?? this.feastPending,
       spellLights: spellLights ?? this.spellLights,
       temporaryHp: temporaryHp ?? this.temporaryHp,
       mirrorImageDuplicates:

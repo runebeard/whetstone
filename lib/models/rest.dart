@@ -192,6 +192,13 @@ class RestPlan {
     for (final light in lightsBefore) {
       if (light.turns <= elapsedTurns) changes.add('Ended ${light.label}');
     }
+    final feastBefore = currentState.feastBonus;
+    currentState = currentState.advanceFeastTime(elapsedTurns);
+    if (currentState.feastBonus != feastBefore) {
+      changes.add(
+        'Heroes’ Feast bonus: +$feastBefore → +${currentState.feastBonus} HP',
+      );
+    }
     final aidBefore = currentState.aidBonus;
     currentState = currentState.advanceAidTime(elapsedTurns);
     if (currentState.aidBonus != aidBefore) {

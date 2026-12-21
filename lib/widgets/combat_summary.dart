@@ -169,7 +169,7 @@ class _CombatSummaryState extends State<CombatSummary> {
   }
 
   void changeMaxHp(int newMaxHp) {
-    if (newMaxHp <= characterState.aidBonus) {
+    if (newMaxHp <= characterState.maximumHpBonus) {
       return;
     }
 
@@ -186,14 +186,14 @@ class _CombatSummaryState extends State<CombatSummary> {
       context: context,
       builder: (context) => StatEditDialog(
         initialValue: characterState.baseMaxHp,
-        title: characterState.aidBonus > 0
-            ? 'Base maximum HP · Aid tracked separately'
+        title: characterState.maximumHpBonus > 0
+            ? 'Base maximum HP · Temporary bonuses tracked separately'
             : null,
       ),
     );
 
     if (newMaxHp != null) {
-      changeMaxHp(newMaxHp + characterState.aidBonus);
+      changeMaxHp(newMaxHp + characterState.maximumHpBonus);
     }
   }
 
