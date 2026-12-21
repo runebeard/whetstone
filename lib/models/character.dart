@@ -154,6 +154,12 @@ class Character {
   final bool rovingWithoutHeavyArmour;
   final bool heavyArmourConfirmed;
   final bool monkUnarmoredConfirmed;
+  bool get hasSupremeSneak =>
+      levelInClass('Rogue') >= 9 && subclasses['Rogue'] == 'Thief';
+
+  bool get hasThiefReflexes =>
+      levelInClass('Rogue') >= 17 && subclasses['Rogue'] == 'Thief';
+
   bool get hasSecondStoryWork =>
       levelInClass('Rogue') >= 3 && subclasses['Rogue'] == 'Thief';
 

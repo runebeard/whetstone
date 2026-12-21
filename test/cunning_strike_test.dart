@@ -13,6 +13,36 @@ import 'support/sequence_dice_roller.dart';
 
 void main() {
   test(
+    'Supreme Sneak costs one Sneak Attack die and requires a level-nine Thief',
+    () {
+      final selection = SneakAttackSelection({CunningStrike.stealthAttack});
+      expect(selection.diceCost, 1);
+      expect(
+        selection.isValid(rogueLevel: 9, sneakDice: 5, hasPoisonersKit: false),
+        isFalse,
+      );
+      expect(
+        selection.isValid(
+          rogueLevel: 8,
+          sneakDice: 4,
+          hasPoisonersKit: false,
+          hasSupremeSneak: true,
+        ),
+        isFalse,
+      );
+      expect(
+        selection.isValid(
+          rogueLevel: 9,
+          sneakDice: 5,
+          hasPoisonersKit: false,
+          hasSupremeSneak: true,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test(
     'Cunning Strike validates level, equipment, effect count and dice budget',
     () {
       bool valid(

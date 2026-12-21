@@ -68,6 +68,7 @@ class CombatModeView extends StatelessWidget {
   final ValueChanged<CharacterAction> onDamageRoll;
   final VoidCallback? onDeathSaveRoll;
   final int combatRound;
+  final bool thiefReflexesTurn;
   final int? combatInitiative;
   final ValueChanged<int>? onInitiativeRecorded;
   final Future<int?> Function(CheckRoll)? beforeInitiativeRecord;
@@ -220,6 +221,7 @@ class CombatModeView extends StatelessWidget {
     required this.onDamageRoll,
     this.onDeathSaveRoll,
     this.combatRound = 1,
+    this.thiefReflexesTurn = false,
     this.combatInitiative,
     this.onInitiativeRecorded,
     this.beforeInitiativeRecord,
@@ -566,7 +568,11 @@ class CombatModeView extends StatelessWidget {
               spacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('Round $combatRound'),
+                Text(
+                  thiefReflexesTurn
+                      ? 'Round $combatRound · Second turn'
+                      : 'Round $combatRound',
+                ),
                 if (combatInitiative case final initiative?)
                   Text('Initiative $initiative'),
                 OutlinedButton(

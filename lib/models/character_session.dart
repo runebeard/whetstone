@@ -45,6 +45,7 @@ class CharacterSession {
   final Map<String, int> studiedAttackTargets;
   final String? armedStudiedAttackTarget;
   final int combatRound;
+  final bool thiefReflexesUsed;
   final int? combatInitiative;
   final String? readiedAction;
   final String? readiedEffect;
@@ -118,6 +119,7 @@ class CharacterSession {
     this.studiedAttackTargets = const {},
     this.armedStudiedAttackTarget,
     this.combatRound = 1,
+    this.thiefReflexesUsed = false,
     this.combatInitiative,
     this.readiedAction,
     this.readiedEffect,
@@ -339,6 +341,7 @@ class CharacterSession {
       if (luckyAdvantageArmed) 'luckyAdvantageArmed': true,
       'pendingClericVitalitySpellId': ?pendingClericVitalitySpellId,
       if (isInCombat) 'combatRound': combatRound,
+      if (isInCombat && thiefReflexesUsed) 'thiefReflexesUsed': true,
       if (isInCombat && vexTargets.isNotEmpty) 'vexTargets': vexTargets,
       if (isInCombat && guidingBoltTargets.isNotEmpty)
         'guidingBoltTargets': guidingBoltTargets,
@@ -542,6 +545,7 @@ class CharacterSession {
       isInCombat: json['isInCombat'] as bool? ?? false,
       luckyAdvantageArmed: json['luckyAdvantageArmed'] as bool? ?? false,
       combatRound: combatRound,
+      thiefReflexesUsed: combatRound > 1 && json['thiefReflexesUsed'] == true,
       vexTargets: vex,
       guidingBoltTargets: guiding,
       armedGuidingBoltTarget:

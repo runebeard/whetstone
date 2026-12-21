@@ -8,6 +8,7 @@ class SneakAttackDialog extends StatefulWidget {
   final int diceCount;
   final bool critical;
   final bool hasPoisonersKit;
+  final bool hasSupremeSneak;
 
   const SneakAttackDialog({
     super.key,
@@ -17,6 +18,7 @@ class SneakAttackDialog extends StatefulWidget {
     required this.diceCount,
     required this.critical,
     required this.hasPoisonersKit,
+    this.hasSupremeSneak = false,
   });
 
   @override
@@ -52,7 +54,9 @@ class _SneakAttackDialogState extends State<SneakAttackDialog> {
               'Trade Sneak Attack dice before doubling the remaining dice for a critical hit. Confirm target eligibility at the table.',
             ),
             for (final effect in CunningStrike.values)
-              if (widget.rogueLevel >= effect.minimumLevel)
+              if (widget.rogueLevel >= effect.minimumLevel &&
+                  (effect != CunningStrike.stealthAttack ||
+                      widget.hasSupremeSneak))
                 CheckboxListTile(
                   title: Text(effect.label),
                   subtitle: Text('${effect.diceCost}d6 · ${effect.effect}'),
@@ -63,6 +67,7 @@ class _SneakAttackDialogState extends State<SneakAttackDialog> {
                             rogueLevel: widget.rogueLevel,
                             sneakDice: widget.diceCount,
                             hasPoisonersKit: widget.hasPoisonersKit,
+                            hasSupremeSneak: widget.hasSupremeSneak,
                           )
                       ? null
                       : (value) => setState(() {

@@ -148,7 +148,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     with _InventoryActions {
   late CharacterMode currentMode;
   late int combatRound;
+  bool thiefReflexesUsed = false;
   int? combatInitiative;
+  bool get isThiefReflexesTurn => thiefReflexesUsed && combatRound == 2;
+  int get displayedCombatRound => combatRound - (thiefReflexesUsed ? 1 : 0);
+  int? get displayedCombatInitiative => combatInitiative == null
+      ? null
+      : combatInitiative! - (isThiefReflexesTurn ? 10 : 0);
   String? readiedAction;
   String? readiedEffect;
   TurnMovement turnMovement = const TurnMovement();
@@ -892,6 +898,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     combatRound = widget.initialSession.isInCombat
         ? widget.initialSession.combatRound
         : 1;
+    thiefReflexesUsed =
+        widget.initialSession.isInCombat &&
+        combatRound > 1 &&
+        widget.initialSession.thiefReflexesUsed;
     callLightningStorm =
         activeConcentrationSpell?.isCallLightning == true &&
         widget.initialSession.callLightningStorm;
@@ -1185,6 +1195,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         isInCombat: currentMode == CharacterMode.combat,
         luckyAdvantageArmed: luckyAdvantageArmed,
         combatRound: combatRound,
+        thiefReflexesUsed: thiefReflexesUsed,
         vexTargets: Map.unmodifiable(vexTargets),
         guidingBoltTargets: Map.unmodifiable(guidingBoltTargets),
         armedGuidingBoltTarget: armedGuidingBoltTarget,
@@ -19157,6 +19168,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         diceCount: character.sneakAttackDice,
         critical: critical,
         hasPoisonersKit: hasPoisonersKit,
+        hasSupremeSneak: character.hasSupremeSneak,
       ),
     );
     if (!mounted ||
@@ -19166,6 +19178,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           rogueLevel: character.levelInClass('Rogue'),
           sneakDice: character.sneakAttackDice,
           hasPoisonersKit: hasPoisonersKit,
+          hasSupremeSneak: character.hasSupremeSneak,
         )) {
       return;
     }
@@ -26684,6 +26697,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     setState(() {
       currentMode = CharacterMode.combat;
       combatRound = 1;
+      thiefReflexesUsed = false;
       combatInitiative = null;
       peerlessSkillRoll = null;
       darkLuckRoll = null;
@@ -28384,7 +28398,44 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
-  void advanceCombatTurn() {
+  Future<void> advanceCombatTurn() async {
+    if (character.hasThiefReflexes &&
+        combatRound == 1 &&
+        currentMode == CharacterMode.combat &&
+        !thiefReflexesUsed) {
+      final extra = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text("Thief's Reflexes"),
+          content: Text(
+            combatInitiative == null
+                ? 'You may take a second turn in the first round at your initiative minus 10.'
+                : 'You may take a second turn this round at initiative ${combatInitiative! - 10}. Resolve the intervening creatures at the table.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Skip second turn'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Take second turn'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          extra == null ||
+          currentMode != CharacterMode.combat ||
+          combatRound != 1) {
+        return;
+      }
+      thiefReflexesUsed = extra;
+    }
     if (characterState.blinkActive && !characterState.blinkRolled) rollBlink();
     if (characterState.blinkEthereal) {
       recordSessionEvent(
@@ -28536,7 +28587,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     advanceBeastSwallowTurn();
     rechargeBeastAbilities();
     applyHeroicWarrior();
-    recordSessionEvent(SessionEventType.combat, 'Round $combatRound began');
+    recordSessionEvent(
+      SessionEventType.combat,
+      isThiefReflexesTurn
+          ? "Thief's Reflexes · Second turn"
+          : 'Round $displayedCombatRound began',
+      detail: isThiefReflexesTurn
+          ? 'First round · Initiative minus 10 · Turn allowances refreshed.'
+          : null,
+    );
     final movingSpell = activeConcentrationSpell;
     if (movingSpell != null &&
         (movingSpell.isCloudkill || movingSpell.isIncendiaryCloud)) {
@@ -28615,6 +28674,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     setState(() {
       currentMode = CharacterMode.exploration;
       combatRound = 1;
+      thiefReflexesUsed = false;
       combatInitiative = null;
       peerlessSkillRoll = null;
       darkLuckRoll = null;
@@ -30425,7 +30485,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ammunitionLabel: ammunitionLabel,
       onDamageRoll: rollDamage,
       onDeathSaveRoll: rollDeathSave,
-      combatRound: combatRound,
+      combatRound: displayedCombatRound,
+      thiefReflexesTurn: isThiefReflexesTurn,
       usedCombatActions: usedCombatActions,
       movementCard: TurnMovementCard(
         speed: recordedWalkingSpeed,
@@ -30608,7 +30669,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               )
           ? () => triggerReadiedAction(tactical: true)
           : null,
-      combatInitiative: combatInitiative,
+      combatInitiative: displayedCombatInitiative,
       onInitiativeRecorded: recordCombatInitiative,
       beforeInitiativeRecord: hasDarkOnesOwnLuck
           ? adjustInitiativeWithDarkLuck

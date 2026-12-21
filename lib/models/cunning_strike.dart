@@ -22,6 +22,13 @@ enum CunningStrike {
     null,
     'Immediately move up to half your Speed without provoking opportunity attacks.',
   ),
+  stealthAttack(
+    'Stealth Attack',
+    1,
+    9,
+    null,
+    'Confirm you had the Hide action’s Invisible condition. It survives this attack if you end your turn behind Three-Quarters or Total Cover.',
+  ),
   daze(
     'Daze',
     2,
@@ -69,12 +76,14 @@ class SneakAttackSelection {
     required int rogueLevel,
     required int sneakDice,
     required bool hasPoisonersKit,
+    bool hasSupremeSneak = false,
   }) =>
       effects.length <= (rogueLevel >= 11 ? 2 : 1) &&
       diceCost <= sneakDice &&
       effects.every(
         (effect) =>
             rogueLevel >= effect.minimumLevel &&
-            (effect != CunningStrike.poison || hasPoisonersKit),
+            (effect != CunningStrike.poison || hasPoisonersKit) &&
+            (effect != CunningStrike.stealthAttack || hasSupremeSneak),
       );
 }
