@@ -18,6 +18,7 @@ const windWalkTransformingCondition = 'Wind Walk · Reverting to cloud';
 const windWalkDescentCondition = 'Wind Walk · Safe descent';
 const foresightCondition = 'Foresight';
 const glibnessCondition = 'Glibness';
+const telepathicBondCondition = 'Telepathic Bond';
 const mindBlankCondition = 'Mind Blank';
 const trueSeeingCondition = 'True Seeing';
 const comprehendLanguagesCondition = 'Comprehend Languages';
@@ -961,6 +962,8 @@ class CharacterState {
       'Mind Blank · Immune to Psychic damage and Charmed.',
     if (hasTimedCondition(foresightCondition))
       'Foresight · Advantage on D20 Tests; attacks against you have Disadvantage.',
+    if (hasTimedCondition(telepathicBondCondition))
+      'Telepathic Bond · Linked creatures can communicate across any distance on the same plane for the spell duration.',
     if (hasTimedCondition(glibnessCondition))
       'Glibness · Charisma checks use at least 15 on the die. Magical truth detection indicates you are truthful.',
     if (hasTimedCondition(trueSeeingCondition))

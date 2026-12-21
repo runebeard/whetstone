@@ -22,6 +22,7 @@ void main() {
     comprehendLanguagesCondition: 600,
     speakWithAnimalsCondition: 100,
     speakWithPlantsCondition: 100,
+    telepathicBondCondition: 600,
   };
 
   test(
@@ -32,7 +33,7 @@ void main() {
         conditionTurns: conditions,
       );
       final restored = CharacterState.fromJson(state.toJson());
-      expect(restored.timedSpellGuidance.length, 5);
+      expect(restored.timedSpellGuidance.length, 6);
       final next = restored.advanceConditionTurn();
       expect(next.conditionTurns[speakWithAnimalsCondition], 99);
       expect(next.conditionTurns[trueSeeingCondition], 599);
@@ -52,6 +53,7 @@ void main() {
     ('Comprehend Languages', 1, 600, true, false),
     ('Speak with Animals', 1, 100, true, false),
     ('Speak with Plants', 3, 100, false, false),
+    ('Telepathic Bond', 5, 600, true, true),
   ]) {
     testWidgets('$name tracks its duration and correct casting cost', (
       tester,
@@ -76,7 +78,12 @@ void main() {
       await helpers.tap(tester, find.text(name).first);
       await helpers.tap(tester, find.text(ritual ? 'Cast as Ritual' : 'Cast'));
       if (target) {
-        await helpers.tap(tester, find.text('Yourself'));
+        await helpers.tap(
+          tester,
+          find.text(
+            name == 'Telepathic Bond' ? 'Include yourself' : 'Yourself',
+          ),
+        );
       }
       if (!ritual) {
         await helpers.tap(

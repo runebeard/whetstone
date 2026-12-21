@@ -307,6 +307,7 @@ class RestPlan {
         ?currentState.activeWardingBond,
         foresightCondition,
         glibnessCondition,
+        telepathicBondCondition,
         etherealnessCondition,
         windWalkCondition,
         windWalkReturningCondition,

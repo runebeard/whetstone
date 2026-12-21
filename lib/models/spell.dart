@@ -392,6 +392,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'aid';
 
+  bool get isGlobeOfInvulnerability =>
+      level == 6 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'globe of invulnerability';
+
   bool get isAuraOfLife =>
       level == 4 &&
       concentration &&

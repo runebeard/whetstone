@@ -2295,6 +2295,62 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> resolveGlobeSpell(Spell spell) async {
+    bool isActive() =>
+        spell.isGlobeOfInvulnerability &&
+        characterState.canConcentrate &&
+        characterState.concentrationSpellId == spell.id;
+    if (!isActive()) return;
+    final blockedLevel =
+        (characterState.concentrationSlotLevel ?? spell.level) - 1;
+    final level = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Globe of Invulnerability · Outside spell'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm the spell was cast outside the barrier and its effect would reach something inside. Select the level of the spell as cast.',
+            ),
+          ),
+          for (var level = 0; level <= 9; level++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, level),
+              child: Text(level == 0 ? 'Cantrip' : 'Level $level'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || level == null || !isActive()) return;
+    final blocked = level <= blockedLevel;
+    final detail = blocked
+        ? 'The spell has no effect inside the barrier.'
+        : 'The spell can affect creatures and objects inside as usual.';
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Globe of Invulnerability · ${blocked ? 'Blocked' : 'Not blocked'}',
+      detail: '${level == 0 ? 'Cantrip' : 'Level $level spell'} · $detail',
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(blocked ? 'Spell blocked' : 'Spell unaffected'),
+        content: Text(detail),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> showConcentration(Spell spell) async {
     final detection = spell.isNearDetection
         ? Spell.normalizedName(spell.name)
@@ -2445,6 +2501,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Celestials, Elementals, Fey, Fiends, and Undead have Disadvantage on attack rolls against you. Break Enchantment or Dismissal ends the spell.',
             if (spell.isBless)
               'Up to ${(characterState.concentrationSlotLevel ?? spell.level) + 2} initial targets add 1d4 to attacks and saves. ${trackingSelf ? 'Your own rolls include this bonus.' : 'Track yourself if you were among the targets.'}',
+            if (spell.isGlobeOfInvulnerability)
+              'The immobile 10-ft. barrier blocks outside spells of level ${(characterState.concentrationSlotLevel ?? spell.level) - 1} or lower from affecting creatures and objects within it. The same protection applies to spell areas of effect.',
             if (spell.isAuraOfLife)
               'You and allies within 30 ft. have Necrotic Resistance and protection from maximum HP reduction. An ally at 0 HP who starts its turn in the aura regains 1 HP.',
             if (spell.isAntilifeShell)
@@ -2660,6 +2718,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Dismissal'),
             ),
           ],
+          if (spell.isGlobeOfInvulnerability)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'globe-check'),
+              child: const Text('Check outside spell'),
+            ),
           if (spell.isAuraOfLife)
             TextButton(
               onPressed: () => Navigator.pop(context, 'aura-of-life-ally'),
@@ -3030,6 +3093,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         action == 'probe-thoughts' ||
         action == 'escape-thoughts') {
       await manageDetectThoughts(spell, action);
+      return;
+    }
+    if (action == 'globe-check') {
+      await resolveGlobeSpell(spell);
       return;
     }
     if (action == 'move-image') {
@@ -12788,6 +12855,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         otherEffect:
             'Apply the immunity and mental protections to the confirmed other creature at the table.',
       ),
+      ('telepathic bond', 5) => (
+        condition: telepathicBondCondition,
+        baseTurns: 600,
+        prompt:
+            'Confirm up to eight willing creatures within 30 ft. Each must be able to communicate in at least one language. Are you included in the bond?',
+        self: 'Include yourself',
+        others: 'Other creatures only',
+        ownEffect:
+            'You can communicate telepathically with the other linked creatures, regardless of language or distance, while on the same plane. Participants and communication remain table-confirmed.',
+        otherEffect:
+            'Track the confirmed creatures and their same-plane telepathic communication at the table.',
+      ),
       ('glibness', 8) => (
         condition: glibnessCondition,
         baseTurns: 600,
@@ -15693,6 +15772,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isBless ||
               spell.isBlur ||
               spell.isFleshToStone ||
+              spell.isGlobeOfInvulnerability ||
               spell.isDelayedBlastFireball ||
               spell.isBeaconOfHope ||
               spell.isGreaterInvisibility ||
