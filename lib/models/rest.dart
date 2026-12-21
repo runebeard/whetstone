@@ -4,6 +4,7 @@ import 'character.dart';
 import 'check_roll.dart';
 import 'character_resource.dart';
 import 'character_state.dart';
+import 'petrification_progress.dart';
 import 'spell_slots.dart';
 import 'spell.dart';
 
@@ -262,6 +263,16 @@ class RestPlan {
             ? '$name concentration ended'
             : '$name: $concentrationRemaining six-second turns remain after rest',
       );
+      if (endConcentration &&
+          concentrating.isFleshToStone &&
+          PetrificationProgress.fromLabel(
+                currentState.concentrationTarget,
+              )?.petrified ==
+              true) {
+        changes.add(
+          '${currentState.concentrationAffectedTargets.join(', ')} remains Petrified until Greater Restoration or similar magic ends the condition.',
+        );
+      }
     }
     final wardTurns = currentState.conditionTurns[deathWardCondition];
     final wardRemaining = wardTurns == null ? null : wardTurns - elapsedTurns;

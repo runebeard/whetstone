@@ -85,6 +85,8 @@ import '../models/roll_notice.dart';
 import '../models/skill.dart';
 import '../models/spell.dart';
 import '../models/spell_light.dart';
+import '../models/petrification_progress.dart';
+import '../models/polymorph_effect.dart';
 import '../models/alter_self.dart';
 import '../models/spell_slots.dart';
 import '../models/weapon.dart';
@@ -2187,6 +2189,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isFleshToStone)
+              'Target: ${characterState.concentrationAffectedTargets.firstOrNull ?? 'Choose a creature'}. Three failed saves cause Petrified; three successful saves end the spell. Maintain concentration for the full duration to make the petrification lasting.',
+            if (spell.isPolymorph)
+              'Target: ${characterState.concentrationAffectedTargets.firstOrNull ?? 'Choose a creature'}. Track the Beast temporary HP separately. Resolve all transformed game statistics, gear and anatomy at the table; the spell ends when the pool is depleted.',
             if (spell.isEnlargeReduce)
               'Enlarge or Reduce changes size by one category. Self: Strength checks and saves, and damage from affected weapons or Unarmed Strikes, are adjusted automatically. Resolve object size, dropped equipment, and other targets at the table.',
             if (spell.isDancingLights)
@@ -2339,6 +2345,45 @@ class _CharacterOverviewState extends State<CharacterOverview>
             onPressed: () => Navigator.pop(context, 'duration'),
             child: const Text('Set Turn Limit'),
           ),
+          if (spell.isFleshToStone &&
+              PetrificationProgress.fromLabel(
+                    characterState.concentrationTarget,
+                  )?.petrified !=
+                  true)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'flesh-to-stone-save'),
+              child: Text(
+                characterState.concentrationAffectedTargets.isEmpty
+                    ? 'Record initial Constitution save'
+                    : 'Record end-of-turn Constitution save',
+              ),
+            ),
+          if (spell.isPolymorph) ...[
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'polymorph-progress'),
+              child: Text(
+                characterState.concentrationAffectedTargets.isEmpty
+                    ? 'Record target Wisdom save'
+                    : PolymorphEffect.fromLabel(
+                            characterState.concentrationTarget,
+                          ) ==
+                          null
+                    ? 'Choose Beast form'
+                    : 'Update Beast temporary HP',
+              ),
+            ),
+            if (wildShapeFormNamed(
+                  PolymorphEffect.fromLabel(
+                        characterState.concentrationTarget,
+                      )?.form ??
+                      '',
+                ) !=
+                null)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'polymorph-reference'),
+                child: const Text('View Beast reference'),
+              ),
+          ],
           if (spell.isEnlargeReduce && selfSizeChange != 0)
             TextButton(
               onPressed: () => Navigator.pop(context, 'restore-weapon-size'),
@@ -2782,6 +2827,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('Superior Hunter’s Prey · Second creature'),
             ),
           if (spell.isClassGrant &&
+              !spell.isPolymorph &&
+              !spell.isFleshToStone &&
               !spell.tracksConcentrationTargets &&
               !spell.hasTriggeredAreaSave &&
               spell.savingThrowAbility != null &&
@@ -2804,6 +2851,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'target') {
       await setConcentrationTarget(spell);
+      return;
+    }
+    if (action == 'flesh-to-stone-save') {
+      await resolvePetrificationSave(spell);
+      return;
+    }
+    if (action == 'polymorph-progress') {
+      await managePolymorph(spell);
+      return;
+    }
+    if (action == 'polymorph-reference') {
+      final form = wildShapeFormNamed(
+        PolymorphEffect.fromLabel(characterState.concentrationTarget)?.form ??
+            '',
+      );
+      if (form != null) await showWildShapeReferenceDialog(context, form);
       return;
     }
     if (action == 'restore-weapon-size') {
@@ -12518,6 +12581,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Effective level $effectiveLevel · ${Metamagic.twinnedTargetCount(spell, actualLevel)} targets. Resolve targets at the table.',
         );
       }
+      if (spell.isFleshToStone) {
+        await resolvePetrificationSave(spell);
+        return;
+      }
+      if (spell.isPolymorph) {
+        await managePolymorph(spell);
+        return;
+      }
       if (spell.tracksConcentrationTargets) {
         await resolveInitialControlSaves(spell);
         return;
@@ -13397,6 +13468,252 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ? spell.scrollSaveDc
       : characterForPhysicalChecks.spellSaveDc(spell);
 
+  Future<(String, bool)?> chooseTransformationSave(
+    Spell spell,
+    String? target,
+  ) {
+    var name = target ?? '';
+    final dc = controlSaveDc(spell, characterState);
+    return showDialog<(String, bool)>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          '${spell.name} · ${target == null ? 'Initial save' : 'End-of-turn save'}',
+        ),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              spell.isFleshToStone
+                  ? 'Confirm a visible creature within range. Constitution ${dc == null ? 'saving throw' : 'save DC $dc'}. Constructs succeed automatically. ${target == null ? 'Success reduces Speed to 0 until your next turn.' : 'Confirm the affected creature has ended its turn.'}'
+                  : 'Confirm a visible creature within range. Wisdom ${dc == null ? 'saving throw' : 'save DC $dc'}. A willing creature can choose to fail. Use the Beast stat block at the table, including for a self transformation.',
+            ),
+            if (target == null)
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Target name (optional)',
+                ),
+                maxLength: 60,
+                onChanged: (value) => name = value.trim(),
+              )
+            else
+              Text(target),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve at table'),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.pop(context, (name.isEmpty ? 'Target' : name, true)),
+            child: const Text('Successful save'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(context, (name.isEmpty ? 'Target' : name, false)),
+            child: const Text('Failed save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> resolvePetrificationSave(Spell spell) async {
+    final state = characterState;
+    if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
+    final previous = PetrificationProgress.fromLabel(state.concentrationTarget);
+    if (previous?.petrified == true) return;
+    final result = await chooseTransformationSave(
+      spell,
+      previous == null ? null : state.concentrationAffectedTargets.firstOrNull,
+    );
+    if (!mounted || result == null || !identical(state, characterState)) return;
+    final (target, succeeded) = result;
+    if (previous == null && succeeded) {
+      updateCharacterState(state.copyWith(clearConcentration: true));
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Flesh to Stone · Initial save succeeded',
+        detail: '$target has Speed 0 until the start of your next turn.',
+      );
+      return;
+    }
+    final progress = previous == null
+        ? const PetrificationProgress()
+        : previous.recordSave(succeeded);
+    updateCharacterState(
+      progress.resisted
+          ? state.copyWith(clearConcentration: true)
+          : state.copyWith(
+              concentrationTarget: progress.label,
+              concentrationAffectedTargets: {target},
+            ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Flesh to Stone · ${progress.resisted
+          ? 'Effect ended'
+          : progress.petrified
+          ? 'Petrified'
+          : 'Restrained'}',
+      detail:
+          '$target · ${progress.failures} failed, ${progress.successes} successful saves.',
+    );
+  }
+
+  Future<PolymorphEffect?> choosePolymorphForm() async {
+    final chosen = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Polymorph · Choose Beast'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm the Beast’s Challenge Rating is no higher than the target’s CR or level. The target gains temporary HP equal to its Beast form HP. These references do not require Wild Shape eligibility.',
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, ''),
+            child: const Text('Other Beast · Enter form and HP'),
+          ),
+          for (final form in suggestedWildShapeForms.where(
+            (form) => form.reference != null,
+          ))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, form.name),
+              child: Text(
+                '${form.name} · ${form.reference!.hitPoints} temporary HP',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || chosen == null) return null;
+    if (chosen.isNotEmpty) {
+      final hp = wildShapeFormNamed(chosen)!.reference!.hitPoints;
+      return PolymorphEffect(form: chosen, maximum: hp, remaining: hp);
+    }
+    var name = '';
+    var hp = 0;
+    return showDialog<PolymorphEffect>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Other Beast'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                decoration: const InputDecoration(labelText: 'Beast name'),
+                maxLength: 60,
+                onChanged: (value) => update(() => name = value.trim()),
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Beast maximum HP',
+                ),
+                keyboardType: TextInputType.number,
+                onChanged: (value) =>
+                    update(() => hp = int.tryParse(value) ?? 0),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: name.isNotEmpty && hp > 0 && hp <= 9999
+                  ? () => Navigator.pop(
+                      context,
+                      PolymorphEffect(form: name, maximum: hp, remaining: hp),
+                    )
+                  : null,
+              child: const Text('Confirm Beast'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> managePolymorph(Spell spell) async {
+    var state = characterState;
+    if (!state.canConcentrate || state.concentrationSpellId != spell.id) return;
+    if (state.concentrationAffectedTargets.isEmpty) {
+      final result = await chooseTransformationSave(spell, null);
+      if (!mounted || result == null || !identical(state, characterState)) {
+        return;
+      }
+      final (target, succeeded) = result;
+      if (succeeded) {
+        updateCharacterState(state.copyWith(clearConcentration: true));
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Polymorph · Successful save',
+          detail: target,
+        );
+        return;
+      }
+      updateCharacterState(
+        state.copyWith(
+          concentrationTarget: 'Awaiting Beast form',
+          concentrationAffectedTargets: {target},
+        ),
+      );
+      state = characterState;
+    }
+    final target = state.concentrationAffectedTargets.first;
+    final previous = PolymorphEffect.fromLabel(state.concentrationTarget);
+    if (previous == null) {
+      final effect = await choosePolymorphForm();
+      if (!mounted || effect == null || !identical(state, characterState)) {
+        return;
+      }
+      updateCharacterState(state.copyWith(concentrationTarget: effect.label));
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Polymorph · ${effect.form}',
+        detail:
+            '$target gains ${effect.maximum} temporary HP. Use the Beast stat block, retaining the creature’s original HP and Hit Dice.',
+      );
+      return;
+    }
+    final remaining = await showDialog<int>(
+      context: context,
+      builder: (context) => StatEditDialog(
+        initialValue: previous.remaining,
+        allowZero: true,
+        title: '$target · ${previous.form} temporary HP',
+      ),
+    );
+    if (!mounted || remaining == null || !identical(state, characterState)) {
+      return;
+    }
+    final effect = previous.withRemaining(remaining);
+    updateCharacterState(
+      effect.remaining == 0
+          ? state.copyWith(clearConcentration: true)
+          : state.copyWith(concentrationTarget: effect.label),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      effect.remaining == 0 ? 'Polymorph ended' : 'Polymorph · Temporary HP',
+      detail:
+          '$target: ${effect.remaining}/${effect.maximum}. ${effect.remaining == 0 ? 'Return to its original form.' : 'The transformation continues.'}',
+    );
+  }
+
   Future<void> manageTargetControl(Spell spell, String action) async {
     final state = characterState;
     if (!state.canConcentrate ||
@@ -14010,7 +14327,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     callLightningStorm = spell.isCallLightning && existingStorm;
     final turns = isHuntersMark(spell)
         ? huntersMarkTurns(slotLevel)
-        : spell.isProtectionFromEnergy ||
+        : spell.isPolymorph ||
+              spell.isProtectionFromEnergy ||
               spell.isAlterSelf ||
               spell.isStoneskin ||
               spell.isEnhanceAbility ||
@@ -14025,6 +14343,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : spell.isHaste ||
               spell.isBless ||
               spell.isBlur ||
+              spell.isFleshToStone ||
               spell.isEnlargeReduce ||
               spell.isDancingLights ||
               spell.isDetectThoughts ||
@@ -27193,6 +27512,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         'Banishment · One minute reached',
         detail:
             'Resolve return positions when the spell ends. Banished Aberrations, Celestials, Elementals, Fey and Fiends go to a plane chosen by the GM.',
+      );
+    }
+    if (activeConcentrationSpell?.isFleshToStone == true &&
+        characterState.concentrationTurnsRemaining == 1 &&
+        PetrificationProgress.fromLabel(
+              characterState.concentrationTarget,
+            )?.petrified ==
+            true) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Flesh to Stone · Petrification lasting',
+        detail:
+            '${characterState.concentrationAffectedTargets.join(', ')} remains Petrified until Greater Restoration or similar magic ends the condition.',
       );
     }
     var updated = characterState

@@ -144,6 +144,17 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'fog cloud';
 
+  bool get isFleshToStone =>
+      level == 6 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'flesh to stone';
+  bool get isPolymorph =>
+      level == 4 &&
+      concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'polymorph';
+
   bool get isEnlargeReduce =>
       level == 2 &&
       concentration &&
