@@ -195,6 +195,8 @@ class ExplorationModeView extends StatelessWidget {
             adjustIncomingDamage: adjustIncomingDamage,
             resolveDamage: resolveDamage,
           ),
+          for (final guidance in characterState.timedSpellGuidance)
+            Text(guidance),
           if (characterState.hasTimedCondition(darkvisionSpellCondition))
             const Text('Darkvision spell · 150 ft.'),
           if (characterState.hasTimedCondition(featherFallCondition))

@@ -12,6 +12,11 @@ const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
 const wardingBondConditionPrefix = 'Warding Bond · ';
 const foresightCondition = 'Foresight';
 const mindBlankCondition = 'Mind Blank';
+const trueSeeingCondition = 'True Seeing';
+const comprehendLanguagesCondition = 'Comprehend Languages';
+const tonguesCondition = 'Tongues';
+const speakWithAnimalsCondition = 'Speak with Animals';
+const speakWithPlantsCondition = 'Speak with Plants';
 const ragingCondition = 'Raging';
 const recklessAttackCondition = 'Reckless Attack';
 const dodgingCondition = 'Dodging';
@@ -859,6 +864,23 @@ class CharacterState {
   bool hasTimedCondition(String condition) =>
       activeConditions.contains(condition) &&
       (conditionTurns[condition] ?? 0) > 0;
+
+  List<String> get timedSpellGuidance => [
+    if (hasTimedCondition(mindBlankCondition))
+      'Mind Blank · Immune to Psychic damage and Charmed.',
+    if (hasTimedCondition(foresightCondition))
+      'Foresight · Advantage on D20 Tests; attacks against you have Disadvantage.',
+    if (hasTimedCondition(trueSeeingCondition))
+      'True Seeing · Truesight to 120 ft.',
+    if (hasTimedCondition(comprehendLanguagesCondition))
+      'Comprehend Languages · Understand heard, signed and touched written language.',
+    if (hasTimedCondition(tonguesCondition))
+      'Tongues · Understand and communicate in spoken or signed languages.',
+    if (hasTimedCondition(speakWithAnimalsCondition))
+      'Speak with Animals · Communicate with Beasts and use Influence skills.',
+    if (hasTimedCondition(speakWithPlantsCondition))
+      'Speak with Plants · Communicate with plants within the fixed casting area.',
+  ];
 
   String? get activeSanctuary => activeConditions
       .where(

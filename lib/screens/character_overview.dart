@@ -12076,6 +12076,61 @@ class _CharacterOverviewState extends State<CharacterOverview>
       Spell.normalizedName(spell.name),
       spell.level,
     )) {
+      ('true seeing', 6) => (
+        condition: trueSeeingCondition,
+        baseTurns: 600,
+        prompt:
+            'Confirm a willing creature you touch and the consumed mushroom powder worth at least 25 GP. The target gains 120-foot Truesight for one hour.',
+        self: 'Yourself',
+        others: 'Another creature',
+        ownEffect:
+            'Your Truesight reaches 120 ft. Resolve sight and illusions at the table.',
+        otherEffect:
+            'Track 120-foot Truesight for the other creature at the table.',
+      ),
+      ('tongues', 3) => (
+        condition: tonguesCondition,
+        baseTurns: 600,
+        prompt:
+            'Confirm one creature you touch. For an hour it understands heard spoken and seen signed languages and can communicate by speaking or signing with creatures that know a language and can perceive it.',
+        self: 'Yourself',
+        others: 'Another creature',
+        ownEffect:
+            'Understand and communicate through spoken or signed languages for one hour.',
+        otherEffect:
+            'Apply spoken and signed comprehension and communication to the touched creature at the table.',
+      ),
+      ('comprehend languages', 1) => (
+        condition: comprehendLanguagesCondition,
+        baseTurns: 600,
+        prompt: 'Understand the literal meaning of languages for one hour.',
+        self: 'Yourself',
+        others: null,
+        ownEffect:
+            'Understand heard and signed languages and written language on surfaces you touch. Allow one minute per written page; secret messages and symbols remain undecoded.',
+        otherEffect: null,
+      ),
+      ('speak with animals', 1) => (
+        condition: speakWithAnimalsCondition,
+        baseTurns: 100,
+        prompt:
+            'Comprehend and communicate verbally with Beasts for ten minutes.',
+        self: 'Yourself',
+        others: null,
+        ownEffect:
+            'Communicate with Beasts and use any Influence skill option with them. Resolve their knowledge and responses at the table.',
+        otherEffect: null,
+      ),
+      ('speak with plants', 3) => (
+        condition: speakWithPlantsCondition,
+        baseTurns: 100,
+        prompt: 'Animate and communicate with plants for ten minutes.',
+        self: 'Track casting area',
+        others: null,
+        ownEffect:
+            'Confirm the immobile 30-foot area centered on your casting location. Plants can communicate and follow simple commands. Resolve plant-caused terrain changes and other creatures at the table.',
+        otherEffect: null,
+      ),
       ('mind blank', 8) => (
         condition: mindBlankCondition,
         baseTurns: 14400,
