@@ -530,6 +530,7 @@ class CombatModeView extends StatelessWidget {
                 character.levelInClass('Barbarian') >= 7 ||
                     character.championLevel >= 3 ||
                     characterState.hasSelfInvisibilityFor(character) ||
+                    characterState.hideStealthDc != null ||
                     characterState.hasTimedCondition(foresightCondition) ||
                     characterState.enhancedAbilityFor(character) ==
                         Ability.dexterity

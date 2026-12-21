@@ -209,6 +209,10 @@ class CharacterState {
   final Map<String, SpellSaveEffect> spellSaveEffects;
   final int? concentrationSlotLevel;
   final int? delayedBlastDice;
+  final int? hideStealthDc;
+  final bool hideCoverPending;
+  final String? hiddenAttackKey;
+  final int? hiddenAttackDc;
   final String? concentrationTarget;
   final IncomingDamageType? concentrationDamageType;
   final bool concentrationFromScroll;
@@ -272,6 +276,10 @@ class CharacterState {
     this.spellSaveEffects = const {},
     this.concentrationSlotLevel,
     this.delayedBlastDice,
+    this.hideStealthDc,
+    this.hideCoverPending = false,
+    this.hiddenAttackKey,
+    this.hiddenAttackDc,
     this.concentrationTarget,
     this.concentrationDamageType,
     this.concentrationFromScroll = false,
@@ -392,6 +400,10 @@ class CharacterState {
         ),
       'concentrationSlotLevel': ?concentrationSlotLevel,
       'delayedBlastDice': ?delayedBlastDice,
+      'hideStealthDc': ?hideStealthDc,
+      if (hideStealthDc != null && hideCoverPending) 'hideCoverPending': true,
+      'hiddenAttackKey': ?hiddenAttackKey,
+      'hiddenAttackDc': ?hiddenAttackDc,
       'concentrationTarget': ?concentrationTarget,
       'concentrationDamageType': ?concentrationDamageType?.name,
       if (concentrationFromScroll) 'concentrationFromScroll': true,
@@ -591,6 +603,16 @@ class CharacterState {
       concentrationSlotLevel: json['concentrationSlotLevel'] as int?,
       delayedBlastDice: json['concentrationSpellId'] != null
           ? (json['delayedBlastDice'] as int?)?.clamp(12, 34)
+          : null,
+      hideStealthDc: (json['hideStealthDc'] as int? ?? 0) >= 15
+          ? json['hideStealthDc'] as int
+          : null,
+      hideCoverPending:
+          (json['hideStealthDc'] as int? ?? 0) >= 15 &&
+          json['hideCoverPending'] == true,
+      hiddenAttackKey: json['hiddenAttackKey'] as String?,
+      hiddenAttackDc: (json['hiddenAttackDc'] as int? ?? 0) >= 15
+          ? json['hiddenAttackDc'] as int
           : null,
       concentrationFromScroll: json['concentrationFromScroll'] == true,
       searingSmites: switch (json['searingSmites']) {
@@ -872,6 +894,8 @@ class CharacterState {
       (conditionTurns[condition] ?? 0) > 0;
 
   List<String> get timedSpellGuidance => [
+    if (hideStealthDc != null)
+      'Hide · Invisible · Detection DC $hideStealthDc${hideCoverPending ? ' · End-turn cover pending' : ''}',
     if (hasTimedCondition(mindBlankCondition))
       'Mind Blank · Immune to Psychic damage and Charmed.',
     if (hasTimedCondition(foresightCondition))
@@ -1459,6 +1483,12 @@ class CharacterState {
     Map<String, SpellSaveEffect>? spellSaveEffects,
     int? concentrationSlotLevel,
     int? delayedBlastDice,
+    int? hideStealthDc,
+    bool? hideCoverPending,
+    bool clearHide = false,
+    String? hiddenAttackKey,
+    int? hiddenAttackDc,
+    bool clearHiddenAttack = false,
     String? concentrationTarget,
     IncomingDamageType? concentrationDamageType,
     bool? concentrationFromScroll,
@@ -1590,6 +1620,14 @@ class CharacterState {
                   delayedBlastDice == null)
           ? null
           : delayedBlastDice ?? this.delayedBlastDice,
+      hideStealthDc: clearHide ? null : hideStealthDc ?? this.hideStealthDc,
+      hideCoverPending: clearHide
+          ? false
+          : hideCoverPending ?? this.hideCoverPending,
+      hiddenAttackKey:
+          hiddenAttackKey ?? (clearHiddenAttack ? null : this.hiddenAttackKey),
+      hiddenAttackDc:
+          hiddenAttackDc ?? (clearHiddenAttack ? null : this.hiddenAttackDc),
       concentrationTurnsRemaining:
           clearConcentration || concentrationTurnsRemaining == 0
           ? null

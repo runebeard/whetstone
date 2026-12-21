@@ -2178,6 +2178,80 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Spell? get activeConcentrationSpell =>
       characterState.activeConcentrationSpellFor(character);
 
+  Future<void> manageHide() async {
+    final dc = characterState.hideStealthDc;
+    if (dc == null) return;
+    final end = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Hide · Invisible'),
+        content: Text(
+          'Detection DC $dc. Confirm which enemies can perceive you. End Hide if an enemy finds you or you make noise louder than a whisper.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Close'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('End Hide'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && end == true && characterState.hideStealthDc == dc) {
+      updateCharacterState(
+        characterState.copyWith(clearHide: true, clearHiddenAttack: true),
+      );
+      recordSessionEvent(SessionEventType.condition, 'Hide ended');
+    }
+  }
+
+  Future<bool> settleHideCover() async {
+    if (!characterState.hideCoverPending ||
+        characterState.hideStealthDc == null) {
+      return true;
+    }
+    final dc = characterState.hideStealthDc;
+    final cover = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Stealth Attack · End-turn cover'),
+        content: const Text(
+          'Confirm that you ended the turn behind Three-Quarters or Total Cover. Otherwise, the attack ended your Hide invisibility.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('No qualifying cover'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Qualifying cover'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || cover == null) return false;
+    if (characterState.hideStealthDc == dc && characterState.hideCoverPending) {
+      updateCharacterState(
+        characterState.copyWith(clearHide: !cover, hideCoverPending: false),
+      );
+      recordSessionEvent(
+        SessionEventType.condition,
+        cover
+            ? 'Stealth Attack · Hide retained'
+            : 'Stealth Attack · Hide ended',
+      );
+    }
+    return true;
+  }
+
   void endSelfOffensiveEffects(
     String reason, {
     bool preserveInvisibility = false,
@@ -8577,6 +8651,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void trackSpellAction(Spell spell, {bool newCast = true}) {
     if (newCast) {
+      final verbal = RegExp(
+        r'(^|,\s*)V\b',
+        caseSensitive: false,
+      ).hasMatch(spell.components ?? '');
+      if (characterState.hiddenAttackKey != null ||
+          (characterState.hideStealthDc != null &&
+              verbal &&
+              !applyingMetamagic(spell, Metamagic.subtle))) {
+        updateCharacterState(
+          characterState.copyWith(
+            clearHide: verbal && !applyingMetamagic(spell, Metamagic.subtle),
+            clearHiddenAttack: true,
+          ),
+        );
+      }
       endSelfOffensiveEffects(
         'You cast ${spell.name}.',
         preserveInvisibility: characterState.concentrationSpellId == spell.id,
@@ -11233,6 +11322,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           difference +
           sacredWeaponAttackBonus(weapon),
       attackRoll: true,
+      hiddenAttackWeaponKey: weapon.sneakAttackEligible
+          ? weapon.actionKey
+          : null,
       criticalThreshold: character.weaponCriticalThreshold,
       peerlessEligible: true,
       strengthAttack: ability == Ability.strength,
@@ -15773,7 +15865,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  void beginAnotherCreatureTurn() {
+  Future<bool> beginAnotherCreatureTurn() async {
+    if (characterState.hideCoverPending && !await settleHideCover()) {
+      return false;
+    }
+    if (!mounted || currentMode != CharacterMode.combat) return false;
+    if (characterState.hiddenAttackKey != null) {
+      updateCharacterState(characterState.copyWith(clearHiddenAttack: true));
+    }
     pactWeaponAttacksRemaining = 0;
     beastMultiattackRemaining = {};
     pendingPreciseHunterTarget = null;
@@ -15805,6 +15904,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail:
           'Sneak Attack, Colossus Slayer, Savage Attacker and Stunning Strike refreshed; Steady Aim ended. Action, Bonus Action and Reaction are unchanged.',
     );
+    return true;
   }
 
   bool get canUseSuperiorHunterDefense =>
@@ -16940,7 +17040,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         usedCombatActions.contains(CombatActionCost.reaction)) {
       return false;
     }
-    if (!sameTurn) beginAnotherCreatureTurn();
+    if (!sameTurn && !await beginAnotherCreatureTurn()) return false;
     return true;
   }
 
@@ -17614,6 +17714,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       reactionAttack: asReaction,
       peerlessEligible: true,
       attackRoll: true,
+      hiddenAttackWeaponKey: action is Weapon && action.sneakAttackEligible
+          ? action.actionKey
+          : null,
       criticalThreshold: threshold,
       declaredTarget: guidingTarget,
       onD20Rolled: (mode, dice) {
@@ -18971,6 +19074,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       strengthAttack: weapon.usesStrength,
       peerlessEligible: true,
       attackRoll: true,
+      hiddenAttackWeaponKey: weapon.sneakAttackEligible
+          ? weapon.actionKey
+          : null,
       criticalThreshold: character.weaponCriticalThreshold,
       hasAdvantage: consumeSteadyAimAdvantage(),
     );
@@ -19158,7 +19264,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         character.sneakAttackDice > 0 &&
         weapon.sneakAttackEligible &&
         !sneakAttackUsedThisTurn;
-    if (!canUse()) return;
+    final hiddenAttackDc = characterState.hiddenAttackKey == weapon.actionKey
+        ? characterState.hiddenAttackDc
+        : null;
+    void discardPendingHide() {
+      if (characterState.hiddenAttackKey == weapon.actionKey) {
+        updateCharacterState(characterState.copyWith(clearHiddenAttack: true));
+      }
+    }
+
+    if (!canUse()) {
+      discardPendingHide();
+      return;
+    }
     final selection = await showDialog<SneakAttackSelection>(
       context: context,
       builder: (context) => SneakAttackDialog(
@@ -19180,9 +19298,24 @@ class _CharacterOverviewState extends State<CharacterOverview>
           hasPoisonersKit: hasPoisonersKit,
           hasSupremeSneak: character.hasSupremeSneak,
         )) {
+      if (mounted) discardPendingHide();
       return;
     }
     sneakAttackUsedThisTurn = true;
+    if (selection.effects.contains(CunningStrike.stealthAttack) &&
+        hiddenAttackDc != null &&
+        characterState.hiddenAttackKey == weapon.actionKey &&
+        characterState.hiddenAttackDc == hiddenAttackDc) {
+      updateCharacterState(
+        characterState.copyWith(
+          hideStealthDc: hiddenAttackDc,
+          hideCoverPending: true,
+          clearHiddenAttack: true,
+        ),
+      );
+    } else {
+      discardPendingHide();
+    }
     final expression = DiceExpression(
       diceCount:
           (character.sneakAttackDice - selection.diceCost) * (critical ? 2 : 1),
@@ -19256,7 +19389,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             !characterState.activeConditions.contains(steadyAimCondition))) {
       return;
     }
-    beginAnotherCreatureTurn();
+    await beginAnotherCreatureTurn();
   }
 
   Future<(DamageRoll, String)?> rollSavageAttackerDamage(
@@ -20297,6 +20430,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool peerlessEligible = false,
     bool darkLuckEligible = false,
     bool attackRoll = false,
+    String? hiddenAttackWeaponKey,
     bool savingThrow = false,
     String? declaredTarget,
     bool strengthAttack = false,
@@ -20478,7 +20612,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? diceRoller.rollDie(4)
         : 0;
     modifier += blessBonus + guidanceBonus;
-    if (attackRoll) endSelfOffensiveEffects('You made an attack roll.');
+    if (attackRoll) {
+      final hideDc = characterState.hideStealthDc;
+      if (hideDc != null || characterState.hiddenAttackKey != null) {
+        final canPreserve =
+            hideDc != null &&
+            character.hasSupremeSneak &&
+            hiddenAttackWeaponKey != null &&
+            mode.select(first, second) != 1;
+        updateCharacterState(
+          characterState.copyWith(
+            clearHide: true,
+            clearHiddenAttack: true,
+            hiddenAttackKey: canPreserve ? hiddenAttackWeaponKey : null,
+            hiddenAttackDc: canPreserve ? hideDc : null,
+          ),
+        );
+      }
+      endSelfOffensiveEffects('You made an attack roll.');
+    }
     final roll = CheckRoll(
       label: label,
       naturalRoll: mode.select(first, second),
@@ -27904,7 +28056,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Disengage': 'Your movement avoids opportunity attacks this turn.',
       'Dodge': 'Gain defensive benefits until your next turn.',
       'Help': 'Describe who you help and how.',
-      'Hide': 'Roll a Dexterity (Stealth) check.',
+      'Hide':
+          'Confirm you are heavily obscured or behind Three-Quarters or Total Cover and out of enemies’ line of sight. Roll Dexterity (Stealth) against DC 15.',
       'Search': 'Choose a Wisdom skill to check.',
       'Study': 'Choose an Intelligence skill to check.',
       'Influence': 'Choose a social skill if the GM calls for a check.',
@@ -28269,10 +28422,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ? (_) => 'Hunter’s Mark · Finding ${search.$1}'
             : choice == 'Hide'
             ? (roll) => roll.total >= 15
-                  ? 'Meets DC 15 · Confirm hiding conditions with the GM'
+                  ? 'Meets DC 15 · Confirm hiding conditions with the GM; this total is the detection DC'
                   : 'DC 15 · Failed check'
             : null,
       );
+      if (choice == 'Hide' && (tacticalMindCheck?.total ?? 0) >= 15) {
+        updateCharacterState(
+          characterState.copyWith(
+            hideStealthDc: tacticalMindCheck!.total,
+            hideCoverPending: false,
+            clearHiddenAttack: true,
+          ),
+        );
+      }
     }
   }
 
@@ -28399,6 +28561,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> advanceCombatTurn() async {
+    if (characterState.hideCoverPending && !await settleHideCover()) return;
+    if (!mounted || currentMode != CharacterMode.combat) return;
+    if (characterState.hiddenAttackKey != null) {
+      updateCharacterState(characterState.copyWith(clearHiddenAttack: true));
+    }
     if (character.hasThiefReflexes &&
         combatRound == 1 &&
         currentMode == CharacterMode.combat &&
@@ -28625,7 +28792,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     publishSession();
   }
 
-  void endCombat() {
+  Future<void> endCombat() async {
+    if (characterState.hideCoverPending && !await settleHideCover()) return;
+    if (!mounted || currentMode != CharacterMode.combat) return;
+    if (characterState.hiddenAttackKey != null) {
+      updateCharacterState(characterState.copyWith(clearHiddenAttack: true));
+    }
     vexTargets.clear();
     guidingBoltTargets.clear();
     armedGuidingBoltTarget = null;
@@ -31928,6 +32100,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: characterState.activeFireShield,
                 icon: const Icon(Icons.local_fire_department_outlined),
                 onPressed: manageFireShield,
+              ),
+            if (characterState.hideStealthDc != null)
+              IconButton(
+                tooltip: 'Hide · DC ${characterState.hideStealthDc}',
+                icon: const Icon(Icons.visibility_off_outlined),
+                onPressed: manageHide,
               ),
             if (characterState.activeWardingBond != null)
               IconButton(
