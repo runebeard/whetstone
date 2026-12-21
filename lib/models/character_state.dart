@@ -9,6 +9,7 @@ import 'spell.dart';
 import 'spell_light.dart';
 
 const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
+const wardingBondConditionPrefix = 'Warding Bond · ';
 const ragingCondition = 'Raging';
 const recklessAttackCondition = 'Reckless Attack';
 const dodgingCondition = 'Dodging';
@@ -1167,6 +1168,32 @@ class CharacterState {
 
   CharacterState endNaturesVeilAfterOwnTurn() =>
       conditionTurns[naturesVeilCondition] == 1 ? endNaturesVeil() : this;
+
+  String? get activeWardingBond => conditionTurns.keys
+      .where(
+        (condition) =>
+            condition.startsWith(wardingBondConditionPrefix) &&
+            hasTimedCondition(condition) &&
+            activeConditions.contains(condition),
+      )
+      .firstOrNull;
+
+  CharacterState endWardingBond() => copyWith(
+    activeConditions: activeConditions
+        .where((condition) => !condition.startsWith(wardingBondConditionPrefix))
+        .toSet(),
+  );
+
+  CharacterState castWardingBond(String target, {int turns = 600}) {
+    final name = target.trim();
+    if (name.isEmpty || turns <= 0 || currentHp <= 0) return this;
+    final cleared = endWardingBond();
+    final condition = '$wardingBondConditionPrefix$name';
+    return cleared.copyWith(
+      activeConditions: {...cleared.activeConditions, condition},
+      conditionTurns: {...cleared.conditionTurns, condition: turns},
+    );
+  }
 
   String? get gazeOfTwoMindsConnection => conditionTurns.keys
       .where((condition) => condition.startsWith(gazeOfTwoMindsConditionPrefix))

@@ -304,6 +304,7 @@ class RestPlan {
         mageArmorCondition,
         mirrorImageCondition,
         ?currentState.activeSanctuary,
+        ?currentState.activeWardingBond,
         ?currentState.activeDisguiseSelf,
         blinkCondition,
         blinkRolledCondition,

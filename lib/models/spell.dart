@@ -65,6 +65,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'invisibility';
 
+  bool get isWardingBond =>
+      level == 2 &&
+      !concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'warding bond';
+
   bool get isGreaterInvisibility =>
       level == 4 &&
       concentration &&

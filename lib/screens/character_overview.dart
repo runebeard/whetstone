@@ -852,6 +852,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (character.heavyArmourConfirmed) {
       characterState = characterState.endRage();
     }
+    if (characterState.currentHp == 0 &&
+        characterState.activeWardingBond != null) {
+      characterState = characterState.endWardingBond();
+    }
     characterState = normalizePactWeapon(characterState);
     characterState = normalizeGiftOfTheProtectors(characterState);
     characterState = normalizeOriginTimedTraits(character, characterState);
@@ -1312,6 +1316,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!hasGazeOfTwoMinds ||
         (updatedState.currentHp == 0 && updatedState.deathSaveFailures >= 3)) {
       updatedState = updatedState.endGazeOfTwoMinds();
+    }
+    if (updatedState.currentHp == 0 && updatedState.activeWardingBond != null) {
+      updatedState = updatedState.endWardingBond();
     }
     updatedState = normalizePactWeapon(updatedState);
     pactWeaponAttacksRemaining =
@@ -9924,6 +9931,138 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<String?> chooseWardingBondTarget() async {
+    var target = '';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Warding Bond · Target'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm a willing other creature you touch. Both of you must wear platinum rings worth 50 GP or more each. The target gains +1 AC and saves and Resistance to all damage. You take the same damage when the target takes damage. Recasting on either creature ends the earlier bond.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                autofocus: true,
+                decoration: const InputDecoration(labelText: 'Other creature'),
+                onChanged: (value) => update(() => target = value.trim()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: target.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, target),
+              child: const Text('Confirm bond'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> manageWardingBond() async {
+    final bond = characterState.activeWardingBond;
+    if (bond == null || characterState.currentHp == 0) return;
+    final target = bond.substring(wardingBondConditionPrefix.length);
+    final turns = characterState.conditionTurns[bond]!;
+    final mode = currentMode;
+    final round = combatRound;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Warding Bond · $target'),
+        scrollable: true,
+        content: Text(
+          '$turns six-second turns remaining. The target has +1 AC and saving throws and Resistance to all damage. Confirm both rings are worn and the creatures remain within 60 feet. End the bond if either is targeted by another Warding Bond.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'end'),
+            child: const Text('End bond'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'time'),
+            child: const Text('Advance minutes'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'damage'),
+            child: const Text('Record shared damage'),
+          ),
+        ],
+      ),
+    );
+    bool sameBond() =>
+        mounted &&
+        characterState.activeWardingBond == bond &&
+        characterState.currentHp > 0 &&
+        currentMode == mode &&
+        combatRound == round;
+    if (!mounted || !sameBond() || choice == null) return;
+    if (choice == 'end') {
+      updateCharacterState(characterState.endWardingBond());
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Warding Bond ended',
+        detail: target,
+      );
+      return;
+    }
+    final value = await showDialog<int>(
+      context: context,
+      builder: (context) => StatEditDialog(
+        title: choice == 'time'
+            ? 'Warding Bond · Minutes elapsed'
+            : 'Shared damage · Confirm final amount after applicable reductions',
+        initialValue: 1,
+      ),
+    );
+    if (!sameBond() || value == null) return;
+    if (choice == 'time') {
+      final previous = characterState.conditionTurns[bond]!;
+      final remaining = previous - value.clamp(0, previous) * 10;
+      updateCharacterState(
+        remaining <= 0
+            ? characterState.endWardingBond()
+            : characterState.copyWith(
+                conditionTurns: {
+                  ...characterState.conditionTurns,
+                  bond: remaining,
+                },
+              ),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Warding Bond · Time advanced',
+        detail: '$value minutes',
+      );
+      return;
+    }
+    final damaged = characterState.takeDamage(value);
+    final resolved = await resolveDamageSurvival(damaged, value);
+    if (!sameBond()) return;
+    updateCharacterState(resolved);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Warding Bond · Shared damage',
+      detail: '$value damage from $target',
+    );
+    await promptConcentrationAfterDamage(value);
+  }
+
   Future<String?> choosePrayerTargets() => showDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
@@ -11470,6 +11609,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? wardingBondTarget;
+    if (spell.isWardingBond) {
+      wardingBondTarget = await chooseWardingBondTarget();
+      if (!mounted ||
+          wardingBondTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? prayerTargets;
     if (spell.isPrayerOfHealing) {
       prayerTargets = await choosePrayerTargets();
@@ -12825,6 +12973,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
         await applyPowerWordHeal(
           powerWordHealSelf,
           twoTargets: twoCreationTargets == true,
+        );
+        return;
+      }
+      if (wardingBondTarget != null) {
+        updateCharacterState(
+          characterState.castWardingBond(
+            wardingBondTarget,
+            turns: extendingSpell(spell) ? 1200 : 600,
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Warding Bond cast',
+          detail:
+              '$wardingBondTarget gains +1 AC and saving throws and Resistance to all damage while the bond lasts. Record shared damage using the bond control.',
         );
         return;
       }
@@ -31441,6 +31604,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: characterState.activeFireShield,
                 icon: const Icon(Icons.local_fire_department_outlined),
                 onPressed: manageFireShield,
+              ),
+            if (characterState.activeWardingBond != null)
+              IconButton(
+                tooltip: characterState.activeWardingBond,
+                icon: const Icon(Icons.link),
+                onPressed: manageWardingBond,
               ),
             if (characterState.aidBonus > 0)
               IconButton(
