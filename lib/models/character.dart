@@ -792,8 +792,19 @@ class Character {
   int get originHpPerLevel =>
       (origin?.speciesId == 'dwarf' ? 1 : 0) + (hasOriginFeat('tough') ? 2 : 0);
 
+  Set<String> get toolProficiencies => {
+    ...?origin?.toolProficiencies,
+    for (final choice in warlockLessonTraining(this))
+      if (choice.startsWith('tool:')) choice.substring(5),
+  };
+
   SkillProficiency proficiencyFor(Skill skill) {
-    return skillProficiencies[skill.id] ?? SkillProficiency.none;
+    final saved = skillProficiencies[skill.id] ?? SkillProficiency.none;
+    if (saved == SkillProficiency.none &&
+        warlockLessonTraining(this).contains('skill:${skill.id}')) {
+      return SkillProficiency.proficient;
+    }
+    return saved;
   }
 
   static Ability? _optionalAbility(Object? name) =>

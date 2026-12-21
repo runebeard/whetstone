@@ -18,6 +18,7 @@ import '../content/quick_create.dart'
 import '../content/ranger_spells.dart';
 import '../content/starting_capstones.dart';
 import '../content/warlock_spells.dart';
+import '../content/warlock_invocations.dart';
 
 import '../models/built_in_class.dart';
 import '../models/ability.dart';
@@ -741,13 +742,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       }
     }
     var updatedOrigin = current.origin;
+    final previousLessonFeature = selectedLessonMagicFeature(current);
+    var nextLessonFeature = previousLessonFeature;
     if (level > current.level && originSpellReplacements.isNotEmpty) {
       try {
-        updatedOrigin = replaceMagicInitiateSpells(
-          current,
-          originSpellReplacements,
-          level - current.level,
-        ).origin;
+        updatedOrigin = replaceMagicInitiateSpells(current, {
+          for (final entry in originSpellReplacements.entries)
+            if (!entry.key.startsWith('lesson.')) entry.key: entry.value,
+        }, level - current.level).origin;
+        if (previousLessonFeature != null) {
+          nextLessonFeature = replaceLessonMagicSpells(previousLessonFeature, {
+            for (final entry in originSpellReplacements.entries)
+              if (entry.key.startsWith('lesson.')) entry.key: entry.value,
+          }, level - current.level);
+        }
       } on ArgumentError catch (error) {
         showProgressionMessage('${error.message}');
         return;
@@ -771,6 +779,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       level: level,
       additionalClassLevels: allocation,
       origin: updatedOrigin,
+      features: [
+        for (final feature in current.features)
+          if (feature.id == previousLessonFeature?.id)
+            nextLessonFeature!
+          else
+            feature,
+      ],
       subclasses: subclasses,
       divineOrder: divineOrder,
       primalOrder: primalOrder,
@@ -865,6 +880,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       return;
     }
     final pins = {...pinnedActionKeys};
+    if (previousLessonFeature != null &&
+        nextLessonFeature != null &&
+        pins.remove(previousLessonFeature.actionKey)) {
+      pins.add(nextLessonFeature.actionKey);
+    }
     final allSwaps = [
       ...[swap, discovery, bardSwap].nonNulls,
       ...cantripReplacements.values,
@@ -954,7 +974,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             resources: updatedResources(level, allocation),
             initialInventory: [...inventory],
             features: [
-              ...features,
+              for (final feature in features)
+                if (feature.id == previousLessonFeature?.id)
+                  nextLessonFeature!
+                else
+                  feature,
               if (grantsBodyAndMind) bodyAndMindFeature,
               if (grantsPrimalChampion) primalChampionFeature,
             ],
@@ -970,15 +994,33 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final gained =
         (int.tryParse(levelController.text) ?? widget.character.level) -
         widget.character.level;
-    if (origin == null ||
-        !origin.managedGrants ||
-        gained < 1 ||
-        origin.validate() != null) {
-      return;
-    }
-    for (final slot in origin.featSlots.entries.where(
-      (s) => s.value == 'magicInitiate',
-    )) {
+    if (gained < 1) return;
+    final lessonFeature = selectedLessonMagicFeature(widget.character);
+    final lesson = lessonFeature == null
+        ? null
+        : parseWarlockLesson(lessonFeature);
+    final slots = [
+      if (origin != null && origin.managedGrants && origin.validate() == null)
+        for (final slot in origin.featSlots.entries)
+          if (slot.value == 'magicInitiate')
+            (
+              key: slot.key,
+              list: origin.magicClassFor(slot.key)!,
+              label: slot.key == 'background' ? 'Background' : 'Human feat',
+              spells: [
+                for (var n = 1; n <= 3; n++)
+                  origin.choices['${slot.key}.spell$n']!,
+              ],
+            ),
+      if (lesson != null)
+        (
+          key: 'lesson',
+          list: lesson.choices[0],
+          label: 'Lessons of the First Ones',
+          spells: lesson.choices.skip(2).toList(),
+        ),
+    ];
+    for (final slot in slots) {
       final count = originSpellReplacements.keys
           .where((key) => key.startsWith('${slot.key}.'))
           .length;
@@ -989,7 +1031,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Magic Initiate · ${origin.magicClassFor(slot.key)} · ${slot.key == 'background' ? 'Background' : 'Human feat'}',
+                'Magic Initiate · ${slot.list} · ${slot.label}',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               Text(
@@ -1000,12 +1042,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   builder: (context) {
                     final key = '${slot.key}.spell$n';
                     final current =
-                        originSpellReplacements[key] ?? origin.choices[key]!;
+                        originSpellReplacements[key] ?? slot.spells[n - 1];
                     final other = {
                       for (var index = 1; index <= 3; index++)
                         if (index != n)
                           originSpellReplacements['${slot.key}.spell$index'] ??
-                              origin.choices['${slot.key}.spell$index']!,
+                              slot.spells[index - 1],
                     };
                     return Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -1015,13 +1057,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         isExpanded: true,
                         decoration: InputDecoration(
                           labelText:
-                              '${n == 3 ? 'Level-1 spell' : 'Cantrip $n'} · originally ${origin.choices[key]}',
+                              '${n == 3 ? 'Level-1 spell' : 'Cantrip $n'} · originally ${slot.spells[n - 1]}',
                         ),
                         items: [
                           for (final entry in originSpellMetadata.entries)
                             if (entry.value['level'] == (n == 3 ? 1 : 0) &&
                                 (entry.value['classes'] as List).contains(
-                                  origin.magicClassFor(slot.key),
+                                  slot.list,
                                 ) &&
                                 !other.contains(entry.key))
                               DropdownMenuItem(
@@ -1037,7 +1079,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                                 originSpellReplacements.containsKey(key)
                             ? (value) => setState(() {
                                 if (value == null ||
-                                    value == origin.choices[key]) {
+                                    value == slot.spells[n - 1]) {
                                   originSpellReplacements.remove(key);
                                 } else {
                                   originSpellReplacements[key] = value;

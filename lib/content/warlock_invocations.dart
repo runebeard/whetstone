@@ -3,6 +3,7 @@ import '../models/character.dart';
 import '../models/character_origin.dart';
 import '../models/character_resource.dart';
 import '../models/feature.dart';
+import '../models/skill.dart';
 import '../models/spell.dart';
 import 'beta5_spell_reference.dart';
 import 'origin_grants.dart';
@@ -212,30 +213,173 @@ enum WarlockInvocation {
 
 const warlockLessonFeats = {
   'alert',
+  'crafter',
   'healer',
   'lucky',
+  'magicInitiate',
+  'musician',
   'savageAttacker',
+  'skilled',
   'tavernBrawler',
   'tough',
 };
 
-String? warlockLessonFeat(Feature feature) {
-  final prefix = '${WarlockInvocation.lessonsOfTheFirstOnes.featureId}/';
-  if (!feature.id.startsWith(prefix)) return null;
-  final id = feature.id.substring(prefix.length);
-  return warlockLessonFeats.contains(id) ? id : null;
+const warlockLessonTrainingFeats = {'crafter', 'musician', 'skilled'};
+
+Map<String, String> warlockLessonTrainingCatalog(String feat) => {
+  if (feat == 'skilled')
+    for (final skill in standardSkills) 'skill:${skill.id}': skill.name,
+  for (final tool in switch (feat) {
+    'crafter' => artisanTools,
+    'musician' => musicalInstruments,
+    'skilled' => originToolChoices,
+    _ => const <String>[],
+  })
+    'tool:$tool': tool,
+};
+
+bool _validLessonChoices(String feat, List<String> choices) {
+  if (!warlockLessonFeats.contains(feat)) return false;
+  if (feat == 'magicInitiate') {
+    if (choices.length != 5 ||
+        !const ['Cleric', 'Druid', 'Wizard'].contains(choices[0]) ||
+        !const ['intelligence', 'wisdom', 'charisma'].contains(choices[1]) ||
+        choices.skip(2).toSet().length != 3) {
+      return false;
+    }
+    for (var i = 2; i < 5; i++) {
+      final spell = originSpellMetadata[choices[i]];
+      if (spell == null ||
+          spell['level'] != (i == 4 ? 1 : 0) ||
+          !(spell['classes'] as List).contains(choices[0])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (!warlockLessonTrainingFeats.contains(feat)) return choices.isEmpty;
+  final catalog = warlockLessonTrainingCatalog(feat);
+  return choices.length == 3 &&
+      choices.toSet().length == 3 &&
+      choices.every(catalog.containsKey);
 }
 
-Feature warlockLessonFeature(String feat) {
-  if (!warlockLessonFeats.contains(feat)) {
-    throw ArgumentError.value(feat, 'feat');
+({String feat, List<String> choices})? parseWarlockLesson(Feature feature) {
+  final prefix = '${WarlockInvocation.lessonsOfTheFirstOnes.featureId}/';
+  if (!feature.id.startsWith(prefix)) return null;
+  final parts = feature.id.substring(prefix.length).split('/');
+  try {
+    final choices = parts.skip(1).map(Uri.decodeComponent).toList();
+    if (_validLessonChoices(parts.first, choices)) {
+      return (feat: parts.first, choices: choices);
+    }
+  } on FormatException {
+    return null;
+  } on ArgumentError {
+    return null;
+  }
+  return null;
+}
+
+String? warlockLessonFeat(Feature feature) => parseWarlockLesson(feature)?.feat;
+
+Feature warlockLessonFeature(String feat, {List<String> choices = const []}) {
+  if (!_validLessonChoices(feat, choices)) {
+    throw ArgumentError('Choose valid Origin feat options.');
   }
   final invocation = WarlockInvocation.lessonsOfTheFirstOnes;
+  final training = warlockLessonTrainingCatalog(feat);
+  final summary = [
+    originFeatGuidance[feat]!,
+    if (feat == 'magicInitiate')
+      '${choices[0]} · ${Ability.values.byName(choices[1]).label}: ${choices.skip(2).join(', ')}.',
+    if (warlockLessonTrainingFeats.contains(feat))
+      'Proficiencies: ${choices.map((choice) => training[choice]!).join(', ')}.',
+  ].join('\n');
   return Feature(
-    id: '${invocation.featureId}/$feat',
-    name: '${invocation.label} · ${originFeats[feat]}',
-    summary: originFeatGuidance[feat]!,
+    id: [
+      invocation.featureId,
+      feat,
+      ...choices.map(Uri.encodeComponent),
+    ].join('/'),
+    name:
+        '${invocation.label} · ${originFeats[feat]}${feat == 'magicInitiate' ? ' (${choices[0]})' : ''}',
+    summary: summary,
   );
+}
+
+Set<String> warlockLessonTraining(Character character) => {
+  for (final selection in selectedWarlockInvocations(character))
+    if (parseWarlockLesson(selection.feature) case final lesson?
+        when warlockLessonTrainingFeats.contains(lesson.feat))
+      ...lesson.choices,
+};
+
+Map<String, String> warlockLessonTrainingOptions(
+  Character character,
+  String feat,
+) {
+  final trained = {
+    for (final skill in standardSkills)
+      if (character.proficiencyFor(skill) != SkillProficiency.none ||
+          character.origin?.skillIds.contains(skill.id) == true)
+        'skill:${skill.id}',
+    for (final tool in character.toolProficiencies) 'tool:$tool',
+  };
+  return {
+    for (final option in warlockLessonTrainingCatalog(feat).entries)
+      if (!trained.contains(option.key)) option.key: option.value,
+  };
+}
+
+Set<String> availableLessonMagicClasses(Character character) {
+  final origin = character.origin;
+  return {'Cleric', 'Druid', 'Wizard'}.difference({
+    if (origin != null)
+      for (final slot in origin.featSlots.entries)
+        if (slot.value == 'magicInitiate') ?origin.magicClassFor(slot.key),
+  });
+}
+
+Feature? selectedLessonMagicFeature(Character character) =>
+    selectedWarlockInvocations(character)
+        .where((s) => warlockLessonFeat(s.feature) == 'magicInitiate')
+        .firstOrNull
+        ?.feature;
+
+Feature replaceLessonMagicSpells(
+  Feature feature,
+  Map<String, String> changes,
+  int gainedLevels,
+) {
+  final lesson = parseWarlockLesson(feature);
+  if (lesson == null ||
+      lesson.feat != 'magicInitiate' ||
+      gainedLevels < 1 ||
+      changes.keys.any(
+        (key) => !const [
+          'lesson.spell1',
+          'lesson.spell2',
+          'lesson.spell3',
+        ].contains(key),
+      )) {
+    throw ArgumentError('Choose spells belonging to this Magic Initiate feat.');
+  }
+  final choices = [
+    ...lesson.choices.take(2),
+    for (var n = 1; n <= 3; n++)
+      changes['lesson.spell$n'] ?? lesson.choices[n + 1],
+  ];
+  var count = 0;
+  for (var i = 2; i < choices.length; i++) {
+    if (choices[i] != lesson.choices[i]) count++;
+  }
+  if (count > gainedLevels) {
+    throw ArgumentError(
+      'Replace at most one Magic Initiate spell per gained level.',
+    );
+  }
+  return warlockLessonFeature('magicInitiate', choices: choices);
 }
 
 Set<String> selectedWarlockLessonFeats(Character character) => {
@@ -245,9 +389,33 @@ Set<String> selectedWarlockLessonFeats(Character character) => {
 
 Set<String> availableWarlockLessonFeats(Character character) {
   if (character.levelInClass('Warlock') < 2) return {};
-  return warlockLessonFeats
-      .difference(character.origin?.featSlots.values.toSet() ?? {})
-      .difference(selectedWarlockLessonFeats(character));
+  final existing = selectedWarlockLessonFeats(character);
+  return {
+    for (final feat in warlockLessonFeats)
+      if (!existing.contains(feat) &&
+          (feat == 'skilled' ||
+              feat == 'magicInitiate' ||
+              character.origin?.hasFeat(feat) != true) &&
+          (feat != 'magicInitiate' ||
+              availableLessonMagicClasses(character).isNotEmpty) &&
+          (!warlockLessonTrainingFeats.contains(feat) ||
+              warlockLessonTrainingOptions(character, feat).length >= 3))
+        feat,
+  };
+}
+
+bool eligibleWarlockLessonFeature(Character character, Feature feature) {
+  final lesson = parseWarlockLesson(feature);
+  return lesson != null &&
+      availableWarlockLessonFeats(character).contains(lesson.feat) &&
+      (lesson.feat != 'magicInitiate' ||
+          availableLessonMagicClasses(
+            character,
+          ).contains(lesson.choices.first)) &&
+      (!warlockLessonTrainingFeats.contains(lesson.feat) ||
+          lesson.choices.every(
+            warlockLessonTrainingOptions(character, lesson.feat).containsKey,
+          ));
 }
 
 /// Adjust permanent HP and initiative when changing the invocation loadout.
@@ -319,13 +487,23 @@ List<SelectedWarlockInvocation> selectedWarlockInvocations(
   final distinct = <String, SelectedWarlockInvocation>{};
   for (final feature in character.features) {
     final choice = invocationForFeature(feature);
-    final lesson = warlockLessonFeat(feature);
-    if (lesson != null && character.origin?.hasFeat(lesson) == true) {
+    final lessonData = parseWarlockLesson(feature);
+    final lesson = lessonData?.feat;
+    if (lesson != null &&
+        lesson != 'skilled' &&
+        lesson != 'magicInitiate' &&
+        character.origin?.hasFeat(lesson) == true) {
+      continue;
+    }
+    if (lesson == 'magicInitiate' &&
+        !availableLessonMagicClasses(
+          character,
+        ).contains(lessonData!.choices.first)) {
       continue;
     }
     if (choice != null && level >= choice.minimumLevel) {
       distinct.putIfAbsent(
-        feature.id,
+        lesson == null ? feature.id : '${choice.featureId}/$lesson',
         () => (choice: choice, feature: feature),
       );
     }
@@ -501,9 +679,7 @@ Character replaceSelectedWarlockInvocation(
             next,
           ).any((spell) => next.forCantrip(spell).id == after.id)) ||
       (next.requiresOriginFeat &&
-          !availableWarlockLessonFeats(
-            character,
-          ).contains(warlockLessonFeat(after)))) {
+          !eligibleWarlockLessonFeature(character, after))) {
     throw ArgumentError(
       'Choose an eligible new invocation after gaining a Warlock level.',
     );
@@ -657,29 +833,31 @@ Character withWarlockInvocationResources(Character character) {
   final hasGift = knownWarlockInvocations(
     character,
   ).contains(WarlockInvocation.giftOfTheDepths);
-  return withWarlockLessonLuck(
-    character.copyWith(
-      resources: [
-        for (final resource in character.resources)
-          if (resource.id != id && resource.id != giftOfTheProtectorsId)
-            resource,
-        if (hasGiftOfTheProtectors(character))
-          const CharacterResource(
-            id: giftOfTheProtectorsId,
-            name: 'Gift of the Protectors',
-            maximum: 1,
-            initialValue: 1,
-            rechargePeriod: RechargePeriod.longRest,
-          ),
-        if (hasGift)
-          CharacterResource(
-            id: id,
-            name: 'Gift of the Depths · Water Breathing',
-            maximum: 1,
-            initialValue: 1,
-            rechargePeriod: RechargePeriod.longRest,
-          ),
-      ],
+  return withWarlockLessonSpellGrants(
+    withWarlockLessonLuck(
+      character.copyWith(
+        resources: [
+          for (final resource in character.resources)
+            if (resource.id != id && resource.id != giftOfTheProtectorsId)
+              resource,
+          if (hasGiftOfTheProtectors(character))
+            const CharacterResource(
+              id: giftOfTheProtectorsId,
+              name: 'Gift of the Protectors',
+              maximum: 1,
+              initialValue: 1,
+              rechargePeriod: RechargePeriod.longRest,
+            ),
+          if (hasGift)
+            CharacterResource(
+              id: id,
+              name: 'Gift of the Depths · Water Breathing',
+              maximum: 1,
+              initialValue: 1,
+              rechargePeriod: RechargePeriod.longRest,
+            ),
+        ],
+      ),
     ),
   );
 }

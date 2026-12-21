@@ -24001,14 +24001,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   List<String> get musicianInstruments {
-    final origin = character.origin;
-    if (origin == null ||
-        !origin.featSlots.values.contains('musician') ||
+    if (!character.hasOriginFeat('musician') ||
         character.proficiencyBonus < 1 ||
         !characterState.canConcentrate) {
       return const [];
     }
-    return musicalInstruments.where(origin.toolProficiencies.contains).toList();
+    return musicalInstruments
+        .where(character.toolProficiencies.contains)
+        .toList();
   }
 
   Future<void> performMusicianAfterRest(RestType restType) async {
@@ -24529,7 +24529,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !availableWarlockLessonFeats(character).contains(feat)) {
         return null;
       }
-      return warlockLessonFeature(feat);
+      if (feat == 'magicInitiate') return chooseLessonMagicInitiate();
+      if (!warlockLessonTrainingFeats.contains(feat)) {
+        return warlockLessonFeature(feat);
+      }
+      final choices = <String>[];
+      for (var i = 0; i < 3; i++) {
+        final available = warlockLessonTrainingOptions(character, feat);
+        final choice = await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text(
+              '${originFeats[feat]} · Choose proficiency ${i + 1} of 3',
+            ),
+            children: [
+              for (final option in available.entries)
+                if (!choices.contains(option.key))
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, option.key),
+                    child: Text(option.value),
+                  ),
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || choice == null) return null;
+        choices.add(choice);
+      }
+      final feature = warlockLessonFeature(feat, choices: choices);
+      return eligibleWarlockLessonFeature(character, feature) ? feature : null;
     }
     if (!invocation.requiresCantrip) return invocation.feature;
     final spell = await showDialog<Spell>(
@@ -24564,6 +24595,68 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return null;
     }
     return invocation.forCantrip(spell);
+  }
+
+  Future<String?> pickLessonMagicOption(
+    String title,
+    Map<String, String> options,
+  ) => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(title),
+      children: [
+        for (final option in options.entries)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, option.key),
+            child: Text(option.value),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Future<Feature?> chooseLessonMagicInitiate() async {
+    final list = await pickLessonMagicOption('Magic Initiate · Spell List', {
+      for (final item in availableLessonMagicClasses(character)) item: item,
+    });
+    if (!mounted || list == null) return null;
+    final ability = await pickLessonMagicOption(
+      'Magic Initiate · Casting Ability',
+      {
+        for (final ability in [
+          Ability.intelligence,
+          Ability.wisdom,
+          Ability.charisma,
+        ])
+          ability.name: ability.label,
+      },
+    );
+    if (!mounted || ability == null) return null;
+    final names = <String>[];
+    for (var i = 0; i < 3; i++) {
+      final spell = await pickLessonMagicOption(
+        i == 2
+            ? 'Magic Initiate · Level 1 Spell'
+            : 'Magic Initiate · Cantrip ${i + 1}',
+        {
+          for (final entry in originSpellMetadata.entries)
+            if (entry.value['level'] == (i == 2 ? 1 : 0) &&
+                (entry.value['classes'] as List).contains(list) &&
+                !names.contains(entry.key))
+              entry.key: entry.key,
+        },
+      );
+      if (!mounted || spell == null) return null;
+      names.add(spell);
+    }
+    final feature = warlockLessonFeature(
+      'magicInitiate',
+      choices: [list, ability, ...names],
+    );
+    return eligibleWarlockLessonFeature(character, feature) ? feature : null;
   }
 
   Future<WarlockInvocation?> pickWarlockInvocation(
@@ -24650,7 +24743,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final feature = await chooseInvocationFeature(invocation);
     if (!mounted ||
         feature == null ||
-        !availableWarlockInvocations(character).contains(invocation)) {
+        !availableWarlockInvocations(character).contains(invocation) ||
+        (invocation.requiresOriginFeat &&
+            !eligibleWarlockLessonFeature(character, feature))) {
       return;
     }
     final updated = character.copyWith(

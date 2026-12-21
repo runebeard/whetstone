@@ -45,10 +45,26 @@ const speciesTraitGuidance = {
       'Choose Small or Medium size. 60-foot Darkvision, Thaumaturgy and the selected Fiendish Legacy’s resistance. Legacy spells unlock at levels 1/3/5 with the chosen casting ability. Levelled legacy spells have one free cast per Long Rest and can also use slots.',
 };
 
+const warlockLessonSpellSource = 'feat:lesson';
+
+List<(String, String, Ability, int)> warlockLessonSpellGrants(
+  Character character,
+) {
+  final feature = selectedLessonMagicFeature(character);
+  final lesson = feature == null ? null : parseWarlockLesson(feature);
+  if (lesson == null) return [];
+  final choices = lesson.choices;
+  final ability = Ability.values.byName(choices[1]);
+  return [
+    for (var i = 2; i < 5; i++)
+      (warlockLessonSpellSource, choices[i], ability, i == 4 ? 1 : 0),
+  ];
+}
+
 List<(String, String, Ability, int)> originSpellGrants(Character character) {
   final origin = character.origin;
-  if (origin == null || !origin.managedGrants) return [];
-  final result = <(String, String, Ability, int)>[];
+  final result = warlockLessonSpellGrants(character);
+  if (origin == null || !origin.managedGrants) return result;
   void add(String source, String name, Ability ability, [int uses = 0]) {
     if (originSpellMetadata.containsKey(name)) {
       result.add((source, name, ability, uses));
@@ -189,6 +205,19 @@ String previousOriginFreeCastId(
   Character next,
   String resourceId,
 ) {
+  final previousLesson = selectedLessonMagicFeature(previous);
+  final nextLesson = selectedLessonMagicFeature(next);
+  final oldLesson = previousLesson == null
+      ? null
+      : parseWarlockLesson(previousLesson);
+  final newLesson = nextLesson == null ? null : parseWarlockLesson(nextLesson);
+  if (oldLesson != null &&
+      newLesson != null &&
+      oldLesson.choices[0] == newLesson.choices[0] &&
+      resourceId ==
+          'whetstone:free-cast:${originSpellId(warlockLessonSpellSource, newLesson.choices[4])}') {
+    return 'whetstone:free-cast:${originSpellId(warlockLessonSpellSource, oldLesson.choices[4])}';
+  }
   final before = previous.origin;
   final after = next.origin;
   if (before == null || after == null) return resourceId;
@@ -317,10 +346,54 @@ Character withHeroicWarriorResource(Character character) {
   return character;
 }
 
+Character withWarlockLessonSpellGrants(Character character) {
+  const spellPrefix = '$originGrantPrefix$warlockLessonSpellSource:spell:';
+  const resourcePrefix = 'whetstone:free-cast:$spellPrefix';
+  final grants = warlockLessonSpellGrants(character);
+  final expected = {
+    for (final grant in grants) originSpellId(grant.$1, grant.$2),
+  };
+  final removed = {
+    for (final spell in character.spells)
+      if (spell.id.startsWith(spellPrefix) && !expected.contains(spell.id))
+        spell.actionKey,
+  };
+  if (grants.isEmpty &&
+      removed.isEmpty &&
+      !character.resources.any((r) => r.id.startsWith(resourcePrefix))) {
+    return character;
+  }
+  return character.copyWith(
+    spells: [
+      for (final spell in character.spells)
+        if (!spell.id.startsWith(spellPrefix)) spell,
+      for (final grant in grants) originSpell(grant.$1, grant.$2, grant.$3),
+    ],
+    resources: [
+      for (final resource in character.resources)
+        if (!resource.id.startsWith(resourcePrefix)) resource,
+      for (final grant in grants)
+        if (grant.$4 > 0)
+          CharacterResource(
+            id: 'whetstone:free-cast:${originSpellId(grant.$1, grant.$2)}',
+            name: '${grant.$2} · Magic Initiate free cast',
+            maximum: grant.$4,
+            initialValue: grant.$4,
+            rechargePeriod: RechargePeriod.longRest,
+          ),
+    ],
+    initiallyPinnedActionKeys: character.initiallyPinnedActionKeys.difference(
+      removed,
+    ),
+  );
+}
+
 Character withOriginGrants(Character character) {
   final origin = character.origin;
   if (origin == null) {
-    return withHeroicWarriorResource(withWarlockLessonLuck(character));
+    return withHeroicWarriorResource(
+      withWarlockLessonSpellGrants(withWarlockLessonLuck(character)),
+    );
   }
   final grants = originSpellGrants(character);
   final expected = {for (final g in grants) originSpellId(g.$1, g.$2)};
@@ -413,42 +486,44 @@ Character withOriginGrants(Character character) {
       if (removed.contains(s.actionKey)) s.id,
   };
   return withHeroicWarriorResource(
-    withWarlockLessonLuck(
-      character.copyWith(
-        spells: spells,
-        clericCantripIds: character.clericCantripIds.difference(removedIds),
-        druidCantripIds: character.druidCantripIds.difference(removedIds),
-        sorcererSpellIds: character.sorcererSpellIds.difference(removedIds),
-        resources: [
-          for (final r in character.resources)
-            if (!r.id.startsWith(originGrantPrefix) &&
-                !r.id.startsWith('whetstone:free-cast:$originGrantPrefix'))
-              r,
-          ...resources,
-        ],
-        features: [
-          for (final f in character.features)
-            if (!f.id.startsWith(originGrantPrefix)) f,
-          Feature(
-            id: '${originGrantPrefix}species',
-            name:
-                '${origin.speciesName}${origin.lineage.isEmpty ? '' : ' · ${origin.lineage}'}',
-            summary:
-                speciesTraitGuidance[origin.speciesId] ??
-                'Use the selected species rules at the table.',
-          ),
-          for (final feat in origin.featSlots.entries)
+    withWarlockLessonSpellGrants(
+      withWarlockLessonLuck(
+        character.copyWith(
+          spells: spells,
+          clericCantripIds: character.clericCantripIds.difference(removedIds),
+          druidCantripIds: character.druidCantripIds.difference(removedIds),
+          sorcererSpellIds: character.sorcererSpellIds.difference(removedIds),
+          resources: [
+            for (final r in character.resources)
+              if (!r.id.startsWith(originGrantPrefix) &&
+                  !r.id.startsWith('whetstone:free-cast:$originGrantPrefix'))
+                r,
+            ...resources,
+          ],
+          features: [
+            for (final f in character.features)
+              if (!f.id.startsWith(originGrantPrefix)) f,
             Feature(
-              id: '${originGrantPrefix}feat:${feat.key}',
+              id: '${originGrantPrefix}species',
               name:
-                  '${originFeats[feat.value] ?? feat.value}${feat.value == 'magicInitiate' ? ' (${origin.magicClassFor(feat.key)})' : ''}',
+                  '${origin.speciesName}${origin.lineage.isEmpty ? '' : ' · ${origin.lineage}'}',
               summary:
-                  originFeatGuidance[feat.value] ??
-                  'Resolve this feat at the table.',
+                  speciesTraitGuidance[origin.speciesId] ??
+                  'Use the selected species rules at the table.',
             ),
-        ],
-        initiallyPinnedActionKeys: character.initiallyPinnedActionKeys
-            .difference(removed),
+            for (final feat in origin.featSlots.entries)
+              Feature(
+                id: '${originGrantPrefix}feat:${feat.key}',
+                name:
+                    '${originFeats[feat.value] ?? feat.value}${feat.value == 'magicInitiate' ? ' (${origin.magicClassFor(feat.key)})' : ''}',
+                summary:
+                    originFeatGuidance[feat.value] ??
+                    'Resolve this feat at the table.',
+              ),
+          ],
+          initiallyPinnedActionKeys: character.initiallyPinnedActionKeys
+              .difference(removed),
+        ),
       ),
     ),
   );
