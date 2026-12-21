@@ -18,7 +18,6 @@ import '../content/quick_create.dart'
         preparedCatalogSpell,
         preparedCatalogSpellPrefix,
         preparedCatalogSpellLevel,
-        quickCastingAbility,
         quickSpellCount;
 import '../content/epic_boon_grants.dart';
 import '../content/origin_grants.dart';
@@ -5837,7 +5836,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         withinTier?.type ??
         (candidates.length == 1 ? candidates.single.type : null);
     final scrollAbility = castingClass != null
-        ? quickCastingAbility(castingClass)
+        ? scrollCastingAbilityFor(castingClass)
         : candidates.isEmpty
         ? spell.castingAbility
         : null;
@@ -5855,9 +5854,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${requiresCheck == true
               ? castingClass == null
                     ? 'Make a DC $checkDc check using one of your eligible classes.'
+                    : castingClass == BuiltInClass.rogue
+                    ? 'Use Magic Device · Make a DC $checkDc Intelligence (Arcana) check.'
                     : '${spell.name} is on the ${castingClass.label} list. Make a DC $checkDc ${scrollAbility!.label} check.'
               : requiresCheck == false
-              ? '${spell.name} is on the ${castingClass!.label} list and within your casting level.'
+              ? castingClass == BuiltInClass.rogue
+                    ? 'Use Magic Device lets you cast this scroll reliably using Intelligence.'
+                    : '${spell.name} is on the ${castingClass!.label} list and within your casting level.'
               : 'Confirm the spell is on your spell list. If it is above the level you can normally cast, make a DC $checkDc spellcasting ability check.'} '
           'Scroll save DC ${spell.scrollSaveDc}, attack bonus +${spell.scrollAttackBonus}.',
         ),
@@ -5904,54 +5907,76 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var canCast = result == 'cast';
     var resolvedScrollAbility = scrollAbility;
     if (result == 'roll') {
-      final ability =
-          scrollAbility ??
-          await showDialog<Ability>(
-            context: context,
-            builder: (context) => SimpleDialog(
-              title: const Text('Spellcasting ability'),
-              children: [
-                for (final candidate in candidates)
-                  SimpleDialogOption(
-                    onPressed: () => Navigator.pop(
-                      context,
-                      quickCastingAbility(candidate.type),
-                    ),
-                    child: Text(
-                      '${candidate.type.label} · ${quickCastingAbility(candidate.type).label}',
-                    ),
-                  ),
-                if (candidates.isEmpty)
-                  for (final ability in [
-                    Ability.intelligence,
-                    Ability.wisdom,
-                    Ability.charisma,
-                  ])
-                    SimpleDialogOption(
-                      onPressed: () => Navigator.pop(context, ability),
-                      child: Text(ability.label),
-                    ),
+      var selectedClass = castingClass;
+      if (selectedClass == null && candidates.isNotEmpty) {
+        selectedClass = await showDialog<BuiltInClass>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: const Text('Spellcasting ability'),
+            children: [
+              for (final candidate in candidates)
                 SimpleDialogOption(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
+                  onPressed: () => Navigator.pop(context, candidate.type),
+                  child: Text(
+                    '${candidate.type.label} · ${scrollCastingAbilityFor(candidate.type).label}${candidate.type == BuiltInClass.rogue ? ' (Arcana)' : ''}',
+                  ),
                 ),
-              ],
-            ),
-          );
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || selectedClass == null) return;
+      }
+      final ability = selectedClass != null
+          ? scrollCastingAbilityFor(selectedClass)
+          : scrollAbility ??
+                await showDialog<Ability>(
+                  context: context,
+                  builder: (context) => SimpleDialog(
+                    title: const Text('Spellcasting ability'),
+                    children: [
+                      for (final ability in [
+                        Ability.intelligence,
+                        Ability.wisdom,
+                        Ability.charisma,
+                      ])
+                        SimpleDialogOption(
+                          onPressed: () => Navigator.pop(context, ability),
+                          child: Text(ability.label),
+                        ),
+                      SimpleDialogOption(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  ),
+                );
       if (!mounted ||
           ability == null ||
           !canSpendSpellAction(spell, fromScroll: true)) {
         return;
       }
       resolvedScrollAbility = ability;
-      canCast =
-          rollCheck(
-            '${spell.name} Scroll Check',
-            character.abilityModifierFor(ability),
-            describe: (roll) =>
-                'DC $checkDc · ${roll.total >= checkDc ? 'Success' : 'Failure'}',
-          ).total >=
-          checkDc;
+      final label = '${spell.name} Scroll Check';
+      String describe(CheckRoll roll) =>
+          'DC $checkDc · ${roll.total >= checkDc ? 'Success' : 'Failure'}';
+      final roll = selectedClass == BuiltInClass.rogue
+          ? rollSkillCheck(
+              characterForPhysicalChecks.checkFor(
+                standardSkills.firstWhere((skill) => skill.id == 'arcana'),
+              ),
+              label: label,
+              describe: describe,
+            )
+          : rollCheck(
+              label,
+              character.abilityModifierFor(ability),
+              describe: describe,
+            );
+      canCast = roll.total >= checkDc;
     }
     if (canCast) {
       await castSpell(
@@ -9574,7 +9599,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final options = scrollCastingClasses(
       character,
       spell,
-    ).map((entry) => quickCastingAbility(entry.type)).nonNulls.toSet();
+    ).map((entry) => scrollCastingAbilityFor(entry.type)).toSet();
     if (options.length == 1) return options.single;
     return showDialog<Ability>(
       context: context,
@@ -11068,7 +11093,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final options = scrollCastingClasses(
         character,
         spell,
-      ).map((entry) => quickCastingAbility(entry.type)).nonNulls.toSet();
+      ).map((entry) => scrollCastingAbilityFor(entry.type)).toSet();
       if (options.length == 1) {
         ability = options.single;
       } else {
@@ -14044,7 +14069,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final choices = scrollCastingClasses(
         character,
         spell,
-      ).map((entry) => quickCastingAbility(entry.type)).nonNulls.toSet();
+      ).map((entry) => scrollCastingAbilityFor(entry.type)).toSet();
       if (choices.length == 1) {
         ability = choices.single;
       } else if (choices.length > 1) {

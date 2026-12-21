@@ -1,3 +1,4 @@
+import '../models/ability.dart';
 import '../models/built_in_class.dart';
 import '../models/character.dart';
 import '../models/spell.dart';
@@ -9,6 +10,26 @@ final _referenceNames = {
   for (final name in beta5SpellReferenceData.keys)
     Spell.normalizedName(name): name,
 };
+
+bool hasThiefUseMagicDevice(Character character) =>
+    character.levelInClass('Rogue') >= 13 &&
+    character.subclasses['Rogue'] == 'Thief';
+
+Ability scrollCastingAbilityFor(BuiltInClass type) => type == BuiltInClass.rogue
+    ? Ability.intelligence
+    : quickCastingAbility(type);
+
+int? _scrollClassTier(Character character, BuiltInClass type) {
+  final level = character.levelInClass(type.label);
+  if (type == BuiltInClass.warlock) {
+    final arcanum = warlockArcanumTiers(level).lastOrNull;
+    if (arcanum != null) return arcanum;
+  }
+  return spellSlotsForClass(
+    type.label,
+    level,
+  ).map(spellSlotLevel).nonNulls.lastOrNull;
+}
 
 List<({BuiltInClass type, bool requiresCheck})> scrollCastingClasses(
   Character character,
@@ -22,14 +43,11 @@ List<({BuiltInClass type, bool requiresCheck})> scrollCastingClasses(
   final classes = reference['classes'] as List;
   return [
     for (final type in BuiltInClass.values)
-      if (classes.contains(type.label) &&
-          (type != BuiltInClass.warlock || spell.level <= 5))
-        if (spellSlotsForClass(
-              type.label,
-              character.levelInClass(type.label),
-            ).map(spellSlotLevel).nonNulls.lastOrNull
-            case final tier?)
+      if (classes.contains(type.label))
+        if (_scrollClassTier(character, type) case final int tier)
           (type: type, requiresCheck: spell.level > tier),
+    if (hasThiefUseMagicDevice(character))
+      (type: BuiltInClass.rogue, requiresCheck: spell.level > 1),
   ];
 }
 
@@ -74,7 +92,8 @@ Set<String> scrollReferenceNamesForTier(Character character, int tier) {
   return {
     for (final entry in beta5SpellReferenceData.entries)
       if (entry.value['level'] == tier &&
-          (entry.value['classes'] as List).any(classes.contains))
+          (hasThiefUseMagicDevice(character) ||
+              (entry.value['classes'] as List).any(classes.contains)))
         entry.key,
   };
 }
@@ -90,12 +109,13 @@ Spell? referenceSpellOnScroll(Character character, String name) {
             (data['classes'] as List).contains(type.label),
       )
       .toList();
+  if (hasThiefUseMagicDevice(character)) eligible.add(BuiltInClass.rogue);
   if (eligible.isEmpty) return null;
   return beta5ReferenceSpell(
     canonical,
     id: '${Spell.inventoryScrollReferencePrefix}$canonical',
     castingAbility: eligible.length == 1
-        ? quickCastingAbility(eligible.single)
+        ? scrollCastingAbilityFor(eligible.single)
         : null,
     castingGuidance:
         'Cast from an inventory scroll. Resolve effects that are not tracked by the app at the table.',
