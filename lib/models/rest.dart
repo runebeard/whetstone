@@ -306,6 +306,7 @@ class RestPlan {
         ?currentState.activeSanctuary,
         ?currentState.activeWardingBond,
         foresightCondition,
+        etherealnessCondition,
         mindBlankCondition,
         trueSeeingCondition,
         comprehendLanguagesCondition,

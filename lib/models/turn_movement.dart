@@ -3,6 +3,7 @@ enum MovementMode {
   flying('Flying'),
   swimming('Swimming'),
   climbing('Climbing'),
+  etherealVertical('Ethereal vertical'),
   crawling('Crawling'),
   longJump('Long Jump'),
   highJump('High Jump');
@@ -26,6 +27,7 @@ enum MovementMode {
   int costPerFoot({required bool hasMatchingSpeed, required bool difficult}) =>
       1 +
       (this == crawling ||
+              this == etherealVertical ||
               ((this == swimming || this == climbing) && !hasMatchingSpeed)
           ? 1
           : 0) +

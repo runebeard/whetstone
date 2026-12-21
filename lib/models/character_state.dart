@@ -10,6 +10,7 @@ import 'spell_light.dart';
 
 const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
 const wardingBondConditionPrefix = 'Warding Bond · ';
+const etherealnessCondition = 'Etherealness';
 const foresightCondition = 'Foresight';
 const mindBlankCondition = 'Mind Blank';
 const trueSeeingCondition = 'True Seeing';
@@ -210,6 +211,7 @@ class CharacterState {
   final int? concentrationSlotLevel;
   final int? delayedBlastDice;
   final int? hideStealthDc;
+  final bool etherealReturnPending;
   final bool hideCoverPending;
   final String? hiddenAttackKey;
   final int? hiddenAttackDc;
@@ -277,6 +279,7 @@ class CharacterState {
     this.concentrationSlotLevel,
     this.delayedBlastDice,
     this.hideStealthDc,
+    this.etherealReturnPending = false,
     this.hideCoverPending = false,
     this.hiddenAttackKey,
     this.hiddenAttackDc,
@@ -401,6 +404,7 @@ class CharacterState {
       'concentrationSlotLevel': ?concentrationSlotLevel,
       'delayedBlastDice': ?delayedBlastDice,
       'hideStealthDc': ?hideStealthDc,
+      if (etherealReturnPending) 'etherealReturnPending': true,
       if (hideStealthDc != null && hideCoverPending) 'hideCoverPending': true,
       'hiddenAttackKey': ?hiddenAttackKey,
       'hiddenAttackDc': ?hiddenAttackDc,
@@ -604,6 +608,7 @@ class CharacterState {
       delayedBlastDice: json['concentrationSpellId'] != null
           ? (json['delayedBlastDice'] as int?)?.clamp(12, 34)
           : null,
+      etherealReturnPending: json['etherealReturnPending'] == true,
       hideStealthDc: (json['hideStealthDc'] as int? ?? 0) >= 15
           ? json['hideStealthDc'] as int
           : null,
@@ -894,6 +899,10 @@ class CharacterState {
       (conditionTurns[condition] ?? 0) > 0;
 
   List<String> get timedSpellGuidance => [
+    if (hasTimedCondition(etherealnessCondition))
+      'Etherealness · Border Ethereal; vertical movement costs twice the distance.',
+    if (etherealReturnPending)
+      'Etherealness ended · Confirm return location and any Force damage.',
     if (hideStealthDc != null)
       'Hide · Invisible · Detection DC $hideStealthDc${hideCoverPending ? ' · End-turn cover pending' : ''}',
     if (hasTimedCondition(mindBlankCondition))
@@ -1484,6 +1493,7 @@ class CharacterState {
     int? concentrationSlotLevel,
     int? delayedBlastDice,
     int? hideStealthDc,
+    bool? etherealReturnPending,
     bool? hideCoverPending,
     bool clearHide = false,
     String? hiddenAttackKey,
@@ -1620,6 +1630,17 @@ class CharacterState {
                   delayedBlastDice == null)
           ? null
           : delayedBlastDice ?? this.delayedBlastDice,
+      etherealReturnPending:
+          etherealReturnPending ??
+          (this.etherealReturnPending ||
+              (hasTimedCondition(etherealnessCondition) &&
+                  (!(activeConditions ?? this.activeConditions).contains(
+                        etherealnessCondition,
+                      ) ||
+                      ((conditionTurns ??
+                                  this.conditionTurns)[etherealnessCondition] ??
+                              0) <=
+                          0))),
       hideStealthDc: clearHide ? null : hideStealthDc ?? this.hideStealthDc,
       hideCoverPending: clearHide
           ? false

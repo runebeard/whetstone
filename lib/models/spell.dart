@@ -65,6 +65,9 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'invisibility';
 
+  bool get isEtherealness =>
+      level == 7 && !concentration && normalizedName(name) == 'etherealness';
+
   bool get isDelayedBlastFireball =>
       level == 7 &&
       concentration &&

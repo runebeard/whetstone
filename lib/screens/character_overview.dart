@@ -354,7 +354,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final prone = !selfGaseous && movementActorConditions.contains('Prone');
     return {
       for (final mode in MovementMode.values)
-        if ((!selfGaseous || mode == MovementMode.flying) &&
+        if ((mode != MovementMode.etherealVertical ||
+                characterState.hasTimedCondition(etherealnessCondition)) &&
+            (!selfGaseous || mode == MovementMode.flying) &&
             (!prone || mode == MovementMode.crawling) &&
             (mode != MovementMode.flying || (alternate[mode.label] ?? 0) > 0))
           mode: allowanceFor(alternate[mode.label]),
@@ -10108,6 +10110,186 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<String?> chooseEtherealnessTarget({
+    required bool canUpcast,
+  }) => showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Etherealness · Planar travel'),
+      scrollable: true,
+      content: Text(
+        characterState.hasTimedCondition(etherealnessCondition)
+            ? 'You are already in the Ethereal Plane. A new casting ends immediately; it does not refresh your current spell.'
+            : 'Confirm that your current plane borders the Ethereal Plane. From the Border Ethereal you can move in any direction (vertical distance costs double) and see the plane you left out to 60 feet. Only effects and creatures on your plane can interact with you unless an ability allows otherwise. Resolve additional willing targets at the table when upcasting.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, 'incompatible'),
+          child: const Text('Incompatible plane · Cast anyway'),
+        ),
+        if (!characterState.hasTimedCondition(etherealnessCondition)) ...[
+          if (canUpcast)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'others'),
+              child: const Text('Other creatures only (upcast)'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, 'self'),
+            child: const Text('Enter Border Ethereal'),
+          ),
+        ],
+      ],
+    ),
+  );
+
+  Future<void> manageEtherealness() async {
+    if (characterState.hasTimedCondition(etherealnessCondition)) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Etherealness · Border Ethereal'),
+          content: Text(
+            '${characterState.conditionTurns[etherealnessCondition]} tracked turns remaining. Resolve planar interaction at the table. Vertical movement costs 2 ft. per foot.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'time'),
+              child: const Text('Advance minutes'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'return'),
+              child: const Text('Return to original plane'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          choice == null ||
+          !characterState.hasTimedCondition(etherealnessCondition)) {
+        return;
+      }
+      if (choice == 'time') {
+        final minutes = await showDialog<int>(
+          context: context,
+          builder: (_) => const StatEditDialog(
+            title: 'Minutes elapsed · Etherealness',
+            initialValue: 1,
+          ),
+        );
+        if (!mounted ||
+            minutes == null ||
+            !characterState.hasTimedCondition(etherealnessCondition)) {
+          return;
+        }
+        final turns = characterState.conditionTurns[etherealnessCondition]!;
+        final remaining = turns - minutes.clamp(0, turns) * 10;
+        if (remaining > 0) {
+          updateCharacterState(
+            characterState.copyWith(
+              conditionTurns: {
+                ...characterState.conditionTurns,
+                etherealnessCondition: remaining,
+              },
+            ),
+          );
+          return;
+        }
+      }
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {...characterState.activeConditions}
+            ..remove(etherealnessCondition),
+        ),
+      );
+    }
+    if (!characterState.etherealReturnPending) return;
+    final occupied = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Etherealness · Return location'),
+        content: const Text(
+          'Confirm the corresponding space on your original plane. If it is occupied, move to the nearest unoccupied space and take 2 Force damage for each foot displaced.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Occupied space'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Unoccupied space'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || occupied == null || !characterState.etherealReturnPending) {
+      return;
+    }
+    var displacement = 0;
+    if (occupied) {
+      final feet = await showDialog<int>(
+        context: context,
+        builder: (_) => const StatEditDialog(
+          title: 'Feet shunted to an unoccupied space',
+          initialValue: 5,
+        ),
+      );
+      if (!mounted || feet == null || !characterState.etherealReturnPending) {
+        return;
+      }
+      displacement = feet;
+    }
+    final int damage = displacement.clamp(0, 1000000) * 2;
+    var applied = 0;
+    var result = characterState;
+    if (damage > 0) {
+      final adjusted = await adjustIncomingDamage(
+        damage,
+        IncomingDamageType.force,
+      );
+      if (!mounted ||
+          adjusted == null ||
+          !characterState.etherealReturnPending) {
+        return;
+      }
+      applied = characterState.damageAfterResistance(
+        adjusted,
+        IncomingDamageType.force,
+        additionalResistances: characterState.classResistancesFor(character),
+      );
+      if (applied > 0) {
+        result = await resolveDamageSurvival(
+          characterState.takeDamage(applied),
+          applied,
+        );
+        if (!mounted || !characterState.etherealReturnPending) return;
+      } else {
+        result = characterState;
+      }
+    }
+    updateCharacterState(result.copyWith(etherealReturnPending: false));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Etherealness · Returned',
+      detail: occupied
+          ? '$displacement ft. shunted · $applied Force damage'
+          : 'Unoccupied space confirmed.',
+    );
+    if (applied > 0) await promptConcentrationAfterDamage(applied);
+  }
+
   Future<String?> chooseDelayedBlastLocation() async {
     var location = '';
     return showDialog<String>(
@@ -11829,6 +12011,29 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? etherealnessTarget;
+    if (spell.isEtherealness) {
+      if (characterState.etherealReturnPending) {
+        await manageEtherealness();
+        if (!mounted || characterState.etherealReturnPending) return;
+      }
+      etherealnessTarget = await chooseEtherealnessTarget(
+        canUpcast:
+            scrollName == null &&
+            !useFreeCast &&
+            tracksSlotsFor(spell) &&
+            castingResources.any(
+              (resource) =>
+                  (spellSlotLevel(resource) ?? 0) >= 8 &&
+                  remainingUses(resource) > 0,
+            ),
+      );
+      if (!mounted ||
+          etherealnessTarget == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? delayedBeadTarget;
     if (spell.isDelayedBlastFireball) {
       delayedBeadTarget = await chooseDelayedBlastLocation();
@@ -12658,7 +12863,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !useFreeCast &&
           !asRitual &&
           tracksSlotsFor(spell)) {
-        final slot = await chooseTrackedSlot(spell);
+        final slot = etherealnessTarget == 'others'
+            ? await chooseAvailableSlot(8, 'Etherealness slot level')
+            : await chooseTrackedSlot(spell);
         slotLevel = slot?.$1;
         if (!mounted ||
             slot == null ||
@@ -12734,6 +12941,36 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (etherealnessTarget != null) {
+        if (etherealnessTarget == 'self') {
+          updateCharacterState(
+            characterState.copyWith(
+              activeConditions: {
+                ...characterState.activeConditions,
+                etherealnessCondition,
+              },
+              conditionTurns: {
+                ...characterState.conditionTurns,
+                etherealnessCondition: extendingSpell(spell) ? 9600 : 4800,
+              },
+            ),
+          );
+        }
+        final extra = ((slotLevel ?? spell.level) - 7).clamp(0, 2) * 3;
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Etherealness cast',
+          detail: switch (etherealnessTarget) {
+            'self' =>
+              'You entered the Border Ethereal. Resolve interactions and any additional willing targets (upcast limit $extra) at the table.',
+            'others' =>
+              'Resolve up to $extra other willing creatures entering the Border Ethereal at the table.',
+            _ =>
+              'The current plane is incompatible. The new spell ends immediately.',
+          },
+        );
+        return;
+      }
       if (spell.isDelayedBlastFireball) {
         recordSessionEvent(
           SessionEventType.combat,
@@ -32100,6 +32337,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: characterState.activeFireShield,
                 icon: const Icon(Icons.local_fire_department_outlined),
                 onPressed: manageFireShield,
+              ),
+            if (characterState.hasTimedCondition(etherealnessCondition) ||
+                characterState.etherealReturnPending)
+              IconButton(
+                tooltip: characterState.etherealReturnPending
+                    ? 'Etherealness · Confirm return'
+                    : 'Etherealness',
+                icon: const Icon(Icons.blur_on),
+                onPressed: manageEtherealness,
               ),
             if (characterState.hideStealthDc != null)
               IconButton(
