@@ -306,6 +306,7 @@ class RestPlan {
         ?currentState.activeSanctuary,
         ?currentState.activeWardingBond,
         foresightCondition,
+        mindBlankCondition,
         ?currentState.activeDisguiseSelf,
         blinkCondition,
         blinkRolledCondition,

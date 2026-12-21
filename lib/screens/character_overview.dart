@@ -4865,6 +4865,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     IncomingDamageType type, {
     bool falling = false,
   }) async {
+    if (characterState.immuneToDamage(type)) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Mind Blank · Psychic immunity',
+        detail: '$damage Psychic damage prevented.',
+      );
+      return 0;
+    }
     final adjusted = await adjustIncomingDamageBeforeResistance(
       damage,
       falling: falling,
@@ -12068,6 +12076,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       Spell.normalizedName(spell.name),
       spell.level,
     )) {
+      ('mind blank', 8) => (
+        condition: mindBlankCondition,
+        baseTurns: 14400,
+        prompt:
+            'Confirm a willing creature you touch. For 24 hours it is immune to Psychic damage and the Charmed condition. Effects that read its mind, detect its location magically, observe it remotely or control its mind also fail.',
+        self: 'Yourself',
+        others: 'Another creature',
+        ownEffect:
+            'Psychic damage immunity and Charmed immunity are tracked. Resolve mind reading, location detection and other mental protections at the table.',
+        otherEffect:
+            'Apply the immunity and mental protections to the confirmed other creature at the table.',
+      ),
       ('foresight', 9) => (
         condition: foresightCondition,
         baseTurns: 4800,
@@ -12941,7 +12961,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       if (timedSpellEffects != null && timedSpellSelf != null) {
         final timedEffect = timedSpellEffects.condition;
-        final protectsFromPoison = timedEffect == poisonProtectionCondition;
+        final removedCondition = switch (timedEffect) {
+          poisonProtectionCondition => 'Poisoned',
+          mindBlankCondition => 'Charmed',
+          _ => null,
+        };
         if (timedEffect == foresightCondition) {
           final cleared = characterState.copyWith(
             activeConditions: {...characterState.activeConditions}
@@ -12967,7 +12991,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             characterState.copyWith(
               activeConditions: {
                 for (final condition in characterState.activeConditions)
-                  if (!protectsFromPoison || condition != 'Poisoned') condition,
+                  if (condition != removedCondition) condition,
                 timedEffect,
               },
               conditionTurns: {

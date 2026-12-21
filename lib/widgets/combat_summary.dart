@@ -342,6 +342,7 @@ class _CombatSummaryState extends State<CombatSummary> {
                     maxHp: characterState.maxHp,
                     temporaryHp: characterState.temporaryHp,
                     showDamageType:
+                        characterState.hasTimedCondition(mindBlankCondition) ||
                         characterState.activeConditions.contains(
                           superiorDefenseCondition,
                         ) ||

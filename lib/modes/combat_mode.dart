@@ -532,6 +532,8 @@ class CombatModeView extends StatelessWidget {
                 : D20Mode.normal,
           ),
           ?formReferenceCard,
+          if (characterState.hasTimedCondition(mindBlankCondition))
+            const Text('Mind Blank · Immune to Psychic damage and Charmed.'),
           if (characterState.hasTimedCondition(foresightCondition))
             const Text(
               'Foresight · Advantage on D20 Tests; attacks against you have Disadvantage.',

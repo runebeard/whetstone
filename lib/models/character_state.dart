@@ -11,6 +11,7 @@ import 'spell_light.dart';
 const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
 const wardingBondConditionPrefix = 'Warding Bond · ';
 const foresightCondition = 'Foresight';
+const mindBlankCondition = 'Mind Blank';
 const ragingCondition = 'Raging';
 const recklessAttackCondition = 'Reckless Attack';
 const dodgingCondition = 'Dodging';
@@ -1000,30 +1001,35 @@ class CharacterState {
   int concentrationArmourBonusFor(Character character) =>
       hasSelfHasteFor(character) ? 2 : shieldOfFaithBonusFor(character);
 
+  bool immuneToDamage(IncomingDamageType type) =>
+      type == IncomingDamageType.psychic &&
+      hasTimedCondition(mindBlankCondition);
+
   int damageAfterResistance(
     int amount,
     IncomingDamageType type, {
     IncomingDamageType? additionalResistance,
     Set<IncomingDamageType> additionalResistances = const {},
-  }) =>
-      type == additionalResistance ||
-          additionalResistances.contains(type) ||
-          (type == IncomingDamageType.poison &&
-              (hasPoisonProtection || feastBonus > 0)) ||
-          (fiendishResistance != null &&
-              fiendishResistance != IncomingDamageType.force &&
-              fiendishResistance != IncomingDamageType.other &&
-              type == fiendishResistance) ||
-          (canConcentrate &&
-              activeConditions.contains(superiorDefenseCondition) &&
-              type != IncomingDamageType.force &&
-              type != IncomingDamageType.other) ||
-          (isRaging &&
-              const {
-                IncomingDamageType.bludgeoning,
-                IncomingDamageType.piercing,
-                IncomingDamageType.slashing,
-              }.contains(type))
+  }) => immuneToDamage(type)
+      ? 0
+      : type == additionalResistance ||
+            additionalResistances.contains(type) ||
+            (type == IncomingDamageType.poison &&
+                (hasPoisonProtection || feastBonus > 0)) ||
+            (fiendishResistance != null &&
+                fiendishResistance != IncomingDamageType.force &&
+                fiendishResistance != IncomingDamageType.other &&
+                type == fiendishResistance) ||
+            (canConcentrate &&
+                activeConditions.contains(superiorDefenseCondition) &&
+                type != IncomingDamageType.force &&
+                type != IncomingDamageType.other) ||
+            (isRaging &&
+                const {
+                  IncomingDamageType.bludgeoning,
+                  IncomingDamageType.piercing,
+                  IncomingDamageType.slashing,
+                }.contains(type))
       ? amount ~/ 2
       : amount;
 
@@ -1068,6 +1074,7 @@ class CharacterState {
   Map<String, String> conditionProtectionsFor(Character character) => {
     if (hasSelfHeroismFor(character)) 'Frightened': 'Heroism',
     ...paladinConditionAurasFor(character),
+    if (hasTimedCondition(mindBlankCondition)) 'Charmed': 'Mind Blank',
     if (feastBonus > 0) 'Frightened': 'Heroes’ Feast',
     if (feastBonus > 0) 'Poisoned': 'Heroes’ Feast',
   };
