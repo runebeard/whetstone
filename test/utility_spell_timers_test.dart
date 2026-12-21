@@ -23,6 +23,9 @@ void main() {
     speakWithAnimalsCondition: 100,
     speakWithPlantsCondition: 100,
     telepathicBondCondition: 600,
+    nondetectionCondition: 4800,
+    passwallCondition: 600,
+    ropeTrickCondition: 600,
   };
 
   test(
@@ -33,7 +36,7 @@ void main() {
         conditionTurns: conditions,
       );
       final restored = CharacterState.fromJson(state.toJson());
-      expect(restored.timedSpellGuidance.length, 6);
+      expect(restored.timedSpellGuidance.length, 9);
       final next = restored.advanceConditionTurn();
       expect(next.conditionTurns[speakWithAnimalsCondition], 99);
       expect(next.conditionTurns[trueSeeingCondition], 599);
@@ -42,7 +45,8 @@ void main() {
         character: character,
         currentState: next,
       ).updatedState;
-      expect(rest.timedSpellGuidance, isEmpty);
+      expect(rest.timedSpellGuidance, hasLength(1));
+      expect(rest.conditionTurns[nondetectionCondition], 4199);
       expect(rest.activeConditions, contains('Poisoned'));
     },
   );
@@ -54,6 +58,9 @@ void main() {
     ('Speak with Animals', 1, 100, true, false),
     ('Speak with Plants', 3, 100, false, false),
     ('Telepathic Bond', 5, 600, true, true),
+    ('Nondetection', 3, 4800, false, true),
+    ('Passwall', 5, 600, false, false),
+    ('Rope Trick', 2, 600, false, false),
   ]) {
     testWidgets('$name tracks its duration and correct casting cost', (
       tester,

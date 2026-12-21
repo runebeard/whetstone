@@ -398,6 +398,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'aid';
 
+  bool get isMagicCircle =>
+      level == 3 &&
+      !concentration &&
+      damageFormula == null &&
+      normalizedName(name) == 'magic circle';
+
   bool get isResilientSphere =>
       level == 4 &&
       concentration &&

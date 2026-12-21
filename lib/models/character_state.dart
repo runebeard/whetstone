@@ -18,6 +18,10 @@ const windWalkTransformingCondition = 'Wind Walk · Reverting to cloud';
 const windWalkDescentCondition = 'Wind Walk · Safe descent';
 const foresightCondition = 'Foresight';
 const glibnessCondition = 'Glibness';
+const nondetectionCondition = 'Nondetection';
+const passwallCondition = 'Passwall';
+const ropeTrickCondition = 'Rope Trick';
+const magicCirclePrefix = 'Magic Circle · ';
 const telepathicBondCondition = 'Telepathic Bond';
 const mindBlankCondition = 'Mind Blank';
 const trueSeeingCondition = 'True Seeing';
@@ -947,7 +951,20 @@ class CharacterState {
     );
   }
 
+  Iterable<String> get activeMagicCircles => conditionTurns.keys.where(
+    (condition) =>
+        condition.startsWith(magicCirclePrefix) && hasTimedCondition(condition),
+  );
+
   List<String> get timedSpellGuidance => [
+    for (final circle in activeMagicCircles)
+      '$circle · ${conditionTurns[circle]} turns remain. Chosen creature types cannot cross in the barred direction willingly, require a Charisma save for planar travel, have Disadvantage on attacks against protected targets, and cannot possess, Charm or Frighten them.',
+    if (hasTimedCondition(nondetectionCondition))
+      'Nondetection · Divination spells cannot target you, and magical scrying sensors cannot perceive you.',
+    if (hasTimedCondition(passwallCondition))
+      'Passwall · Passage remains open until the timer ends. Anything inside is safely ejected to the nearest unoccupied space at the original surface.',
+    if (hasTimedCondition(ropeTrickCondition))
+      'Rope Trick · Extradimensional space holds up to eight Medium or smaller creatures. Attacks and effects cannot pass the portal. Contents drop out when it closes.',
     if (windWalkCloud)
       'Wind Walk · Cloud form · Fly Speed 300 ft., hover, physical Resistance and Prone immunity. Only Dash or reversion.',
     if (windWalkActive && !windWalkCloud)

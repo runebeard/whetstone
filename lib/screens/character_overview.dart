@@ -2313,6 +2313,73 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<String?> chooseMagicCircle(Spell spell, {required bool fromScroll}) {
+    const creatureTypes = ['Celestial', 'Elemental', 'Fey', 'Fiend', 'Undead'];
+    final selected = <String>{};
+    var reversed = false;
+    var location = '';
+    final dc = fromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell);
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Magic Circle · Ward'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm the one-minute casting, visible ground within 10 feet, and consumed salt and powdered silver worth at least 100 GP. The cylinder is 10 ft. in radius and 20 ft. tall.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Circle location (optional)',
+                ),
+                maxLength: 100,
+                onChanged: (value) => location = value.trim(),
+              ),
+              for (final type in creatureTypes)
+                CheckboxListTile(
+                  title: Text(type),
+                  value: selected.contains(type),
+                  onChanged: (checked) => update(() {
+                    if (checked == true) {
+                      selected.add(type);
+                    } else {
+                      selected.remove(type);
+                    }
+                  }),
+                ),
+              SwitchListTile(
+                title: const Text('Reversed circle'),
+                subtitle: const Text(
+                  'Trap selected creatures inside and protect targets outside.',
+                ),
+                value: reversed,
+                onChanged: (checked) => update(() => reversed = checked),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(
+                      context,
+                      '$magicCirclePrefix${location.isEmpty ? 'Casting point' : location} · ${reversed ? 'Reversed' : 'Normal'} · ${creatureTypes.where(selected.contains).join(', ')} · DC ${dc ?? 'table'}',
+                    ),
+              child: const Text('Confirm ward'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> resolveGlobeSpell(Spell spell) async {
     bool isActive() =>
         spell.isGlobeOfInvulnerability &&
@@ -13053,6 +13120,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? magicCircle;
+    if (spell.isMagicCircle) {
+      magicCircle = await chooseMagicCircle(
+        spell,
+        fromScroll: scrollName != null,
+      );
+      if (!mounted ||
+          magicCircle == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     final timedSpellEffects = switch ((
       Spell.normalizedName(spell.name),
       spell.level,
@@ -13123,6 +13202,39 @@ class _CharacterOverviewState extends State<CharacterOverview>
             'Psychic damage immunity and Charmed immunity are tracked. Resolve mind reading, location detection and other mental protections at the table.',
         otherEffect:
             'Apply the immunity and mental protections to the confirmed other creature at the table.',
+      ),
+      ('nondetection', 3) => (
+        condition: nondetectionCondition,
+        baseTurns: 4800,
+        prompt:
+            'Confirm a willing creature, place or object you touch. Places and objects may be up to 10 feet in each dimension. Confirm consumed diamond dust worth at least 25 GP.',
+        self: 'Yourself',
+        others: 'Other target',
+        ownEffect:
+            'For eight hours, Divination spells cannot target you and magical scrying sensors cannot perceive you. Resolve magical targeting at the table.',
+        otherEffect:
+            'Apply the divination and scrying protection to the confirmed target at the table.',
+      ),
+      ('passwall', 5) => (
+        condition: passwallCondition,
+        baseTurns: 600,
+        prompt:
+            'Confirm a visible wood, plaster or stone surface within 30 ft.',
+        self: 'Track passage',
+        others: null,
+        ownEffect:
+            'Confirm a passage up to 5 feet wide, 8 feet tall and 20 feet deep. On expiry, creatures and objects inside safely exit at the original surface. Resolve geometry at the table.',
+        otherEffect: null,
+      ),
+      ('rope trick', 2) => (
+        condition: ropeTrickCondition,
+        baseTurns: 600,
+        prompt: 'Confirm the rope and location of the extradimensional portal.',
+        self: 'Track space',
+        others: null,
+        ownEffect:
+            'Up to eight Medium or smaller creatures can climb into the space. Effects cannot cross the portal, but those inside can see through it. When it expires, the contents drop out. Resolve occupants and falling at the table.',
+        otherEffect: null,
       ),
       ('telepathic bond', 5) => (
         condition: telepathicBondCondition,
@@ -13520,6 +13632,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (magicCircle != null) {
+        final turns =
+            ((slotLevel ?? spell.level) - 2) *
+            (extendingSpell(spell) ? 1200 : 600);
+        final previous = characterState.conditionTurns[magicCircle] ?? 0;
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {...characterState.activeConditions, magicCircle},
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              magicCircle: math.max(previous, turns),
+            },
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Magic Circle cast',
+          detail: '$magicCircle · $turns turns.',
+        );
+        return;
+      }
       if (windWalkConfirmed) {
         updateCharacterState(
           characterState.startWindWalk(extendingSpell(spell) ? 9600 : 4800),
