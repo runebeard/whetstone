@@ -11,6 +11,11 @@ import 'spell_light.dart';
 const gazeOfTwoMindsConditionPrefix = 'Gaze of Two Minds · ';
 const wardingBondConditionPrefix = 'Warding Bond · ';
 const etherealnessCondition = 'Etherealness';
+const windWalkCondition = 'Wind Walk';
+const windWalkCloudCondition = 'Wind Walk · Cloud';
+const windWalkReturningCondition = 'Wind Walk · Reverting to normal';
+const windWalkTransformingCondition = 'Wind Walk · Reverting to cloud';
+const windWalkDescentCondition = 'Wind Walk · Safe descent';
 const foresightCondition = 'Foresight';
 const mindBlankCondition = 'Mind Blank';
 const trueSeeingCondition = 'True Seeing';
@@ -212,6 +217,7 @@ class CharacterState {
   final int? delayedBlastDice;
   final int? hideStealthDc;
   final bool etherealReturnPending;
+  final bool windWalkDescentPending;
   final bool hideCoverPending;
   final String? hiddenAttackKey;
   final int? hiddenAttackDc;
@@ -280,6 +286,7 @@ class CharacterState {
     this.delayedBlastDice,
     this.hideStealthDc,
     this.etherealReturnPending = false,
+    this.windWalkDescentPending = false,
     this.hideCoverPending = false,
     this.hiddenAttackKey,
     this.hiddenAttackDc,
@@ -405,6 +412,7 @@ class CharacterState {
       'delayedBlastDice': ?delayedBlastDice,
       'hideStealthDc': ?hideStealthDc,
       if (etherealReturnPending) 'etherealReturnPending': true,
+      if (windWalkDescentPending) 'windWalkDescentPending': true,
       if (hideStealthDc != null && hideCoverPending) 'hideCoverPending': true,
       'hiddenAttackKey': ?hiddenAttackKey,
       'hiddenAttackDc': ?hiddenAttackDc,
@@ -609,6 +617,7 @@ class CharacterState {
           ? (json['delayedBlastDice'] as int?)?.clamp(12, 34)
           : null,
       etherealReturnPending: json['etherealReturnPending'] == true,
+      windWalkDescentPending: json['windWalkDescentPending'] == true,
       hideStealthDc: (json['hideStealthDc'] as int? ?? 0) >= 15
           ? json['hideStealthDc'] as int
           : null,
@@ -898,7 +907,49 @@ class CharacterState {
       activeConditions.contains(condition) &&
       (conditionTurns[condition] ?? 0) > 0;
 
+  bool get windWalkActive => hasTimedCondition(windWalkCondition);
+  bool get windWalkCloud =>
+      windWalkActive && activeConditions.contains(windWalkCloudCondition);
+  String? get windWalkShiftCondition =>
+      hasTimedCondition(windWalkReturningCondition)
+      ? windWalkReturningCondition
+      : hasTimedCondition(windWalkTransformingCondition)
+      ? windWalkTransformingCondition
+      : null;
+
+  CharacterState startWindWalk(int turns) => copyWith(
+    activeConditions: {...activeConditions}
+      ..removeAll({'Prone', windWalkDescentCondition})
+      ..addAll({windWalkCondition, windWalkCloudCondition}),
+    conditionTurns: {...conditionTurns, windWalkCondition: turns},
+    windWalkDescentPending: false,
+  );
+
+  CharacterState beginWindWalkShift() {
+    if (!windWalkActive || windWalkShiftCondition != null || !canConcentrate) {
+      return this;
+    }
+    final shift = windWalkCloud
+        ? windWalkReturningCondition
+        : windWalkTransformingCondition;
+    return copyWith(
+      clearConcentration: true,
+      activeConditions: {...activeConditions, shift, 'Stunned'},
+      conditionTurns: {...conditionTurns, shift: 10, 'Stunned': 10},
+    );
+  }
+
   List<String> get timedSpellGuidance => [
+    if (windWalkCloud)
+      'Wind Walk · Cloud form · Fly Speed 300 ft., hover, physical Resistance and Prone immunity. Only Dash or reversion.',
+    if (windWalkActive && !windWalkCloud)
+      'Wind Walk · Normal form; may transform again while the spell lasts.',
+    if (windWalkShiftCondition case final shift?)
+      '$shift · ${conditionTurns[shift]} turns remaining · Stunned.',
+    if (windWalkDescentPending)
+      'Wind Walk ended · Confirm whether you were flying.',
+    if (hasTimedCondition(windWalkDescentCondition))
+      'Wind Walk · Descend 60 ft. per round and land safely within one minute.',
     if (hasTimedCondition(etherealnessCondition))
       'Etherealness · Border Ethereal; vertical movement costs twice the distance.',
     if (etherealReturnPending)
@@ -1085,7 +1136,7 @@ class CharacterState {
                 activeConditions.contains(superiorDefenseCondition) &&
                 type != IncomingDamageType.force &&
                 type != IncomingDamageType.other) ||
-            (isRaging &&
+            ((isRaging || windWalkCloud) &&
                 const {
                   IncomingDamageType.bludgeoning,
                   IncomingDamageType.piercing,
@@ -1136,6 +1187,7 @@ class CharacterState {
     if (hasSelfHeroismFor(character)) 'Frightened': 'Heroism',
     ...paladinConditionAurasFor(character),
     if (hasTimedCondition(mindBlankCondition)) 'Charmed': 'Mind Blank',
+    if (windWalkCloud) 'Prone': 'Wind Walk',
     if (feastBonus > 0) 'Frightened': 'Heroes’ Feast',
     if (feastBonus > 0) 'Poisoned': 'Heroes’ Feast',
   };
@@ -1494,6 +1546,7 @@ class CharacterState {
     int? delayedBlastDice,
     int? hideStealthDc,
     bool? etherealReturnPending,
+    bool? windWalkDescentPending,
     bool? hideCoverPending,
     bool clearHide = false,
     String? hiddenAttackKey,
@@ -1523,6 +1576,47 @@ class CharacterState {
     Set<String>? pinnedActionKeys,
     Map<String, int>? resourceValues,
   }) {
+    if (windWalkActive ||
+        activeConditions?.contains(windWalkCondition) == true) {
+      final conditions = {...activeConditions ?? this.activeConditions};
+      final timers = {...conditionTurns ?? this.conditionTurns};
+      final remains =
+          conditions.contains(windWalkCondition) &&
+          (timers[windWalkCondition] ?? 0) > 0;
+      final shift = windWalkShiftCondition;
+      final finishesShift =
+          shift != null &&
+          (!conditions.contains(shift) ||
+              (timers[shift] ?? 0) <= 0 ||
+              !remains);
+      if (!remains) {
+        if (windWalkCloud) windWalkDescentPending = true;
+        conditions.removeAll({
+          windWalkCondition,
+          windWalkCloudCondition,
+          windWalkReturningCondition,
+          windWalkTransformingCondition,
+        });
+      } else if (finishesShift) {
+        if (shift == windWalkReturningCondition) {
+          conditions.remove(windWalkCloudCondition);
+        } else {
+          conditions.add(windWalkCloudCondition);
+          conditions.remove('Prone');
+        }
+      }
+      if (finishesShift) {
+        conditions.remove(shift);
+        final imposedStun =
+            this.conditionTurns['Stunned'] == this.conditionTurns[shift];
+        if (imposedStun &&
+            (timers['Stunned'] ?? 0) <= (this.conditionTurns[shift] ?? 0)) {
+          conditions.remove('Stunned');
+        }
+      }
+      activeConditions = conditions;
+      conditionTurns = timers;
+    }
     final interventionRests =
         (divineInterventionRestsRemaining ??
                 this.divineInterventionRestsRemaining)
@@ -1630,6 +1724,8 @@ class CharacterState {
                   delayedBlastDice == null)
           ? null
           : delayedBlastDice ?? this.delayedBlastDice,
+      windWalkDescentPending:
+          windWalkDescentPending ?? this.windWalkDescentPending,
       etherealReturnPending:
           etherealReturnPending ??
           (this.etherealReturnPending ||

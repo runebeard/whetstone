@@ -193,6 +193,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get selfGaseous => characterState.hasSelfGaseousFormFor(character);
+  bool get cloudMovementOnly => selfGaseous || characterState.windWalkCloud;
+  int get cloudFlySpeed => characterState.windWalkCloud
+      ? adjustedMovementSpeed(300)
+      : gaseousFlySpeed;
 
   int get gaseousFlySpeed => movementBlocked
       ? 0
@@ -242,12 +246,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     movementFormStats?.walkingSpeed ?? character.baseWalkingSpeed,
   );
 
-  int get recordedWalkingSpeed => movementBlocked || selfGaseous
+  int get recordedWalkingSpeed => movementBlocked || cloudMovementOnly
       ? 0
       : turnMovement.walkingSpeeds[movementActorKey] ?? movementReferenceSpeed;
 
   Map<String, int> get alternateMovementSpeeds {
-    if (selfGaseous) return {'Flying': gaseousFlySpeed};
+    if (cloudMovementOnly) return {'Flying': cloudFlySpeed};
     final form = movementFormStats;
     final walking = recordedWalkingSpeed;
     final spell = activeConcentrationSpell;
@@ -351,12 +355,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     }
 
-    final prone = !selfGaseous && movementActorConditions.contains('Prone');
+    final prone =
+        !cloudMovementOnly && movementActorConditions.contains('Prone');
     return {
       for (final mode in MovementMode.values)
         if ((mode != MovementMode.etherealVertical ||
                 characterState.hasTimedCondition(etherealnessCondition)) &&
-            (!selfGaseous || mode == MovementMode.flying) &&
+            (!cloudMovementOnly || mode == MovementMode.flying) &&
             (!prone || mode == MovementMode.crawling) &&
             (mode != MovementMode.flying || (alternate[mode.label] ?? 0) > 0))
           mode: allowanceFor(alternate[mode.label]),
@@ -518,7 +523,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get canUseSpellJump =>
       currentMode == CharacterMode.combat &&
-      !selfGaseous &&
+      !cloudMovementOnly &&
       characterState.hasTimedCondition(jumpSpellCondition) &&
       !turnMovement.spellJumpUsed &&
       maximumRemainingMovement >= 10;
@@ -539,6 +544,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.canConcentrate;
 
   bool get canUseTreeStride =>
+      !cloudMovementOnly &&
       currentMode == CharacterMode.combat &&
       treeStrideActive &&
       !turnMovement.treeStrideUsed &&
@@ -599,6 +605,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get canCrossWaterWalkSurface =>
+      !cloudMovementOnly &&
       currentMode == CharacterMode.combat &&
       characterState.hasTimedCondition(waterWalkCondition) &&
       characterState.canConcentrate &&
@@ -3809,7 +3816,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get canHurlFlame =>
       characterState.canConcentrate &&
-      !selfGaseous &&
+      !cloudMovementOnly &&
       (currentMode != CharacterMode.combat ||
           !usedCombatActions.contains(CombatActionCost.action));
 
@@ -4830,7 +4837,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !usedCombatActions.contains(CombatActionCost.reaction));
 
   Future<void> recordFall() async {
-    if (selfGaseous) return;
+    if (cloudMovementOnly) return;
     final mode = currentMode;
     if (mode != CharacterMode.combat && mode != CharacterMode.exploration) {
       return;
@@ -4852,19 +4859,26 @@ class _CharacterOverviewState extends State<CharacterOverview>
         formInstanceGeneration != generation) {
       return;
     }
-    if (characterState.hasTimedCondition(featherFallCondition)) {
+    final windWalkDescent = characterState.hasTimedCondition(
+      windWalkDescentCondition,
+    );
+    if (characterState.hasTimedCondition(featherFallCondition) ||
+        windWalkDescent) {
       updateCharacterState(
         characterState.copyWith(
           activeConditions: {...characterState.activeConditions}
-            ..remove(featherFallCondition),
+            ..removeAll({featherFallCondition, windWalkDescentCondition}),
           conditionTurns: {...characterState.conditionTurns}
-            ..remove(featherFallCondition),
+            ..remove(featherFallCondition)
+            ..remove(windWalkDescentCondition),
         ),
       );
       recordSessionEvent(
         SessionEventType.combat,
         'Fall · $feet ft.',
-        detail: 'Feather Fall prevented the damage and ended on landing.',
+        detail: windWalkDescent
+            ? 'Wind Walk safe descent ended on landing.'
+            : 'Feather Fall prevented the damage and ended on landing.',
       );
       return;
     }
@@ -5845,6 +5859,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> useInventoryConsumable(int index) async {
+    if (characterState.windWalkCloud) return;
     final item = inventory[index];
     final name = item.name.trim().toLowerCase();
     final scroll =
@@ -8545,10 +8560,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool canSpendSpellAction(Spell spell, {bool fromScroll = false}) {
-    if (selfGaseous) {
+    if (cloudMovementOnly) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('You cannot cast spells in gaseous form.'),
+          content: Text('You cannot cast spells in cloud or gaseous form.'),
         ),
       );
       return false;
@@ -10108,6 +10123,177 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '$damageType · Confirmed melee hit within 5 feet. Apply damage to the attacker.',
       tone: RollNoticeTone.damage,
     );
+  }
+
+  Future<void> manageWindWalk() async {
+    if (characterState.windWalkDescentPending) {
+      final airborne = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Wind Walk · Spell ended'),
+          content: const Text(
+            'If you were flying in cloud form, descend 60 feet per round for one minute. Land safely if you reach the ground; otherwise fall the remaining distance.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Already on ground'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Flying · Safe descent'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          airborne == null ||
+          !characterState.windWalkDescentPending) {
+        return;
+      }
+      updateCharacterState(
+        characterState.copyWith(
+          windWalkDescentPending: false,
+          activeConditions: {
+            ...characterState.activeConditions,
+            if (airborne) windWalkDescentCondition,
+          },
+          conditionTurns: {
+            ...characterState.conditionTurns,
+            if (airborne) windWalkDescentCondition: 10,
+          },
+        ),
+      );
+      return;
+    }
+    if (!characterState.windWalkActive) return;
+    bool canShift() =>
+        characterState.windWalkActive &&
+        characterState.windWalkShiftCondition == null &&
+        characterState.canConcentrate &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.action));
+    final shift = characterState.windWalkShiftCondition;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Wind Walk'),
+        scrollable: true,
+        content: Text(
+          [
+            '${characterState.conditionTurns[windWalkCondition]} tracked turns remain.',
+            characterState.windWalkCloud
+                ? 'Cloud form · 300-foot Fly Speed, hover, physical Resistance and Prone immunity. Only Dash or a Magic action to begin reverting.'
+                : 'Normal form · You can transform into cloud again while the spell lasts.',
+            if (shift != null)
+              '$shift · ${characterState.conditionTurns[shift]} turns remain. You are Stunned during the transformation.',
+          ].join('\n\n'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'time'),
+            child: const Text('Advance minutes'),
+          ),
+          if (shift == null)
+            FilledButton(
+              onPressed: canShift()
+                  ? () => Navigator.pop(context, 'shift')
+                  : null,
+              child: Text(
+                characterState.windWalkCloud
+                    ? 'Begin returning to normal'
+                    : 'Begin cloud transformation',
+              ),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || !characterState.windWalkActive) return;
+    if (choice == 'shift') {
+      if (!canShift()) return;
+      if (currentMode == CharacterMode.combat) {
+        usedCombatActions.add(CombatActionCost.action);
+      }
+      updateCharacterState(characterState.beginWindWalkShift());
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Wind Walk · Transformation began',
+        detail: 'One Magic action · Stunned for ten tracked turns.',
+      );
+      return;
+    }
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (_) => const StatEditDialog(
+        title: 'Minutes elapsed · Wind Walk',
+        initialValue: 1,
+      ),
+    );
+    if (!mounted || minutes == null || !characterState.windWalkActive) return;
+    final state = characterState;
+    final elapsed = minutes.clamp(0, 10000) * 10;
+    final conditions = {...state.activeConditions};
+    final timers = {...state.conditionTurns};
+    final activeShift = state.windWalkShiftCondition;
+    for (final effect in [
+      windWalkCondition,
+      ?activeShift,
+      if (activeShift != null && timers['Stunned'] == timers[activeShift])
+        'Stunned',
+    ]) {
+      final turns = timers[effect];
+      if (turns == null) continue;
+      final remaining = turns - elapsed;
+      if (remaining > 0) {
+        timers[effect] = remaining;
+      } else {
+        conditions.remove(effect);
+        timers.remove(effect);
+      }
+    }
+    updateCharacterState(
+      state.copyWith(activeConditions: conditions, conditionTurns: timers),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Wind Walk · Time advanced',
+      detail: '$minutes minutes.',
+    );
+  }
+
+  Future<void> endConcentrationFromCloud() async {
+    final id = characterState.concentrationSpellId;
+    if (id == null) return;
+    final end = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Concentration'),
+        content: Text(
+          'You are concentrating on ${activeConcentrationSpell?.name ?? 'a spell'}. You can end concentration without taking an action.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('End Concentration'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && end == true && characterState.concentrationSpellId == id) {
+      updateCharacterState(characterState.copyWith(clearConcentration: true));
+    }
   }
 
   Future<String?> chooseEtherealnessTarget({
@@ -12011,6 +12197,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    bool windWalkConfirmed = false;
+    if (spell.isWindWalk) {
+      if (characterState.windWalkDescentPending) {
+        await manageWindWalk();
+        if (!mounted || characterState.windWalkDescentPending) return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Wind Walk · Cloud form'),
+          content: const Text(
+            'Confirm the completed one-minute casting. You and up to ten willing creatures within range assume cloud forms. The cloud form flies at 300 ft., hovers, resists Bludgeoning, Piercing and Slashing, and is immune to Prone. Only Dash or a Magic action to begin reverting is allowed.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Enter cloud form'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          confirmed != true ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+      windWalkConfirmed = true;
+    }
     String? etherealnessTarget;
     if (spell.isEtherealness) {
       if (characterState.etherealReturnPending) {
@@ -12941,6 +13159,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (windWalkConfirmed) {
+        updateCharacterState(
+          characterState.startWindWalk(extendingSpell(spell) ? 9600 : 4800),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Wind Walk · Cloud form',
+          detail:
+              'Track your cloud form and timed reversions. Up to ten other willing creatures and their effects are table-confirmed.',
+        );
+        return;
+      }
       if (etherealnessTarget != null) {
         if (etherealnessTarget == 'self') {
           updateCharacterState(
@@ -15776,7 +16006,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get canUseAttackAction =>
-      !selfGaseous &&
+      !cloudMovementOnly &&
       characterState.canConcentrate &&
       pendingBeastMultiattack.isEmpty &&
       (attackActionAttacksRemaining > 0 || canUseNonMagicAction);
@@ -17403,7 +17633,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asReaction = false,
     bool asHasteAction = false,
   }) async {
-    if (selfGaseous) return;
+    if (cloudMovementOnly) return;
     final monk = character.martialArtsDieSides > 0;
     bool canUse() =>
         mounted &&
@@ -17769,7 +17999,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asHasteAction = false,
     WeaponMastery? tacticalMastery,
   }) async {
-    if (selfGaseous) return;
+    if (cloudMovementOnly) return;
     if (asHasteAction && (action is! Weapon || !canUseHasteAction)) return;
     if (imbueWithSacredWeapon &&
         (action is! Weapon ||
@@ -19704,6 +19934,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool useFreeCast = false,
     String? scrollName,
   }) async {
+    if (characterState.windWalkCloud) return;
     if (action is Spell && action.isDelayedBlastFireball) {
       if (activeConcentrationSpell?.id == action.id) {
         await showConcentration(action);
@@ -21745,6 +21976,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> spendResource(CharacterResource resource) async {
+    if (characterState.windWalkCloud) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Wind Walk cloud form allows only Dash or reversion.'),
+        ),
+      );
+      return;
+    }
     if (resource.id == giftOfTheProtectorsId) {
       await manageGiftOfTheProtectors();
       return;
@@ -28181,6 +28420,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> chooseHasteAction() async {
     if (!canUseHasteAction) return;
+    if (characterState.windWalkCloud) {
+      await chooseCombatAction(preset: 'Dash', asHasteAction: true);
+      return;
+    }
     final attacks = characterInCombat.weapons;
     final choice = await showDialog<Object>(
       context: context,
@@ -28250,6 +28493,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool woodlandDisengage = false,
     bool asHasteAction = false,
   }) async {
+    if (characterState.windWalkCloud) {
+      if (preset != null && preset != 'Dash') return;
+      preset = 'Dash';
+    }
     bool canUse() =>
         characterState.canConcentrate &&
         (asHasteAction
@@ -28798,6 +29045,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> advanceCombatTurn() async {
+    if (characterState.windWalkDescentPending) {
+      await manageWindWalk();
+      if (!mounted || characterState.windWalkDescentPending) return;
+    }
     if (characterState.hideCoverPending && !await settleHideCover()) return;
     if (!mounted || currentMode != CharacterMode.combat) return;
     if (characterState.hiddenAttackKey != null) {
@@ -30899,14 +31150,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       usedCombatActions: usedCombatActions,
       movementCard: TurnMovementCard(
         speed: recordedWalkingSpeed,
-        dashSpeed: selfGaseous ? gaseousFlySpeed : null,
+        dashSpeed: cloudMovementOnly ? cloudFlySpeed : null,
         movement: turnMovement,
         alternateSpeeds: alternateMovementSpeeds,
         actor: movementActorLabel,
         blockedBy: speedBlockingCondition,
         onEditSpent: editMovementSpent,
-        onRecordFall: selfGaseous ? null : recordFall,
-        standCost: !selfGaseous && movementActorConditions.contains('Prone')
+        onRecordFall: cloudMovementOnly ? null : recordFall,
+        standCost:
+            !cloudMovementOnly && movementActorConditions.contains('Prone')
             ? standUpMovementCost
             : null,
         onStand: canStandUp ? standUp : null,
@@ -30924,7 +31176,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         onWaterWalkCrossing: canCrossWaterWalkSurface
             ? crossWaterWalkSurface
             : null,
-        onEdit: speedBlockingCondition == null && !selfGaseous
+        onEdit: speedBlockingCondition == null && !cloudMovementOnly
             ? editTurnWalkingSpeed
             : null,
         onDash:
@@ -32297,353 +32549,378 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }),
 
           actions: fitToolbar([
-            if (characterState.feastPending || characterState.feastBonus > 0)
-              IconButton(
-                tooltip: characterState.feastPending
-                    ? 'Heroes’ Feast · Pending meal'
-                    : 'Heroes’ Feast · Active benefits',
-                icon: const Icon(Icons.restaurant),
-                onPressed: manageHeroesFeast,
-              ),
-            if (characterState.activeSanctuary != null)
-              IconButton(
-                tooltip: 'Sanctuary · Ward',
-                icon: const Icon(Icons.shield_outlined),
-                onPressed: manageSanctuary,
-              ),
-            if (characterState.activeDisguiseSelf != null)
-              IconButton(
-                tooltip: 'Disguise Self · Active illusion',
-                icon: const Icon(Icons.face_retouching_natural),
-                onPressed: manageDisguiseSelf,
-              ),
-            if (characterState.blinkActive)
-              IconButton(
-                tooltip: characterState.blinkEthereal
-                    ? 'Blink · Ethereal Plane'
-                    : 'Blink · ${characterState.conditionTurns[blinkCondition]} turns',
-                icon: const Icon(Icons.blur_on),
-                onPressed: manageBlink,
-              ),
-            if (characterState.spellLights.isNotEmpty)
-              IconButton(
-                tooltip:
-                    'Magical lights · ${characterState.spellLights.length}',
-                icon: const Icon(Icons.light_mode_outlined),
-                onPressed: manageSpellLights,
-              ),
-            if (characterState.activeFireShield != null)
-              IconButton(
-                tooltip: characterState.activeFireShield,
-                icon: const Icon(Icons.local_fire_department_outlined),
-                onPressed: manageFireShield,
-              ),
-            if (characterState.hasTimedCondition(etherealnessCondition) ||
-                characterState.etherealReturnPending)
-              IconButton(
-                tooltip: characterState.etherealReturnPending
-                    ? 'Etherealness · Confirm return'
-                    : 'Etherealness',
-                icon: const Icon(Icons.blur_on),
-                onPressed: manageEtherealness,
-              ),
-            if (characterState.hideStealthDc != null)
-              IconButton(
-                tooltip: 'Hide · DC ${characterState.hideStealthDc}',
-                icon: const Icon(Icons.visibility_off_outlined),
-                onPressed: manageHide,
-              ),
-            if (characterState.activeWardingBond != null)
-              IconButton(
-                tooltip: characterState.activeWardingBond,
-                icon: const Icon(Icons.link),
-                onPressed: manageWardingBond,
-              ),
-            if (characterState.aidBonus > 0)
-              IconButton(
-                tooltip: 'Aid · +${characterState.aidBonus} HP',
-                icon: const Icon(Icons.health_and_safety_outlined),
-                onPressed: manageAid,
-              ),
-            if (currentMode == CharacterMode.combat &&
-                guidingBoltTargets.isNotEmpty)
-              IconButton(
-                tooltip: 'Guiding Bolt targets',
-                icon: Icon(
-                  armedGuidingBoltTarget == null
-                      ? Icons.flare_outlined
-                      : Icons.flare,
+            if (!characterState.windWalkCloud) ...[
+              if (characterState.feastPending || characterState.feastBonus > 0)
+                IconButton(
+                  tooltip: characterState.feastPending
+                      ? 'Heroes’ Feast · Pending meal'
+                      : 'Heroes’ Feast · Active benefits',
+                  icon: const Icon(Icons.restaurant),
+                  onPressed: manageHeroesFeast,
                 ),
-                onPressed: manageGuidingBoltTargets,
-              ),
-            if (currentMode == CharacterMode.combat && vexTargets.isNotEmpty)
-              IconButton(
-                tooltip: armedVexTarget == null
-                    ? 'Vex · Confirm next attack target'
-                    : 'Vex · Next attack: $armedVexTarget · Tap to clear',
-                icon: Icon(
-                  armedVexTarget == null ? Icons.adjust : Icons.track_changes,
+              if (characterState.activeSanctuary != null)
+                IconButton(
+                  tooltip: 'Sanctuary · Ward',
+                  icon: const Icon(Icons.shield_outlined),
+                  onPressed: manageSanctuary,
                 ),
-                onPressed: chooseAttackAdvantageTarget,
-              ),
-            if (eligiblePreciseHunterTarget != null)
-              IconButton(
-                key: const ValueKey('precise-hunter'),
-                tooltip: preciseHunterArmed
-                    ? 'Precise Hunter · Next attack: $pendingPreciseHunterTarget · Tap to clear'
-                    : 'Precise Hunter · Confirm next attack target',
-                icon: Icon(
-                  preciseHunterArmed ? Icons.gps_fixed : Icons.gps_not_fixed,
+              if (characterState.activeDisguiseSelf != null)
+                IconButton(
+                  tooltip: 'Disguise Self · Active illusion',
+                  icon: const Icon(Icons.face_retouching_natural),
+                  onPressed: manageDisguiseSelf,
                 ),
-                onPressed: confirmPreciseHunter,
-              ),
-            if (character.hasDefensiveTactics &&
-                character.hunterDefense == HunterDefense.multiattackDefense &&
-                currentMode == CharacterMode.combat)
-              IconButton(
-                key: const ValueKey('hunter-multiattack-defense'),
-                tooltip: 'Multiattack Defense · Record incoming hit',
-                icon: const Icon(Icons.shield_outlined),
-                onPressed: recordHunterIncomingHit,
-              ),
-            if (character.hasHunterSubclass &&
-                (colossusSlayerUsedThisTurn ||
-                    superiorHunterPreyUsedThisTurn ||
-                    characterState.hunterSuperiorDefenseMarkers.isNotEmpty ||
-                    characterState.hunterDefenseMarkers.isNotEmpty))
-              IconButton(
-                key: const ValueKey('hunter-another-turn'),
-                tooltip: 'Hunter · Another creature’s turn',
-                icon: const Icon(Icons.update),
-                onPressed: confirmNewSneakAttackTurn,
-              ),
-            if (character.hasHunterSubclass &&
-                character.levelInClass('Ranger') >= 15)
-              IconButton(
-                key: const ValueKey('superior-hunter-defense'),
-                tooltip: 'Superior Hunter’s Defense',
-                icon: const Icon(Icons.shield_outlined),
-                onPressed:
-                    canUseSuperiorHunterDefense ||
-                        characterState.hunterSuperiorDefenseMarkers.isNotEmpty
-                    ? useSuperiorHunterDefense
-                    : null,
-              ),
-            if (character.levelInClass('Ranger') >= 14)
-              IconButton(
-                key: const ValueKey('natures-veil'),
-                tooltip: 'Nature’s Veil',
-                onPressed: useNaturesVeil,
-                icon: Icon(
-                  characterState.activeConditions.contains(naturesVeilCondition)
-                      ? Icons.visibility_off
-                      : Icons.visibility_off_outlined,
+              if (characterState.blinkActive)
+                IconButton(
+                  tooltip: characterState.blinkEthereal
+                      ? 'Blink · Ethereal Plane'
+                      : 'Blink · ${characterState.conditionTurns[blinkCondition]} turns',
+                  icon: const Icon(Icons.blur_on),
+                  onPressed: manageBlink,
                 ),
-              ),
-            if (hasDivineStrike)
-              IconButton(
-                tooltip: 'Divine Strike',
-                icon: const Icon(Icons.auto_awesome),
-                onPressed: canUseDivineStrike ? useDivineStrike : null,
-              ),
-            if (character.levelInClass('Druid') < 2 &&
-                characterState.hasTimedCondition(freedomOfMovementCondition) &&
-                characterState.activeConditions.any(
-                  const {'Grappled', 'Restrained'}.contains,
-                ))
-              IconButton(
-                tooltip: 'Escape nonmagical restraints',
-                onPressed: escapeWithFreedomOfMovement,
-                icon: const Icon(Icons.link_off),
-              ),
-            if (character.levelInClass('Druid') >= 2)
-              PopupMenuButton<String>(
-                tooltip: 'Druid features',
-                icon: const Icon(Icons.eco_outlined),
-                onSelected: (choice) {
-                  switch (choice) {
-                    case 'companion':
-                      summonWildCompanion();
-                    case 'dismiss':
-                      updateCharacterState(
-                        characterState.copyWith(clearWildCompanion: true),
-                      );
-                    case 'lands-aid':
-                      useLandsAid();
-                    case 'land':
-                      chooseDruidLand();
-                    case 'sanctuary':
-                      useNaturesSanctuary();
-                    case 'move-sanctuary':
-                      moveNaturesSanctuary();
-                    case 'shape-pool':
-                      if (wildShapePool case final pool?) adjustResource(pool);
-                    case 'known-forms':
-                      manageKnownWildShapeForms();
-                    case 'shape-form':
-                      showWildShapeForm();
-                    case 'shape-time':
-                      advanceWildShapeTime();
-                    case 'freedom-escape':
-                      escapeWithFreedomOfMovement();
-                    case 'nature-magician':
-                      useNatureMagician();
-                    case 'primal-strike':
-                      usePrimalStrike();
-                  }
-                },
-                itemBuilder: (context) => [
-                  if (characterState.activeConditions.contains(
-                        freedomOfMovementCondition,
-                      ) &&
-                      characterState.activeConditions.any(
-                        const {'Grappled', 'Restrained'}.contains,
-                      ))
-                    const PopupMenuItem(
-                      value: 'freedom-escape',
-                      child: Text('Escape nonmagical restraints'),
-                    ),
-                  if (characterState.activeConditions.contains(
-                    naturesSanctuaryCondition,
+              if (characterState.spellLights.isNotEmpty)
+                IconButton(
+                  tooltip:
+                      'Magical lights · ${characterState.spellLights.length}',
+                  icon: const Icon(Icons.light_mode_outlined),
+                  onPressed: manageSpellLights,
+                ),
+              if (characterState.activeFireShield != null)
+                IconButton(
+                  tooltip: characterState.activeFireShield,
+                  icon: const Icon(Icons.local_fire_department_outlined),
+                  onPressed: manageFireShield,
+                ),
+              if (characterState.hasTimedCondition(etherealnessCondition) ||
+                  characterState.etherealReturnPending)
+                IconButton(
+                  tooltip: characterState.etherealReturnPending
+                      ? 'Etherealness · Confirm return'
+                      : 'Etherealness',
+                  icon: const Icon(Icons.blur_on),
+                  onPressed: manageEtherealness,
+                ),
+              if (characterState.hideStealthDc != null)
+                IconButton(
+                  tooltip: 'Hide · DC ${characterState.hideStealthDc}',
+                  icon: const Icon(Icons.visibility_off_outlined),
+                  onPressed: manageHide,
+                ),
+              if (characterState.activeWardingBond != null)
+                IconButton(
+                  tooltip: characterState.activeWardingBond,
+                  icon: const Icon(Icons.link),
+                  onPressed: manageWardingBond,
+                ),
+              if (characterState.aidBonus > 0)
+                IconButton(
+                  tooltip: 'Aid · +${characterState.aidBonus} HP',
+                  icon: const Icon(Icons.health_and_safety_outlined),
+                  onPressed: manageAid,
+                ),
+              if (currentMode == CharacterMode.combat &&
+                  guidingBoltTargets.isNotEmpty)
+                IconButton(
+                  tooltip: 'Guiding Bolt targets',
+                  icon: Icon(
+                    armedGuidingBoltTarget == null
+                        ? Icons.flare_outlined
+                        : Icons.flare,
+                  ),
+                  onPressed: manageGuidingBoltTargets,
+                ),
+              if (currentMode == CharacterMode.combat && vexTargets.isNotEmpty)
+                IconButton(
+                  tooltip: armedVexTarget == null
+                      ? 'Vex · Confirm next attack target'
+                      : 'Vex · Next attack: $armedVexTarget · Tap to clear',
+                  icon: Icon(
+                    armedVexTarget == null ? Icons.adjust : Icons.track_changes,
+                  ),
+                  onPressed: chooseAttackAdvantageTarget,
+                ),
+              if (eligiblePreciseHunterTarget != null)
+                IconButton(
+                  key: const ValueKey('precise-hunter'),
+                  tooltip: preciseHunterArmed
+                      ? 'Precise Hunter · Next attack: $pendingPreciseHunterTarget · Tap to clear'
+                      : 'Precise Hunter · Confirm next attack target',
+                  icon: Icon(
+                    preciseHunterArmed ? Icons.gps_fixed : Icons.gps_not_fixed,
+                  ),
+                  onPressed: confirmPreciseHunter,
+                ),
+              if (character.hasDefensiveTactics &&
+                  character.hunterDefense == HunterDefense.multiattackDefense &&
+                  currentMode == CharacterMode.combat)
+                IconButton(
+                  key: const ValueKey('hunter-multiattack-defense'),
+                  tooltip: 'Multiattack Defense · Record incoming hit',
+                  icon: const Icon(Icons.shield_outlined),
+                  onPressed: recordHunterIncomingHit,
+                ),
+              if (character.hasHunterSubclass &&
+                  (colossusSlayerUsedThisTurn ||
+                      superiorHunterPreyUsedThisTurn ||
+                      characterState.hunterSuperiorDefenseMarkers.isNotEmpty ||
+                      characterState.hunterDefenseMarkers.isNotEmpty))
+                IconButton(
+                  key: const ValueKey('hunter-another-turn'),
+                  tooltip: 'Hunter · Another creature’s turn',
+                  icon: const Icon(Icons.update),
+                  onPressed: confirmNewSneakAttackTurn,
+                ),
+              if (character.hasHunterSubclass &&
+                  character.levelInClass('Ranger') >= 15)
+                IconButton(
+                  key: const ValueKey('superior-hunter-defense'),
+                  tooltip: 'Superior Hunter’s Defense',
+                  icon: const Icon(Icons.shield_outlined),
+                  onPressed:
+                      canUseSuperiorHunterDefense ||
+                          characterState.hunterSuperiorDefenseMarkers.isNotEmpty
+                      ? useSuperiorHunterDefense
+                      : null,
+                ),
+              if (character.levelInClass('Ranger') >= 14)
+                IconButton(
+                  key: const ValueKey('natures-veil'),
+                  tooltip: 'Nature’s Veil',
+                  onPressed: useNaturesVeil,
+                  icon: Icon(
+                    characterState.activeConditions.contains(
+                          naturesVeilCondition,
+                        )
+                        ? Icons.visibility_off
+                        : Icons.visibility_off_outlined,
+                  ),
+                ),
+              if (hasDivineStrike)
+                IconButton(
+                  tooltip: 'Divine Strike',
+                  icon: const Icon(Icons.auto_awesome),
+                  onPressed: canUseDivineStrike ? useDivineStrike : null,
+                ),
+              if (character.levelInClass('Druid') < 2 &&
+                  characterState.hasTimedCondition(
+                    freedomOfMovementCondition,
+                  ) &&
+                  characterState.activeConditions.any(
+                    const {'Grappled', 'Restrained'}.contains,
                   ))
-                    PopupMenuItem(
-                      value: 'move-sanctuary',
-                      enabled: canMoveNaturesSanctuary,
-                      child: const Text('Move Nature’s Sanctuary'),
-                    ),
-                  const PopupMenuItem(
-                    value: 'companion',
-                    child: Text('Wild Companion'),
-                  ),
-                  if (characterState.wildCompanion case final familiar?)
-                    PopupMenuItem(
-                      value: 'dismiss',
-                      child: Text('Dismiss $familiar'),
-                    ),
-                  if (landDruidLevel >= 3)
-                    const PopupMenuItem(
-                      value: 'lands-aid',
-                      child: Text('Land’s Aid'),
-                    ),
-                  if (landDruidLevel >= 3 && characterState.druidLand == null)
-                    const PopupMenuItem(
-                      value: 'land',
-                      child: Text('Choose terrain'),
-                    ),
-                  if (landDruidLevel >= 14 && characterState.druidLand != null)
-                    const PopupMenuItem(
-                      value: 'sanctuary',
-                      child: Text('Nature’s Sanctuary'),
-                    ),
-                  if (wildShapePool != null)
-                    const PopupMenuItem(
-                      value: 'shape-pool',
-                      child: Text('Manage Wild Shape'),
-                    ),
-                  const PopupMenuItem(
-                    value: 'known-forms',
-                    child: Text('Manage known forms'),
-                  ),
-                  if (characterState.wildShapeForm != null)
-                    const PopupMenuItem(
-                      value: 'shape-form',
-                      child: Text('View Wild Shape form'),
-                    ),
-                  if (characterState.wildShapeForm != null)
-                    PopupMenuItem(
-                      value: 'shape-time',
-                      child: Text(
-                        characterState.wildShapeTurnsRemaining == null
-                            ? 'Set remaining Wild Shape time'
-                            : 'Advance Wild Shape time',
+                IconButton(
+                  tooltip: 'Escape nonmagical restraints',
+                  onPressed: escapeWithFreedomOfMovement,
+                  icon: const Icon(Icons.link_off),
+                ),
+              if (character.levelInClass('Druid') >= 2)
+                PopupMenuButton<String>(
+                  tooltip: 'Druid features',
+                  icon: const Icon(Icons.eco_outlined),
+                  onSelected: (choice) {
+                    switch (choice) {
+                      case 'companion':
+                        summonWildCompanion();
+                      case 'dismiss':
+                        updateCharacterState(
+                          characterState.copyWith(clearWildCompanion: true),
+                        );
+                      case 'lands-aid':
+                        useLandsAid();
+                      case 'land':
+                        chooseDruidLand();
+                      case 'sanctuary':
+                        useNaturesSanctuary();
+                      case 'move-sanctuary':
+                        moveNaturesSanctuary();
+                      case 'shape-pool':
+                        if (wildShapePool case final pool?) {
+                          adjustResource(pool);
+                        }
+                      case 'known-forms':
+                        manageKnownWildShapeForms();
+                      case 'shape-form':
+                        showWildShapeForm();
+                      case 'shape-time':
+                        advanceWildShapeTime();
+                      case 'freedom-escape':
+                        escapeWithFreedomOfMovement();
+                      case 'nature-magician':
+                        useNatureMagician();
+                      case 'primal-strike':
+                        usePrimalStrike();
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (characterState.activeConditions.contains(
+                          freedomOfMovementCondition,
+                        ) &&
+                        characterState.activeConditions.any(
+                          const {'Grappled', 'Restrained'}.contains,
+                        ))
+                      const PopupMenuItem(
+                        value: 'freedom-escape',
+                        child: Text('Escape nonmagical restraints'),
                       ),
-                    ),
-                  if (canUseNatureMagician)
+                    if (characterState.activeConditions.contains(
+                      naturesSanctuaryCondition,
+                    ))
+                      PopupMenuItem(
+                        value: 'move-sanctuary',
+                        enabled: canMoveNaturesSanctuary,
+                        child: const Text('Move Nature’s Sanctuary'),
+                      ),
                     const PopupMenuItem(
-                      value: 'nature-magician',
-                      child: Text('Nature Magician'),
+                      value: 'companion',
+                      child: Text('Wild Companion'),
                     ),
-                  if (canUsePrimalStrike)
+                    if (characterState.wildCompanion case final familiar?)
+                      PopupMenuItem(
+                        value: 'dismiss',
+                        child: Text('Dismiss $familiar'),
+                      ),
+                    if (landDruidLevel >= 3)
+                      const PopupMenuItem(
+                        value: 'lands-aid',
+                        child: Text('Land’s Aid'),
+                      ),
+                    if (landDruidLevel >= 3 && characterState.druidLand == null)
+                      const PopupMenuItem(
+                        value: 'land',
+                        child: Text('Choose terrain'),
+                      ),
+                    if (landDruidLevel >= 14 &&
+                        characterState.druidLand != null)
+                      const PopupMenuItem(
+                        value: 'sanctuary',
+                        child: Text('Nature’s Sanctuary'),
+                      ),
+                    if (wildShapePool != null)
+                      const PopupMenuItem(
+                        value: 'shape-pool',
+                        child: Text('Manage Wild Shape'),
+                      ),
                     const PopupMenuItem(
-                      value: 'primal-strike',
-                      child: Text('Primal Strike'),
+                      value: 'known-forms',
+                      child: Text('Manage known forms'),
                     ),
-                ],
-              ),
-            if (characterState.wildShapeForm case final form?)
+                    if (characterState.wildShapeForm != null)
+                      const PopupMenuItem(
+                        value: 'shape-form',
+                        child: Text('View Wild Shape form'),
+                      ),
+                    if (characterState.wildShapeForm != null)
+                      PopupMenuItem(
+                        value: 'shape-time',
+                        child: Text(
+                          characterState.wildShapeTurnsRemaining == null
+                              ? 'Set remaining Wild Shape time'
+                              : 'Advance Wild Shape time',
+                        ),
+                      ),
+                    if (canUseNatureMagician)
+                      const PopupMenuItem(
+                        value: 'nature-magician',
+                        child: Text('Nature Magician'),
+                      ),
+                    if (canUsePrimalStrike)
+                      const PopupMenuItem(
+                        value: 'primal-strike',
+                        child: Text('Primal Strike'),
+                      ),
+                  ],
+                ),
+              if (characterState.wildShapeForm case final form?)
+                IconButton(
+                  tooltip: 'Wild Shape: $form · Revert',
+                  icon: const Icon(Icons.pets),
+                  onPressed: revertWildShape,
+                )
+              else if (character.resources
+                      .where((resource) => resource.id == wildShapeResourceId)
+                      .firstOrNull
+                  case final wildShape?)
+                IconButton(
+                  tooltip: 'Wild Shape',
+                  icon: const Icon(Icons.pets_outlined),
+                  onPressed: () => spendResource(wildShape),
+                ),
+              if (activeConcentrationSpell case final spell?)
+                IconButton(
+                  tooltip: 'Concentration: ${spell.name}',
+                  icon: const Icon(Icons.center_focus_strong),
+                  onPressed: () => showConcentration(spell),
+                ),
+              if (character.origin?.speciesId == 'goliath' &&
+                  resourceWithId('${originGrantPrefix}giant-ancestry') != null)
+                IconButton(
+                  key: const ValueKey('giant-ancestry'),
+                  tooltip: 'Giant Ancestry',
+                  icon: const Icon(Icons.landscape),
+                  onPressed: useGiantAncestry,
+                ),
+              if (character.origin?.speciesId == 'dragonborn' &&
+                  resourceWithId('${originGrantPrefix}breath') != null)
+                IconButton(
+                  key: const ValueKey('dragonborn-breath'),
+                  tooltip: 'Breath Weapon',
+                  icon: const Icon(Icons.air),
+                  onPressed: useDragonbornBreath,
+                ),
+              for (final trait in originTimedTraits.where(
+                (t) => t.availableTo(character),
+              ))
+                IconButton(
+                  key: ValueKey('origin-trait-${trait.resource}'),
+                  tooltip: trait.condition,
+                  icon: Icon(
+                    trait.species == 'dwarf'
+                        ? Icons.terrain
+                        : trait.species == 'goliath'
+                        ? Icons.height
+                        : Icons.flight,
+                  ),
+                  onPressed: () => useOriginTimedTrait(trait),
+                ),
+              if (character.origin?.speciesId == 'orc' &&
+                  resourceWithId('${originGrantPrefix}adrenaline') != null)
+                IconButton(
+                  key: const ValueKey('adrenaline-rush'),
+                  tooltip: 'Adrenaline Rush',
+                  icon: const Icon(Icons.directions_run),
+                  onPressed: () => useAdrenalineRush(
+                    resourceWithId('${originGrantPrefix}adrenaline')!,
+                  ),
+                ),
+              if (character.hasOriginFeat('lucky') && luckPool != null)
+                IconButton(
+                  key: const ValueKey('lucky-menu'),
+                  tooltip: luckyAdvantageArmed
+                      ? 'Lucky · Next D20 armed'
+                      : 'Lucky',
+                  icon: Icon(
+                    luckyAdvantageArmed
+                        ? Icons.auto_awesome
+                        : Icons.auto_awesome_outlined,
+                  ),
+                  onPressed: showLucky,
+                ),
+            ],
+            if (characterState.windWalkActive ||
+                characterState.windWalkDescentPending)
               IconButton(
-                tooltip: 'Wild Shape: $form · Revert',
-                icon: const Icon(Icons.pets),
-                onPressed: revertWildShape,
-              )
-            else if (character.resources
-                    .where((resource) => resource.id == wildShapeResourceId)
-                    .firstOrNull
-                case final wildShape?)
-              IconButton(
-                tooltip: 'Wild Shape',
-                icon: const Icon(Icons.pets_outlined),
-                onPressed: () => spendResource(wildShape),
-              ),
-            if (activeConcentrationSpell case final spell?)
-              IconButton(
-                tooltip: 'Concentration: ${spell.name}',
-                icon: const Icon(Icons.center_focus_strong),
-                onPressed: () => showConcentration(spell),
-              ),
-            if (character.origin?.speciesId == 'goliath' &&
-                resourceWithId('${originGrantPrefix}giant-ancestry') != null)
-              IconButton(
-                key: const ValueKey('giant-ancestry'),
-                tooltip: 'Giant Ancestry',
-                icon: const Icon(Icons.landscape),
-                onPressed: useGiantAncestry,
-              ),
-            if (character.origin?.speciesId == 'dragonborn' &&
-                resourceWithId('${originGrantPrefix}breath') != null)
-              IconButton(
-                key: const ValueKey('dragonborn-breath'),
-                tooltip: 'Breath Weapon',
+                tooltip: characterState.windWalkDescentPending
+                    ? 'Wind Walk · Confirm descent'
+                    : 'Wind Walk',
                 icon: const Icon(Icons.air),
-                onPressed: useDragonbornBreath,
+                onPressed: manageWindWalk,
               ),
-            for (final trait in originTimedTraits.where(
-              (t) => t.availableTo(character),
-            ))
+            if (characterState.windWalkCloud &&
+                activeConcentrationSpell != null)
               IconButton(
-                key: ValueKey('origin-trait-${trait.resource}'),
-                tooltip: trait.condition,
-                icon: Icon(
-                  trait.species == 'dwarf'
-                      ? Icons.terrain
-                      : trait.species == 'goliath'
-                      ? Icons.height
-                      : Icons.flight,
-                ),
-                onPressed: () => useOriginTimedTrait(trait),
-              ),
-            if (character.origin?.speciesId == 'orc' &&
-                resourceWithId('${originGrantPrefix}adrenaline') != null)
-              IconButton(
-                key: const ValueKey('adrenaline-rush'),
-                tooltip: 'Adrenaline Rush',
-                icon: const Icon(Icons.directions_run),
-                onPressed: () => useAdrenalineRush(
-                  resourceWithId('${originGrantPrefix}adrenaline')!,
-                ),
-              ),
-            if (character.hasOriginFeat('lucky') && luckPool != null)
-              IconButton(
-                key: const ValueKey('lucky-menu'),
-                tooltip: luckyAdvantageArmed
-                    ? 'Lucky · Next D20 armed'
-                    : 'Lucky',
-                icon: Icon(
-                  luckyAdvantageArmed
-                      ? Icons.auto_awesome
-                      : Icons.auto_awesome_outlined,
-                ),
-                onPressed: showLucky,
+                tooltip: 'Concentration: ${activeConcentrationSpell!.name}',
+                icon: const Icon(Icons.center_focus_strong),
+                onPressed: endConcentrationFromCloud,
               ),
             PopupMenuButton<D20Mode>(
               tooltip: 'Next d20 roll: ${nextRollMode.label}',

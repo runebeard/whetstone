@@ -210,159 +210,169 @@ class ExplorationModeView extends StatelessWidget {
             ),
           ?formReferenceCard,
           const SizedBox(height: 16),
-          if (onMonkDefense != null)
-            OutlinedButton(
-              onPressed: onMonkDefense,
-              child: const Text('Monk · Unarmored defense and movement'),
+          if (characterState.windWalkCloud)
+            FilledButton.icon(
+              onPressed: onBeginCombat,
+              icon: const Icon(Icons.shield_outlined),
+              label: const Text('Combat'),
             ),
-          if (onWholenessOfBody != null)
-            OutlinedButton(
-              onPressed: onWholenessOfBody,
-              child: const Text('Wholeness of Body'),
-            ),
-          if (onTireless != null)
-            OutlinedButton(
-              onPressed: tirelessAvailable ? onTireless : null,
-              child: const Text('Tireless · Temporary HP'),
-            ),
-          FilledButton.icon(
-            onPressed: onBeginCombat,
-            icon: const Icon(Icons.shield_outlined),
-            label: const Text('Combat'),
-          ),
-          if (onRecordFall != null)
-            TextButton(
-              onPressed: onRecordFall,
-              child: const Text('Record a fall'),
-            ),
-          if (onElementalAffinity != null)
-            OutlinedButton(
-              onPressed: onElementalAffinity,
-              child: Text(
-                'Elemental Affinity · ${character.elementalAffinity?.label ?? 'Choose damage type'}',
+          if (!characterState.windWalkCloud) ...[
+            if (onMonkDefense != null)
+              OutlinedButton(
+                onPressed: onMonkDefense,
+                child: const Text('Monk · Unarmored defense and movement'),
               ),
-            ),
-          if (onDraconicHp != null)
-            OutlinedButton(
-              onPressed: onDraconicHp,
-              child: const Text('Draconic Resilience · HP'),
-            ),
-          if (onDraconicDefense != null)
-            OutlinedButton(
-              onPressed: onDraconicDefense,
-              child: const Text('Draconic Resilience · Unarmored AC'),
-            ),
-          if (onDragonWings != null)
-            OutlinedButton(
-              onPressed: dragonWingsAvailable ? onDragonWings : null,
-              child: Text(
-                characterState.activeConditions.contains(dragonWingsCondition)
-                    ? 'Dismiss Dragon Wings'
-                    : 'Dragon Wings',
+            if (onWholenessOfBody != null)
+              OutlinedButton(
+                onPressed: onWholenessOfBody,
+                child: const Text('Wholeness of Body'),
               ),
-            ),
-          if (onRestoreDragonWings != null)
-            OutlinedButton(
-              onPressed: restoreDragonWingsAvailable
-                  ? onRestoreDragonWings
-                  : null,
-              child: const Text('Dragon Wings · Restore use'),
-            ),
-          if (characterState.activeConditions.contains(dragonWingsCondition))
-            const Text(
-              'Dragon Wings · Fly Speed 60 feet · Track elapsed time at the table',
-            ),
-          if (onInnateSorcery != null)
-            OutlinedButton(
-              onPressed: innateSorceryAvailable ? onInnateSorcery : null,
-              child: Text(
-                character.innateSorceryActive
-                    ? 'End Innate Sorcery'
-                    : 'Innate Sorcery',
+            if (onTireless != null)
+              OutlinedButton(
+                onPressed: tirelessAvailable ? onTireless : null,
+                child: const Text('Tireless · Temporary HP'),
               ),
+            FilledButton.icon(
+              onPressed: onBeginCombat,
+              icon: const Icon(Icons.shield_outlined),
+              label: const Text('Combat'),
             ),
-          if (character.innateSorceryActive)
-            const Text(
-              'Innate Sorcery active · Track elapsed time at the table',
-            ),
-          if (onSlotToSorceryPoints != null)
-            OutlinedButton(
-              onPressed: slotToSorceryPointsAvailable
-                  ? onSlotToSorceryPoints
-                  : null,
-              child: const Text('Font of Magic · Slot to points'),
-            ),
-          if (onCreateFontSlot != null)
-            OutlinedButton(
-              onPressed: createFontSlotAvailable ? onCreateFontSlot : null,
-              child: const Text('Font of Magic · Create slot'),
-            ),
-          if (onMemorizeSpell != null)
-            OutlinedButton(
-              onPressed: onMemorizeSpell,
-              child: const Text('Memorize Spell · After Short Rest'),
-            ),
-          if (onMagicalCunning != null)
-            OutlinedButton(
-              onPressed: magicalCunningAvailable ? onMagicalCunning : null,
-              child: Text(
-                character.levelInClass('Warlock') >= 20
-                    ? 'Eldritch Master · Magical Cunning'
-                    : 'Magical Cunning · Pact slots',
+            if (onRecordFall != null)
+              TextButton(
+                onPressed: onRecordFall,
+                child: const Text('Record a fall'),
               ),
-            ),
-          if (onRestoreHurlThroughHell != null)
-            OutlinedButton(
-              onPressed: restoreHurlThroughHellAvailable
-                  ? onRestoreHurlThroughHell
-                  : null,
-              child: const Text('Hurl Through Hell · Restore use'),
-            ),
-          if (onFiendishResilience != null)
-            OutlinedButton(
-              onPressed:
-                  characterState.fiendishResilienceAvailable &&
-                      characterState.canConcentrate
-                  ? onFiendishResilience
-                  : null,
-              child: const Text('Fiendish Resilience · After Rest'),
-            ),
-          if (onDarkLuck != null)
-            OutlinedButton(
-              onPressed: darkLuckAvailable ? onDarkLuck : null,
-              child: const Text('Dark One’s Own Luck · Last check or save'),
-            ),
-          if (characterState.fiendishResistance != null)
-            Text(
-              'Fiendish Resilience: ${characterState.fiendishResistance!.label} Resistance',
-            ),
-          if (onDarkOnesBlessing != null)
-            OutlinedButton(
-              onPressed: darkOnesBlessingAvailable ? onDarkOnesBlessing : null,
-              child: const Text('Dark One’s Blessing'),
-            ),
-          if (onBarbarianDefense != null)
-            OutlinedButton(
-              onPressed: onBarbarianDefense,
-              child: const Text('Barbarian · Unarmored Defense'),
-            ),
-          if (onBardicInspiration != null)
-            OutlinedButton(
-              onPressed: bardicInspirationAvailable
-                  ? onBardicInspiration
-                  : null,
-              child: const Text('Grant Bardic Inspiration'),
-            ),
-          if (onPeerlessSkill != null)
-            OutlinedButton(
-              onPressed: peerlessSkillAvailable ? onPeerlessSkill : null,
-              child: const Text('Peerless Skill · Last check or attack'),
-            ),
-          if (onArcaneRecovery != null)
-            OutlinedButton(
-              onPressed: onArcaneRecovery,
-              child: const Text('Arcane Recovery · After Short Rest'),
-            ),
+            if (onElementalAffinity != null)
+              OutlinedButton(
+                onPressed: onElementalAffinity,
+                child: Text(
+                  'Elemental Affinity · ${character.elementalAffinity?.label ?? 'Choose damage type'}',
+                ),
+              ),
+            if (onDraconicHp != null)
+              OutlinedButton(
+                onPressed: onDraconicHp,
+                child: const Text('Draconic Resilience · HP'),
+              ),
+            if (onDraconicDefense != null)
+              OutlinedButton(
+                onPressed: onDraconicDefense,
+                child: const Text('Draconic Resilience · Unarmored AC'),
+              ),
+            if (onDragonWings != null)
+              OutlinedButton(
+                onPressed: dragonWingsAvailable ? onDragonWings : null,
+                child: Text(
+                  characterState.activeConditions.contains(dragonWingsCondition)
+                      ? 'Dismiss Dragon Wings'
+                      : 'Dragon Wings',
+                ),
+              ),
+            if (onRestoreDragonWings != null)
+              OutlinedButton(
+                onPressed: restoreDragonWingsAvailable
+                    ? onRestoreDragonWings
+                    : null,
+                child: const Text('Dragon Wings · Restore use'),
+              ),
+            if (characterState.activeConditions.contains(dragonWingsCondition))
+              const Text(
+                'Dragon Wings · Fly Speed 60 feet · Track elapsed time at the table',
+              ),
+            if (onInnateSorcery != null)
+              OutlinedButton(
+                onPressed: innateSorceryAvailable ? onInnateSorcery : null,
+                child: Text(
+                  character.innateSorceryActive
+                      ? 'End Innate Sorcery'
+                      : 'Innate Sorcery',
+                ),
+              ),
+            if (character.innateSorceryActive)
+              const Text(
+                'Innate Sorcery active · Track elapsed time at the table',
+              ),
+            if (onSlotToSorceryPoints != null)
+              OutlinedButton(
+                onPressed: slotToSorceryPointsAvailable
+                    ? onSlotToSorceryPoints
+                    : null,
+                child: const Text('Font of Magic · Slot to points'),
+              ),
+            if (onCreateFontSlot != null)
+              OutlinedButton(
+                onPressed: createFontSlotAvailable ? onCreateFontSlot : null,
+                child: const Text('Font of Magic · Create slot'),
+              ),
+            if (onMemorizeSpell != null)
+              OutlinedButton(
+                onPressed: onMemorizeSpell,
+                child: const Text('Memorize Spell · After Short Rest'),
+              ),
+            if (onMagicalCunning != null)
+              OutlinedButton(
+                onPressed: magicalCunningAvailable ? onMagicalCunning : null,
+                child: Text(
+                  character.levelInClass('Warlock') >= 20
+                      ? 'Eldritch Master · Magical Cunning'
+                      : 'Magical Cunning · Pact slots',
+                ),
+              ),
+            if (onRestoreHurlThroughHell != null)
+              OutlinedButton(
+                onPressed: restoreHurlThroughHellAvailable
+                    ? onRestoreHurlThroughHell
+                    : null,
+                child: const Text('Hurl Through Hell · Restore use'),
+              ),
+            if (onFiendishResilience != null)
+              OutlinedButton(
+                onPressed:
+                    characterState.fiendishResilienceAvailable &&
+                        characterState.canConcentrate
+                    ? onFiendishResilience
+                    : null,
+                child: const Text('Fiendish Resilience · After Rest'),
+              ),
+            if (onDarkLuck != null)
+              OutlinedButton(
+                onPressed: darkLuckAvailable ? onDarkLuck : null,
+                child: const Text('Dark One’s Own Luck · Last check or save'),
+              ),
+            if (characterState.fiendishResistance != null)
+              Text(
+                'Fiendish Resilience: ${characterState.fiendishResistance!.label} Resistance',
+              ),
+            if (onDarkOnesBlessing != null)
+              OutlinedButton(
+                onPressed: darkOnesBlessingAvailable
+                    ? onDarkOnesBlessing
+                    : null,
+                child: const Text('Dark One’s Blessing'),
+              ),
+            if (onBarbarianDefense != null)
+              OutlinedButton(
+                onPressed: onBarbarianDefense,
+                child: const Text('Barbarian · Unarmored Defense'),
+              ),
+            if (onBardicInspiration != null)
+              OutlinedButton(
+                onPressed: bardicInspirationAvailable
+                    ? onBardicInspiration
+                    : null,
+                child: const Text('Grant Bardic Inspiration'),
+              ),
+            if (onPeerlessSkill != null)
+              OutlinedButton(
+                onPressed: peerlessSkillAvailable ? onPeerlessSkill : null,
+                child: const Text('Peerless Skill · Last check or attack'),
+              ),
+            if (onArcaneRecovery != null)
+              OutlinedButton(
+                onPressed: onArcaneRecovery,
+                child: const Text('Arcane Recovery · After Short Rest'),
+              ),
+          ],
           const SizedBox(height: 24),
           const Text(
             'Skills',

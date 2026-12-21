@@ -307,6 +307,14 @@ class RestPlan {
         ?currentState.activeWardingBond,
         foresightCondition,
         etherealnessCondition,
+        windWalkCondition,
+        windWalkReturningCondition,
+        windWalkTransformingCondition,
+        windWalkDescentCondition,
+        if (currentState.windWalkShiftCondition case final shift?
+            when currentState.conditionTurns['Stunned'] ==
+                currentState.conditionTurns[shift])
+          'Stunned',
         mindBlankCondition,
         trueSeeingCondition,
         comprehendLanguagesCondition,

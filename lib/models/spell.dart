@@ -65,6 +65,9 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'invisibility';
 
+  bool get isWindWalk =>
+      level == 6 && !concentration && normalizedName(name) == 'wind walk';
+
   bool get isEtherealness =>
       level == 7 && !concentration && normalizedName(name) == 'etherealness';
 

@@ -605,424 +605,446 @@ class CombatModeView extends StatelessWidget {
             const SizedBox(height: 16),
           ],
           ?movementCard,
-          if (onExtendRage != null)
-            OutlinedButton(
-              onPressed:
-                  usedCombatActions.contains(CombatActionCost.bonusAction)
-                  ? null
-                  : onExtendRage,
-              child: const Text('Extend Rage'),
-            ),
-          if (onReviewRageArmour != null)
-            TextButton(
-              onPressed: onReviewRageArmour,
-              child: const Text('Rage · Review armor'),
-            ),
-          if (onRageEnemySave != null)
-            OutlinedButton(
-              onPressed: onRageEnemySave,
-              child: const Text('Record enemy save'),
-            ),
-          if (onEndRage != null)
-            OutlinedButton(onPressed: onEndRage, child: const Text('End Rage')),
-          if (onChooseCombatAction != null)
-            OutlinedButton(
-              onPressed:
-                  usedCombatActions.contains(CombatActionCost.action) &&
-                      actionSurge != ActionSurgeState.available
-                  ? null
-                  : onChooseCombatAction,
-              child: const Text('Use an Action'),
-            ),
-          if (onChooseHasteAction != null)
+          if (characterState.windWalkCloud && onChooseHasteAction != null)
             OutlinedButton(
               onPressed: hasteActionSpent ? null : onChooseHasteAction,
-              child: const Text('Use Haste action'),
+              child: const Text('Haste · Dash'),
             ),
-          if (onLightExtraAttack != null)
-            OutlinedButton(
-              onPressed: onLightExtraAttack,
-              child: const Text('Light weapon · Bonus Action attack'),
-            ),
-          if (onTacticalMaster != null)
-            OutlinedButton(
-              onPressed: onTacticalMaster,
-              child: const Text('Tactical Master'),
-            ),
-          if (onRecordStudiedMiss != null)
-            OutlinedButton(
-              onPressed: onRecordStudiedMiss,
-              child: const Text('Studied Attacks · Record miss'),
-            ),
-          if (onChooseStudiedTarget != null)
-            OutlinedButton(
-              onPressed: onChooseStudiedTarget,
-              child: Text(
-                armedStudiedAttackTarget == null
-                    ? 'Studied Attacks · Choose target'
-                    : 'Studied Attacks · Clear $armedStudiedAttackTarget',
+          if (!characterState.windWalkCloud) ...[
+            if (onExtendRage != null)
+              OutlinedButton(
+                onPressed:
+                    usedCombatActions.contains(CombatActionCost.bonusAction)
+                    ? null
+                    : onExtendRage,
+                child: const Text('Extend Rage'),
               ),
-            ),
-          if (onBeastMultiattack != null) ...[
-            OutlinedButton(
-              onPressed:
-                  characterState.canConcentrate && beastMultiattackAvailable
-                  ? onBeastMultiattack
-                  : null,
-              child: const Text('Multiattack · Action'),
-            ),
-            Text('Beast Multiattack: $beastMultiattackCount attacks remaining'),
-            if (beastMultiattackDetails != null) Text(beastMultiattackDetails!),
-          ],
-          if (character.hasOriginFeat('tavernBrawler'))
-            Text(
-              'Tavern Brawler Push: ${tavernBrawlerPushUsedThisTurn ? 'unavailable this turn' : 'available after your Attack-action hit deals damage'}',
-            ),
-          if (character.hasOriginFeat('healer'))
-            OutlinedButton(
-              onPressed: onBattleMedic,
-              child: const Text('Healer · Battle Medic'),
-            ),
-          if (character.sneakAttackDice > 0) ...[
-            Text(
-              'Sneak Attack: ${character.sneakAttackDice}d6 · ${sneakAttackUsedThisTurn ? 'used this turn' : 'available after an eligible hit'}',
-            ),
-            if ((sneakAttackUsedThisTurn ||
-                    beastMultiattackCount > 0 ||
+            if (onReviewRageArmour != null)
+              TextButton(
+                onPressed: onReviewRageArmour,
+                child: const Text('Rage · Review armor'),
+              ),
+            if (onRageEnemySave != null)
+              OutlinedButton(
+                onPressed: onRageEnemySave,
+                child: const Text('Record enemy save'),
+              ),
+            if (onEndRage != null)
+              OutlinedButton(
+                onPressed: onEndRage,
+                child: const Text('End Rage'),
+              ),
+            if (onChooseCombatAction != null)
+              OutlinedButton(
+                onPressed:
+                    usedCombatActions.contains(CombatActionCost.action) &&
+                        actionSurge != ActionSurgeState.available
+                    ? null
+                    : onChooseCombatAction,
+                child: const Text('Use an Action'),
+              ),
+            if (onChooseHasteAction != null)
+              OutlinedButton(
+                onPressed: hasteActionSpent ? null : onChooseHasteAction,
+                child: const Text('Use Haste action'),
+              ),
+            if (onLightExtraAttack != null)
+              OutlinedButton(
+                onPressed: onLightExtraAttack,
+                child: const Text('Light weapon · Bonus Action attack'),
+              ),
+            if (onTacticalMaster != null)
+              OutlinedButton(
+                onPressed: onTacticalMaster,
+                child: const Text('Tactical Master'),
+              ),
+            if (onRecordStudiedMiss != null)
+              OutlinedButton(
+                onPressed: onRecordStudiedMiss,
+                child: const Text('Studied Attacks · Record miss'),
+              ),
+            if (onChooseStudiedTarget != null)
+              OutlinedButton(
+                onPressed: onChooseStudiedTarget,
+                child: Text(
+                  armedStudiedAttackTarget == null
+                      ? 'Studied Attacks · Choose target'
+                      : 'Studied Attacks · Clear $armedStudiedAttackTarget',
+                ),
+              ),
+            if (onBeastMultiattack != null) ...[
+              OutlinedButton(
+                onPressed:
+                    characterState.canConcentrate && beastMultiattackAvailable
+                    ? onBeastMultiattack
+                    : null,
+                child: const Text('Multiattack · Action'),
+              ),
+              Text(
+                'Beast Multiattack: $beastMultiattackCount attacks remaining',
+              ),
+              if (beastMultiattackDetails != null)
+                Text(beastMultiattackDetails!),
+            ],
+            if (character.hasOriginFeat('tavernBrawler'))
+              Text(
+                'Tavern Brawler Push: ${tavernBrawlerPushUsedThisTurn ? 'unavailable this turn' : 'available after your Attack-action hit deals damage'}',
+              ),
+            if (character.hasOriginFeat('healer'))
+              OutlinedButton(
+                onPressed: onBattleMedic,
+                child: const Text('Healer · Battle Medic'),
+              ),
+            if (character.sneakAttackDice > 0) ...[
+              Text(
+                'Sneak Attack: ${character.sneakAttackDice}d6 · ${sneakAttackUsedThisTurn ? 'used this turn' : 'available after an eligible hit'}',
+              ),
+              if ((sneakAttackUsedThisTurn ||
+                      beastMultiattackCount > 0 ||
+                      savageAttackerUsedThisTurn ||
+                      stunningStrikeUsedThisTurn ||
+                      characterState.activeConditions.contains(
+                        steadyAimCondition,
+                      )) &&
+                  onNewSneakAttackTurn != null)
+                OutlinedButton(
+                  onPressed: onNewSneakAttackTurn,
+                  child: const Text('Track another creature’s turn'),
+                ),
+            ],
+            if (character.sneakAttackDice == 0 &&
+                (stunningStrikeUsedThisTurn ||
                     savageAttackerUsedThisTurn ||
-                    stunningStrikeUsedThisTurn ||
-                    characterState.activeConditions.contains(
-                      steadyAimCondition,
-                    )) &&
+                    beastMultiattackCount > 0) &&
                 onNewSneakAttackTurn != null)
               OutlinedButton(
                 onPressed: onNewSneakAttackTurn,
                 child: const Text('Track another creature’s turn'),
               ),
-          ],
-          if (character.sneakAttackDice == 0 &&
-              (stunningStrikeUsedThisTurn ||
-                  savageAttackerUsedThisTurn ||
-                  beastMultiattackCount > 0) &&
-              onNewSneakAttackTurn != null)
-            OutlinedButton(
-              onPressed: onNewSneakAttackTurn,
-              child: const Text('Track another creature’s turn'),
-            ),
-          if (onCunningAction != null)
-            OutlinedButton(
-              onPressed:
-                  !characterState.canConcentrate ||
-                      usedCombatActions.contains(CombatActionCost.bonusAction)
-                  ? null
-                  : onCunningAction,
-              child: Text(cunningActionLabel),
-            ),
-          if (onBubbleDash != null)
-            OutlinedButton(
-              onPressed:
-                  characterState.canConcentrate &&
-                      (bubbleDashAvailable ??
-                          !usedCombatActions.contains(
-                            CombatActionCost.bonusAction,
-                          ))
-                  ? onBubbleDash
-                  : null,
-              child: Text(bubbleDashLabel),
-            ),
-          if (onBeastSaveAction != null)
-            OutlinedButton(
-              onPressed:
-                  characterState.canConcentrate && beastSaveActionAvailable
-                  ? onBeastSaveAction
-                  : null,
-              child: Text(
-                '${beastSaveActionLabel ?? 'Beast ability'} · Action',
+            if (onCunningAction != null)
+              OutlinedButton(
+                onPressed:
+                    !characterState.canConcentrate ||
+                        usedCombatActions.contains(CombatActionCost.bonusAction)
+                    ? null
+                    : onCunningAction,
+                child: Text(cunningActionLabel),
               ),
-            ),
-          if (onBeastSwallow != null) ...[
-            OutlinedButton(
-              onPressed: characterState.canConcentrate && beastSwallowAvailable
-                  ? onBeastSwallow
-                  : null,
-              child: const Text('Swallow · Action'),
-            ),
-            OutlinedButton(
-              onPressed:
-                  characterState.canConcentrate && beastSwallowAcidAvailable
-                  ? onBeastSwallowAcid
-                  : null,
-              child: const Text('Roll Swallow Acid · End of turn'),
-            ),
-            if (beastSwallowStatus != null) Text(beastSwallowStatus!),
-            if (onClearBeastSwallow != null)
-              TextButton(
-                onPressed: onClearBeastSwallow,
-                child: const Text('Target left · Clear Swallow'),
+            if (onBubbleDash != null)
+              OutlinedButton(
+                onPressed:
+                    characterState.canConcentrate &&
+                        (bubbleDashAvailable ??
+                            !usedCombatActions.contains(
+                              CombatActionCost.bonusAction,
+                            ))
+                    ? onBubbleDash
+                    : null,
+                child: Text(bubbleDashLabel),
               ),
-            if (onTrackExistingSwallow != null)
-              TextButton(
-                onPressed: onTrackExistingSwallow,
-                child: const Text('Track an existing swallowed target'),
+            if (onBeastSaveAction != null)
+              OutlinedButton(
+                onPressed:
+                    characterState.canConcentrate && beastSaveActionAvailable
+                    ? onBeastSaveAction
+                    : null,
+                child: Text(
+                  '${beastSaveActionLabel ?? 'Beast ability'} · Action',
+                ),
               ),
-            if (onResolveFrogSwallow != null)
-              TextButton(
-                onPressed: onResolveFrogSwallow,
-                child: const Text('Resolve Frog Swallow outcome'),
+            if (onBeastSwallow != null) ...[
+              OutlinedButton(
+                onPressed:
+                    characterState.canConcentrate && beastSwallowAvailable
+                    ? onBeastSwallow
+                    : null,
+                child: const Text('Swallow · Action'),
               ),
-          ],
-          if (onBeastRampage != null) ...[
-            OutlinedButton(
-              onPressed: characterState.canConcentrate && beastRampageAvailable
-                  ? onBeastRampage
-                  : null,
-              child: const Text('Rampage · Bonus Action'),
-            ),
-            Text('Rampage: ${beastRampageUsed ? 'used' : 'available'} · 1/Day'),
-          ],
-          if (onBeastInkCloud != null) ...[
-            OutlinedButton(
-              onPressed: characterState.canConcentrate && beastInkCloudAvailable
-                  ? onBeastInkCloud
-                  : null,
-              child: const Text('Ink Cloud · Reaction'),
-            ),
-            Text(
-              'Ink Cloud: ${beastInkCloudUsed ? 'used' : 'available'} · 1/Day',
-            ),
-          ],
-          if (onBeastMultiattackSave != null)
-            OutlinedButton(
-              onPressed:
-                  characterState.canConcentrate && beastMultiattackSaveAvailable
-                  ? onBeastMultiattackSave
-                  : null,
-              child: Text(
-                '${beastSaveActionLabel ?? 'Beast ability'} · Replace one Multiattack attack',
+              OutlinedButton(
+                onPressed:
+                    characterState.canConcentrate && beastSwallowAcidAvailable
+                    ? onBeastSwallowAcid
+                    : null,
+                child: const Text('Roll Swallow Acid · End of turn'),
               ),
-            ),
-          if (onCuttingWords != null)
-            OutlinedButton(
-              onPressed:
-                  !cuttingWordsAvailable ||
-                      !characterState.canConcentrate ||
+              if (beastSwallowStatus != null) Text(beastSwallowStatus!),
+              if (onClearBeastSwallow != null)
+                TextButton(
+                  onPressed: onClearBeastSwallow,
+                  child: const Text('Target left · Clear Swallow'),
+                ),
+              if (onTrackExistingSwallow != null)
+                TextButton(
+                  onPressed: onTrackExistingSwallow,
+                  child: const Text('Track an existing swallowed target'),
+                ),
+              if (onResolveFrogSwallow != null)
+                TextButton(
+                  onPressed: onResolveFrogSwallow,
+                  child: const Text('Resolve Frog Swallow outcome'),
+                ),
+            ],
+            if (onBeastRampage != null) ...[
+              OutlinedButton(
+                onPressed:
+                    characterState.canConcentrate && beastRampageAvailable
+                    ? onBeastRampage
+                    : null,
+                child: const Text('Rampage · Bonus Action'),
+              ),
+              Text(
+                'Rampage: ${beastRampageUsed ? 'used' : 'available'} · 1/Day',
+              ),
+            ],
+            if (onBeastInkCloud != null) ...[
+              OutlinedButton(
+                onPressed:
+                    characterState.canConcentrate && beastInkCloudAvailable
+                    ? onBeastInkCloud
+                    : null,
+                child: const Text('Ink Cloud · Reaction'),
+              ),
+              Text(
+                'Ink Cloud: ${beastInkCloudUsed ? 'used' : 'available'} · 1/Day',
+              ),
+            ],
+            if (onBeastMultiattackSave != null)
+              OutlinedButton(
+                onPressed:
+                    characterState.canConcentrate &&
+                        beastMultiattackSaveAvailable
+                    ? onBeastMultiattackSave
+                    : null,
+                child: Text(
+                  '${beastSaveActionLabel ?? 'Beast ability'} · Replace one Multiattack attack',
+                ),
+              ),
+            if (onCuttingWords != null)
+              OutlinedButton(
+                onPressed:
+                    !cuttingWordsAvailable ||
+                        !characterState.canConcentrate ||
+                        usedCombatActions.contains(CombatActionCost.reaction)
+                    ? null
+                    : onCuttingWords,
+                child: const Text('Cutting Words · Reaction'),
+              ),
+            if (onBardicInspiration != null)
+              OutlinedButton(
+                onPressed: bardicInspirationAvailable
+                    ? onBardicInspiration
+                    : null,
+                child: const Text('Bardic Inspiration · Bonus Action'),
+              ),
+            if (onCountercharm != null)
+              OutlinedButton(
+                onPressed:
+                    !characterState.canConcentrate ||
+                        usedCombatActions.contains(CombatActionCost.reaction)
+                    ? null
+                    : onCountercharm,
+                child: const Text('Countercharm · Reaction'),
+              ),
+            if (onBarbarianDefense != null)
+              OutlinedButton(
+                onPressed: onBarbarianDefense,
+                child: const Text('Barbarian · Unarmored Defense'),
+              ),
+            if (onIntimidatingPresence != null)
+              OutlinedButton(
+                onPressed: intimidatingPresenceAvailable
+                    ? onIntimidatingPresence
+                    : null,
+                child: const Text('Intimidating Presence'),
+              ),
+            if (onRetaliation != null)
+              OutlinedButton(
+                onPressed: retaliationAvailable ? onRetaliation : null,
+                child: const Text('Retaliation · Reaction'),
+              ),
+            if (onDarkOnesBlessing != null)
+              OutlinedButton(
+                onPressed: darkOnesBlessingAvailable
+                    ? onDarkOnesBlessing
+                    : null,
+                child: const Text('Dark One’s Blessing'),
+              ),
+            if (onElementalAffinity != null)
+              OutlinedButton(
+                onPressed: onElementalAffinity,
+                child: Text(
+                  'Elemental Affinity · ${character.elementalAffinity?.label ?? 'Choose damage type'}',
+                ),
+              ),
+            if (onDraconicHp != null)
+              OutlinedButton(
+                onPressed: onDraconicHp,
+                child: const Text('Draconic Resilience · HP'),
+              ),
+            if (onDraconicDefense != null)
+              OutlinedButton(
+                onPressed: onDraconicDefense,
+                child: const Text('Draconic Resilience · Unarmored AC'),
+              ),
+            if (onDragonWings != null)
+              OutlinedButton(
+                onPressed: dragonWingsAvailable ? onDragonWings : null,
+                child: Text(
+                  characterState.activeConditions.contains(dragonWingsCondition)
+                      ? 'Dismiss Dragon Wings'
+                      : 'Dragon Wings',
+                ),
+              ),
+            if (onRestoreDragonWings != null)
+              OutlinedButton(
+                onPressed: restoreDragonWingsAvailable
+                    ? onRestoreDragonWings
+                    : null,
+                child: const Text('Dragon Wings · Restore use'),
+              ),
+            if (characterState.activeConditions.contains(dragonWingsCondition))
+              Text(
+                'Dragon Wings · Fly Speed 60 feet · ${characterState.conditionTurns[dragonWingsCondition] ?? 0} turns remaining',
+              ),
+            if (onInnateSorcery != null)
+              OutlinedButton(
+                onPressed: innateSorceryAvailable ? onInnateSorcery : null,
+                child: Text(
+                  character.innateSorceryActive
+                      ? 'End Innate Sorcery'
+                      : 'Innate Sorcery',
+                ),
+              ),
+            if (character.innateSorceryActive)
+              Text(
+                'Innate Sorcery · ${characterState.conditionTurns[innateSorceryCondition] ?? 0} turns remaining',
+              ),
+            if (onSlotToSorceryPoints != null)
+              OutlinedButton(
+                onPressed: slotToSorceryPointsAvailable
+                    ? onSlotToSorceryPoints
+                    : null,
+                child: const Text('Font of Magic · Slot to points'),
+              ),
+            if (onCreateFontSlot != null)
+              OutlinedButton(
+                onPressed: createFontSlotAvailable ? onCreateFontSlot : null,
+                child: const Text('Font of Magic · Create slot'),
+              ),
+            if (onResolveSearingSmite != null)
+              OutlinedButton(
+                onPressed: onResolveSearingSmite,
+                child: const Text('Searing Smite targets'),
+              ),
+            if (onHurlFlame != null)
+              OutlinedButton(
+                onPressed: hurlFlameAvailable ? onHurlFlame : null,
+                child: const Text('Hurl flame'),
+              ),
+            if (onHurlThroughHell != null)
+              OutlinedButton(
+                onPressed: hurlThroughHellAvailable ? onHurlThroughHell : null,
+                child: const Text('Hurl Through Hell · Confirm hit'),
+              ),
+            if (onRestoreHurlThroughHell != null)
+              OutlinedButton(
+                onPressed: restoreHurlThroughHellAvailable
+                    ? onRestoreHurlThroughHell
+                    : null,
+                child: const Text('Hurl Through Hell · Restore use'),
+              ),
+            if (onDarkLuck != null)
+              OutlinedButton(
+                onPressed: darkLuckAvailable ? onDarkLuck : null,
+                child: const Text('Dark One’s Own Luck · Last check or save'),
+              ),
+            if (characterState.fiendishResistance != null)
+              Text(
+                'Fiendish Resilience: ${characterState.fiendishResistance!.label} Resistance',
+              ),
+            if (onRecklessAttack != null)
+              OutlinedButton(
+                onPressed: recklessAttackAvailable ? onRecklessAttack : null,
+                child: Text(
+                  recklessAttackArmed
+                      ? 'Reckless Attack prepared · Cancel'
+                      : 'Reckless Attack · First attack',
+                ),
+              ),
+            if (onBrutalStrike != null)
+              OutlinedButton(
+                onPressed: brutalStrikeAvailable ? onBrutalStrike : null,
+                child: Text(switch (brutalStrike) {
+                  BrutalStrikeState.available => 'Brutal Strike · Prepare',
+                  BrutalStrikeState.armed => 'Brutal Strike prepared · Cancel',
+                  BrutalStrikeState.spent => 'Brutal Strike used this turn',
+                }),
+              ),
+            if (onPeerlessSkill != null)
+              OutlinedButton(
+                onPressed: peerlessSkillAvailable ? onPeerlessSkill : null,
+                child: const Text('Peerless Skill · Last check or attack'),
+              ),
+            if (onSteadyAim != null)
+              OutlinedButton(
+                onPressed:
+                    !characterState.canConcentrate ||
+                        usedCombatActions.contains(CombatActionCost.bonusAction)
+                    ? null
+                    : onSteadyAim,
+                child: const Text('Steady Aim'),
+              ),
+            if (characterState.activeConditions.contains(steadyAimCondition))
+              const Text('Steady Aim · Speed 0 until this turn ends'),
+            if (onFastHands != null)
+              OutlinedButton(
+                onPressed:
+                    !characterState.canConcentrate ||
+                        usedCombatActions.contains(CombatActionCost.bonusAction)
+                    ? null
+                    : onFastHands,
+                child: const Text('Fast Hands'),
+              ),
+            if (readiedAction case final plan?)
+              ListTile(
+                title: const Text('Readied Action'),
+                subtitle: Text(plan),
+                trailing: TextButton(
+                  onPressed:
                       usedCombatActions.contains(CombatActionCost.reaction)
-                  ? null
-                  : onCuttingWords,
-              child: const Text('Cutting Words · Reaction'),
-            ),
-          if (onBardicInspiration != null)
-            OutlinedButton(
-              onPressed: bardicInspirationAvailable
-                  ? onBardicInspiration
-                  : null,
-              child: const Text('Bardic Inspiration · Bonus Action'),
-            ),
-          if (onCountercharm != null)
-            OutlinedButton(
-              onPressed:
-                  !characterState.canConcentrate ||
-                      usedCombatActions.contains(CombatActionCost.reaction)
-                  ? null
-                  : onCountercharm,
-              child: const Text('Countercharm · Reaction'),
-            ),
-          if (onBarbarianDefense != null)
-            OutlinedButton(
-              onPressed: onBarbarianDefense,
-              child: const Text('Barbarian · Unarmored Defense'),
-            ),
-          if (onIntimidatingPresence != null)
-            OutlinedButton(
-              onPressed: intimidatingPresenceAvailable
-                  ? onIntimidatingPresence
-                  : null,
-              child: const Text('Intimidating Presence'),
-            ),
-          if (onRetaliation != null)
-            OutlinedButton(
-              onPressed: retaliationAvailable ? onRetaliation : null,
-              child: const Text('Retaliation · Reaction'),
-            ),
-          if (onDarkOnesBlessing != null)
-            OutlinedButton(
-              onPressed: darkOnesBlessingAvailable ? onDarkOnesBlessing : null,
-              child: const Text('Dark One’s Blessing'),
-            ),
-          if (onElementalAffinity != null)
-            OutlinedButton(
-              onPressed: onElementalAffinity,
-              child: Text(
-                'Elemental Affinity · ${character.elementalAffinity?.label ?? 'Choose damage type'}',
+                      ? null
+                      : onTriggerReadiedAction,
+                  child: const Text('Trigger'),
+                ),
               ),
-            ),
-          if (onDraconicHp != null)
-            OutlinedButton(
-              onPressed: onDraconicHp,
-              child: const Text('Draconic Resilience · HP'),
-            ),
-          if (onDraconicDefense != null)
-            OutlinedButton(
-              onPressed: onDraconicDefense,
-              child: const Text('Draconic Resilience · Unarmored AC'),
-            ),
-          if (onDragonWings != null)
-            OutlinedButton(
-              onPressed: dragonWingsAvailable ? onDragonWings : null,
-              child: Text(
-                characterState.activeConditions.contains(dragonWingsCondition)
-                    ? 'Dismiss Dragon Wings'
-                    : 'Dragon Wings',
-              ),
-            ),
-          if (onRestoreDragonWings != null)
-            OutlinedButton(
-              onPressed: restoreDragonWingsAvailable
-                  ? onRestoreDragonWings
-                  : null,
-              child: const Text('Dragon Wings · Restore use'),
-            ),
-          if (characterState.activeConditions.contains(dragonWingsCondition))
-            Text(
-              'Dragon Wings · Fly Speed 60 feet · ${characterState.conditionTurns[dragonWingsCondition] ?? 0} turns remaining',
-            ),
-          if (onInnateSorcery != null)
-            OutlinedButton(
-              onPressed: innateSorceryAvailable ? onInnateSorcery : null,
-              child: Text(
-                character.innateSorceryActive
-                    ? 'End Innate Sorcery'
-                    : 'Innate Sorcery',
-              ),
-            ),
-          if (character.innateSorceryActive)
-            Text(
-              'Innate Sorcery · ${characterState.conditionTurns[innateSorceryCondition] ?? 0} turns remaining',
-            ),
-          if (onSlotToSorceryPoints != null)
-            OutlinedButton(
-              onPressed: slotToSorceryPointsAvailable
-                  ? onSlotToSorceryPoints
-                  : null,
-              child: const Text('Font of Magic · Slot to points'),
-            ),
-          if (onCreateFontSlot != null)
-            OutlinedButton(
-              onPressed: createFontSlotAvailable ? onCreateFontSlot : null,
-              child: const Text('Font of Magic · Create slot'),
-            ),
-          if (onResolveSearingSmite != null)
-            OutlinedButton(
-              onPressed: onResolveSearingSmite,
-              child: const Text('Searing Smite targets'),
-            ),
-          if (onHurlFlame != null)
-            OutlinedButton(
-              onPressed: hurlFlameAvailable ? onHurlFlame : null,
-              child: const Text('Hurl flame'),
-            ),
-          if (onHurlThroughHell != null)
-            OutlinedButton(
-              onPressed: hurlThroughHellAvailable ? onHurlThroughHell : null,
-              child: const Text('Hurl Through Hell · Confirm hit'),
-            ),
-          if (onRestoreHurlThroughHell != null)
-            OutlinedButton(
-              onPressed: restoreHurlThroughHellAvailable
-                  ? onRestoreHurlThroughHell
-                  : null,
-              child: const Text('Hurl Through Hell · Restore use'),
-            ),
-          if (onDarkLuck != null)
-            OutlinedButton(
-              onPressed: darkLuckAvailable ? onDarkLuck : null,
-              child: const Text('Dark One’s Own Luck · Last check or save'),
-            ),
-          if (characterState.fiendishResistance != null)
-            Text(
-              'Fiendish Resilience: ${characterState.fiendishResistance!.label} Resistance',
-            ),
-          if (onRecklessAttack != null)
-            OutlinedButton(
-              onPressed: recklessAttackAvailable ? onRecklessAttack : null,
-              child: Text(
-                recklessAttackArmed
-                    ? 'Reckless Attack prepared · Cancel'
-                    : 'Reckless Attack · First attack',
-              ),
-            ),
-          if (onBrutalStrike != null)
-            OutlinedButton(
-              onPressed: brutalStrikeAvailable ? onBrutalStrike : null,
-              child: Text(switch (brutalStrike) {
-                BrutalStrikeState.available => 'Brutal Strike · Prepare',
-                BrutalStrikeState.armed => 'Brutal Strike prepared · Cancel',
-                BrutalStrikeState.spent => 'Brutal Strike used this turn',
-              }),
-            ),
-          if (onPeerlessSkill != null)
-            OutlinedButton(
-              onPressed: peerlessSkillAvailable ? onPeerlessSkill : null,
-              child: const Text('Peerless Skill · Last check or attack'),
-            ),
-          if (onSteadyAim != null)
-            OutlinedButton(
-              onPressed:
-                  !characterState.canConcentrate ||
-                      usedCombatActions.contains(CombatActionCost.bonusAction)
-                  ? null
-                  : onSteadyAim,
-              child: const Text('Steady Aim'),
-            ),
-          if (characterState.activeConditions.contains(steadyAimCondition))
-            const Text('Steady Aim · Speed 0 until this turn ends'),
-          if (onFastHands != null)
-            OutlinedButton(
-              onPressed:
-                  !characterState.canConcentrate ||
-                      usedCombatActions.contains(CombatActionCost.bonusAction)
-                  ? null
-                  : onFastHands,
-              child: const Text('Fast Hands'),
-            ),
-          if (readiedAction case final plan?)
-            ListTile(
-              title: const Text('Readied Action'),
-              subtitle: Text(plan),
-              trailing: TextButton(
+            if (onTriggerReadiedTacticalAttack != null)
+              OutlinedButton(
                 onPressed: usedCombatActions.contains(CombatActionCost.reaction)
                     ? null
-                    : onTriggerReadiedAction,
-                child: const Text('Trigger'),
+                    : onTriggerReadiedTacticalAttack,
+                child: const Text('Tactical Master · Trigger'),
               ),
+            buildActionSection('Attacks', attacks, showRollControls: true),
+            buildActionSection('Actions', pinnedFeatures),
+            buildActionSection(
+              'Prepared Spells',
+              preparedSpells,
+              showRollControls: true,
             ),
-          if (onTriggerReadiedTacticalAttack != null)
-            OutlinedButton(
-              onPressed: usedCombatActions.contains(CombatActionCost.reaction)
-                  ? null
-                  : onTriggerReadiedTacticalAttack,
-              child: const Text('Tactical Master · Trigger'),
-            ),
-          buildActionSection('Attacks', attacks, showRollControls: true),
-          buildActionSection('Actions', pinnedFeatures),
-          buildActionSection(
-            'Prepared Spells',
-            preparedSpells,
-            showRollControls: true,
-          ),
-          if (character.resources.isNotEmpty) ...[
-            const Text(
-              'Resources',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            ResourceGrid(
-              character: character,
-              characterState: characterState,
-              onResourceSpend: onResourceSpend,
-              onResourceManage: onResourceManage,
-            ),
-            const SizedBox(height: 20),
+            if (character.resources.isNotEmpty) ...[
+              const Text(
+                'Resources',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ResourceGrid(
+                character: character,
+                characterState: characterState,
+                onResourceSpend: onResourceSpend,
+                onResourceManage: onResourceManage,
+              ),
+              const SizedBox(height: 20),
+            ],
           ],
           const Text(
             'Saving Throws',
@@ -1033,7 +1055,7 @@ class CombatModeView extends StatelessWidget {
             character: character,
             onSavingThrowTap: onSavingThrowTap,
           ),
-          ?companionCards,
+          if (!characterState.windWalkCloud) ?companionCards,
         ],
       ),
     );

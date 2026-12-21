@@ -345,6 +345,7 @@ class _CombatSummaryState extends State<CombatSummary> {
                     temporaryHp: characterState.temporaryHp,
                     showDamageType:
                         characterState.hasTimedCondition(mindBlankCondition) ||
+                        characterState.windWalkCloud ||
                         characterState.activeConditions.contains(
                           superiorDefenseCondition,
                         ) ||
