@@ -2278,6 +2278,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !characterState.hasSelfInvisibilityFor(character)) {
       return;
     }
+    if (activeConcentrationSpell?.isMislead == true) {
+      updateCharacterState(
+        characterState.copyWith(concentrationTarget: 'Double only'),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Mislead · Invisibility ended',
+        detail: '$reason The illusory double remains while you concentrate.',
+      );
+      return;
+    }
     final extraTargets =
         characterState.concentrationTarget == 'Self and others';
     updateCharacterState(
@@ -2399,6 +2410,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Each light sheds Dim Light in a 10-ft. radius. Keep lights within 20 ft. of one another and within spell range. A Bonus Action moves the lights up to 60 ft.',
             if (spell.isDetectThoughts)
               'Sense or read eligible thinking creatures within 30 ft. Stone, dirt or wood 1 ft. thick, metal 1 in. thick, or thin lead blocks detection. Probe deeper on the next turn after reading; a successful Wisdom save or later successful Arcana check ends concentration.',
+            if (spell.isMislead)
+              'Your intangible, invulnerable double lasts while you concentrate. ${trackingSelf ? 'You are Invisible until you attack, deal damage or cast another spell.' : 'Your invisibility has ended.'} You can see and hear through the double. Move it up to twice your Speed or have it gesture and speak with a Magic action.',
             if (spell.isSilentImage)
               'Visual image no larger than a 15-ft. cube. Move it within range with a Magic action. Physical interaction reveals the illusion; Study permits an Intelligence (Investigation) check against ${characterState.concentrationFromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell) ?? 'your spell save DC'}.',
             if (spell.isAlterSelf)
@@ -2631,6 +2644,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 child: const Text('Resolve target Arcana check'),
               ),
           ],
+          if (spell.isMislead)
+            TextButton(
+              onPressed: canInspectMagicAura(spell)
+                  ? () => Navigator.pop(context, 'move-double')
+                  : null,
+              child: const Text('Direct double · Magic action'),
+            ),
           if (spell.isSilentImage)
             TextButton(
               onPressed: canInspectMagicAura(spell)
@@ -3097,6 +3117,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'globe-check') {
       await resolveGlobeSpell(spell);
+      return;
+    }
+    if (action == 'move-double') {
+      await directMisleadDouble(spell);
       return;
     }
     if (action == 'move-image') {
@@ -9661,6 +9685,45 @@ class _CharacterOverviewState extends State<CharacterOverview>
     recordSessionEvent(SessionEventType.combat, 'Disguise Self ended');
   }
 
+  Future<void> directMisleadDouble(Spell spell) async {
+    if (!canInspectMagicAura(spell) || !spell.isMislead) return;
+    final state = characterState;
+    final mode = currentMode;
+    final round = combatRound;
+    final maximum = 2 * recordedWalkingSpeed;
+    final feet = await showDialog<int>(
+      context: context,
+      builder: (context) => StatEditDialog(
+        title: 'Direct double · Feet (0–$maximum)',
+        initialValue: maximum,
+        allowZero: true,
+      ),
+    );
+    if (!mounted ||
+        feet == null ||
+        !identical(state, characterState) ||
+        mode != currentMode ||
+        round != combatRound ||
+        !canInspectMagicAura(spell)) {
+      return;
+    }
+    if (feet > maximum) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('The double can move up to $maximum feet.')),
+      );
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Mislead · Double directed',
+      detail:
+          '$feet ft. · Magic action spent. Resolve the double’s gestures, speech and location at the table.',
+    );
+  }
+
   Future<void> moveSilentImage(Spell spell) async {
     if (!canInspectMagicAura(spell)) return;
     final state = characterState;
@@ -13222,6 +13285,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 heroismTarget == true ||
                 beaconSelf == true ||
                 greaterInvisibleSelf == true ||
+                spell.isMislead ||
                 selfShadowCast
             ? 'Self'
             : (greaterInvisibleSelf == false ? 'Other creature' : null) ??
@@ -15766,6 +15830,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isFogCloud ||
               spell.isInvisibility ||
               spell.isPassWithoutTrace ||
+              spell.isMislead ||
               spell.isAntilifeShell
         ? 600
         : spell.isHaste ||
