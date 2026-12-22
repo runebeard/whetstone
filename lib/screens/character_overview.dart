@@ -149,9 +149,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
   late CharacterMode currentMode;
   late int combatRound;
   bool thiefReflexesUsed = false;
+  int timeStopTurnsRemaining = 0;
+  int timeStopExtraTurns = 0;
+  bool timeStopPending = false;
   int? combatInitiative;
-  bool get isThiefReflexesTurn => thiefReflexesUsed && combatRound == 2;
-  int get displayedCombatRound => combatRound - (thiefReflexesUsed ? 1 : 0);
+  int get ordinaryTurnNumber => combatRound - timeStopExtraTurns;
+  bool get isThiefReflexesTurn => thiefReflexesUsed && ordinaryTurnNumber == 2;
+  int get displayedCombatRound =>
+      ordinaryTurnNumber - (thiefReflexesUsed ? 1 : 0);
   int? get displayedCombatInitiative => combatInitiative == null
       ? null
       : combatInitiative! - (isThiefReflexesTurn ? 10 : 0);
@@ -914,9 +919,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     combatRound = widget.initialSession.isInCombat
         ? widget.initialSession.combatRound
         : 1;
+    if (widget.initialSession.isInCombat) {
+      timeStopTurnsRemaining = widget.initialSession.timeStopTurnsRemaining;
+      timeStopPending = widget.initialSession.timeStopPending;
+      timeStopExtraTurns = widget.initialSession.timeStopExtraTurns;
+    }
     thiefReflexesUsed =
         widget.initialSession.isInCombat &&
-        combatRound > 1 &&
+        ordinaryTurnNumber > 1 &&
         widget.initialSession.thiefReflexesUsed;
     callLightningStorm =
         activeConcentrationSpell?.isCallLightning == true &&
@@ -1212,6 +1222,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         luckyAdvantageArmed: luckyAdvantageArmed,
         combatRound: combatRound,
         thiefReflexesUsed: thiefReflexesUsed,
+        timeStopTurnsRemaining: timeStopTurnsRemaining,
+        timeStopPending: timeStopPending,
+        timeStopExtraTurns: timeStopExtraTurns,
         vexTargets: Map.unmodifiable(vexTargets),
         guidingBoltTargets: Map.unmodifiable(guidingBoltTargets),
         armedGuidingBoltTarget: armedGuidingBoltTarget,
@@ -11315,6 +11328,74 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  void startTimeStop() {
+    final die = diceRoller.rollDie(4);
+    final wasInCombat = currentMode == CharacterMode.combat;
+    if (!wasInCombat) beginCombat();
+    setState(() {
+      timeStopTurnsRemaining = die + 1;
+      timeStopPending = wasInCombat;
+    });
+    addRollNotice(
+      title: 'Time Stop · Extra turns',
+      calculation: '1d4 + 1 = $die + 1',
+      total: timeStopTurnsRemaining,
+      tone: RollNoticeTone.normal,
+      detail: wasInCombat
+          ? 'Next Turn begins the first extra turn while other creatures are frozen.'
+          : 'Turn tracking opened for the first extra turn. Other creatures are frozen.',
+    );
+  }
+
+  Future<void> manageTimeStop() async {
+    if (timeStopTurnsRemaining == 0) return;
+    final round = combatRound;
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Time Stop · End early'),
+        content: const Text(
+          'While time is stopped, your actions and movement are normal. The spell ends if an action or effect affects another creature or an object worn or carried by someone else, or if your position is more than 1,000 feet from where you cast it. Confirm the trigger at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Keep Time Stop'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(
+              context,
+              'Another creature or its worn/carried object was affected.',
+            ),
+            child: const Text('Affected another'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              'Moved more than 1,000 feet from the casting point.',
+            ),
+            child: const Text('Moved beyond 1,000 ft.'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        reason == null ||
+        combatRound != round ||
+        timeStopTurnsRemaining == 0) {
+      return;
+    }
+    setState(() {
+      timeStopTurnsRemaining = 0;
+      timeStopPending = false;
+    });
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Time Stop ended early',
+      detail: reason,
+    );
+  }
+
   Future<void> manageWindWalk() async {
     if (characterState.windWalkDescentPending) {
       final airborne = await showDialog<bool>(
@@ -14497,6 +14578,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (spell.isTimeStop) {
+        startTimeStop();
+        return;
+      }
       if (hallow != null) {
         applyAreaWard(hallow, permanent: true);
         recordSessionEvent(
@@ -26864,6 +26949,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ],
       );
     }
+    timeStopTurnsRemaining = 0;
+    timeStopPending = false;
     resetTurnMovement();
     brutalStrike = BrutalStrikeState.available;
     vexTargets.clear();
@@ -28764,6 +28851,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       currentMode = CharacterMode.combat;
       combatRound = 1;
       thiefReflexesUsed = false;
+      timeStopTurnsRemaining = 0;
+      timeStopPending = false;
+      timeStopExtraTurns = 0;
       combatInitiative = null;
       peerlessSkillRoll = null;
       darkLuckRoll = null;
@@ -30492,8 +30582,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (characterState.hiddenAttackKey != null) {
       updateCharacterState(characterState.copyWith(clearHiddenAttack: true));
     }
+    final startingFrozenTurn = timeStopPending || timeStopTurnsRemaining > 1;
+    final endingFrozenTime = !startingFrozenTurn && timeStopTurnsRemaining == 1;
     if (character.hasThiefReflexes &&
-        combatRound == 1 &&
+        !startingFrozenTurn &&
+        ordinaryTurnNumber == 1 &&
         currentMode == CharacterMode.combat &&
         !thiefReflexesUsed) {
       final extra = await showDialog<bool>(
@@ -30524,7 +30617,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted ||
           extra == null ||
           currentMode != CharacterMode.combat ||
-          combatRound != 1) {
+          ordinaryTurnNumber != 1) {
         return;
       }
       thiefReflexesUsed = extra;
@@ -30563,6 +30656,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     setState(() {
       nextRollMode = D20Mode.normal;
       combatRound++;
+      if (startingFrozenTurn) timeStopExtraTurns++;
+      if (timeStopPending) {
+        timeStopPending = false;
+      } else if (timeStopTurnsRemaining > 0) {
+        timeStopTurnsRemaining--;
+      }
       vexTargets.removeWhere((_, expires) => expires < combatRound);
       guidingBoltTargets.removeWhere((_, expires) => expires < combatRound);
       if (!guidingBoltTargets.containsKey(armedGuidingBoltTarget)) {
@@ -30682,10 +30781,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
     applyHeroicWarrior();
     recordSessionEvent(
       SessionEventType.combat,
-      isThiefReflexesTurn
+      startingFrozenTurn
+          ? 'Time Stop · Extra turn began'
+          : isThiefReflexesTurn
           ? "Thief's Reflexes · Second turn"
           : 'Round $displayedCombatRound began',
-      detail: isThiefReflexesTurn
+      detail: startingFrozenTurn
+          ? '$timeStopTurnsRemaining extra turns remain, including this turn. Other creatures do not act.'
+          : endingFrozenTime
+          ? 'Time Stop ended. Other creatures resume normal time.'
+          : isThiefReflexesTurn
           ? 'First round · Initiative minus 10 · Turn allowances refreshed.'
           : null,
     );
@@ -30773,6 +30878,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       currentMode = CharacterMode.exploration;
       combatRound = 1;
       thiefReflexesUsed = false;
+      timeStopTurnsRemaining = 0;
+      timeStopPending = false;
+      timeStopExtraTurns = 0;
       combatInitiative = null;
       peerlessSkillRoll = null;
       darkLuckRoll = null;
@@ -32585,6 +32693,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onDeathSaveRoll: rollDeathSave,
       combatRound: displayedCombatRound,
       thiefReflexesTurn: isThiefReflexesTurn,
+      timeStopTurnsRemaining: timeStopTurnsRemaining,
+      timeStopPending: timeStopPending,
+      onEndTimeStop: manageTimeStop,
       usedCombatActions: usedCombatActions,
       movementCard: TurnMovementCard(
         speed: recordedWalkingSpeed,

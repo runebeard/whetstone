@@ -46,6 +46,9 @@ class CharacterSession {
   final String? armedStudiedAttackTarget;
   final int combatRound;
   final bool thiefReflexesUsed;
+  final int timeStopTurnsRemaining;
+  final bool timeStopPending;
+  final int timeStopExtraTurns;
   final int? combatInitiative;
   final String? readiedAction;
   final String? readiedEffect;
@@ -120,6 +123,9 @@ class CharacterSession {
     this.armedStudiedAttackTarget,
     this.combatRound = 1,
     this.thiefReflexesUsed = false,
+    this.timeStopTurnsRemaining = 0,
+    this.timeStopPending = false,
+    this.timeStopExtraTurns = 0,
     this.combatInitiative,
     this.readiedAction,
     this.readiedEffect,
@@ -342,6 +348,12 @@ class CharacterSession {
       'pendingClericVitalitySpellId': ?pendingClericVitalitySpellId,
       if (isInCombat) 'combatRound': combatRound,
       if (isInCombat && thiefReflexesUsed) 'thiefReflexesUsed': true,
+      if (isInCombat && timeStopTurnsRemaining > 0)
+        'timeStopTurnsRemaining': timeStopTurnsRemaining,
+      if (isInCombat && timeStopPending && timeStopTurnsRemaining > 0)
+        'timeStopPending': true,
+      if (isInCombat && timeStopExtraTurns > 0)
+        'timeStopExtraTurns': timeStopExtraTurns,
       if (isInCombat && vexTargets.isNotEmpty) 'vexTargets': vexTargets,
       if (isInCombat && guidingBoltTargets.isNotEmpty)
         'guidingBoltTargets': guidingBoltTargets,
@@ -474,6 +486,12 @@ class CharacterSession {
 
   factory CharacterSession.fromJson(Map<String, Object?> json) {
     final combatRound = ((json['combatRound'] as int?) ?? 1).clamp(1, 999999);
+    final timeStopTurns = json['isInCombat'] == true
+        ? ((json['timeStopTurnsRemaining'] as int?) ?? 0).clamp(0, 5)
+        : 0;
+    final extraTurns = json['isInCombat'] == true
+        ? ((json['timeStopExtraTurns'] as int?) ?? 0).clamp(0, combatRound - 1)
+        : 0;
     Map<String, int> attackTargets(Object? raw) => {
       if (json['isInCombat'] == true &&
           raw is Map &&
@@ -545,7 +563,11 @@ class CharacterSession {
       isInCombat: json['isInCombat'] as bool? ?? false,
       luckyAdvantageArmed: json['luckyAdvantageArmed'] as bool? ?? false,
       combatRound: combatRound,
-      thiefReflexesUsed: combatRound > 1 && json['thiefReflexesUsed'] == true,
+      thiefReflexesUsed:
+          combatRound - extraTurns > 1 && json['thiefReflexesUsed'] == true,
+      timeStopTurnsRemaining: timeStopTurns,
+      timeStopPending: timeStopTurns > 0 && json['timeStopPending'] == true,
+      timeStopExtraTurns: extraTurns,
       vexTargets: vex,
       guidingBoltTargets: guiding,
       armedGuidingBoltTarget:

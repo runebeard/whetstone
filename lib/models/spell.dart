@@ -49,6 +49,9 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'tree stride';
 
+  bool get isTimeStop =>
+      level == 9 && !concentration && normalizedName(name) == 'time stop';
+
   bool get isArcaneEye =>
       level == 4 && concentration && normalizedName(name) == 'arcane eye';
 

@@ -69,6 +69,9 @@ class CombatModeView extends StatelessWidget {
   final VoidCallback? onDeathSaveRoll;
   final int combatRound;
   final bool thiefReflexesTurn;
+  final int timeStopTurnsRemaining;
+  final bool timeStopPending;
+  final VoidCallback? onEndTimeStop;
   final int? combatInitiative;
   final ValueChanged<int>? onInitiativeRecorded;
   final Future<int?> Function(CheckRoll)? beforeInitiativeRecord;
@@ -222,6 +225,9 @@ class CombatModeView extends StatelessWidget {
     this.onDeathSaveRoll,
     this.combatRound = 1,
     this.thiefReflexesTurn = false,
+    this.timeStopTurnsRemaining = 0,
+    this.timeStopPending = false,
+    this.onEndTimeStop,
     this.combatInitiative,
     this.onInitiativeRecorded,
     this.beforeInitiativeRecord,
@@ -574,6 +580,17 @@ class CombatModeView extends StatelessWidget {
                       ? 'Round $combatRound · Second turn'
                       : 'Round $combatRound',
                 ),
+                if (timeStopTurnsRemaining > 0) ...[
+                  Text(
+                    timeStopPending
+                        ? 'Time Stop · $timeStopTurnsRemaining extra turns pending'
+                        : 'Time Stop · $timeStopTurnsRemaining extra turns remaining',
+                  ),
+                  TextButton(
+                    onPressed: onEndTimeStop,
+                    child: const Text('End Time Stop'),
+                  ),
+                ],
                 if (combatInitiative case final initiative?)
                   Text('Initiative $initiative'),
                 OutlinedButton(
