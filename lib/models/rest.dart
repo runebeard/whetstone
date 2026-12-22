@@ -313,6 +313,8 @@ class RestPlan {
         ...currentState.activeMagicCircles,
         ...currentState.activeForcecages,
         ...currentState.activeCorpseConversations.map((entry) => entry.key),
+        boonPeerlessAimUsedCondition,
+        boonBlinkStepsReadyCondition,
         ...currentState.recentCorpseTargets,
         ...currentState.activeForbiddances.where(
           currentState.conditionTurns.containsKey,

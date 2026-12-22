@@ -497,6 +497,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
+    clearBoonBlinkSteps();
     setState(
       () => turnMovement = before.withSpentFeet(before.spentFeet + cost),
     );
@@ -10451,6 +10452,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       levelledSpellCastThisTurn = true;
     }
     if (cost != null) setCombatActionUsed(cost, true);
+    if (cost == CombatActionCost.action) armBoonBlinkSteps();
     if (cost == null) publishSession();
   }
 
@@ -18224,6 +18226,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       matchesPactWeapon(action);
 
   void spendAttackActionAttack({Weapon? weapon}) {
+    clearBoonBlinkSteps();
     setState(() {
       if (attackActionAttacksRemaining == 0 && hasPactWeaponAttack(weapon)) {
         pactWeaponAttacksRemaining--;
@@ -18242,6 +18245,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       attackActionAttacksRemaining--;
     });
+    if (attackActionAttacksRemaining == 0 && pactWeaponAttacksRemaining == 0) {
+      armBoonBlinkSteps();
+    }
     publishSession();
   }
 
@@ -19583,6 +19589,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       !usedCombatActions.contains(CombatActionCost.reaction);
 
   void spendRetaliationReaction() {
+    clearBoonBlinkSteps();
     usedCombatActions.add(CombatActionCost.reaction);
     recordSessionEvent(
       SessionEventType.combat,
@@ -28215,6 +28222,140 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  bool get canUseBoonPeerlessAim =>
+      currentMode == CharacterMode.combat &&
+      character.level >= 19 &&
+      character.epicBoon == EpicBoon.combatProwess &&
+      characterState.canConcentrate &&
+      !characterState.hasTimedCondition(boonPeerlessAimUsedCondition);
+
+  Future<bool> useBoonPeerlessAim() async {
+    if (!canUseBoonPeerlessAim) return false;
+    final round = combatRound;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Peerless Aim'),
+        content: const Text(
+          'Confirm that you just missed with an attack roll. It hits instead. Resolve the hit using the original die and the usual damage rules.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Turn miss into hit'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        combatRound != round ||
+        !canUseBoonPeerlessAim) {
+      return false;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {
+          ...characterState.activeConditions,
+          boonPeerlessAimUsedCondition,
+        },
+        conditionTurns: {
+          ...characterState.conditionTurns,
+          boonPeerlessAimUsedCondition: 1,
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Peerless Aim · Miss becomes hit',
+      detail: 'Available again at the start of your next turn.',
+    );
+    return true;
+  }
+
+  bool get hasBoonBlinkSteps =>
+      currentMode == CharacterMode.combat &&
+      character.level >= 19 &&
+      character.epicBoon == EpicBoon.dimensionalTravel;
+
+  bool get canUseBoonBlinkSteps =>
+      hasBoonBlinkSteps &&
+      !cloudMovementOnly &&
+      !characterState.antimagicFieldActive &&
+      characterState.canConcentrate &&
+      characterState.hasTimedCondition(boonBlinkStepsReadyCondition);
+
+  void armBoonBlinkSteps() {
+    if (!hasBoonBlinkSteps ||
+        cloudMovementOnly ||
+        characterState.antimagicFieldActive ||
+        !characterState.canConcentrate) {
+      return;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {
+          ...characterState.activeConditions,
+          boonBlinkStepsReadyCondition,
+        },
+        conditionTurns: {
+          ...characterState.conditionTurns,
+          boonBlinkStepsReadyCondition: 1,
+        },
+      ),
+    );
+  }
+
+  void clearBoonBlinkSteps() {
+    if (!characterState.activeConditions.contains(
+      boonBlinkStepsReadyCondition,
+    )) {
+      return;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {...characterState.activeConditions}
+          ..remove(boonBlinkStepsReadyCondition),
+        conditionTurns: {...characterState.conditionTurns}
+          ..remove(boonBlinkStepsReadyCondition),
+      ),
+    );
+  }
+
+  Future<void> useBoonBlinkSteps() async {
+    if (!canUseBoonBlinkSteps) return;
+    final round = combatRound;
+    final distance = await showDialog<int>(
+      context: context,
+      builder: (_) => const StatEditDialog(
+        initialValue: 30,
+        title: 'Blink Steps · Visible unoccupied space (ft.)',
+      ),
+    );
+    if (!mounted ||
+        distance == null ||
+        combatRound != round ||
+        !canUseBoonBlinkSteps) {
+      return;
+    }
+    if (distance < 1 || distance > 30) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choose a destination within 30 feet.')),
+      );
+      return;
+    }
+    clearBoonBlinkSteps();
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Blink Steps · Teleported $distance ft.',
+      detail: 'No action or movement spent.',
+    );
+  }
+
   bool get canUseBoonOfFate =>
       character.epicBoon == EpicBoon.fate &&
       character.level >= 19 &&
@@ -30683,6 +30824,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       !hasteActionSpent;
 
   void spendHasteAction() {
+    clearBoonBlinkSteps();
     setState(() => hasteActionSpent = true);
     publishSession();
   }
@@ -31125,6 +31267,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !canUse()) {
       return;
     }
+    clearBoonBlinkSteps();
     setState(() {
       if (asHasteAction) {
         hasteActionSpent = true;
@@ -31561,6 +31704,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void setCombatActionUsed(CombatActionCost cost, bool used) {
+    if (used) clearBoonBlinkSteps();
     setState(() {
       if (used) {
         usedCombatActions.add(cost);
@@ -31617,6 +31761,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       naturesSanctuaryCondition,
       steadyAimCondition,
       smiteOfProtectionCondition,
+      boonPeerlessAimUsedCondition,
+      boonBlinkStepsReadyCondition,
       shieldSpellCondition,
       hasteLethargyCondition,
     };
@@ -35222,6 +35368,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   onPressed: showLucky,
                 ),
             ],
+            if (canUseBoonPeerlessAim)
+              IconButton(
+                tooltip: 'Peerless Aim',
+                icon: const Icon(Icons.gps_fixed),
+                onPressed: useBoonPeerlessAim,
+              ),
+            if (canUseBoonBlinkSteps)
+              IconButton(
+                tooltip: 'Blink Steps',
+                icon: const Icon(Icons.directions_run),
+                onPressed: useBoonBlinkSteps,
+              ),
             if (characterState.activeCorpseConversations.isNotEmpty ||
                 characterState.recentCorpseTargets.isNotEmpty)
               IconButton(
