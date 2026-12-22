@@ -3054,6 +3054,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isLocateCreature || spell.isLocateObject)
+              'Sense direction and movement within 1,000 ft. Lead blocking a direct path prevents a signal. ${spell.isLocateCreature ? 'A creature in a different form is also undetectable.' : ''} Record table-confirmed updates without spending another slot or action.',
             if (spell.isDelayedBlastFireball)
               'Bead: ${characterState.delayedBlastDice ?? 12}d6 accumulated damage. It gains 1d6 each turn that concentration continues. A creature touching it makes a Dexterity save; failure detonates it. On success it may throw the bead up to 40 ft.; collision with a creature or solid object detonates it. Move Target only for a confirmed successful throw without collision.',
             if (spell.isGreaterInvisibility)
@@ -3326,6 +3328,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ? () => Navigator.pop(context, 'alter-self')
                   : null,
               child: const Text('Change transformation · Magic action'),
+            ),
+          if (spell.isLocateCreature || spell.isLocateObject)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'locate-signal'),
+              child: const Text('Record location signal'),
             ),
           if (detection == 'detect magic')
             TextButton(
@@ -3828,6 +3835,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'alter-self') {
       await changeAlterSelf(spell);
+      return;
+    }
+    if (action == 'locate-signal') {
+      await recordLocateSignal(
+        spell,
+        characterState.concentrationTarget ?? 'Target',
+      );
       return;
     }
     if (action == 'magic-aura') {
@@ -5578,6 +5592,117 @@ class _CharacterOverviewState extends State<CharacterOverview>
       tone: RollNoticeTone.damage,
       detail:
           'Piercing · $distance ft. traveled · $segments complete 5-ft. segments.',
+    );
+  }
+
+  Future<String?> chooseLocateTarget(Spell spell) {
+    var query = '';
+    final explanation = spell.isLocateNature
+        ? 'Name or describe a kind of Beast, Plant creature, or nonmagical plant. The spell locates the closest one within 5 miles.'
+        : spell.isLocateCreature
+        ? 'Choose a familiar creature, or the nearest creature of a kind you have seen within 30 feet. The spell cannot locate a creature in a different form.'
+        : 'Choose a specific object you have seen within 30 feet, or the nearest object of a kind.';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text('${spell.name} · Query'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(explanation),
+              if (!spell.isLocateNature)
+                const Text(
+                  'Maximum range is 1,000 ft. A direct path blocked by lead prevents detection.',
+                ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Name or description',
+                ),
+                maxLength: 100,
+                onChanged: (value) => update(() => query = value.trim()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            if (!spell.isLocateNature)
+              TextButton(
+                onPressed: query.isEmpty
+                    ? null
+                    : () => Navigator.pop(context, 'Specific target · $query'),
+                child: const Text('Specific target'),
+              ),
+            FilledButton(
+              onPressed: query.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, 'Nearest kind · $query'),
+              child: const Text('Nearest kind'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> recordLocateSignal(Spell spell, String query) async {
+    final state = characterState;
+    if (!spell.isLocateNature && state.concentrationSpellId != spell.id) return;
+    var signal = '';
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text('${spell.name} · Signal'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(query),
+              Text(
+                spell.isLocateNature
+                    ? 'Confirm the closest matching kind within 5 miles and record its direction and distance.'
+                    : 'Confirm the target is within 1,000 ft. without lead obstructing the path. For a moving target, also record its direction of movement.',
+              ),
+              TextField(
+                decoration: InputDecoration(
+                  labelText: spell.isLocateNature
+                      ? 'Direction and distance'
+                      : 'Direction and movement',
+                ),
+                maxLength: 160,
+                onChanged: (value) => update(() => signal = value.trim()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Close'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'No signal'),
+              child: const Text('No signal'),
+            ),
+            FilledButton(
+              onPressed: signal.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, signal),
+              child: const Text('Record signal'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || result == null || !identical(characterState, state)) return;
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${spell.name} · Location signal',
+      detail: '$query · $result',
     );
   }
 
@@ -13079,9 +13204,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     String? utilityEffect;
-    if (spell.isDancingLights || spell.isDetectThoughts) {
+    if (spell.isDancingLights ||
+        spell.isDetectThoughts ||
+        spell.isLocateSpell) {
       utilityEffect = spell.isDancingLights
           ? await chooseDancingLights()
+          : spell.isLocateSpell
+          ? await chooseLocateTarget(spell)
           : await chooseThoughtsEffect();
       if (!mounted ||
           utilityEffect == null ||
@@ -14499,6 +14628,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${spell.name} cast',
           detail: utilityEffect,
         );
+        if (spell.isLocateNature)
+          await recordLocateSignal(spell, utilityEffect);
         return;
       }
       if (sanctuarySelf != null) {
@@ -16862,6 +16993,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isInvisibility ||
               spell.isPassWithoutTrace ||
               spell.isMislead ||
+              spell.isLocateCreature ||
               spell.isAntilifeShell
         ? 600
         : spell.isHaste ||
@@ -16900,6 +17032,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isFlameBlade ||
               spell.isSilentImage ||
               spell.isNearDetection ||
+              spell.isLocateObject ||
               spell.isSpikeGrowth ||
               spell.isCallLightning ||
               spell.isConjureAnimals ||

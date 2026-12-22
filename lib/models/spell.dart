@@ -49,6 +49,20 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'tree stride';
 
+  bool get isLocateCreature =>
+      level == 4 && concentration && normalizedName(name) == 'locate creature';
+
+  bool get isLocateObject =>
+      level == 2 && concentration && normalizedName(name) == 'locate object';
+
+  bool get isLocateNature =>
+      level == 2 &&
+      !concentration &&
+      normalizedName(name) == 'locate animals or plants';
+
+  bool get isLocateSpell =>
+      isLocateCreature || isLocateObject || isLocateNature;
+
   bool get isNearDetection =>
       level == 1 &&
       concentration &&
