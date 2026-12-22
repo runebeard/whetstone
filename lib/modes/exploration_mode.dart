@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/character.dart';
 import '../models/character_state.dart';
+import '../models/epic_boon.dart';
 import '../models/currency_purse.dart';
 import '../models/inventory_item.dart';
 import '../models/journal_entry.dart';
@@ -200,6 +201,21 @@ class ExplorationModeView extends StatelessWidget {
           ),
           for (final guidance in characterState.timedSpellGuidance)
             Text(guidance),
+          if (character.level >= 19 &&
+              character.epicBoon == EpicBoon.truesight &&
+              !characterState.hasEffectiveTimedSpellCondition(
+                trueSeeingCondition,
+              ))
+            const Text('Boon of Truesight · 60 ft.'),
+          if (characterState.hasNightSpiritShadowFor(character))
+            const Text('Night Spirit · Resistance except Psychic and Radiant.'),
+          if (characterState.hasNightSpiritInvisibilityFor(character))
+            const Text('Night Spirit · Invisible until your next action.'),
+          if (character.level >= 19 &&
+              character.epicBoon == EpicBoon.irresistibleOffense)
+            const Text(
+              'Irresistible Offense · Bludgeoning, Piercing and Slashing damage ignores Resistance.',
+            ),
           if (characterState.hasEffectiveTimedSpellCondition(
             darkvisionSpellCondition,
           ))

@@ -21,6 +21,151 @@ void main() {
     damageFormula: '1d6',
     damageType: 'bludgeoning',
   );
+  testWidgets('Night Spirit tracks light and invisibility independently', (
+    tester,
+  ) async {
+    final c = seedCharacters.first.copyWith(
+      characterClass: 'Fighter',
+      level: 19,
+      epicBoon: EpicBoon.nightSpirit,
+      epicBoonAbility: Ability.dexterity,
+      weapons: [weapon],
+      initiallyPinnedActionKeys: {weapon.actionKey},
+    );
+    var s = lucky.sessionFor(c, combat: true);
+    final dice = SequenceDiceRoller([12]);
+    await lucky.show(tester, c, s, dice, (value) => s = value);
+    await helpers.tap(tester, find.byTooltip('Night Spirit'));
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Become Invisible'),
+          )
+          .onPressed,
+      isNull,
+    );
+    await helpers.tap(tester, find.text('Enter dim light or darkness'));
+    final shadow = s.characterState;
+    for (final type in IncomingDamageType.values) {
+      expect(
+        shadow.damageAfterResistance(
+          15,
+          type,
+          additionalResistances: shadow.classResistancesFor(c),
+        ),
+        [
+              IncomingDamageType.other,
+              IncomingDamageType.psychic,
+              IncomingDamageType.radiant,
+            ].contains(type)
+            ? 15
+            : 7,
+      );
+    }
+    await helpers.tap(tester, find.byTooltip('Night Spirit'));
+    await helpers.tap(tester, find.text('Become Invisible'));
+    expect(s.usedCombatActions, {CombatActionCost.bonusAction});
+    expect(s.characterState.hasNightSpiritInvisibilityFor(c), isTrue);
+    await lucky.show(tester, c, s, dice, (value) => s = value);
+    await helpers.tap(tester, find.byTooltip('Night Spirit'));
+    await helpers.tap(tester, find.text('Enter bright light'));
+    expect(s.characterState.hasNightSpiritShadowFor(c), isFalse);
+    expect(s.characterState.hasNightSpiritInvisibilityFor(c), isTrue);
+    expect(s.characterState.classResistancesFor(c), isEmpty);
+    await helpers.tap(
+      tester,
+      find.byKey(const ValueKey('attack-attacks-weapon:boon-staff')),
+    );
+    expect(s.characterState.hasNightSpiritInvisibilityFor(c), isFalse);
+    expect(dice.index, 1);
+  });
+
+  testWidgets(
+    'Overwhelming Strike adds a flat ability score on natural 20 only',
+    (tester) async {
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Fighter',
+        level: 19,
+        subclasses: {'Fighter': 'Champion'},
+        epicBoon: EpicBoon.irresistibleOffense,
+        epicBoonAbility: Ability.strength,
+        abilityScores: {Ability.strength: 22},
+        weapons: [weapon],
+        initiallyPinnedActionKeys: {weapon.actionKey},
+      );
+      var s = lucky.sessionFor(c, combat: true);
+      final dice = SequenceDiceRoller([19, 20]);
+      await lucky.show(tester, c, s, dice, (value) => s = value);
+      final attack = find.byKey(
+        const ValueKey('attack-attacks-weapon:boon-staff'),
+      );
+      await helpers.tap(tester, attack);
+      expect(find.text('Overwhelming Strike'), findsNothing);
+      await helpers.tap(tester, attack);
+      expect(find.textContaining('22 extra damage'), findsOneWidget);
+      await helpers.tap(tester, find.text('Apply extra damage'));
+      expect(s.usedCombatActions, {CombatActionCost.action});
+      expect(dice.index, 2);
+      expect(
+        s.timeline.any((event) => event.title.contains('Overwhelming Strike')),
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('Truesight is available in exploration and combat', (
+    tester,
+  ) async {
+    final c = seedCharacters.first.copyWith(
+      characterClass: 'Fighter',
+      level: 19,
+      epicBoon: EpicBoon.truesight,
+      epicBoonAbility: Ability.wisdom,
+    );
+    for (final combat in [false, true]) {
+      var s = lucky.sessionFor(c, combat: combat);
+      await lucky.show(
+        tester,
+        c,
+        s,
+        SequenceDiceRoller([]),
+        (value) => s = value,
+      );
+      expect(find.text('Boon of Truesight · 60 ft.'), findsOneWidget);
+    }
+  });
+
+  testWidgets('Peerless Aim converts an unarmed natural 1 to ordinary damage', (
+    tester,
+  ) async {
+    final c = seedCharacters.first.copyWith(
+      characterClass: 'Fighter',
+      level: 19,
+      epicBoon: EpicBoon.combatProwess,
+      epicBoonAbility: Ability.strength,
+      abilityScores: {Ability.strength: 20},
+      weapons: [],
+    );
+    var s = lucky.sessionFor(c, combat: true);
+    final dice = SequenceDiceRoller([1]);
+    await lucky.show(tester, c, s, dice, (value) => s = value);
+    await helpers.tap(
+      tester,
+      find.widgetWithText(OutlinedButton, 'Unarmed Strike'),
+    );
+    await helpers.tap(tester, find.text('Damage').last);
+    await helpers.tap(tester, find.text('Turn miss into hit'));
+    await helpers.tap(tester, find.text('Hit · Apply unarmed damage'));
+    expect(
+      s.timeline.any((event) => event.title == 'Unarmed Strike Damage: 6'),
+      isTrue,
+    );
+    expect(
+      s.characterState.hasTimedCondition(boonPeerlessAimUsedCondition),
+      isTrue,
+    );
+    expect(dice.index, 1);
+  });
 
   testWidgets('Peerless Aim is optional and recharges on the next turn', (
     tester,

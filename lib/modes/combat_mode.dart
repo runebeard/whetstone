@@ -9,6 +9,7 @@ import '../models/character_action.dart';
 import '../models/character_resource.dart';
 import '../models/character_session.dart';
 import '../models/character_state.dart';
+import '../models/epic_boon.dart';
 import '../models/spell.dart';
 import '../widgets/action_card.dart';
 import '../widgets/combat_summary.dart';
@@ -536,6 +537,7 @@ class CombatModeView extends StatelessWidget {
                 character.levelInClass('Barbarian') >= 7 ||
                     character.championLevel >= 3 ||
                     characterState.hasSelfInvisibilityFor(character) ||
+                    characterState.hasNightSpiritInvisibilityFor(character) ||
                     characterState.hideStealthDc != null ||
                     characterState.hasEffectiveTimedSpellCondition(
                       foresightCondition,
@@ -548,6 +550,21 @@ class CombatModeView extends StatelessWidget {
           ?formReferenceCard,
           for (final guidance in characterState.timedSpellGuidance)
             Text(guidance),
+          if (character.level >= 19 &&
+              character.epicBoon == EpicBoon.truesight &&
+              !characterState.hasEffectiveTimedSpellCondition(
+                trueSeeingCondition,
+              ))
+            const Text('Boon of Truesight · 60 ft.'),
+          if (characterState.hasNightSpiritShadowFor(character))
+            const Text('Night Spirit · Resistance except Psychic and Radiant.'),
+          if (characterState.hasNightSpiritInvisibilityFor(character))
+            const Text('Night Spirit · Invisible until your next action.'),
+          if (character.level >= 19 &&
+              character.epicBoon == EpicBoon.irresistibleOffense)
+            const Text(
+              'Irresistible Offense · Bludgeoning, Piercing and Slashing damage ignores Resistance.',
+            ),
           if (characterState.hasEffectiveTimedSpellCondition(
             darkvisionSpellCondition,
           ))

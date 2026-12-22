@@ -658,7 +658,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !canCrossWaterWalkSurface) {
       return;
     }
-    setState(() => usedCombatActions.add(CombatActionCost.bonusAction));
+    setState(() => markCombatActionSpent(CombatActionCost.bonusAction));
     recordSessionEvent(
       SessionEventType.combat,
       'Water Walk · $choice',
@@ -6433,7 +6433,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         characterState.concentrationTarget == previousTarget &&
         (!costsBonusAction ||
             !usedCombatActions.contains(CombatActionCost.bonusAction))) {
-      if (costsBonusAction) usedCombatActions.add(CombatActionCost.bonusAction);
+      if (costsBonusAction) markCombatActionSpent(CombatActionCost.bonusAction);
       updateCharacterState(
         characterState.copyWith(concentrationTarget: selected),
       );
@@ -6967,7 +6967,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final reduction = roll == null ? 5 * level : roll + dexterity + level;
       amount = (damage - reduction).clamp(0, damage);
       if (currentMode == CharacterMode.combat) {
-        usedCombatActions.add(CombatActionCost.reaction);
+        markCombatActionSpent(CombatActionCost.reaction);
       }
       recordSessionEvent(
         SessionEventType.combat,
@@ -7000,7 +7000,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final before = amount;
       amount = (amount - reduction).clamp(0, amount);
       if (currentMode == CharacterMode.combat) {
-        usedCombatActions.add(CombatActionCost.reaction);
+        markCombatActionSpent(CombatActionCost.reaction);
       }
       updateCharacterState(
         characterState.copyWith(
@@ -7021,7 +7021,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final before = amount;
       amount ~/= 2;
       if (currentMode == CharacterMode.combat) {
-        usedCombatActions.add(CombatActionCost.reaction);
+        markCombatActionSpent(CombatActionCost.reaction);
       }
       recordSessionEvent(
         SessionEventType.combat,
@@ -8809,7 +8809,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     pactWeaponAttacksRemaining = 0;
     updateCharacterState(characterState.copyWith(pactWeaponBond: next));
@@ -9191,7 +9191,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!magicAction && usedCombatActions.contains(CombatActionCost.action)) {
       actionSurge = ActionSurgeState.spent;
     } else {
-      usedCombatActions.add(CombatActionCost.action);
+      markCombatActionSpent(CombatActionCost.action);
     }
   }
 
@@ -9503,7 +9503,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final active = '$gazeOfTwoMindsConditionPrefix$selected';
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       cleared.copyWith(
@@ -10385,6 +10385,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void trackSpellAction(Spell spell, {bool newCast = true}) {
     if (newCast) {
+      clearNightSpiritInvisibility();
       final verbal = RegExp(
         r'(^|,\s*)V\b',
         caseSensitive: false,
@@ -12048,7 +12049,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (choice == 'shift') {
       if (!canShift()) return;
       if (currentMode == CharacterMode.combat) {
-        usedCombatActions.add(CombatActionCost.action);
+        markCombatActionSpent(CombatActionCost.action);
       }
       updateCharacterState(characterState.beginWindWalkShift());
       recordSessionEvent(
@@ -13145,11 +13146,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (asHasteAction) {
           hasteActionSpent = true;
         } else if (cost == CombatActionCost.bonusAction) {
-          usedCombatActions.add(cost);
+          markCombatActionSpent(cost);
         } else if (actionSurge == ActionSurgeState.available) {
           actionSurge = ActionSurgeState.spent;
         } else {
-          usedCombatActions.add(CombatActionCost.action);
+          markCombatActionSpent(CombatActionCost.action);
         }
       }
     });
@@ -18188,7 +18189,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (actionSurge == ActionSurgeState.available) {
         actionSurge = ActionSurgeState.spent;
       } else {
-        usedCombatActions.add(CombatActionCost.action);
+        markCombatActionSpent(CombatActionCost.action);
       }
       beastMultiattackRemaining = {...form.multiattack};
       beastMultiattackSaveUsed = false;
@@ -18227,6 +18228,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void spendAttackActionAttack({Weapon? weapon}) {
     clearBoonBlinkSteps();
+    clearNightSpiritInvisibility();
     setState(() {
       if (attackActionAttacksRemaining == 0 && hasPactWeaponAttack(weapon)) {
         pactWeaponAttacksRemaining--;
@@ -18239,7 +18241,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (actionSurge == ActionSurgeState.available) {
           actionSurge = ActionSurgeState.spent;
         } else {
-          usedCombatActions.add(CombatActionCost.action);
+          markCombatActionSpent(CombatActionCost.action);
         }
         attackActionAttacksRemaining = character.attacksPerAction;
       }
@@ -18440,7 +18442,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || confirmed != true || !canUse()) return;
-    usedCombatActions.add(CombatActionCost.bonusAction);
+    markCombatActionSpent(CombatActionCost.bonusAction);
     steadyAimAttackPending = true;
     updateCharacterState(
       characterState.copyWith(
@@ -18573,7 +18575,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final marker = '$hunterSuperiorDefensePrefix${type.label}';
-    usedCombatActions.add(CombatActionCost.reaction);
+    markCombatActionSpent(CombatActionCost.reaction);
     updateCharacterState(
       characterState.copyWith(
         activeConditions: {...characterState.activeConditions, marker},
@@ -18736,7 +18738,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     } else {
       final extendsRage = confirmed && canExtendRage();
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
       updateCharacterState(
         characterState.copyWith(
           resourceValues: {
@@ -19093,7 +19095,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (choice == 1) dodgingCondition,
       if (choice >= 2) dashingCondition,
     };
-    usedCombatActions.add(CombatActionCost.bonusAction);
+    markCombatActionSpent(CombatActionCost.bonusAction);
     updateCharacterState(
       characterState.copyWith(
         temporaryHp:
@@ -19168,7 +19170,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (confirmed != true || !canUse()) return;
     flurryAttacksRemaining = strikes;
-    usedCombatActions.add(CombatActionCost.bonusAction);
+    markCombatActionSpent(CombatActionCost.bonusAction);
     updateCharacterState(
       characterState.copyWith(
         resourceValues: {
@@ -19590,7 +19592,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void spendRetaliationReaction() {
     clearBoonBlinkSteps();
-    usedCombatActions.add(CombatActionCost.reaction);
+    markCombatActionSpent(CombatActionCost.reaction);
     recordSessionEvent(
       SessionEventType.combat,
       'Retaliation',
@@ -19861,7 +19863,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       setState(() => flurryAttacksRemaining--);
       publishSession();
     } else if (asBonusAction) {
-      setState(() => usedCombatActions.add(CombatActionCost.bonusAction));
+      setState(() => markCombatActionSpent(CombatActionCost.bonusAction));
       publishSession();
     } else {
       spendAttackActionAttack();
@@ -19893,20 +19895,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
         criticalThreshold: character.weaponCriticalThreshold,
         hasAdvantage: consumeSteadyAimAdvantage(),
       );
-      if (attack.isNaturalOne) return;
+      final convertedNaturalOne =
+          attack.isNaturalOne && await useBoonPeerlessAim();
+      if (!mounted || (attack.isNaturalOne && !convertedNaturalOne)) return;
       if (attack.naturalRoll >= character.weaponCriticalThreshold) {
         offerRemarkableAthleteMovement();
       }
-      final hit = await showDialog<String>(
+      var hit = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Unarmed Strike result'),
-          content: Text('Attack total ${attack.total}. Did the strike hit?'),
+          content: Text(
+            convertedNaturalOne
+                ? 'Peerless Aim converted the miss to a hit. Choose the damage type.'
+                : 'Attack total ${attack.total}. Did the strike hit?',
+          ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Miss'),
-            ),
+            if (!convertedNaturalOne)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'miss'),
+                child: const Text('Miss'),
+              ),
             FilledButton(
               onPressed: () => Navigator.pop(
                 context,
@@ -19923,6 +19932,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ),
       );
       if (!mounted || hit == null) return;
+      if (hit == 'miss') {
+        if (!await useBoonPeerlessAim() || !mounted) return;
+        hit = natural ? alteration!.$1.damageType : 'bludgeoning';
+      }
       final rage = characterState.isRaging && usesStrength
           ? character.rageDamageBonus
           : 0;
@@ -19976,6 +19989,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         tone: RollNoticeTone.damage,
         detail: hit,
       );
+      await offerBoonOverwhelmingStrike(attack, hit);
+      if (!mounted) return;
       rollRadiantStrikes(
         critical: attack.naturalRoll >= character.weaponCriticalThreshold,
       );
@@ -20332,6 +20347,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted) return;
     }
     final critical = roll.naturalRoll >= threshold;
+    await offerBoonOverwhelmingStrike(
+      roll,
+      action is Spell ? effectiveSpellDamageType(action) : action.damageType,
+    );
+    if (!mounted) return;
     if (action is Spell && action.isGuidingBolt) {
       pendingAttackSlot = null;
       pendingCriticalActionKey = null;
@@ -20434,34 +20454,41 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? target,
     bool critical,
   ) async {
-    if (roll.isNaturalOne) return;
     final round = combatRound;
     final mode = currentMode;
-    final hit =
-        critical ||
-        await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: Text(
-                  target == null ? spell.name : '${spell.name} · $target',
-                ),
-                content: Text(
-                  'Attack total ${roll.total}. Compare it to the target’s AC.',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Miss'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Hit · Roll damage'),
-                  ),
-                ],
+    final hit = roll.isNaturalOne
+        ? false
+        : critical
+        ? true
+        : await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(
+                target == null ? spell.name : '${spell.name} · $target',
               ),
-            ) ==
-            true;
-    if (!mounted || !hit || combatRound != round || currentMode != mode) return;
+              content: Text(
+                'Attack total ${roll.total}. Compare it to the target’s AC.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Miss'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Hit · Roll damage'),
+                ),
+              ],
+            ),
+          );
+    if (!mounted ||
+        hit == null ||
+        combatRound != round ||
+        currentMode != mode) {
+      return;
+    }
+    if (!hit && !await useBoonPeerlessAim()) return;
+    if (!mounted || combatRound != round || currentMode != mode) return;
     var damage =
         DiceExpression.tryParse(
           character.damageFormulaFor(spell, slotLevel: slotLevel) ?? '',
@@ -21579,7 +21606,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     setState(() {
       nickUsedThisTurn = true;
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     });
     await rollMasteryExtraAttack(
       weapon,
@@ -23325,6 +23352,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : 0;
     modifier += blessBonus + guidanceBonus;
     if (attackRoll) {
+      clearNightSpiritInvisibility();
       final hideDc = characterState.hideStealthDc;
       if (hideDc != null || characterState.hiddenAttackKey != null) {
         final canPreserve =
@@ -23681,7 +23709,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     final gained = hp - characterState.currentHp;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -23758,7 +23786,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (cost != null && currentMode == CharacterMode.combat) {
-      usedCombatActions.add(cost);
+      markCombatActionSpent(cost);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -23951,7 +23979,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
       if (currentMode == CharacterMode.combat) {
-        usedCombatActions.add(CombatActionCost.bonusAction);
+        markCombatActionSpent(CombatActionCost.bonusAction);
       }
       updateCharacterState(
         characterState.copyWith(
@@ -24050,7 +24078,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || confirmed != true || !canUse()) return;
     final combat = currentMode == CharacterMode.combat;
     final before = characterState.temporaryHp;
-    if (combat) usedCombatActions.add(CombatActionCost.bonusAction);
+    if (combat) markCombatActionSpent(CombatActionCost.bonusAction);
     if (combat) turnMovement = turnMovement.addDash();
     updateCharacterState(
       characterState.copyWith(
@@ -24130,7 +24158,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     } else {
       if (active() || !canStart()) return;
       if (currentMode == CharacterMode.combat) {
-        usedCombatActions.add(CombatActionCost.bonusAction);
+        markCombatActionSpent(CombatActionCost.bonusAction);
       }
       updateCharacterState(
         characterState.copyWith(
@@ -24192,7 +24220,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final grant = (die + wisdom).clamp(1, 999999);
     final previous = characterState.temporaryHp;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.action);
+      markCombatActionSpent(CombatActionCost.action);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -24581,7 +24609,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       (resource) => resource.id == bardicInspirationResourceId,
     );
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -24667,7 +24695,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || choice == null || !canUse()) return;
-    usedCombatActions.add(CombatActionCost.reaction);
+    markCombatActionSpent(CombatActionCost.reaction);
     recordSessionEvent(
       SessionEventType.combat,
       'Countercharm',
@@ -24739,7 +24767,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted || choice == null || !canUse()) return;
     final die = diceRoller.rollDie(character.bardicInspirationDieSides);
-    usedCombatActions.add(CombatActionCost.reaction);
+    markCombatActionSpent(CombatActionCost.reaction);
     updateCharacterState(
       characterState.copyWith(
         resourceValues: {
@@ -25133,7 +25161,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
     final result = successfulSave == true ? total ~/ 2 : total;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.action);
+      markCombatActionSpent(CombatActionCost.action);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -25266,7 +25294,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.action);
+      markCombatActionSpent(CombatActionCost.action);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -25374,7 +25402,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     switch (choice) {
       case 'start' when canStart():
         if (currentMode == CharacterMode.combat) {
-          usedCombatActions.add(CombatActionCost.bonusAction);
+          markCombatActionSpent(CombatActionCost.bonusAction);
         }
         updateCharacterState(
           characterState.copyWith(
@@ -25664,7 +25692,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       targets = count;
     }
     if (currentMode == CharacterMode.combat && choice != 'manual') {
-      usedCombatActions.add(
+      markCombatActionSpent(
         choice == 'sense'
             ? CombatActionCost.bonusAction
             : CombatActionCost.action,
@@ -25985,7 +26013,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted || confirmed != true || !canUse()) return;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.action);
+      markCombatActionSpent(CombatActionCost.action);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -26115,7 +26143,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : wildShapePool;
     if (resource == null || remainingUses(resource) <= 0) return;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.action);
+      markCombatActionSpent(CombatActionCost.action);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -26187,7 +26215,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.maxHp - characterState.currentHp,
     );
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.action);
+      markCombatActionSpent(CombatActionCost.action);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -26409,7 +26437,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     // Every paid transformation ends the previous instance, even with the same name.
     clearBeastFormInstance();
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -26457,7 +26485,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void revertWildShape() {
     if (!canUseWildShape || characterState.wildShapeForm == null) return;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(characterState.copyWith(clearWildShape: true));
     recordSessionEvent(SessionEventType.combat, 'Wild Shape ended');
@@ -26659,7 +26687,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -26803,7 +26831,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -26960,7 +26988,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    usedCombatActions.add(CombatActionCost.bonusAction);
+    markCombatActionSpent(CombatActionCost.bonusAction);
     updateCharacterState(
       characterState.copyWith(
         resourceValues: resourceValues,
@@ -27098,7 +27126,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         usedCombatActions.contains(CombatActionCost.bonusAction)) {
       return;
     }
-    usedCombatActions.add(CombatActionCost.bonusAction);
+    markCombatActionSpent(CombatActionCost.bonusAction);
     updateCharacterState(
       characterState.copyWith(
         conditionTurns: {...characterState.conditionTurns, ragingCondition: 2},
@@ -27135,7 +27163,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.maxHp,
     );
     final recovered = hp - characterState.currentHp;
-    if (inCombat) usedCombatActions.add(CombatActionCost.bonusAction);
+    if (inCombat) markCombatActionSpent(CombatActionCost.bonusAction);
     updateCharacterState(
       characterState.copyWith(currentHp: hp, resourceValues: resourceValues),
     );
@@ -28229,6 +28257,86 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState.canConcentrate &&
       !characterState.hasTimedCondition(boonPeerlessAimUsedCondition);
 
+  Future<void> offerBoonOverwhelmingStrike(
+    CheckRoll attack,
+    String? damageType,
+  ) async {
+    final ability = character.epicBoonAbility;
+    if (!attack.isNaturalTwenty ||
+        character.level < 19 ||
+        character.epicBoon != EpicBoon.irresistibleOffense ||
+        ability == null) {
+      return;
+    }
+    final damage = character.scoreFor(ability);
+    final damageTypes = IncomingDamageType.values
+        .where((type) => type != IncomingDamageType.other)
+        .toList();
+    var type = damageTypes
+        .where((type) => type.name.toLowerCase() == damageType?.toLowerCase())
+        .firstOrNull;
+    final selected = await showDialog<IncomingDamageType>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Overwhelming Strike'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Natural 20 · Optionally deal $damage extra damage '
+                '(${ability.label} score). Confirm the damage type of the actual attack.',
+              ),
+              DropdownButtonFormField<IncomingDamageType>(
+                initialValue: type,
+                decoration: const InputDecoration(
+                  labelText: 'Attack damage type',
+                ),
+                items: [
+                  for (final value in damageTypes)
+                    DropdownMenuItem(value: value, child: Text(value.label)),
+                ],
+                onChanged: (value) => setDialogState(() => type = value),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Skip'),
+            ),
+            FilledButton(
+              onPressed: type == null
+                  ? null
+                  : () => Navigator.pop(context, type),
+              child: const Text('Apply extra damage'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        character.epicBoon != EpicBoon.irresistibleOffense ||
+        character.epicBoonAbility != ability) {
+      return;
+    }
+    final bypassesResistance = const {
+      IncomingDamageType.bludgeoning,
+      IncomingDamageType.piercing,
+      IncomingDamageType.slashing,
+    }.contains(selected);
+    addRollNotice(
+      title: 'Overwhelming Strike',
+      calculation: '${ability.label} score = $damage',
+      total: damage,
+      tone: RollNoticeTone.damage,
+      detail:
+          '${selected.label} damage · Flat extra damage${bypassesResistance ? ' · Ignores Resistance' : ''}',
+      fixedEffect: true,
+    );
+  }
+
   Future<bool> useBoonPeerlessAim() async {
     if (!canUseBoonPeerlessAim) return false;
     final round = combatRound;
@@ -28281,6 +28389,116 @@ class _CharacterOverviewState extends State<CharacterOverview>
       currentMode == CharacterMode.combat &&
       character.level >= 19 &&
       character.epicBoon == EpicBoon.dimensionalTravel;
+
+  void clearNightSpiritInvisibility() {
+    if (!characterState.activeConditions.contains(
+      boonNightSpiritInvisibleCondition,
+    )) {
+      return;
+    }
+    characterState = characterState.copyWith(
+      activeConditions: {...characterState.activeConditions}
+        ..remove(boonNightSpiritInvisibleCondition),
+    );
+  }
+
+  Future<void> manageNightSpirit() async {
+    if (!characterState.hasNightSpiritFor(character)) return;
+    final shadow = characterState.hasNightSpiritShadowFor(character);
+    final invisible = characterState.hasNightSpiritInvisibilityFor(character);
+    bool canActivate() =>
+        characterState.hasNightSpiritShadowFor(character) &&
+        !characterState.hasNightSpiritInvisibilityFor(character) &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.bonusAction));
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Night Spirit'),
+        content: Text(
+          '${shadow ? 'Dim Light or Darkness · Resistance except Psychic and Radiant.' : 'Bright light · No Night Spirit Resistance.'}\n\n'
+          '${invisible ? 'Invisible until you take an Action, Bonus Action or Reaction.' : 'In Dim Light or Darkness, spend a Bonus Action to become Invisible.'} '
+          'Confirm lighting and visibility at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'light'),
+            child: Text(
+              shadow ? 'Enter bright light' : 'Enter dim light or darkness',
+            ),
+          ),
+          if (invisible)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'end'),
+              child: const Text('End invisibility'),
+            )
+          else
+            FilledButton(
+              onPressed: canActivate()
+                  ? () => Navigator.pop(context, 'start')
+                  : null,
+              child: const Text('Become Invisible'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        !characterState.hasNightSpiritFor(character)) {
+      return;
+    }
+    if (choice == 'light') {
+      final conditions = {...characterState.activeConditions};
+      if (shadow) {
+        conditions.remove(boonNightSpiritShadowCondition);
+      } else {
+        conditions.add(boonNightSpiritShadowCondition);
+      }
+      updateCharacterState(
+        characterState.copyWith(activeConditions: conditions),
+      );
+      recordSessionEvent(
+        SessionEventType.condition,
+        shadow
+            ? 'Night Spirit · Bright light'
+            : 'Night Spirit · Dim Light or Darkness',
+      );
+    } else if (choice == 'start' && canActivate()) {
+      if (currentMode == CharacterMode.combat) {
+        markCombatActionSpent(CombatActionCost.bonusAction);
+      }
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {
+            ...characterState.activeConditions,
+            boonNightSpiritInvisibleCondition,
+          },
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.condition,
+        'Night Spirit · Invisible',
+        detail:
+            'Bonus Action spent. Ends on your next Action, Bonus Action or Reaction.',
+      );
+    } else if (choice == 'end') {
+      final conditions = {...characterState.activeConditions}
+        ..remove(boonNightSpiritInvisibleCondition);
+      updateCharacterState(
+        characterState.copyWith(activeConditions: conditions),
+      );
+      recordSessionEvent(
+        SessionEventType.condition,
+        'Night Spirit · Invisibility ended',
+      );
+    }
+  }
 
   bool get canUseBoonBlinkSteps =>
       hasBoonBlinkSteps &&
@@ -29223,7 +29441,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final use = resourceWithId(dragonWingsResourceId)!;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -29375,7 +29593,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final cost = pointCost ? 2 : 1;
     if (resource == null || remainingUses(resource) < cost) return;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -29454,7 +29672,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final points = resourceWithId(sorceryPointsResourceId)!;
     final cost = fontOfMagicCreationCosts[chosen]!.$1;
     if (currentMode == CharacterMode.combat) {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
     }
     updateCharacterState(
       characterState.copyWith(
@@ -30086,7 +30304,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (actionSurge == ActionSurgeState.available) {
       actionSurge = ActionSurgeState.spent;
     } else {
-      usedCombatActions.add(CombatActionCost.action);
+      markCombatActionSpent(CombatActionCost.action);
     }
     final roll = rollSkillCheck(
       check,
@@ -30262,13 +30480,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
         beastMultiattackRemaining = remaining;
         beastMultiattackSaveUsed = true;
       } else if (asReaction) {
-        usedCombatActions.add(CombatActionCost.reaction);
+        markCombatActionSpent(CombatActionCost.reaction);
         readiedAction = null;
         readiedEffect = null;
       } else if (actionSurge == ActionSurgeState.available) {
         actionSurge = ActionSurgeState.spent;
       } else {
-        usedCombatActions.add(CombatActionCost.action);
+        markCombatActionSpent(CombatActionCost.action);
       }
       if (rechargeKey != null) expendedBeastAttacks.add(rechargeKey);
     });
@@ -30519,13 +30737,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
           turnsUntilAcid: swallow.acidOnNextTurnOnly ? 1 : 0,
         );
         if (asReaction) {
-          usedCombatActions.add(CombatActionCost.reaction);
+          markCombatActionSpent(CombatActionCost.reaction);
           readiedAction = null;
           readiedEffect = null;
         } else if (actionSurge == ActionSurgeState.available) {
           actionSurge = ActionSurgeState.spent;
         } else {
-          usedCombatActions.add(CombatActionCost.action);
+          markCombatActionSpent(CombatActionCost.action);
         }
       });
       if (asReaction) {
@@ -30646,7 +30864,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted || confirmed != true || !canUse()) return;
     setState(() {
-      usedCombatActions.add(CombatActionCost.bonusAction);
+      markCombatActionSpent(CombatActionCost.bonusAction);
       usedBeastDailyAbilities.add(form.rampageKey!);
     });
     recordSessionEvent(
@@ -30707,7 +30925,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     if (!mounted || confirmed != true || !canUse()) return;
     setState(() {
-      usedCombatActions.add(CombatActionCost.reaction);
+      markCombatActionSpent(CombatActionCost.reaction);
       usedBeastDailyAbilities.add(form.inkCloudKey!);
     });
     recordSessionEvent(
@@ -30784,13 +31002,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || confirmed != true || !canUse()) return;
     setState(() {
       if (asReaction) {
-        usedCombatActions.add(CombatActionCost.reaction);
+        markCombatActionSpent(CombatActionCost.reaction);
         readiedAction = null;
         readiedEffect = null;
       } else if (asAction && actionSurge == ActionSurgeState.available) {
         actionSurge = ActionSurgeState.spent;
       } else {
-        usedCombatActions.add(
+        markCombatActionSpent(
           asAction ? CombatActionCost.action : CombatActionCost.bonusAction,
         );
       }
@@ -30825,6 +31043,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void spendHasteAction() {
     clearBoonBlinkSteps();
+    clearNightSpiritInvisibility();
     setState(() => hasteActionSpent = true);
     publishSession();
   }
@@ -31268,15 +31487,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     clearBoonBlinkSteps();
+    clearNightSpiritInvisibility();
     setState(() {
       if (asHasteAction) {
         hasteActionSpent = true;
       } else if (asBonusAction) {
-        usedCombatActions.add(CombatActionCost.bonusAction);
+        markCombatActionSpent(CombatActionCost.bonusAction);
       } else if (actionSurge == ActionSurgeState.available) {
         actionSurge = ActionSurgeState.spent;
       } else {
-        usedCombatActions.add(CombatActionCost.action);
+        markCombatActionSpent(CombatActionCost.action);
       }
       if (plan != null) {
         readiedAction = plan;
@@ -31445,7 +31665,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     setState(() {
-      usedCombatActions.add(CombatActionCost.reaction);
+      markCombatActionSpent(CombatActionCost.reaction);
       readiedAction = null;
       readiedEffect = null;
     });
@@ -31707,7 +31927,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (used) clearBoonBlinkSteps();
     setState(() {
       if (used) {
-        usedCombatActions.add(cost);
+        markCombatActionSpent(cost);
       } else {
         if (cost == CombatActionCost.action) {
           attackActionAttacksRemaining = 0;
@@ -31718,6 +31938,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     });
     publishSession();
+  }
+
+  void markCombatActionSpent(CombatActionCost cost) {
+    usedCombatActions.add(cost);
+    clearNightSpiritInvisibility();
+    if (characterState.activeConditions.contains(
+      boonBlinkStepsReadyCondition,
+    )) {
+      characterState = characterState.copyWith(
+        activeConditions: {...characterState.activeConditions}
+          ..remove(boonBlinkStepsReadyCondition),
+        conditionTurns: {...characterState.conditionTurns}
+          ..remove(boonBlinkStepsReadyCondition),
+      );
+    }
   }
 
   Future<void> endCombat() async {
@@ -33262,7 +33497,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !canCommandPactFamiliar(familiar)) {
       return;
     }
-    setState(() => usedCombatActions.add(CombatActionCost.bonusAction));
+    setState(() => markCombatActionSpent(CombatActionCost.bonusAction));
     recordSessionEvent(
       SessionEventType.combat,
       'Investment · Familiar commanded',
@@ -33325,7 +33560,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final applied = protect ? damage ~/ 2 : damage;
     if (protect) {
-      setState(() => usedCombatActions.add(CombatActionCost.reaction));
+      setState(() => markCombatActionSpent(CombatActionCost.reaction));
     }
     adjustFamiliarHp(familiar, -applied);
     if (protect) {
@@ -35368,6 +35603,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   onPressed: showLucky,
                 ),
             ],
+            if (characterState.hasNightSpiritFor(character))
+              IconButton(
+                tooltip: 'Night Spirit',
+                icon: const Icon(Icons.dark_mode_outlined),
+                onPressed: manageNightSpirit,
+              ),
             if (canUseBoonPeerlessAim)
               IconButton(
                 tooltip: 'Peerless Aim',

@@ -3,6 +3,7 @@ import 'character.dart';
 import '../content/wild_shape_forms.dart';
 import '../content/inventory_scroll_spells.dart';
 import 'built_in_class.dart';
+import 'epic_boon.dart';
 import 'metamagic.dart';
 import 'pact_weapon_bond.dart';
 import 'spell.dart';
@@ -29,6 +30,8 @@ const hallowPrefix = 'Hallow · ';
 const corpseConversationPrefix = 'Speak with Dead · ';
 const boonPeerlessAimUsedCondition = 'Peerless Aim used';
 const boonBlinkStepsReadyCondition = 'Blink Steps ready';
+const boonNightSpiritShadowCondition = 'Night Spirit · Dim Light or Darkness';
+const boonNightSpiritInvisibleCondition = 'Night Spirit · Invisible';
 const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
 const permanentWardSuffix = ' · Permanent';
 const telepathicBondCondition = 'Telepathic Bond';
@@ -895,9 +898,26 @@ class CharacterState {
     };
   }
 
+  bool hasNightSpiritFor(Character character) =>
+      character.level >= 19 && character.epicBoon == EpicBoon.nightSpirit;
+
+  bool hasNightSpiritShadowFor(Character character) =>
+      hasNightSpiritFor(character) &&
+      activeConditions.contains(boonNightSpiritShadowCondition);
+
+  bool hasNightSpiritInvisibilityFor(Character character) =>
+      hasNightSpiritFor(character) &&
+      activeConditions.contains(boonNightSpiritInvisibleCondition);
+
   Set<IncomingDamageType> classResistancesFor(Character character) => {
     ...beastResistancesFor(character),
     ...concentrationResistancesFor(character),
+    if (hasNightSpiritShadowFor(character))
+      for (final type in IncomingDamageType.values)
+        if (type != IncomingDamageType.other &&
+            type != IncomingDamageType.psychic &&
+            type != IncomingDamageType.radiant)
+          type,
     if (!antimagicFieldActive && feastBonus > 0) IncomingDamageType.poison,
     if (hasEffectiveTimedSpellCondition(warmFireShieldCondition))
       IncomingDamageType.cold,
