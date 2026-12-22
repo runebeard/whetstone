@@ -36,6 +36,16 @@ const boonNightSpiritInvisibleCondition = 'Night Spirit · Invisible';
 const potionHeroismCondition = 'Potion of Heroism';
 const potionHeroismTemporaryHpCondition = 'Potion of Heroism · Temporary HP';
 const potionResistancePrefix = 'Potion of Resistance · ';
+const potionFlyingCondition = 'Potion of Flying';
+const potionClimbingCondition = 'Potion of Climbing';
+const potionSpeedCondition = 'Potion of Speed';
+const potionInvisibilityCondition = 'Potion of Invisibility';
+const utilityPotionConditions = {
+  potionFlyingCondition,
+  potionClimbingCondition,
+  potionSpeedCondition,
+  potionInvisibilityCondition,
+};
 const wandWonderShrinkCondition = 'Wand of Wonder · Reduced';
 const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
 const permanentWardSuffix = ' · Permanent';
@@ -1135,6 +1145,14 @@ class CharacterState {
       'Foresight · Advantage on D20 Tests; attacks against you have Disadvantage.',
     if (hasTimedCondition(potionHeroismCondition))
       'Potion of Heroism · Bless effect (${conditionTurns[potionHeroismCondition]} turns remaining), no concentration.',
+    if (hasTimedCondition(potionFlyingCondition))
+      'Potion of Flying · Fly Speed equals Speed; hover. Confirm safe landing before expiry.',
+    if (hasTimedCondition(potionClimbingCondition))
+      'Potion of Climbing · Climb Speed equals Speed; Advantage on Strength (Athletics) checks to climb.',
+    if (hasTimedCondition(potionSpeedCondition))
+      'Potion of Speed · Haste without Concentration or expiry lethargy.',
+    if (hasTimedCondition(potionInvisibilityCondition))
+      'Potion of Invisibility · Invisible until expiry, an attack roll, dealing damage, or casting a spell.',
     for (final condition in activeConditions.where(
       (value) => value.startsWith(potionResistancePrefix),
     ))
@@ -1292,14 +1310,18 @@ class CharacterState {
         : 0;
   }
 
-  bool hasSelfHasteFor(Character character) =>
+  bool hasConcentratingHasteFor(Character character) =>
       canConcentrate &&
       !isRaging &&
       concentrationTarget == 'Self' &&
       activeConcentrationSpellFor(character)?.isHaste == true;
 
+  bool hasSelfHasteFor(Character character) =>
+      hasEffectiveTimedSpellCondition(potionSpeedCondition) ||
+      hasConcentratingHasteFor(character);
+
   int concentrationArmourBonusFor(Character character) =>
-      hasSelfHasteFor(character) ? 2 : shieldOfFaithBonusFor(character);
+      (hasSelfHasteFor(character) ? 2 : 0) + shieldOfFaithBonusFor(character);
 
   bool immuneToDamage(IncomingDamageType type) =>
       type == IncomingDamageType.psychic &&

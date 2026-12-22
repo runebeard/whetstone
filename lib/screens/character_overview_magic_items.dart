@@ -361,7 +361,10 @@ extension _MagicItemActions on _CharacterOverviewState {
             const {
               'potion of heroism',
               'potion of resistance',
-            }.contains(item.normalizedEquipmentName))) {
+            }.contains(item.normalizedEquipmentName) ||
+            utilityPotionConditions.any(
+              (effect) => effect.toLowerCase() == item.normalizedEquipmentName,
+            ))) {
       await usePotion(item);
       return;
     }
@@ -1308,8 +1311,27 @@ extension _MagicItemActions on _CharacterOverviewState {
     final heroism = item.name.trim().toLowerCase() == 'potion of heroism';
     final resistancePotion =
         item.normalizedEquipmentName == 'potion of resistance';
+    final utilityPotion = utilityPotionConditions
+        .where((effect) => effect.toLowerCase() == item.normalizedEquipmentName)
+        .firstOrNull;
+    final utilityGuidance = switch (utilityPotion) {
+      potionFlyingCondition =>
+        'Fly Speed equal to Speed and hover for one hour. Confirm safe landing before expiry.',
+      potionClimbingCondition =>
+        'Climb Speed equal to Speed and Advantage on Strength (Athletics) checks to climb for one hour.',
+      potionSpeedCondition =>
+        'Gain the Haste effect for one minute without Concentration or expiry lethargy.',
+      potionInvisibilityCondition =>
+        'Become Invisible for one hour or until you attack, deal damage or cast a spell.',
+      _ => null,
+    };
     final healing = DiceExpression.tryParse(details.healingFormula ?? '');
-    if (!heroism && !resistancePotion && healing == null) return;
+    if (!heroism &&
+        !resistancePotion &&
+        utilityPotion == null &&
+        healing == null) {
+      return;
+    }
     final mode = currentMode;
     final round = combatRound;
     bool canUse() =>
@@ -1352,7 +1374,7 @@ extension _MagicItemActions on _CharacterOverviewState {
                   ? 'Gain Resistance to $resistanceType damage for 1 hour.'
                   : heroism
                   ? 'Gain 10 Temporary HP and the effects of Bless for 1 hour without Concentration.'
-                  : 'Recover ${healing!.notation} HP.',
+                  : utilityGuidance ?? 'Recover ${healing!.notation} HP.',
             ),
             const SizedBox(height: 8),
             const Text(
@@ -1403,6 +1425,27 @@ extension _MagicItemActions on _CharacterOverviewState {
         'Potion of Resistance used',
         detail:
             'Resistance to $resistanceType for one hour · ${recipient ? 'Self' : 'confirmed recipient'}.',
+      );
+    } else if (utilityPotion != null) {
+      if (recipient) {
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {
+              ...characterState.activeConditions,
+              utilityPotion,
+            },
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              utilityPotion: utilityPotion == potionSpeedCondition ? 10 : 600,
+            },
+          ),
+        );
+      }
+      recordSessionEvent(
+        SessionEventType.health,
+        '${item.name} used',
+        detail:
+            '$utilityGuidance ${recipient ? 'Self' : 'Confirmed recipient'}.',
       );
     } else if (heroism) {
       if (recipient) {
@@ -1473,6 +1516,11 @@ extension _MagicItemActions on _CharacterOverviewState {
     characterState.activeConditions
         .where((condition) => condition.startsWith(potionResistancePrefix))
         .toList(),
+  );
+
+  Future<void> manageUtilityPotions() => advancePotionTimers(
+    'Timed potions',
+    utilityPotionConditions.where(characterState.hasTimedCondition).toList(),
   );
 
   Future<void> advancePotionTimers(String title, List<String> effects) async {

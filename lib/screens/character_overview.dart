@@ -282,7 +282,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         characterState.canConcentrate &&
         spell != null;
     final spellFlight = selfConcentration && isFlySpell(spell);
-    final spellClimb = selfConcentration && spell.isSpiderClimb;
+    final potionFlight = characterState.hasEffectiveTimedSpellCondition(
+      potionFlyingCondition,
+    );
+    final spellClimb =
+        (selfConcentration && spell.isSpiderClimb) ||
+        characterState.hasEffectiveTimedSpellCondition(potionClimbingCondition);
     final swimmingMatchesWalking =
         characterState.hasEffectiveTimedSpellCondition(
           freedomOfMovementCondition,
@@ -293,9 +298,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final swim = form.swimmingSpeed;
       final climb = activeWildShape?.climbingSpeed;
       return {
-        if (spellFlight || fly != null)
+        if (spellFlight || potionFlight || fly != null)
           'Flying': math.max(
-            spellFlight ? adjustedMovementSpeed(60) : 0,
+            math.max(
+              spellFlight ? adjustedMovementSpeed(60) : 0,
+              potionFlight ? walking : 0,
+            ),
             fly == null ? 0 : adjustedMovementSpeed(fly),
           ),
         if (spellClimb || climb != null)
@@ -317,8 +325,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? adjustedMovementSpeed(60)
         : null;
     return {
-      if (originFlight || wingsSpeed != null)
-        'Flying': math.max(originFlight ? walking : 0, wingsSpeed ?? 0),
+      if (originFlight || potionFlight || wingsSpeed != null)
+        'Flying': math.max(
+          originFlight || potionFlight ? walking : 0,
+          wingsSpeed ?? 0,
+        ),
       if (usesRovingSpeeds || usesSecondStoryWork || spellClimb)
         'Climbing': walking,
       if (usesRovingSpeeds || hasGiftOfTheDepths || swimmingMatchesWalking)
@@ -1355,8 +1366,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }) {
     if (!completedRest &&
         currentMode == CharacterMode.combat &&
-        characterState.hasSelfHasteFor(character) &&
-        (!updatedState.hasSelfHasteFor(character) ||
+        characterState.hasConcentratingHasteFor(character) &&
+        (!updatedState.hasConcentratingHasteFor(character) ||
             updatedState.concentrationSpellId !=
                 characterState.concentrationSpellId)) {
       updatedState = updatedState.copyWith(
@@ -2314,6 +2325,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String reason, {
     bool preserveInvisibility = false,
   }) {
+    if (characterState.hasTimedCondition(potionInvisibilityCondition)) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {...characterState.activeConditions}
+            ..remove(potionInvisibilityCondition),
+          conditionTurns: {...characterState.conditionTurns}
+            ..remove(potionInvisibilityCondition),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Potion of Invisibility ended',
+        detail: reason,
+      );
+    }
     if (characterState.activeSanctuary != null) {
       updateCharacterState(characterState.withSanctuary(null));
       recordSessionEvent(
@@ -7594,7 +7620,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (item.magicItemDetails == null &&
           (name.startsWith('potion of healing') ||
               name == 'potion of heroism' ||
-              name == 'potion of resistance')) {
+              name == 'potion of resistance' ||
+              utilityPotionConditions.any(
+                (effect) => effect.toLowerCase() == name,
+              ))) {
         final catalog = await loadBeta5EquipmentReference();
         if (!mounted || !inventory.contains(item)) return;
         final reference = catalog
@@ -31168,6 +31197,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get canUseHasteAction =>
       currentMode == CharacterMode.combat &&
+      characterState.canConcentrate &&
       characterState.hasSelfHasteFor(character) &&
       !hasteActionSpent;
 
@@ -32661,7 +32691,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       magicItemArmourClassBonus: magicItemArmourClassBonus,
-      magicItemInitiativeAdvantage: magicItemInitiativeAdvantage,
+      magicItemInitiativeAdvantage:
+          magicItemInitiativeAdvantage ||
+          characterState.hasEffectiveTimedSpellCondition(
+            potionInvisibilityCondition,
+          ),
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
       matchingClimb: usesSecondStoryWork,
@@ -33837,7 +33871,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       formArmourClass: activeWildShape?.armourClass,
       armourClassBonus: hasSmiteOfProtectionCover ? 2 : 0,
       magicItemArmourClassBonus: magicItemArmourClassBonus,
-      magicItemInitiativeAdvantage: magicItemInitiativeAdvantage,
+      magicItemInitiativeAdvantage:
+          magicItemInitiativeAdvantage ||
+          characterState.hasEffectiveTimedSpellCondition(
+            potionInvisibilityCondition,
+          ),
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
       matchingClimb: usesSecondStoryWork,
@@ -34070,7 +34108,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : null,
       readiedAction: readiedAction,
       onChooseCombatAction: chooseCombatAction,
-      onChooseHasteAction: characterState.hasSelfHasteFor(character)
+      onChooseHasteAction:
+          characterState.hasSelfHasteFor(character) &&
+              characterState.canConcentrate
           ? chooseHasteAction
           : null,
       onLightExtraAttack: lightExtraWeapons.isEmpty
@@ -35763,6 +35803,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Potion of Heroism',
                 icon: const Icon(Icons.hourglass_bottom),
                 onPressed: managePotionHeroism,
+              ),
+            if (utilityPotionConditions.any(characterState.hasTimedCondition))
+              IconButton(
+                tooltip: 'Timed potions',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: manageUtilityPotions,
               ),
             if (characterState.hasTimedCondition(wandWonderShrinkCondition))
               IconButton(
