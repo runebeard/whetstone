@@ -25,6 +25,7 @@ const magicCirclePrefix = 'Magic Circle · ';
 const privateSanctumPrefix = 'Private Sanctum · ';
 const forbiddancePrefix = 'Forbiddance · ';
 const forcecagePrefix = 'Forcecage · ';
+const hallowPrefix = 'Hallow · ';
 const permanentWardSuffix = ' · Permanent';
 const telepathicBondCondition = 'Telepathic Bond';
 const mindBlankCondition = 'Mind Blank';
@@ -979,7 +980,12 @@ class CharacterState {
         condition.startsWith(forcecagePrefix) && hasTimedCondition(condition),
   );
 
+  Iterable<String> get activeHallows =>
+      activeConditions.where((condition) => condition.startsWith(hallowPrefix));
+
   List<String> get timedSpellGuidance => [
+    for (final hallow in activeHallows)
+      '$hallow · Until dispelled. Warded creature types cannot willingly enter; their possession, Charmed and Frightened effects are suspended within the ward. Apply the selected extra effect to confirmed eligible creatures or the area.',
     for (final cage in activeForcecages)
       '$cage · ${conditionTurns[cage]} turns remain. Nonmagical and Ethereal escape are blocked; teleportation and planar travel require a Charisma save. Dispel Magic has no effect.',
     for (final ward in activeForbiddances)

@@ -2577,6 +2577,174 @@ class _CharacterOverviewState extends State<CharacterOverview>
     endSelfOffensiveEffects('You dealt Forbiddance damage.');
   }
 
+  Future<String?> chooseHallow() {
+    const wardTypes = [
+      'Aberration',
+      'Celestial',
+      'Elemental',
+      'Fey',
+      'Fiend',
+      'Undead',
+    ];
+    const creatureTypes = [
+      'Aberration',
+      'Beast',
+      'Celestial',
+      'Construct',
+      'Dragon',
+      'Elemental',
+      'Fey',
+      'Fiend',
+      'Giant',
+      'Humanoid',
+      'Monstrosity',
+      'Ooze',
+      'Plant',
+      'Undead',
+    ];
+    const effects = [
+      'Courage',
+      'Darkness',
+      'Daylight',
+      'Peaceful Rest',
+      'Extradimensional Interference',
+      'Fear',
+      'Resistance',
+      'Silence',
+      'Tongues',
+      'Vulnerability',
+    ];
+    const targetedEffects = {
+      'Courage',
+      'Extradimensional Interference',
+      'Fear',
+      'Resistance',
+      'Tongues',
+      'Vulnerability',
+    };
+    final warded = <String>{};
+    final affected = <String>{};
+    var effect = 'Courage';
+    var damageType = IncomingDamageType.radiant;
+    var location = '';
+    int? radius = 60;
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Hallow · Permanent ward'),
+          scrollable: true,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm the completed 24-hour casting, consumed incense worth at least 1,000 GP, and no overlap with an existing Hallow.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Ward location (optional)',
+                ),
+                maxLength: 100,
+                onChanged: (value) => location = value.trim(),
+              ),
+              TextFormField(
+                initialValue: '60',
+                decoration: const InputDecoration(
+                  labelText: 'Radius (1–60 ft.)',
+                ),
+                keyboardType: TextInputType.number,
+                onChanged: (value) =>
+                    update(() => radius = int.tryParse(value)),
+              ),
+              const Text('Creature types barred by the ward'),
+              Wrap(
+                spacing: 4,
+                children: [
+                  for (final type in wardTypes)
+                    FilterChip(
+                      label: Text(type),
+                      selected: warded.contains(type),
+                      onSelected: (selected) => update(() {
+                        if (selected) {
+                          warded.add(type);
+                        } else {
+                          warded.remove(type);
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              DropdownButtonFormField<String>(
+                initialValue: effect,
+                decoration: const InputDecoration(labelText: 'Extra effect'),
+                isExpanded: true,
+                items: [
+                  for (final value in effects)
+                    DropdownMenuItem(value: value, child: Text(value)),
+                ],
+                onChanged: (value) => update(() => effect = value ?? 'Courage'),
+              ),
+              if (targetedEffects.contains(effect)) ...[
+                const Text('Creature types affected by the extra effect'),
+                Wrap(
+                  spacing: 4,
+                  children: [
+                    for (final type in creatureTypes)
+                      FilterChip(
+                        key: ValueKey('hallow-extra-$type'),
+                        label: Text(type),
+                        selected: affected.contains(type),
+                        onSelected: (selected) => update(() {
+                          if (selected) {
+                            affected.add(type);
+                          } else {
+                            affected.remove(type);
+                          }
+                        }),
+                      ),
+                  ],
+                ),
+              ],
+              if (effect == 'Resistance' || effect == 'Vulnerability')
+                DropdownButtonFormField<IncomingDamageType>(
+                  initialValue: damageType,
+                  decoration: const InputDecoration(labelText: 'Damage type'),
+                  items: [
+                    for (final type in IncomingDamageType.values)
+                      if (type != IncomingDamageType.other)
+                        DropdownMenuItem(value: type, child: Text(type.label)),
+                  ],
+                  onChanged: (value) => update(
+                    () => damageType = value ?? IncomingDamageType.radiant,
+                  ),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed:
+                  radius == null ||
+                      radius! < 1 ||
+                      radius! > 60 ||
+                      (targetedEffects.contains(effect) && affected.isEmpty)
+                  ? null
+                  : () => Navigator.pop(
+                      context,
+                      '$hallowPrefix${location.isEmpty ? 'Casting area' : location} · $radius-ft. radius · Barred: ${warded.isEmpty ? 'None' : wardTypes.where(warded.contains).join(', ')} · $effect${effect == 'Resistance' || effect == 'Vulnerability' ? ' (${damageType.label})' : ''}${targetedEffects.contains(effect) ? ' · Affects: ${creatureTypes.where(affected.contains).join(', ')}' : ''}',
+                    ),
+              child: const Text('Confirm ward'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<String?> chooseForcecage(Spell spell, {required bool fromScroll}) {
     var location = '';
     final dc = fromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell);
@@ -2670,6 +2838,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ...state.activePrivateSanctums,
       ...state.activeForbiddances,
       ...state.activeForcecages,
+      ...state.activeHallows,
     ];
     if (wards.isEmpty) return;
     final selection = await showDialog<(String, String)>(
@@ -13537,6 +13706,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? hallow;
+    if (spell.isHallow) {
+      hallow = await chooseHallow();
+      if (!mounted ||
+          hallow == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? forcecage;
     if (spell.isForcecage) {
       forcecage = await chooseForcecage(spell, fromScroll: scrollName != null);
@@ -14083,6 +14261,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       trackSpellAction(spell);
+      if (hallow != null) {
+        applyAreaWard(hallow, permanent: true);
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Hallow cast',
+          detail: '$hallow · Until dispelled.',
+        );
+        return;
+      }
       if (forcecage != null) {
         final turns = extendingSpell(spell) ? 1200 : 600;
         final previous = characterState.conditionTurns[forcecage] ?? 0;
@@ -33925,7 +34112,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.activeMagicCircles.isNotEmpty ||
                 characterState.activePrivateSanctums.isNotEmpty ||
                 characterState.activeForbiddances.isNotEmpty ||
-                characterState.activeForcecages.isNotEmpty)
+                characterState.activeForcecages.isNotEmpty ||
+                characterState.activeHallows.isNotEmpty)
               IconButton(
                 tooltip: 'Area wards',
                 icon: const Icon(Icons.shield_outlined),
