@@ -20741,29 +20741,61 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final requiresDamage =
         mastery == WeaponMastery.slow || mastery == WeaponMastery.vex;
+    var pushTarget = '';
+    int? pushFeet = 10;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('${weapon.name} · ${mastery.label}'),
-        content: Text('Attack total ${roll.total}\n\n$effect'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Skip'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text('${weapon.name} · ${mastery.label}'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Attack total ${roll.total}\n\n$effect'),
+              if (mastery == WeaponMastery.push) ...[
+                TextField(
+                  decoration: const InputDecoration(
+                    labelText: 'Target name (optional)',
+                  ),
+                  maxLength: 60,
+                  onChanged: (value) => pushTarget = value.trim(),
+                ),
+                TextFormField(
+                  initialValue: '10',
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'Confirmed push distance (0–10 ft.)',
+                  ),
+                  onChanged: (value) =>
+                      update(() => pushFeet = int.tryParse(value)),
+                ),
+              ],
+            ],
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(
-              onMiss
-                  ? 'Attack missed'
-                  : mastery == WeaponMastery.topple
-                  ? 'Hit and force save'
-                  : requiresDamage
-                  ? 'Hit and dealt damage'
-                  : 'Attack hit',
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Skip'),
             ),
-          ),
-        ],
+            FilledButton(
+              onPressed:
+                  mastery == WeaponMastery.push &&
+                      (pushFeet == null || pushFeet! < 0 || pushFeet! > 10)
+                  ? null
+                  : () => Navigator.pop(context, true),
+              child: Text(
+                onMiss
+                    ? 'Attack missed'
+                    : mastery == WeaponMastery.topple
+                    ? 'Hit and force save'
+                    : requiresDamage
+                    ? 'Hit and dealt damage'
+                    : 'Attack hit',
+              ),
+            ),
+          ],
+        ),
       ),
     );
     if (!mounted || confirmed != true) return;
@@ -20774,6 +20806,17 @@ class _CharacterOverviewState extends State<CharacterOverview>
         total: grazeDamage,
         tone: RollNoticeTone.damage,
         detail: weapon.damageType,
+      );
+      return;
+    }
+    if (mastery == WeaponMastery.push) {
+      final target = pushTarget.isEmpty ? 'Target' : pushTarget;
+      recordSessionEvent(
+        SessionEventType.combat,
+        '${weapon.name} · Push',
+        detail: pushFeet == 0
+            ? '$target · No forced movement chosen.'
+            : '$target · Move $pushFeet ft. directly away. Confirm Large or smaller target and space at the table.',
       );
       return;
     }
