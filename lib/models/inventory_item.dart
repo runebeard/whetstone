@@ -1,4 +1,5 @@
 import 'magic_item_details.dart';
+import 'armour_details.dart';
 
 enum ItemCategory { consumable, equipment, tool, quest, general }
 
@@ -13,6 +14,7 @@ class InventoryItem {
   final bool equipped;
   final String? linkedWeaponId;
   final MagicItemDetails? magicItemDetails;
+  final ArmourDetails? armourDetails;
 
   const InventoryItem({
     this.id,
@@ -25,6 +27,7 @@ class InventoryItem {
     this.equipped = false,
     this.linkedWeaponId,
     this.magicItemDetails,
+    this.armourDetails,
   });
 
   InventoryItem copyWith({
@@ -34,6 +37,7 @@ class InventoryItem {
     ItemCategory? category,
     bool? equipped,
     MagicItemDetails? magicItemDetails,
+    ArmourDetails? armourDetails,
   }) {
     final updatedQuantity = quantity ?? this.quantity;
     final details = magicItemDetails ?? this.magicItemDetails;
@@ -50,6 +54,7 @@ class InventoryItem {
       magicItemDetails: updatedQuantity == 0
           ? details?.copyWith(attuned: false)
           : details,
+      armourDetails: armourDetails ?? this.armourDetails,
     );
   }
 
@@ -66,6 +71,7 @@ class InventoryItem {
       'linkedWeaponId': ?linkedWeaponId,
       if (magicItemDetails != null)
         'magicItemDetails': magicItemDetails!.toJson(),
+      if (armourDetails != null) 'armourDetails': armourDetails!.toJson(),
     };
   }
 
@@ -89,9 +95,36 @@ class InventoryItem {
               json['magicItemDetails'] as Map<String, Object?>,
             )
           : null,
+      armourDetails: json['armourDetails'] is Map<String, Object?>
+          ? ArmourDetails.fromJson(
+              json['armourDetails'] as Map<String, Object?>,
+            )
+          : null,
     );
   }
 
   double get totalWeight => weightPerItem * quantity;
   bool get isDepleted => quantity == 0;
+
+  String get normalizedEquipmentName =>
+      name.trim().toLowerCase().replaceAll('armour', 'armor');
+
+  bool get isKnownArmour =>
+      armourDetails != null ||
+      (category == ItemCategory.equipment &&
+          const {
+            'padded armor',
+            'leather armor',
+            'studded leather armor',
+            'hide armor',
+            'chain shirt',
+            'scale mail',
+            'breastplate',
+            'half plate armor',
+            'ring mail',
+            'chain mail',
+            'splint armor',
+            'plate armor',
+            'shield',
+          }.contains(normalizedEquipmentName));
 }

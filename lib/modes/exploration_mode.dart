@@ -69,7 +69,7 @@ class ExplorationModeView extends StatelessWidget {
   final bool bardicInspirationAvailable;
   final VoidCallback onAddItemFromLibrary;
   final VoidCallback? onBrowseEquipment;
-  final ValueChanged<int>? onManageMagicItem;
+  final ValueChanged<int>? onManageEquipment;
   final VoidCallback onCreateCustomItem;
   final VoidCallback onRestockItem;
   final ValueChanged<int> onConsumeItem;
@@ -133,7 +133,7 @@ class ExplorationModeView extends StatelessWidget {
     this.bardicInspirationAvailable = false,
     required this.onAddItemFromLibrary,
     this.onBrowseEquipment,
-    this.onManageMagicItem,
+    this.onManageEquipment,
     required this.onCreateCustomItem,
     required this.onRestockItem,
     required this.onConsumeItem,
@@ -454,7 +454,7 @@ class ExplorationModeView extends StatelessWidget {
             onConsume: onConsumeItem,
             fullInventory: inventory,
             onEdit: onEditItem,
-            onManageMagic: onManageMagicItem,
+            onManageEquipment: onManageEquipment,
           ),
           InventorySection(
             icon: Icons.local_drink_outlined,
@@ -463,7 +463,7 @@ class ExplorationModeView extends StatelessWidget {
             onConsume: onConsumeItem,
             fullInventory: inventory,
             onEdit: onEditItem,
-            onManageMagic: onManageMagicItem,
+            onManageEquipment: onManageEquipment,
           ),
           InventorySection(
             icon: Icons.shield_outlined,
@@ -472,7 +472,7 @@ class ExplorationModeView extends StatelessWidget {
             onConsume: onConsumeItem,
             fullInventory: inventory,
             onEdit: onEditItem,
-            onManageMagic: onManageMagicItem,
+            onManageEquipment: onManageEquipment,
           ),
           InventorySection(
             icon: Icons.handyman_outlined,
@@ -481,7 +481,7 @@ class ExplorationModeView extends StatelessWidget {
             onConsume: onConsumeItem,
             fullInventory: inventory,
             onEdit: onEditItem,
-            onManageMagic: onManageMagicItem,
+            onManageEquipment: onManageEquipment,
           ),
           InventorySection(
             icon: Icons.backpack_outlined,
@@ -490,7 +490,7 @@ class ExplorationModeView extends StatelessWidget {
             onConsume: onConsumeItem,
             fullInventory: inventory,
             onEdit: onEditItem,
-            onManageMagic: onManageMagicItem,
+            onManageEquipment: onManageEquipment,
           ),
           const SizedBox(height: 20),
           JournalSection(

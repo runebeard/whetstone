@@ -255,7 +255,7 @@ class UnsupportedBeta5CharacterData extends FormatException {
   if (druid && values[_oldWildResurgence] == 0) {
     _needsConversion('an already used Wild Resurgence slot');
   }
-  final inventory = structured ? _structuredInventory : _inventory;
+  final inventory = _inventory;
   final mastered = hunter
       ? {
           for (final entry
@@ -632,39 +632,6 @@ Map<String, Object?> _structuredSpell(
   };
 }
 
-Map<String, Object?> _structuredInventory(Map<String, Object?> item) {
-  final category = item['category'];
-  if (category != 'armour' && category != 'weapon') return _inventory(item);
-  if (category == 'armour') {
-    final details = item['armourDetails'] as Map<String, Object?>;
-    final supported = switch (item['name']) {
-      'Studded Leather Armor' => ('body', 'light', 12, 0),
-      'Leather Armor' => ('body', 'light', 11, 0),
-      'Shield' => ('shield', 'shield', 10, 2),
-      _ => null,
-    };
-    if (supported == null ||
-        supported !=
-            (
-              details['slot'],
-              details['category'],
-              details['baseArmourClass'],
-              details['armourClassBonus'] ?? 0,
-            )) {
-      _needsConversion('unsupported armour');
-    }
-    _requireNeutral(details, 'extra armour effects', {
-      'slot',
-      'category',
-      'baseArmourClass',
-      'armourClassBonus',
-    });
-  }
-  return _inventory(
-    {...item, 'category': 'equipment'}..remove('armourDetails'),
-  );
-}
-
 Iterable<Map<String, Object?>> _records(Object? source) =>
     (source as List<Object?>).cast<Map<String, Object?>>();
 
@@ -729,6 +696,55 @@ Map<String, Object?> _spell(Map<String, Object?> spell) {
 }
 
 Map<String, Object?> _inventory(Map<String, Object?> item) {
+  if ((item['armourDetails'] != null &&
+          item['armourDetails'] is! Map<String, Object?>) ||
+      (item['magicItemDetails'] != null &&
+          item['magicItemDetails'] is! Map<String, Object?>)) {
+    _needsConversion('invalid equipment details');
+  }
+  if (item['armourDetails'] case final Map<String, Object?> details) {
+    _requireNeutral(details, 'extra armour effects', {
+      'slot',
+      'category',
+      'baseArmourClass',
+      'armourClassBonus',
+      'dexterityModifierCap',
+      'strengthRequirement',
+      'stealthDisadvantage',
+    });
+    final category = details['category'];
+    if (!const {'light', 'medium', 'heavy', 'shield'}.contains(category) ||
+        details['slot'] != (category == 'shield' ? 'shield' : 'body')) {
+      _needsConversion('unsupported armour');
+    }
+  }
+  if (item['magicItemDetails'] case final Map<String, Object?> details) {
+    _requireNeutral(details, 'extra magic item effects', {
+      'rarity',
+      'requiresAttunement',
+      'attuned',
+      'maximumCharges',
+      'currentCharges',
+      'rechargeTrigger',
+      'rechargeAmount',
+      'rechargeFormula',
+      'useActionCost',
+      'useReminder',
+      'healingFormula',
+      'armourClassBonus',
+      'attackBonus',
+      'damageBonus',
+      'savingThrowBonus',
+      'spellAttackBonus',
+      'spellSaveDcBonus',
+      'temporaryHitPoints',
+    });
+    final maximum = details['maximumCharges'] as int? ?? 0;
+    final current = details['currentCharges'] as int? ?? maximum;
+    if (maximum < 0 || maximum > 999999 || current < 0 || current > maximum) {
+      _needsConversion('invalid magic item charges');
+    }
+  }
   _requireNeutral(item, 'unsupported inventory data', {
     'id',
     'name',
@@ -739,6 +755,8 @@ Map<String, Object?> _inventory(Map<String, Object?> item) {
     'linkedWeaponId',
     'description',
     'cost',
+    'armourDetails',
+    'magicItemDetails',
   });
   return item;
 }

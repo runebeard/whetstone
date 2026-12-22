@@ -96,6 +96,7 @@ class LibraryContentCopy {
       cost: source.cost,
       description: source.description,
       magicItemDetails: source.magicItemDetails?.copyWith(attuned: false),
+      armourDetails: source.armourDetails,
     );
   }
 }

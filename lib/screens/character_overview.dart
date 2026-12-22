@@ -76,6 +76,8 @@ import '../models/character_mode.dart';
 import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../models/inventory_item.dart';
+import '../models/armour_details.dart';
+import '../content/beta5_equipment_reference.dart';
 import 'beta5_equipment_picker.dart';
 import '../models/currency_purse.dart';
 import '../models/journal_entry.dart';
@@ -120,6 +122,7 @@ import 'session_timeline.dart';
 
 part 'character_overview_inventory.dart';
 part 'character_overview_magic_items.dart';
+part 'character_overview_armour.dart';
 
 class CharacterOverview extends StatefulWidget {
   final Character character;
@@ -238,6 +241,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         fastMovementBonus +
         longstriderBonus +
         monkBonus -
+        armourStrengthSpeedPenalty -
         characterState.exhaustionSpeedReduction;
   }
 
@@ -18762,6 +18766,42 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
+  void applyArmourEquipment(
+    Map<int, ArmourDetails> choices,
+    int body,
+    int shield,
+    int ac,
+  ) {
+    final heavy = choices[body]?.category == ArmourCategory.heavy;
+    final updated = character.copyWith(
+      armourClass: ac,
+      heavyArmourConfirmed: heavy,
+      rovingWithoutHeavyArmour: !heavy,
+      monkUnarmoredConfirmed:
+          body == -1 && shield == -1 && character.levelInClass('Monk') > 0,
+    );
+    setState(() {
+      character = updated;
+      for (final entry in choices.entries) {
+        final index = entry.key;
+        inventory[index] = inventory[index].copyWith(
+          armourDetails: entry.value,
+          equipped: index == body || index == shield,
+        );
+      }
+    });
+    widget.onCharacterChanged(updated);
+    final state = heavy ? characterState.endRage() : characterState;
+    updateCharacterState(state.copyWith(armourClass: ac));
+    recordSessionEvent(
+      SessionEventType.inventory,
+      'Armor and shield reviewed',
+      detail:
+          '${body == -1 ? 'No armor' : inventory[body].name} · '
+          '${shield == -1 ? 'No shield' : inventory[shield].name} · AC $ac',
+    );
+  }
+
   void recordUnarmoredConfirmation({required bool shield}) {
     final movementConfirmed =
         character.rovingWithoutHeavyArmour ||
@@ -23297,9 +23337,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
               ));
     }
     final selectedMode = useSelectedMode ? nextRollMode : D20Mode.normal;
+    final armourDisadvantage =
+        skillName?.toLowerCase() == 'stealth' &&
+        activeWildShape == null &&
+        inventory.any(
+          (item) =>
+              !item.isDepleted &&
+              item.equipped &&
+              item.armourDetails?.stealthDisadvantage == true,
+        );
     final baseMode = prospectiveD20Mode(
       hasAdvantage: hasAdvantage,
-      hasDisadvantage: proneDisadvantage || sizeStrength < 0,
+      hasDisadvantage:
+          proneDisadvantage || sizeStrength < 0 || armourDisadvantage,
       useSelectedMode: useSelectedMode,
       includeLucky: false,
     );
@@ -23307,7 +23357,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         modeOverride ??
         prospectiveD20Mode(
           hasAdvantage: hasAdvantage,
-          hasDisadvantage: proneDisadvantage || sizeStrength < 0,
+          hasDisadvantage:
+              proneDisadvantage || sizeStrength < 0 || armourDisadvantage,
           useSelectedMode: useSelectedMode,
           includeLucky: allowLucky,
         );
@@ -32597,7 +32648,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : () => useWholenessOfBody(wholeness),
       onAddItemFromLibrary: addInventoryItemFromLibrary,
       onBrowseEquipment: addBeta5Equipment,
-      onManageMagicItem: manageMagicItem,
+      onManageEquipment: manageInventoryEquipment,
       onCreateCustomItem: showNewItemForm,
       onRestockItem: showRestockItems,
       onConsumeItem: useInventoryConsumable,
@@ -35607,6 +35658,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   onPressed: showLucky,
                 ),
             ],
+            if (inventory.any((item) => !item.isDepleted && item.isKnownArmour))
+              IconButton(
+                tooltip: 'Armor and shield',
+                icon: const Icon(Icons.shield_outlined),
+                onPressed: activeWildShape == null
+                    ? manageArmourEquipment
+                    : null,
+              ),
             if (inventory.any(
               (item) => !item.isDepleted && item.magicItemDetails != null,
             ))

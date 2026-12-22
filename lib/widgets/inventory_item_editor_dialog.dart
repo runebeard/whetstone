@@ -74,6 +74,7 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
         magicItemDetails: quantity == 0
             ? widget.item?.magicItemDetails?.copyWith(attuned: false)
             : widget.item?.magicItemDetails,
+        armourDetails: widget.item?.armourDetails,
       ),
     );
   }

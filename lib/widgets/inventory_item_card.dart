@@ -47,6 +47,12 @@ class InventoryItemCard extends StatelessWidget {
                         style: TextStyle(color: Colors.grey.shade500),
                       ),
                       if (item.equipped && !isDepleted) const Text('Equipped'),
+                      if (item.armourDetails case final armour?)
+                        Text(
+                          armour.isShield
+                              ? 'Shield · +${armour.armourClassBonus} AC'
+                              : '${armour.category.name} armor · Base AC ${armour.baseArmourClass}',
+                        ),
                       if (item.magicItemDetails case final details?) ...[
                         if (details.requiresAttunement)
                           Text(
