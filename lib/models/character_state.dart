@@ -26,6 +26,8 @@ const privateSanctumPrefix = 'Private Sanctum · ';
 const forbiddancePrefix = 'Forbiddance · ';
 const forcecagePrefix = 'Forcecage · ';
 const hallowPrefix = 'Hallow · ';
+const corpseConversationPrefix = 'Speak with Dead · ';
+const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
 const permanentWardSuffix = ' · Permanent';
 const telepathicBondCondition = 'Telepathic Bond';
 const mindBlankCondition = 'Mind Blank';
@@ -1000,7 +1002,65 @@ class CharacterState {
   Iterable<String> get activeHallows =>
       activeConditions.where((condition) => condition.startsWith(hallowPrefix));
 
+  Iterable<String> get recentCorpseTargets => conditionTurns.keys.where(
+    (condition) =>
+        condition.startsWith(corpseCooldownPrefix) &&
+        hasTimedCondition(condition),
+  );
+
+  Iterable<({String key, String corpse, int questions})>
+  get activeCorpseConversations sync* {
+    for (final key in conditionTurns.keys) {
+      if (!key.startsWith(corpseConversationPrefix) ||
+          !hasTimedCondition(key)) {
+        continue;
+      }
+      final separator = key.lastIndexOf(' · ');
+      if (separator < corpseConversationPrefix.length) continue;
+      final questions = int.tryParse(key.substring(separator + 3));
+      if (questions == null || questions < 1 || questions > 5) continue;
+      yield (
+        key: key,
+        corpse: key.substring(corpseConversationPrefix.length, separator),
+        questions: questions,
+      );
+    }
+  }
+
+  bool hasRecentCorpseTarget(String corpse) => recentCorpseTargets.any(
+    (condition) =>
+        condition.toLowerCase() == '$corpseCooldownPrefix$corpse'.toLowerCase(),
+  );
+
+  CharacterState beginCorpseConversation(String corpse, {required int turns}) {
+    if (hasRecentCorpseTarget(corpse)) return this;
+    final session = '$corpseConversationPrefix$corpse · 5';
+    final cooldown = '$corpseCooldownPrefix$corpse';
+    return copyWith(
+      activeConditions: {...activeConditions, session, cooldown},
+      conditionTurns: {...conditionTurns, session: turns, cooldown: 144000},
+    );
+  }
+
+  CharacterState recordCorpseQuestion(String key) {
+    final session = activeCorpseConversations
+        .where((entry) => entry.key == key)
+        .firstOrNull;
+    if (session == null) return this;
+    final conditions = {...activeConditions}..remove(key);
+    final timers = {...conditionTurns}..remove(key);
+    if (session.questions > 1) {
+      final updated =
+          '$corpseConversationPrefix${session.corpse} · ${session.questions - 1}';
+      conditions.add(updated);
+      timers[updated] = conditionTurns[key]!;
+    }
+    return copyWith(activeConditions: conditions, conditionTurns: timers);
+  }
+
   List<String> get timedSpellGuidance => [
+    for (final session in activeCorpseConversations)
+      'Speak with Dead · ${session.corpse} · ${session.questions} questions remaining · ${conditionTurns[session.key]} turns.',
     if (antimagicFieldActive)
       'Antimagic Field · 10-ft. Emanation. Ordinary spell effects and magical damage are suppressed within the aura; timed effects keep counting down. Resolve external magic, Artifact/deity exceptions and magic-item properties at the table.',
     for (final hallow in activeHallows)

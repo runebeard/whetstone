@@ -143,7 +143,7 @@ enum WarlockInvocation {
   whispersOfTheGrave(
     'Whispers of the Grave',
     7,
-    'Cast Speak with Dead without spending a spell slot. Confirm a suitable corpse and resolve the questions at the table.',
+    'Cast Speak with Dead without spending a spell slot. Track five questions per conversation and the ten-day repeat-casting restriction; resolve the answers at the table.',
     spellName: 'Speak with Dead',
   ),
   lifedrinker(

@@ -312,6 +312,8 @@ class RestPlan {
         ropeTrickCondition,
         ...currentState.activeMagicCircles,
         ...currentState.activeForcecages,
+        ...currentState.activeCorpseConversations.map((entry) => entry.key),
+        ...currentState.recentCorpseTargets,
         ...currentState.activeForbiddances.where(
           currentState.conditionTurns.containsKey,
         ),

@@ -2607,6 +2607,181 @@ class _CharacterOverviewState extends State<CharacterOverview>
     endSelfOffensiveEffects('You dealt Forbiddance damage.');
   }
 
+  Future<String?> chooseSpeakWithDeadCorpse() {
+    var corpse = '';
+    return showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Speak with Dead · Corpse'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm a corpse within 10 feet with a mouth, which was not Undead when it died and has not been targeted by this spell in the last ten days. Use a consistent identifying name for this corpse.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Corpse name or identifier',
+                ),
+                maxLength: 100,
+                onChanged: (value) => update(() => corpse = value.trim()),
+              ),
+              if (characterState.hasRecentCorpseTarget(corpse))
+                const Text(
+                  'This corpse is still within its ten-day repeat-casting restriction.',
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed:
+                  corpse.isEmpty || characterState.hasRecentCorpseTarget(corpse)
+                  ? null
+                  : () => Navigator.pop(context, corpse),
+              child: const Text('Confirm eligible corpse'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> manageCorpseConversations() async {
+    final state = characterState;
+    final selection = await showDialog<(String, String)>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Corpse conversations'),
+        children: [
+          for (final conversation in state.activeCorpseConversations)
+            SimpleDialogOption(
+              onPressed: state.antimagicFieldActive
+                  ? null
+                  : () =>
+                        Navigator.pop(context, (conversation.key, 'question')),
+              child: Text(
+                '${conversation.corpse} · ${conversation.questions} questions',
+              ),
+            ),
+          for (final conversation in state.activeCorpseConversations)
+            SimpleDialogOption(
+              onPressed: () =>
+                  Navigator.pop(context, (conversation.key, 'end')),
+              child: Text('End conversation · ${conversation.corpse}'),
+            ),
+          for (final cooldown in state.recentCorpseTargets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, (cooldown, 'cooldown')),
+              child: Text(
+                'Check ten-day restriction · ${cooldown.substring(corpseCooldownPrefix.length)}',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || selection == null || !identical(state, characterState)) {
+      return;
+    }
+    final (key, action) = selection;
+    if (action == 'question') {
+      final conversation = state.activeCorpseConversations
+          .where((entry) => entry.key == key)
+          .firstOrNull;
+      if (conversation == null || state.antimagicFieldActive) return;
+      var question = '';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, update) => AlertDialog(
+            title: Text('${conversation.corpse} · Question'),
+            scrollable: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'The corpse only knows what it knew in life and need not be truthful to an enemy. Resolve its response at the table.',
+                ),
+                TextField(
+                  decoration: const InputDecoration(labelText: 'Question'),
+                  maxLength: 160,
+                  onChanged: (value) => update(() => question = value.trim()),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: question.isEmpty
+                    ? null
+                    : () => Navigator.pop(context, true),
+                child: const Text('Record question'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || confirmed != true || !identical(state, characterState)) {
+        return;
+      }
+      updateCharacterState(state.recordCorpseQuestion(key));
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Speak with Dead · Question',
+        detail:
+            '${conversation.corpse} · $question · ${conversation.questions - 1} questions remain.',
+      );
+      return;
+    }
+    if (action == 'cooldown') {
+      final ended = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Confirm ten days have elapsed'),
+          content: const Text(
+            'Clear this restriction only if the table confirms that at least ten days have elapsed since the last casting on this corpse.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirm elapsed time'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || ended != true || !identical(state, characterState)) {
+        return;
+      }
+    }
+    updateCharacterState(
+      state.copyWith(
+        activeConditions: {...state.activeConditions}..remove(key),
+        conditionTurns: {...state.conditionTurns}..remove(key),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Speak with Dead · Ended',
+      detail: key,
+    );
+  }
+
   Future<String?> chooseHallow() {
     const wardTypes = [
       'Aberration',
@@ -14103,6 +14278,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    String? corpse;
+    if (spell.isSpeakWithDead) {
+      corpse = await chooseSpeakWithDeadCorpse();
+      if (!mounted ||
+          corpse == null ||
+          characterState.hasRecentCorpseTarget(corpse) ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? hallow;
     if (spell.isHallow) {
       hallow = await chooseHallow();
@@ -14660,6 +14845,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
       trackSpellAction(spell);
       if (spell.isTimeStop) {
         startTimeStop();
+        return;
+      }
+      if (corpse != null) {
+        updateCharacterState(
+          characterState.beginCorpseConversation(
+            corpse,
+            turns: extendingSpell(spell) ? 200 : 100,
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Speak with Dead cast',
+          detail:
+              '$corpse · Up to five questions. The ten-day repeat-casting restriction is tracked. Answers remain table-resolved.',
+        );
         return;
       }
       if (hallow != null) {
@@ -34696,6 +34896,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   onPressed: showLucky,
                 ),
             ],
+            if (characterState.activeCorpseConversations.isNotEmpty ||
+                characterState.recentCorpseTargets.isNotEmpty)
+              IconButton(
+                tooltip: 'Corpse conversations',
+                icon: const Icon(Icons.record_voice_over_outlined),
+                onPressed: manageCorpseConversations,
+              ),
             if (characterState.activeMagicCircles.isNotEmpty ||
                 characterState.activePrivateSanctums.isNotEmpty ||
                 characterState.activeForbiddances.isNotEmpty ||
