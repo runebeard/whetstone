@@ -29488,32 +29488,54 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!mounted || !canUse()) return;
+    bool canExtendRage() =>
+        characterState.isRaging &&
+        !hasPersistentRage &&
+        currentMode == CharacterMode.combat;
+    var enemySave = false;
     final failed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(ability.name),
-        scrollable: true,
-        content: Text(
-          'Confirm an eligible target: ${ability.target}. Spend one $cost. '
-          'The target makes a DC ${ability.dc} ${ability.saveAbility.label} saving throw at the table. '
-          'Failure: ${expression == null ? '' : '${ability.damageFormula} ${ability.damageType} damage. '}${ability.failureEffect} '
-          '${replaceMultiattackAttack ? 'This replaces one queued attack, at most once in this Multiattack. ' : ''}'
-          'Success: no damage or effect. This is a saving-throw action; weapon criticals and attack damage bonuses do not apply.',
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(ability.name),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Confirm an eligible target: ${ability.target}. Spend one $cost. '
+                'The target makes a DC ${ability.dc} ${ability.saveAbility.label} saving throw at the table. '
+                'Failure: ${expression == null ? '' : '${ability.damageFormula} ${ability.damageType} damage. '}${ability.failureEffect} '
+                '${replaceMultiattackAttack ? 'This replaces one queued attack, at most once in this Multiattack. ' : ''}'
+                'Success: no damage or effect. This is a saving-throw action; weapon criticals and attack damage bonuses do not apply.',
+              ),
+              if (canExtendRage())
+                CheckboxListTile(
+                  value: enemySave,
+                  title: const Text('Enemy saves on my turn'),
+                  subtitle: const Text(
+                    'Extend Rage without spending a Bonus Action.',
+                  ),
+                  onChanged: (value) =>
+                      update(() => enemySave = value ?? false),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Eligible target · Save succeeded'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Eligible target · Save failed'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Eligible target · Save succeeded'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eligible target · Save failed'),
-          ),
-        ],
       ),
     );
     if (!mounted || failed == null || !canUse()) return;
@@ -29541,6 +29563,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (rechargeKey != null) expendedBeastAttacks.add(rechargeKey);
     });
     publishSession();
+    final extendedRage = enemySave && canExtendRage();
+    if (extendedRage) extendRage();
+    final rageNote = extendedRage ? ' · Rage extended by enemy save.' : '';
     if (asReaction) {
       recordSessionEvent(
         SessionEventType.combat,
@@ -29553,7 +29578,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         SessionEventType.combat,
         '${ability.name} · Target saved',
         detail:
-            '$cost spent · DC ${ability.dc} ${ability.saveAbility.label} · ${ability.target} · No damage or effect.',
+            '$cost spent · DC ${ability.dc} ${ability.saveAbility.label} · ${ability.target} · No damage or effect.$rageNote',
       );
       return;
     }
@@ -29562,7 +29587,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         SessionEventType.combat,
         '${ability.name} · Target failed save',
         detail:
-            '$cost spent · Eligible target failed DC ${ability.dc} ${ability.saveAbility.label} · ${ability.failureEffect}',
+            '$cost spent · Eligible target failed DC ${ability.dc} ${ability.saveAbility.label} · ${ability.failureEffect}$rageNote',
       );
       return;
     }
@@ -29575,7 +29600,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       tone: RollNoticeTone.damage,
       detail:
           '$cost spent · Eligible target failed DC ${ability.dc} ${ability.saveAbility.label} · '
-          '${ability.damageType} damage · ${ability.failureEffect}',
+          '${ability.damageType} damage · ${ability.failureEffect}$rageNote',
     );
   }
 
