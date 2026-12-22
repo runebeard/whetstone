@@ -60,6 +60,7 @@ flutter:
   assets:
     - assets/sounds/
     - assets/brand/
+    - assets/reference/beta5_equipment.json
     - assets/fonts/Cinzel-OFL.txt
     - assets/fonts/Montserrat-OFL.txt
   fonts:

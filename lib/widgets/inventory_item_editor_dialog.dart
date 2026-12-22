@@ -71,6 +71,9 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
         linkedWeaponId: category == ItemCategory.equipment
             ? widget.item?.linkedWeaponId
             : null,
+        magicItemDetails: quantity == 0
+            ? widget.item?.magicItemDetails?.copyWith(attuned: false)
+            : widget.item?.magicItemDetails,
       ),
     );
   }
@@ -129,6 +132,15 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
                 decoration: const InputDecoration(labelText: 'Quantity'),
                 validator: (value) {
                   final quantity = int.tryParse(value ?? '');
+                  if (quantity != null &&
+                      quantity > 1 &&
+                      widget
+                              .item
+                              ?.magicItemDetails
+                              ?.requiresIndividualTracking ==
+                          true) {
+                    return 'Track each magic item separately';
+                  }
                   return quantity == null || quantity < 0 || quantity > 999
                       ? '0–999'
                       : null;

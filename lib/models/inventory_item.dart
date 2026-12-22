@@ -1,3 +1,5 @@
+import 'magic_item_details.dart';
+
 enum ItemCategory { consumable, equipment, tool, quest, general }
 
 class InventoryItem {
@@ -10,6 +12,7 @@ class InventoryItem {
   final String? description;
   final bool equipped;
   final String? linkedWeaponId;
+  final MagicItemDetails? magicItemDetails;
 
   const InventoryItem({
     this.id,
@@ -21,6 +24,7 @@ class InventoryItem {
     this.description,
     this.equipped = false,
     this.linkedWeaponId,
+    this.magicItemDetails,
   });
 
   InventoryItem copyWith({
@@ -29,17 +33,23 @@ class InventoryItem {
     double? weightPerItem,
     ItemCategory? category,
     bool? equipped,
+    MagicItemDetails? magicItemDetails,
   }) {
+    final updatedQuantity = quantity ?? this.quantity;
+    final details = magicItemDetails ?? this.magicItemDetails;
     return InventoryItem(
       id: id,
       name: name ?? this.name,
-      quantity: quantity ?? this.quantity,
+      quantity: updatedQuantity,
       weightPerItem: weightPerItem ?? this.weightPerItem,
       category: category ?? this.category,
       cost: cost,
       description: description,
       equipped: equipped ?? this.equipped,
       linkedWeaponId: linkedWeaponId,
+      magicItemDetails: updatedQuantity == 0
+          ? details?.copyWith(attuned: false)
+          : details,
     );
   }
 
@@ -54,6 +64,8 @@ class InventoryItem {
       'description': ?description,
       if (equipped) 'equipped': true,
       'linkedWeaponId': ?linkedWeaponId,
+      if (magicItemDetails != null)
+        'magicItemDetails': magicItemDetails!.toJson(),
     };
   }
 
@@ -63,11 +75,20 @@ class InventoryItem {
       name: json['name'] as String,
       quantity: json['quantity'] as int,
       weightPerItem: (json['weightPerItem'] as num).toDouble(),
-      category: ItemCategory.values.byName(json['category'] as String),
+      category: switch (json['category']) {
+        'weapon' || 'armour' => ItemCategory.equipment,
+        'transport' => ItemCategory.general,
+        _ => ItemCategory.values.byName(json['category'] as String),
+      },
       cost: json['cost'] as String?,
       description: json['description'] as String?,
       equipped: json['equipped'] as bool? ?? false,
       linkedWeaponId: json['linkedWeaponId'] as String?,
+      magicItemDetails: json['magicItemDetails'] is Map<String, Object?>
+          ? MagicItemDetails.fromJson(
+              json['magicItemDetails'] as Map<String, Object?>,
+            )
+          : null,
     );
   }
 

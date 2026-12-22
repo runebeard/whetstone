@@ -1,0 +1,118 @@
+class MagicItemDetails {
+  final String rarity;
+  final bool requiresAttunement;
+  final bool attuned;
+  final int maximumCharges;
+  final int currentCharges;
+  final String rechargeTrigger;
+  final int? rechargeAmount;
+  final String? rechargeFormula;
+  final String? useActionCost;
+  final String? useReminder;
+  final String? healingFormula;
+  final int armourClassBonus;
+  final int attackBonus;
+  final int damageBonus;
+  final int savingThrowBonus;
+  final int spellAttackBonus;
+  final int spellSaveDcBonus;
+  final int temporaryHitPoints;
+
+  const MagicItemDetails({
+    required this.rarity,
+    this.requiresAttunement = false,
+    this.attuned = false,
+    this.maximumCharges = 0,
+    this.currentCharges = 0,
+    this.rechargeTrigger = 'manual',
+    this.rechargeAmount,
+    this.rechargeFormula,
+    this.useActionCost,
+    this.useReminder,
+    this.healingFormula,
+    this.armourClassBonus = 0,
+    this.attackBonus = 0,
+    this.damageBonus = 0,
+    this.savingThrowBonus = 0,
+    this.spellAttackBonus = 0,
+    this.spellSaveDcBonus = 0,
+    this.temporaryHitPoints = 0,
+  });
+
+  bool get requiresIndividualTracking =>
+      requiresAttunement || maximumCharges > 0;
+
+  MagicItemDetails copyWith({bool? attuned, int? currentCharges}) =>
+      MagicItemDetails(
+        rarity: rarity,
+        requiresAttunement: requiresAttunement,
+        attuned: requiresAttunement && (attuned ?? this.attuned),
+        maximumCharges: maximumCharges,
+        currentCharges: (currentCharges ?? this.currentCharges).clamp(
+          0,
+          maximumCharges,
+        ),
+        rechargeTrigger: rechargeTrigger,
+        rechargeAmount: rechargeAmount,
+        rechargeFormula: rechargeFormula,
+        useActionCost: useActionCost,
+        useReminder: useReminder,
+        healingFormula: healingFormula,
+        armourClassBonus: armourClassBonus,
+        attackBonus: attackBonus,
+        damageBonus: damageBonus,
+        savingThrowBonus: savingThrowBonus,
+        spellAttackBonus: spellAttackBonus,
+        spellSaveDcBonus: spellSaveDcBonus,
+        temporaryHitPoints: temporaryHitPoints,
+      );
+
+  factory MagicItemDetails.fromJson(Map<String, Object?> json) {
+    int integer(String key) => json[key] is int ? json[key] as int : 0;
+    final maximum = integer('maximumCharges').clamp(0, 999999);
+    final requiresAttunement = json['requiresAttunement'] == true;
+    return MagicItemDetails(
+      rarity: json['rarity'] as String? ?? 'unknown',
+      requiresAttunement: requiresAttunement,
+      attuned: requiresAttunement && json['attuned'] == true,
+      maximumCharges: maximum,
+      currentCharges:
+          (json['currentCharges'] is int ? integer('currentCharges') : maximum)
+              .clamp(0, maximum),
+      rechargeTrigger: json['rechargeTrigger'] as String? ?? 'manual',
+      rechargeAmount: json['rechargeAmount'] as int?,
+      rechargeFormula: json['rechargeFormula'] as String?,
+      useActionCost: json['useActionCost'] as String?,
+      useReminder: json['useReminder'] as String?,
+      healingFormula: json['healingFormula'] as String?,
+      armourClassBonus: integer('armourClassBonus'),
+      attackBonus: integer('attackBonus'),
+      damageBonus: integer('damageBonus'),
+      savingThrowBonus: integer('savingThrowBonus'),
+      spellAttackBonus: integer('spellAttackBonus'),
+      spellSaveDcBonus: integer('spellSaveDcBonus'),
+      temporaryHitPoints: integer('temporaryHitPoints'),
+    );
+  }
+
+  Map<String, Object> toJson() => {
+    'rarity': rarity,
+    'requiresAttunement': requiresAttunement,
+    'attuned': attuned,
+    'maximumCharges': maximumCharges,
+    'currentCharges': currentCharges,
+    'rechargeTrigger': rechargeTrigger,
+    'rechargeAmount': ?rechargeAmount,
+    'rechargeFormula': ?rechargeFormula,
+    'useActionCost': ?useActionCost,
+    'useReminder': ?useReminder,
+    'healingFormula': ?healingFormula,
+    'armourClassBonus': armourClassBonus,
+    'attackBonus': attackBonus,
+    'damageBonus': damageBonus,
+    'savingThrowBonus': savingThrowBonus,
+    'spellAttackBonus': spellAttackBonus,
+    'spellSaveDcBonus': spellSaveDcBonus,
+    'temporaryHitPoints': temporaryHitPoints,
+  };
+}

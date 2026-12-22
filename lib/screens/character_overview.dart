@@ -76,6 +76,7 @@ import '../models/character_mode.dart';
 import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../models/inventory_item.dart';
+import 'beta5_equipment_picker.dart';
 import '../models/currency_purse.dart';
 import '../models/journal_entry.dart';
 import '../models/library_content_copy.dart';
@@ -118,6 +119,7 @@ import 'character_advancement.dart';
 import 'session_timeline.dart';
 
 part 'character_overview_inventory.dart';
+part 'character_overview_magic_items.dart';
 
 class CharacterOverview extends StatefulWidget {
   final Character character;
@@ -32594,6 +32596,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? null
           : () => useWholenessOfBody(wholeness),
       onAddItemFromLibrary: addInventoryItemFromLibrary,
+      onBrowseEquipment: addBeta5Equipment,
+      onManageMagicItem: manageMagicItem,
       onCreateCustomItem: showNewItemForm,
       onRestockItem: showRestockItems,
       onConsumeItem: useInventoryConsumable,
@@ -35603,6 +35607,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   onPressed: showLucky,
                 ),
             ],
+            if (inventory.any(
+              (item) => !item.isDepleted && item.magicItemDetails != null,
+            ))
+              IconButton(
+                tooltip: 'Magic items',
+                icon: const Icon(Icons.auto_awesome),
+                onPressed: manageMagicItems,
+              ),
             if (characterState.hasNightSpiritFor(character))
               IconButton(
                 tooltip: 'Night Spirit',

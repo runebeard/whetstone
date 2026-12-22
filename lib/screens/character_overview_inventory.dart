@@ -35,6 +35,29 @@ mixin _InventoryActions on State<CharacterOverview> {
 
   void restockItem(int index) {
     final item = inventory[index];
+    final details = item.magicItemDetails;
+    if (details?.requiresIndividualTracking == true) {
+      final replacement = LibraryContentCopy.item(item).copyWith(
+        quantity: 1,
+        magicItemDetails: details!.copyWith(
+          currentCharges: details.maximumCharges,
+          attuned: false,
+        ),
+      );
+      updateInventory(() {
+        if (item.isDepleted) {
+          inventory[index] = replacement;
+        } else {
+          inventory.add(replacement);
+        }
+      });
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} restocked',
+        detail: 'One separate item added with a fresh charge pool.',
+      );
+      return;
+    }
 
     updateInventory(() {
       inventory[index] = item.copyWith(quantity: item.quantity + 1);
@@ -126,7 +149,11 @@ mixin _InventoryActions on State<CharacterOverview> {
 
       updateInventory(() {
         archivedInventory.removeAt(index);
-        inventory.add(item);
+        inventory.add(
+          item.copyWith(
+            magicItemDetails: item.magicItemDetails?.copyWith(attuned: false),
+          ),
+        );
       });
       recordSessionEvent(
         SessionEventType.inventory,
@@ -425,7 +452,12 @@ mixin _InventoryActions on State<CharacterOverview> {
         final itemName = inventory[index].name;
 
         updateInventory(() {
-          archivedInventory.add(inventory[index]);
+          final item = inventory[index];
+          archivedInventory.add(
+            item.copyWith(
+              magicItemDetails: item.magicItemDetails?.copyWith(attuned: false),
+            ),
+          );
           inventory.removeAt(index);
         });
 
@@ -553,7 +585,10 @@ mixin _InventoryActions on State<CharacterOverview> {
                         weight == null ||
                         weight < 0 ||
                         quantity == null ||
-                        quantity < 0) {
+                        quantity < 0 ||
+                        (quantity > 1 &&
+                            item.magicItemDetails?.requiresIndividualTracking ==
+                                true)) {
                       return;
                     }
 

@@ -9,6 +9,7 @@ class InventorySection extends StatelessWidget {
   final Function(int) onConsume;
   final List<InventoryItem> fullInventory;
   final Function(int) onEdit;
+  final ValueChanged<int>? onManageMagic;
 
   const InventorySection({
     super.key,
@@ -18,6 +19,7 @@ class InventorySection extends StatelessWidget {
     required this.onConsume,
     required this.fullInventory,
     required this.onEdit,
+    this.onManageMagic,
   });
 
   @override
@@ -53,7 +55,13 @@ class InventorySection extends StatelessWidget {
           return InventoryItemCard(
             item: item,
             isDepleted: item.isDepleted,
-            onTap: item.category == ItemCategory.consumable && !item.isDepleted
+            onTap:
+                item.magicItemDetails != null &&
+                    !item.isDepleted &&
+                    item.category != ItemCategory.consumable &&
+                    onManageMagic != null
+                ? () => onManageMagic!(index)
+                : item.category == ItemCategory.consumable && !item.isDepleted
                 ? () => onConsume(index)
                 : null,
             onLongPress: () => onEdit(index),
