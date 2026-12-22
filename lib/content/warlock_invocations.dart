@@ -161,7 +161,7 @@ enum WarlockInvocation {
   visionsOfDistantRealms(
     'Visions of Distant Realms',
     9,
-    'Cast Arcane Eye without spending a spell slot. Resolve the eye’s movement and what it sees at the table.',
+    'Cast Arcane Eye without spending a spell slot. Track its location and spend a Bonus Action to move it up to 30 feet. Confirm obstacles and what it sees at the table.',
     spellName: 'Arcane Eye',
   ),
   devouringBlade(

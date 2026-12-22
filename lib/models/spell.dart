@@ -49,6 +49,9 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'tree stride';
 
+  bool get isArcaneEye =>
+      level == 4 && concentration && normalizedName(name) == 'arcane eye';
+
   bool get isLocateCreature =>
       level == 4 && concentration && normalizedName(name) == 'locate creature';
 

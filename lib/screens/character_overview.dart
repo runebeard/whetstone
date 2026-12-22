@@ -3054,6 +3054,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isArcaneEye)
+              'Invisible and invulnerable eye hovers and sees in every direction with Darkvision 30 ft. It can move 30 ft. with a Bonus Action and pass through an opening at least 1 inch wide.',
             if (spell.isLocateCreature || spell.isLocateObject)
               'Sense direction and movement within 1,000 ft. Lead blocking a direct path prevents a signal. ${spell.isLocateCreature ? 'A creature in a different form is also undetectable.' : ''} Record table-confirmed updates without spending another slot or action.',
             if (spell.isDelayedBlastFireball)
@@ -3328,6 +3330,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ? () => Navigator.pop(context, 'alter-self')
                   : null,
               child: const Text('Change transformation · Magic action'),
+            ),
+          if (spell.isArcaneEye)
+            TextButton(
+              onPressed: canMoveArcaneEye(spell)
+                  ? () => Navigator.pop(context, 'move-eye')
+                  : null,
+              child: const Text('Move Arcane Eye · Bonus Action'),
             ),
           if (spell.isLocateCreature || spell.isLocateObject)
             TextButton(
@@ -3835,6 +3844,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'alter-self') {
       await changeAlterSelf(spell);
+      return;
+    }
+    if (action == 'move-eye') {
+      await moveArcaneEye(spell);
       return;
     }
     if (action == 'locate-signal') {
@@ -5592,6 +5605,97 @@ class _CharacterOverviewState extends State<CharacterOverview>
       tone: RollNoticeTone.damage,
       detail:
           'Piercing · $distance ft. traveled · $segments complete 5-ft. segments.',
+    );
+  }
+
+  Future<(int, String)?> chooseArcaneEyePosition({bool moving = false}) {
+    var location = '';
+    int? feet = moving ? 30 : 0;
+    return showDialog<(int, String)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text(moving ? 'Arcane Eye · Move' : 'Arcane Eye · Place'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                moving
+                    ? 'Move up to 30 feet. Confirm a clear path or an opening at least 1 inch wide. The eye cannot pass through a solid barrier.'
+                    : 'Confirm an initial position within 30 feet. The Invisible, invulnerable eye hovers and has 30-foot Darkvision.',
+              ),
+              if (moving)
+                TextFormField(
+                  initialValue: '30',
+                  decoration: const InputDecoration(
+                    labelText: 'Distance (1–30 ft.)',
+                  ),
+                  keyboardType: TextInputType.number,
+                  onChanged: (value) =>
+                      update(() => feet = int.tryParse(value)),
+                ),
+              TextField(
+                decoration: InputDecoration(
+                  labelText: moving ? 'New location' : 'Initial location',
+                ),
+                maxLength: 100,
+                onChanged: (value) => update(() => location = value.trim()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed:
+                  location.isEmpty ||
+                      feet == null ||
+                      (moving && (feet! < 1 || feet! > 30))
+                  ? null
+                  : () => Navigator.pop(context, (feet!, 'Eye · $location')),
+              child: Text(moving ? 'Confirm move' : 'Confirm placement'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool canMoveArcaneEye(Spell spell) =>
+      spell.isArcaneEye &&
+      characterState.concentrationSpellId == spell.id &&
+      characterState.canConcentrate &&
+      !cloudMovementOnly &&
+      (currentMode != CharacterMode.combat ||
+          !usedCombatActions.contains(CombatActionCost.bonusAction));
+
+  Future<void> moveArcaneEye(Spell spell) async {
+    if (!canMoveArcaneEye(spell)) return;
+    final state = characterState;
+    final round = combatRound;
+    final mode = currentMode;
+    final position = await chooseArcaneEyePosition(moving: true);
+    if (!mounted ||
+        position == null ||
+        !identical(state, characterState) ||
+        mode != currentMode ||
+        round != combatRound ||
+        !canMoveArcaneEye(spell)) {
+      return;
+    }
+    final (feet, location) = position;
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+    }
+    updateCharacterState(state.copyWith(concentrationTarget: location));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Arcane Eye moved · $feet ft.',
+      detail:
+          '$location · Bonus Action. Resolve what the eye sees at the table.',
     );
   }
 
@@ -13206,11 +13310,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? utilityEffect;
     if (spell.isDancingLights ||
         spell.isDetectThoughts ||
-        spell.isLocateSpell) {
+        spell.isLocateSpell ||
+        spell.isArcaneEye) {
       utilityEffect = spell.isDancingLights
           ? await chooseDancingLights()
           : spell.isLocateSpell
           ? await chooseLocateTarget(spell)
+          : spell.isArcaneEye
+          ? (await chooseArcaneEyePosition())?.$2
           : await chooseThoughtsEffect();
       if (!mounted ||
           utilityEffect == null ||
@@ -14628,8 +14735,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${spell.name} cast',
           detail: utilityEffect,
         );
-        if (spell.isLocateNature)
+        if (spell.isLocateNature) {
           await recordLocateSignal(spell, utilityEffect);
+        }
         return;
       }
       if (sanctuarySelf != null) {
@@ -16994,6 +17102,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isPassWithoutTrace ||
               spell.isMislead ||
               spell.isLocateCreature ||
+              spell.isArcaneEye ||
               spell.isAntilifeShell
         ? 600
         : spell.isHaste ||
