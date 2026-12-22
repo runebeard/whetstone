@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 import '../models/turn_movement.dart';
+import '../models/teleportation_outcome.dart';
 import '../widgets/turn_movement_card.dart';
 
 import 'package:flutter/foundation.dart' show mapEquals, setEquals;
@@ -2605,6 +2606,193 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail: '$type · ${roll.dice.join(', ')} · $ward',
     );
     endSelfOffensiveEffects('You dealt Forbiddance damage.');
+  }
+
+  Future<(String, TeleportFamiliarity, bool)?> chooseTeleportDestination() {
+    var destination = '';
+    var familiarity = TeleportFamiliarity.veryFamiliar;
+    var group = true;
+    return showDialog<(String, TeleportFamiliarity, bool)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: const Text('Teleport · Destination'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Confirm a known destination on the same plane. Within 10 feet, choose yourself and up to eight willing creatures, or one visible Large or smaller object not held by an unwilling creature.',
+              ),
+              TextField(
+                decoration: const InputDecoration(labelText: 'Destination'),
+                maxLength: 100,
+                onChanged: (value) => update(() => destination = value.trim()),
+              ),
+              DropdownButtonFormField<TeleportFamiliarity>(
+                initialValue: familiarity,
+                decoration: const InputDecoration(
+                  labelText: 'Destination familiarity',
+                ),
+                isExpanded: true,
+                items: [
+                  for (final value in TeleportFamiliarity.values)
+                    DropdownMenuItem(value: value, child: Text(value.label)),
+                ],
+                onChanged: (value) =>
+                    update(() => familiarity = value ?? familiarity),
+              ),
+              SwitchListTile(
+                title: const Text('Transport yourself and willing creatures'),
+                subtitle: const Text(
+                  'Turn off to transport a single object instead.',
+                ),
+                value: group,
+                onChanged: (value) => update(() => group = value),
+              ),
+              Text(switch (familiarity) {
+                TeleportFamiliarity.permanentCircle =>
+                  'You know the permanent circle’s sigil sequence.',
+                TeleportFamiliarity.linkedObject =>
+                  'You possess an object taken from the destination within the last six months.',
+                TeleportFamiliarity.veryFamiliar =>
+                  'Often visited, carefully studied, or currently visible.',
+                TeleportFamiliarity.seenCasually =>
+                  'Seen more than once without close familiarity.',
+                TeleportFamiliarity.viewedOnce =>
+                  'Seen once or known only from another description.',
+                TeleportFamiliarity.falseDestination =>
+                  'The intended location does not exist.',
+              }),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: destination.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, (
+                      destination,
+                      familiarity,
+                      group,
+                    )),
+              child: const Text('Confirm destination'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> applyTeleportForceDamage(int damage) async {
+    final applied = characterState.damageAfterResistance(
+      damage,
+      IncomingDamageType.force,
+      additionalResistances: characterState.classResistancesFor(character),
+    );
+    if (applied <= 0) return;
+    final resolved = await resolveDamageSurvival(
+      characterState.takeDamage(applied),
+      applied,
+    );
+    if (!mounted) return;
+    updateCharacterState(resolved);
+    await promptConcentrationAfterDamage(applied);
+  }
+
+  Future<void> resolveTeleportJourney(
+    (String, TeleportFamiliarity, bool) selection,
+  ) async {
+    final (destination, familiarity, group) = selection;
+    const directions = [
+      'east',
+      'southeast',
+      'south',
+      'southwest',
+      'west',
+      'northwest',
+      'north',
+      'northeast',
+    ];
+    while (mounted) {
+      final roll = familiarity.guaranteedArrival
+          ? null
+          : diceRoller.rollDie(100);
+      final outcome = roll == null
+          ? TeleportOutcome.onTarget
+          : familiarity.outcomeFor(roll);
+      final result = roll == null
+          ? familiarity.label
+          : '${familiarity.label} · d100 $roll';
+      switch (outcome) {
+        case TeleportOutcome.onTarget:
+          recordSessionEvent(
+            SessionEventType.combat,
+            'Teleport · On target',
+            detail: '$destination · $result',
+          );
+          return;
+        case TeleportOutcome.similarArea:
+          recordSessionEvent(
+            SessionEventType.combat,
+            'Teleport · Similar area',
+            detail:
+                '$destination · $result. Confirm the closest similar area at the table.',
+          );
+          return;
+        case TeleportOutcome.offTarget:
+          final first = diceRoller.rollDie(12);
+          final second = diceRoller.rollDie(12);
+          final direction = directions[diceRoller.rollDie(8) - 1];
+          recordSessionEvent(
+            SessionEventType.combat,
+            'Teleport · Off target',
+            detail:
+                '$destination · $result · ${first + second} miles $direction (2d12: $first + $second).',
+          );
+          return;
+        case TeleportOutcome.mishap:
+          final damage = const DiceExpression(
+            diceCount: 3,
+            dieSides: 10,
+          ).roll('Teleport mishap', diceRoller);
+          addRollNotice(
+            title: 'Teleport Mishap Damage',
+            calculation: '3d10: ${damage.dice.join(' + ')} = ${damage.total}',
+            total: damage.total,
+            tone: RollNoticeTone.damage,
+            detail:
+                '$result · Force damage to ${group ? 'each traveler' : 'the target object'}.',
+          );
+          if (group) {
+            await applyTeleportForceDamage(damage.total);
+          }
+          if (!mounted) return;
+          final reroll = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: const Text('Teleport · Mishap'),
+              content: Text(
+                'Each ${group ? 'traveler' : 'target object'} takes ${damage.total} Force damage. Reroll the destination table without another spell slot. Confirm other damage at the table.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Resolve remaining journey at table'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Continue journey'),
+                ),
+              ],
+            ),
+          );
+          if (!mounted || reroll != true) return;
+      }
+    }
   }
 
   Future<String?> chooseSpeakWithDeadCorpse() {
@@ -14278,6 +14466,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    (String, TeleportFamiliarity, bool)? teleport;
+    if (spell.isTeleport) {
+      teleport = await chooseTeleportDestination();
+      if (!mounted ||
+          teleport == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     String? corpse;
     if (spell.isSpeakWithDead) {
       corpse = await chooseSpeakWithDeadCorpse();
@@ -14845,6 +15042,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       trackSpellAction(spell);
       if (spell.isTimeStop) {
         startTimeStop();
+        return;
+      }
+      if (teleport != null) {
+        await resolveTeleportJourney(teleport);
         return;
       }
       if (corpse != null) {

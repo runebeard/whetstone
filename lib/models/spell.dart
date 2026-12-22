@@ -421,6 +421,9 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'aid';
 
+  bool get isTeleport =>
+      level == 7 && !concentration && normalizedName(name) == 'teleport';
+
   bool get isSpeakWithDead =>
       level == 3 && !concentration && normalizedName(name) == 'speak with dead';
 
