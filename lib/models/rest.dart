@@ -317,6 +317,9 @@ class RestPlan {
         boonBlinkStepsReadyCondition,
         potionHeroismCondition,
         potionHeroismTemporaryHpCondition,
+        ...currentState.activeConditions.where(
+          (condition) => condition.startsWith(potionResistancePrefix),
+        ),
         wandWonderShrinkCondition,
         ...currentState.recentCorpseTargets,
         ...currentState.activeForbiddances.where(

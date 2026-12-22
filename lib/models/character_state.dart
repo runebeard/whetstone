@@ -35,6 +35,7 @@ const boonNightSpiritShadowCondition = 'Night Spirit · Dim Light or Darkness';
 const boonNightSpiritInvisibleCondition = 'Night Spirit · Invisible';
 const potionHeroismCondition = 'Potion of Heroism';
 const potionHeroismTemporaryHpCondition = 'Potion of Heroism · Temporary HP';
+const potionResistancePrefix = 'Potion of Resistance · ';
 const wandWonderShrinkCondition = 'Wand of Wonder · Reduced';
 const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
 const permanentWardSuffix = ' · Permanent';
@@ -930,6 +931,12 @@ class CharacterState {
       IncomingDamageType.fire,
     for (final type in IncomingDamageType.values)
       if (character.origin?.resistances.contains(type.name) ?? false) type,
+    if (!antimagicFieldActive)
+      for (final type in IncomingDamageType.values)
+        if (type != IncomingDamageType.other &&
+            (character.magicItemResistances.contains(type.name) ||
+                hasTimedCondition('$potionResistancePrefix${type.name}')))
+          type,
     ?landResistanceFor(character),
     if (character.hasElementalAffinity && character.elementalAffinity != null)
       IncomingDamageType.values.byName(character.elementalAffinity!.name),
@@ -1128,6 +1135,11 @@ class CharacterState {
       'Foresight · Advantage on D20 Tests; attacks against you have Disadvantage.',
     if (hasTimedCondition(potionHeroismCondition))
       'Potion of Heroism · Bless effect (${conditionTurns[potionHeroismCondition]} turns remaining), no concentration.',
+    for (final condition in activeConditions.where(
+      (value) => value.startsWith(potionResistancePrefix),
+    ))
+      if (hasTimedCondition(condition))
+        '$condition · ${conditionTurns[condition]} turns remaining.',
     if (hasTimedCondition(wandWonderShrinkCondition))
       'Wand of Wonder · Reduced for ${conditionTurns[wandWonderShrinkCondition]} more turns.',
     if (hasTimedCondition(telepathicBondCondition))

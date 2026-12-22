@@ -2817,7 +2817,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final applied = characterState.damageAfterResistance(
       damage,
       type,
-      additionalResistances: characterState.classResistancesFor(character),
+      additionalResistances: characterState.classResistancesFor(
+        characterForPhysicalChecks,
+      ),
     );
     if (applied <= 0) return;
     final resolved = await resolveDamageSurvival(
@@ -6546,7 +6548,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final applied = characterState.damageAfterResistance(
       adjusted,
       IncomingDamageType.bludgeoning,
-      additionalResistances: characterState.classResistancesFor(character),
+      additionalResistances: characterState.classResistancesFor(
+        characterForPhysicalChecks,
+      ),
     );
     if (applied > 0) {
       final damaged = characterState.takeDamage(applied);
@@ -7589,7 +7593,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!scroll) {
       if (item.magicItemDetails == null &&
           (name.startsWith('potion of healing') ||
-              name == 'potion of heroism')) {
+              name == 'potion of heroism' ||
+              name == 'potion of resistance')) {
         final catalog = await loadBeta5EquipmentReference();
         if (!mounted || !inventory.contains(item)) return;
         final reference = catalog
@@ -7601,7 +7606,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         }
       }
       if (item.magicItemDetails?.healingFormula != null ||
-          item.name.toLowerCase() == 'potion of heroism' &&
+          const {'potion of heroism', 'potion of resistance'}.contains(name) &&
               item.magicItemDetails != null ||
           item.magicItemDetails?.useActionCost != null ||
           item.magicItemDetails?.useReminder != null) {
@@ -12324,7 +12329,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       applied = characterState.damageAfterResistance(
         adjusted,
         IncomingDamageType.force,
-        additionalResistances: characterState.classResistancesFor(character),
+        additionalResistances: characterState.classResistancesFor(
+          characterForPhysicalChecks,
+        ),
       );
       if (applied > 0) {
         result = await resolveDamageSurvival(
@@ -23276,6 +23283,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }) {
     if (!attackRoll &&
         !savingThrow &&
+        checkAbility != null &&
+        skillName == null) {
+      modifier += magicItemAbilityCheckBonus;
+    }
+    if (!attackRoll &&
+        !savingThrow &&
         checkAbility == Ability.charisma &&
         characterState.hasEffectiveTimedSpellCondition(glibnessCondition) &&
         (minimumRoll ?? 0) < 15) {
@@ -32361,6 +32374,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         0,
         (sum, item) => sum + item.spellSaveDcBonus,
       ),
+      magicItemAbilityCheckBonus: magicItemAbilityCheckBonus,
+      magicItemResistances: magicItemResistanceNames,
     );
     if (form == null) return base;
     return base.copyWith(
@@ -32646,6 +32661,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       magicItemArmourClassBonus: magicItemArmourClassBonus,
+      magicItemInitiativeAdvantage: magicItemInitiativeAdvantage,
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
       matchingClimb: usesSecondStoryWork,
@@ -35753,6 +35769,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Wand of Wonder · Reduced',
                 icon: const Icon(Icons.compress),
                 onPressed: endWonderShrink,
+              ),
+            if (characterState.activeConditions.any(
+              (condition) =>
+                  condition.startsWith(potionResistancePrefix) &&
+                  characterState.hasTimedCondition(condition),
+            ))
+              IconButton(
+                tooltip: 'Potion of Resistance',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: managePotionResistance,
               ),
             if (inventory.any((item) => !item.isDepleted && item.isKnownArmour))
               IconButton(

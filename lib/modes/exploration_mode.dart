@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../models/character.dart';
 import '../models/character_state.dart';
+import '../models/check_roll.dart';
 import '../models/epic_boon.dart';
 import '../models/currency_purse.dart';
 import '../models/inventory_item.dart';
@@ -22,6 +23,7 @@ class ExplorationModeView extends StatelessWidget {
   final CharacterState characterState;
   final int? formArmourClass;
   final int magicItemArmourClassBonus;
+  final bool magicItemInitiativeAdvantage;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
   final bool matchingClimb;
@@ -87,6 +89,7 @@ class ExplorationModeView extends StatelessWidget {
     required this.characterState,
     this.formArmourClass,
     this.magicItemArmourClassBonus = 0,
+    this.magicItemInitiativeAdvantage = false,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
     this.matchingClimb = false,
@@ -187,6 +190,10 @@ class ExplorationModeView extends StatelessWidget {
             characterState: characterState,
             formArmourClass: formArmourClass,
             magicArmourClass: characterState.mageArmorClassFor(character),
+            initiativeBonus: character.magicItemAbilityCheckBonus,
+            initiativeMode: magicItemInitiativeAdvantage
+                ? D20Mode.advantage
+                : D20Mode.normal,
             armourClassBonus:
                 magicItemArmourClassBonus +
                 characterState.concentrationArmourBonusFor(character),

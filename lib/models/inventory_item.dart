@@ -119,6 +119,7 @@ class InventoryItem {
   bool get requiresSeparateMagicItem =>
       magicItemDetails?.requiresIndividualTracking == true ||
       hasReadinessEffect ||
+      hasMagicResistance ||
       (category == ItemCategory.equipment &&
           magicItemDetails?.hasWeaponBonuses == true &&
           !normalizedEquipmentName.startsWith('ammunition '));
@@ -133,22 +134,74 @@ class InventoryItem {
   String get normalizedEquipmentName =>
       name.trim().toLowerCase().replaceAll('armour', 'armor');
 
+  bool get choosesMagicResistance =>
+      magicItemDetails != null &&
+      const {
+        'armor of resistance',
+        'ring of resistance',
+      }.contains(normalizedEquipmentName);
+
+  Set<String> get fixedMagicResistanceNames => magicItemDetails == null
+      ? const {}
+      : switch (normalizedEquipmentName) {
+          'armor of invulnerability' => const {
+            'bludgeoning',
+            'piercing',
+            'slashing',
+          },
+          'staff of fire' ||
+          'frost brand' ||
+          'helm of brilliance' => const {'fire'},
+          'staff of frost' || 'boots of the winterlands' => const {'cold'},
+          'brooch of shielding' => const {'force'},
+          'cloak of arachnida' || 'belt of dwarvenkind' => const {'poison'},
+          _ => const {},
+        };
+
+  bool get hasMagicResistance =>
+      choosesMagicResistance || fixedMagicResistanceNames.isNotEmpty;
+
+  static const knownArmourNames = {
+    'padded armor',
+    'leather armor',
+    'studded leather armor',
+    'hide armor',
+    'chain shirt',
+    'scale mail',
+    'breastplate',
+    'half plate armor',
+    'ring mail',
+    'chain mail',
+    'splint armor',
+    'plate armor',
+    'shield',
+  };
+
+  String? get armourReferenceName {
+    if (category != ItemCategory.equipment) return null;
+    if (knownArmourNames.contains(normalizedEquipmentName)) {
+      return normalizedEquipmentName;
+    }
+    if (magicItemDetails == null) return null;
+    final type = RegExp(r'^armou?r \(([^)]+)\)', caseSensitive: false)
+        .firstMatch(description ?? '')
+        ?.group(1)
+        ?.trim()
+        .toLowerCase()
+        .replaceAll('armour', 'armor');
+    return knownArmourNames.contains(type) ? type : null;
+  }
+
+  bool get needsMagicArmourType =>
+      category == ItemCategory.equipment &&
+      magicItemDetails != null &&
+      armourDetails == null &&
+      armourReferenceName == null &&
+      RegExp(
+        r'^armou?r \(any ',
+        caseSensitive: false,
+      ).hasMatch(description ?? '');
+
   bool get isKnownArmour =>
-      armourDetails != null ||
-      (category == ItemCategory.equipment &&
-          const {
-            'padded armor',
-            'leather armor',
-            'studded leather armor',
-            'hide armor',
-            'chain shirt',
-            'scale mail',
-            'breastplate',
-            'half plate armor',
-            'ring mail',
-            'chain mail',
-            'splint armor',
-            'plate armor',
-            'shield',
-          }.contains(normalizedEquipmentName));
+      armourDetails != null || armourReferenceName != null;
 }

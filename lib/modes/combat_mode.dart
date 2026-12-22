@@ -538,6 +538,7 @@ class CombatModeView extends StatelessWidget {
             beforeInitiativeRecord: beforeInitiativeRecord,
             rollD20: rollD20,
             onInitiativeRollStarted: onInitiativeRollStarted,
+            initiativeBonus: character.magicItemAbilityCheckBonus,
             initiativeMode:
                 character.levelInClass('Barbarian') >= 7 ||
                     magicItemInitiativeAdvantage ||

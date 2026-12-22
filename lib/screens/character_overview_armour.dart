@@ -37,7 +37,7 @@ extension _ArmourActions on _CharacterOverviewState {
       final item = before[index];
       if (item.isDepleted || !item.isKnownArmour) continue;
       final details =
-          item.armourDetails ?? referenceArmour[item.normalizedEquipmentName];
+          item.armourDetails ?? referenceArmour[item.armourReferenceName];
       if (details != null) available[index] = details;
     }
     if (available.isEmpty) return;

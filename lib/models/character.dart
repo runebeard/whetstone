@@ -120,6 +120,8 @@ class Character {
   final int magicItemSavingThrowBonus;
   final int magicItemSpellAttackBonus;
   final int magicItemSpellSaveDcBonus;
+  final int magicItemAbilityCheckBonus;
+  final Set<String> magicItemResistances;
   // Keep recovered class rules intact until their format can be decoded.
   final Object? savedClassRules;
   final int level;
@@ -234,6 +236,8 @@ class Character {
     this.magicItemSavingThrowBonus = 0,
     this.magicItemSpellAttackBonus = 0,
     this.magicItemSpellSaveDcBonus = 0,
+    this.magicItemAbilityCheckBonus = 0,
+    this.magicItemResistances = const {},
     this.savedClassRules,
     required this.level,
     required this.currentHp,
@@ -305,6 +309,8 @@ class Character {
     int? magicItemSavingThrowBonus,
     int? magicItemSpellAttackBonus,
     int? magicItemSpellSaveDcBonus,
+    int? magicItemAbilityCheckBonus,
+    Set<String>? magicItemResistances,
     int? level,
     int? currentHp,
     int? maxHp,
@@ -382,6 +388,9 @@ class Character {
           magicItemSpellAttackBonus ?? this.magicItemSpellAttackBonus,
       magicItemSpellSaveDcBonus:
           magicItemSpellSaveDcBonus ?? this.magicItemSpellSaveDcBonus,
+      magicItemAbilityCheckBonus:
+          magicItemAbilityCheckBonus ?? this.magicItemAbilityCheckBonus,
+      magicItemResistances: magicItemResistances ?? this.magicItemResistances,
       savedClassRules: savedClassRules,
       level: level ?? this.level,
       currentHp: currentHp ?? this.currentHp,
@@ -1270,7 +1279,8 @@ class Character {
         primalBonus +
         divineBonus;
     final minimum = skillModifierMinimums[skill.id];
-    return minimum != null && minimum > modifier ? minimum : modifier;
+    return (minimum != null && minimum > modifier ? minimum : modifier) +
+        magicItemAbilityCheckBonus;
   }
 
   SkillCheck checkFor(Skill skill) {

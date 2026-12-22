@@ -33,6 +33,7 @@ class CombatSummary extends StatefulWidget {
   final int Function()? rollD20;
   final VoidCallback? onInitiativeRollStarted;
   final D20Mode initiativeMode;
+  final int initiativeBonus;
 
   final VoidCallback? onDeathSaveRoll;
   final ValueChanged<int>? onInitiativeRecorded;
@@ -61,6 +62,7 @@ class CombatSummary extends StatefulWidget {
     this.rollD20,
     this.onInitiativeRollStarted,
     this.initiativeMode = D20Mode.normal,
+    this.initiativeBonus = 0,
   });
 
   @override
@@ -281,7 +283,8 @@ class _CombatSummaryState extends State<CombatSummary> {
         beforeRecord: widget.beforeInitiativeRecord,
         initiativeModifier:
             characterState.initiativeModifier -
-            characterState.exhaustionPenalty,
+            characterState.exhaustionPenalty +
+            widget.initiativeBonus,
         rollD20: rollD20,
         canRecord: widget.onInitiativeRecorded != null,
         initialMode: widget.initiativeMode,
@@ -382,7 +385,9 @@ class _CombatSummaryState extends State<CombatSummary> {
                 ),
                 Expanded(
                   child: InitiativeBox(
-                    initiativeModifier: characterState.initiativeModifier,
+                    initiativeModifier:
+                        characterState.initiativeModifier +
+                        widget.initiativeBonus,
                     onTap: () => showInitiativeRoll(context),
                     onLongPress: () => editInitiativeModifier(context),
                   ),

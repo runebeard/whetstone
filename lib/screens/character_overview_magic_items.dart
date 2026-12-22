@@ -1,5 +1,18 @@
 part of 'character_overview.dart';
 
+const _magicResistanceTypes = [
+  IncomingDamageType.acid,
+  IncomingDamageType.cold,
+  IncomingDamageType.fire,
+  IncomingDamageType.force,
+  IncomingDamageType.lightning,
+  IncomingDamageType.necrotic,
+  IncomingDamageType.poison,
+  IncomingDamageType.psychic,
+  IncomingDamageType.radiant,
+  IncomingDamageType.thunder,
+];
+
 extension _MagicItemActions on _CharacterOverviewState {
   Iterable<InventoryItem> get activeMagicItems sync* {
     if (characterState.antimagicFieldActive ||
@@ -15,7 +28,9 @@ extension _MagicItemActions on _CharacterOverviewState {
           details == null ||
           !details.applyPassiveBonuses ||
           (details.requiresAttunement && !details.attuned) ||
-          !seen.add(item.normalizedEquipmentName)) {
+          !seen.add(
+            '${item.normalizedEquipmentName}:${item.choosesMagicResistance ? details.resistanceType : ''}',
+          )) {
         continue;
       }
       yield item;
@@ -31,6 +46,106 @@ extension _MagicItemActions on _CharacterOverviewState {
   bool get magicItemPerceptionAdvantage => activeMagicItems.any(
     (item) => item.normalizedEquipmentName == 'sentinel shield',
   );
+
+  int get magicItemAbilityCheckBonus =>
+      activeMagicItems.any(
+        (item) =>
+            item.normalizedEquipmentName == 'stone of good luck (luckstone)',
+      )
+      ? 1
+      : 0;
+
+  Set<String> get magicItemResistanceNames => {
+    for (final item in activeMagicItems) ...{
+      if (item.choosesMagicResistance &&
+          _magicResistanceTypes.any(
+            (type) => type.name == item.magicItemDetails!.resistanceType,
+          ))
+        item.magicItemDetails!.resistanceType!,
+      if (item.normalizedEquipmentName != 'belt of dwarvenkind' ||
+          !const {'dwarf', 'duergar'}.contains(character.origin?.speciesId))
+        ...item.fixedMagicResistanceNames,
+    },
+  };
+
+  Future<String?> chooseMagicResistanceType() async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Damage resistance'),
+        children: [
+          for (final type in _magicResistanceTypes)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, type.name),
+              child: Text(type.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'random'),
+            child: const Text('Roll d10'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return null;
+    return choice == 'random'
+        ? _magicResistanceTypes[diceRoller.rollDie(10) - 1].name
+        : choice;
+  }
+
+  Future<void> chooseMagicArmourType(InventoryItem item) async {
+    final catalog = await loadBeta5EquipmentReference();
+    if (!mounted || !inventory.contains(item)) return;
+    final description = (item.description ?? '')
+        .split('\n')
+        .first
+        .toLowerCase();
+    final categories = ArmourCategory.values
+        .where(
+          (category) =>
+              category != ArmourCategory.shield &&
+              description.contains(category.name),
+        )
+        .toSet();
+    final options = catalog.where(
+      (entry) =>
+          entry.armourDetails != null &&
+          !entry.armourDetails!.isShield &&
+          (categories.isEmpty ||
+              categories.contains(entry.armourDetails!.category)),
+    );
+    final selected = await showDialog<InventoryItem>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Base armor · ${item.name}'),
+        children: [
+          for (final entry in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, entry),
+              child: Text(entry.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || selected == null || !inventory.contains(item)) return;
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        armourDetails: selected.armourDetails,
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.inventory,
+      '${item.name} · Base armor',
+      detail: selected.name,
+    );
+  }
 
   int get magicItemArmourClassBonus => activeMagicItemPassives.fold(
     0,
@@ -243,7 +358,10 @@ extension _MagicItemActions on _CharacterOverviewState {
     if (details == null || item.isDepleted) return;
     if (item.category == ItemCategory.consumable &&
         (details.healingFormula != null ||
-            item.name.toLowerCase() == 'potion of heroism')) {
+            const {
+              'potion of heroism',
+              'potion of resistance',
+            }.contains(item.normalizedEquipmentName))) {
       await usePotion(item);
       return;
     }
@@ -301,6 +419,13 @@ extension _MagicItemActions on _CharacterOverviewState {
                     ? 'Advantage on Initiative and Wisdom (Perception) when held.'
                     : 'Advantage on Initiative for you and eligible nearby allies.',
               ),
+            if (item.hasMagicResistance)
+              Text(
+                'Resistance · ${item.choosesMagicResistance ? details.resistanceType ?? 'Choose type' : item.fixedMagicResistanceNames.join(', ')}',
+              ),
+            if (item.normalizedEquipmentName ==
+                'stone of good luck (luckstone)')
+              const Text('Ability checks +1, including Initiative.'),
             if (item.canLinkMagicWeapon)
               Text(
                 'Weapon bonuses · Attack ${details.attackBonus}, damage ${details.damageBonus} · ${character.weapons.where((weapon) => weapon.id == item.linkedWeaponId).firstOrNull?.name ?? 'No weapon linked'}',
@@ -342,12 +467,28 @@ extension _MagicItemActions on _CharacterOverviewState {
               onPressed: () => Navigator.pop(context, 'link'),
               child: const Text('Link weapon'),
             ),
+          if (item.needsMagicArmourType)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'armor-type'),
+              child: const Text('Choose armor type'),
+            ),
+          if (item.choosesMagicResistance &&
+              currentMode != CharacterMode.combat)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'resistance-type'),
+              child: Text(
+                details.resistanceType == null
+                    ? 'Choose resistance type'
+                    : 'Correct resistance type',
+              ),
+            ),
           if (item.canLinkMagicWeapon && item.linkedWeaponId != null)
             TextButton(
               onPressed: () => Navigator.pop(context, 'unlink'),
               child: const Text('Unlink weapon'),
             ),
           if (details.hasPassiveBonuses ||
+              item.hasMagicResistance ||
               item.hasReadinessEffect ||
               (item.canLinkMagicWeapon && item.linkedWeaponId != null))
             TextButton(
@@ -435,6 +576,25 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
     } else if (choice == 'link') {
       await linkMagicWeapon(item);
+    } else if (choice == 'armor-type') {
+      await chooseMagicArmourType(item);
+    } else if (choice == 'resistance-type') {
+      final type = await chooseMagicResistanceType();
+      if (!stillCarried() ||
+          type == null ||
+          currentMode == CharacterMode.combat) {
+        return;
+      }
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.copyWith(
+          magicItemDetails: details.copyWith(resistanceType: type),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · Resistance',
+        detail: type,
+      );
     } else if (choice == 'unlink') {
       updateInventory(
         () => inventory[inventory.indexOf(item)] = item.copyWith(
@@ -451,6 +611,13 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
     } else if (choice == 'passives') {
       final enable = !details.applyPassiveBonuses;
+      var resistance = details.resistanceType;
+      if (enable &&
+          item.choosesMagicResistance &&
+          !_magicResistanceTypes.any((type) => type.name == resistance)) {
+        resistance = await chooseMagicResistanceType();
+        if (!mounted || !stillCarried() || resistance == null) return;
+      }
       final confirmed =
           !enable ||
           await showDialog<bool>(
@@ -477,7 +644,10 @@ extension _MagicItemActions on _CharacterOverviewState {
       updateInventory(
         () => inventory[inventory.indexOf(item)] = item.copyWith(
           equipped: enable ? true : item.equipped,
-          magicItemDetails: details.copyWith(applyPassiveBonuses: enable),
+          magicItemDetails: details.copyWith(
+            applyPassiveBonuses: enable,
+            resistanceType: resistance,
+          ),
         ),
       );
       recordSessionEvent(
@@ -1136,8 +1306,10 @@ extension _MagicItemActions on _CharacterOverviewState {
   }) async {
     final details = item.magicItemDetails ?? recoveredDetails!;
     final heroism = item.name.trim().toLowerCase() == 'potion of heroism';
+    final resistancePotion =
+        item.normalizedEquipmentName == 'potion of resistance';
     final healing = DiceExpression.tryParse(details.healingFormula ?? '');
-    if (!heroism && healing == null) return;
+    if (!heroism && !resistancePotion && healing == null) return;
     final mode = currentMode;
     final round = combatRound;
     bool canUse() =>
@@ -1161,6 +1333,12 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
       return;
     }
+    final resistanceType = resistancePotion
+        ? await chooseMagicResistanceType()
+        : null;
+    if (!mounted || !canUse() || (resistancePotion && resistanceType == null)) {
+      return;
+    }
     final recipient = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -1170,7 +1348,9 @@ extension _MagicItemActions on _CharacterOverviewState {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              heroism
+              resistancePotion
+                  ? 'Gain Resistance to $resistanceType damage for 1 hour.'
+                  : heroism
                   ? 'Gain 10 Temporary HP and the effects of Bless for 1 hour without Concentration.'
                   : 'Recover ${healing!.notation} HP.',
             ),
@@ -1208,7 +1388,23 @@ extension _MagicItemActions on _CharacterOverviewState {
         magicItemDetails: details,
       ),
     );
-    if (heroism) {
+    if (resistanceType != null) {
+      if (recipient) {
+        final condition = '$potionResistancePrefix$resistanceType';
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {...characterState.activeConditions, condition},
+            conditionTurns: {...characterState.conditionTurns, condition: 600},
+          ),
+        );
+      }
+      recordSessionEvent(
+        SessionEventType.health,
+        'Potion of Resistance used',
+        detail:
+            'Resistance to $resistanceType for one hour · ${recipient ? 'Self' : 'confirmed recipient'}.',
+      );
+    } else if (heroism) {
       if (recipient) {
         final state = characterState;
         final ownsTemporaryHp = state.hasTimedCondition(
@@ -1266,26 +1462,35 @@ extension _MagicItemActions on _CharacterOverviewState {
 
   Future<void> managePotionHeroism() async {
     if (!characterState.hasTimedCondition(potionHeroismCondition)) return;
+    await advancePotionTimers('Potion of Heroism', const [
+      potionHeroismCondition,
+      potionHeroismTemporaryHpCondition,
+    ]);
+  }
+
+  Future<void> managePotionResistance() => advancePotionTimers(
+    'Potion of Resistance',
+    characterState.activeConditions
+        .where((condition) => condition.startsWith(potionResistancePrefix))
+        .toList(),
+  );
+
+  Future<void> advancePotionTimers(String title, List<String> effects) async {
     final minutes = await showDialog<int>(
       context: context,
-      builder: (_) => const StatEditDialog(
-        initialValue: 1,
-        title: 'Minutes elapsed · Potion of Heroism',
-      ),
+      builder: (_) =>
+          StatEditDialog(initialValue: 1, title: 'Minutes elapsed · $title'),
     );
     if (!mounted ||
         minutes == null ||
-        !characterState.hasTimedCondition(potionHeroismCondition)) {
+        !effects.any(characterState.hasTimedCondition)) {
       return;
     }
     final state = characterState;
     final elapsed = minutes.clamp(0, 60) * 10;
     final conditions = {...state.activeConditions};
     final timers = {...state.conditionTurns};
-    for (final effect in [
-      potionHeroismCondition,
-      potionHeroismTemporaryHpCondition,
-    ]) {
+    for (final effect in effects) {
       final remaining = (timers[effect] ?? 0) - elapsed;
       if (remaining > 0) {
         timers[effect] = remaining;
@@ -1299,7 +1504,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
     recordSessionEvent(
       SessionEventType.health,
-      'Potion of Heroism · Time advanced',
+      '$title · Time advanced',
       detail: '$minutes minutes confirmed.',
     );
   }

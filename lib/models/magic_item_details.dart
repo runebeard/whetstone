@@ -18,6 +18,7 @@ class MagicItemDetails {
   final int spellSaveDcBonus;
   final int temporaryHitPoints;
   final bool applyPassiveBonuses;
+  final String? resistanceType;
 
   const MagicItemDetails({
     required this.rarity,
@@ -39,6 +40,7 @@ class MagicItemDetails {
     this.spellSaveDcBonus = 0,
     this.temporaryHitPoints = 0,
     this.applyPassiveBonuses = false,
+    this.resistanceType,
   });
 
   bool get requiresIndividualTracking =>
@@ -56,6 +58,7 @@ class MagicItemDetails {
     bool? attuned,
     int? currentCharges,
     bool? applyPassiveBonuses,
+    String? resistanceType,
   }) => MagicItemDetails(
     rarity: rarity,
     requiresAttunement: requiresAttunement,
@@ -79,6 +82,7 @@ class MagicItemDetails {
     spellSaveDcBonus: spellSaveDcBonus,
     temporaryHitPoints: temporaryHitPoints,
     applyPassiveBonuses: applyPassiveBonuses ?? this.applyPassiveBonuses,
+    resistanceType: resistanceType ?? this.resistanceType,
   );
 
   factory MagicItemDetails.fromJson(Map<String, Object?> json) {
@@ -107,6 +111,7 @@ class MagicItemDetails {
       spellSaveDcBonus: integer('spellSaveDcBonus'),
       temporaryHitPoints: integer('temporaryHitPoints'),
       applyPassiveBonuses: json['applyPassiveBonuses'] == true,
+      resistanceType: json['resistanceType'] as String?,
     );
   }
 
@@ -130,5 +135,6 @@ class MagicItemDetails {
     'spellSaveDcBonus': spellSaveDcBonus,
     'temporaryHitPoints': temporaryHitPoints,
     if (applyPassiveBonuses) 'applyPassiveBonuses': true,
+    'resistanceType': ?resistanceType,
   };
 }
