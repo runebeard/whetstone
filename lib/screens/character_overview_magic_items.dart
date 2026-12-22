@@ -248,9 +248,13 @@ extension _MagicItemActions on _CharacterOverviewState {
       return;
     }
     final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
+    final castsSpell =
+        MagicItemDamageWand.forName(item.name) != null ||
+        magicItemSpellOptions.containsKey(item.normalizedEquipmentName);
     bool canActivate() =>
         singleItem &&
         characterState.canConcentrate &&
+        (!castsSpell || !characterState.isRaging) &&
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
         (!details.requiresAttunement || details.attuned) &&
@@ -562,6 +566,11 @@ extension _MagicItemActions on _CharacterOverviewState {
 
   Future<void> activateMagicItem(InventoryItem item) async {
     final details = item.magicItemDetails!;
+    final wand = MagicItemDamageWand.forName(item.name);
+    final spellOptions = magicItemSpellOptions[item.normalizedEquipmentName];
+    final paralysis = item.normalizedEquipmentName == 'wand of paralysis';
+    final wonder = item.normalizedEquipmentName == 'wand of wonder';
+    final castsSpell = wand != null || spellOptions != null;
     final mode = currentMode;
     final round = combatRound;
     bool canUse() =>
@@ -570,17 +579,139 @@ extension _MagicItemActions on _CharacterOverviewState {
         currentMode == mode &&
         (mode != CharacterMode.combat || combatRound == round) &&
         characterState.canConcentrate &&
+        (!castsSpell || !characterState.isRaging) &&
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive;
-    final cost = details.maximumCharges > 0
-        ? await showDialog<int>(
-            context: context,
-            builder: (_) => const StatEditDialog(
-              initialValue: 1,
-              title: 'Charges for this property',
+    if (!canUse()) return;
+    String? wonderPoint;
+    if (wonder) {
+      var point = '';
+      wonderPoint = await showDialog<String>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: const Text('Wand of Wonder · Point of origin'),
+            content: TextField(
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Confirmed point within 120 ft.',
+              ),
+              maxLength: 80,
+              onChanged: (value) => refresh(() => point = value.trim()),
             ),
-          )
-        : 0;
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: point.isEmpty
+                    ? null
+                    : () => Navigator.pop(context, point),
+                child: const Text('Confirm point'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || wonderPoint == null || !canUse()) return;
+    }
+    if (!mounted) return;
+    MagicItemSpellOption? spellOption;
+    if (spellOptions != null) {
+      spellOption = await showDialog<MagicItemSpellOption>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('Cast from ${item.name}'),
+          children: [
+            for (final option in spellOptions)
+              SimpleDialogOption(
+                onPressed: option.charges <= details.currentCharges
+                    ? () => Navigator.pop(context, option)
+                    : null,
+                child: Text(
+                  '${option.name} · ${option.charges} ${option.charges == 1 ? 'charge' : 'charges'} · DC ${option.saveDc}',
+                ),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || spellOption == null || !canUse()) return;
+    }
+    var unanchoredWeb = false;
+    if (spellOption?.name == 'Web') {
+      final supported = await chooseWebSupport();
+      if (!mounted || supported == null || !canUse()) return;
+      unanchoredWeb = !supported;
+    }
+    String? command;
+    if (spellOption?.name == 'Command') {
+      command = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Wand of Fear · Command'),
+          children: [
+            for (final word in ['Flee', 'Grovel'])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, word),
+                child: Text(word),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || command == null || !canUse()) return;
+    }
+    if (!mounted || !canUse()) return;
+    int? cost;
+    if (spellOption != null) {
+      cost = spellOption.charges;
+    } else if (paralysis || wonder) {
+      cost = 1;
+    } else if (wand != null) {
+      if (!mounted) return;
+      cost = await showDialog<int>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('Cast ${wand.spellName}'),
+          children: [
+            for (
+              var charges = 1;
+              charges <= 3 && charges <= details.currentCharges;
+              charges++
+            )
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, charges),
+                child: Text(
+                  'Level ${wand.levelForCharges(charges)} · $charges ${charges == 1 ? 'charge' : 'charges'}',
+                ),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+    } else if (details.maximumCharges > 0) {
+      if (!mounted) return;
+      cost = await showDialog<int>(
+        context: context,
+        builder: (_) => const StatEditDialog(
+          initialValue: 1,
+          title: 'Charges for this property',
+        ),
+      );
+    } else {
+      cost = 0;
+    }
     if (!mounted ||
         !canUse() ||
         cost == null ||
@@ -588,9 +719,11 @@ extension _MagicItemActions on _CharacterOverviewState {
         cost > details.currentCharges) {
       return;
     }
-    final printedAction = CombatActionCost.values
-        .where((action) => action.name == details.useActionCost)
-        .firstOrNull;
+    final printedAction = castsSpell || paralysis || wonder
+        ? CombatActionCost.action
+        : CombatActionCost.values
+              .where((action) => action.name == details.useActionCost)
+              .firstOrNull;
     final availableActions = printedAction == null
         ? CombatActionCost.values
         : [
@@ -653,8 +786,9 @@ extension _MagicItemActions on _CharacterOverviewState {
     } else if (trackedCost != null) {
       clearNightSpiritInvisibility();
     }
+    final index = inventory.indexOf(item);
     updateInventory(
-      () => inventory[inventory.indexOf(item)] = item.copyWith(
+      () => inventory[index] = item.copyWith(
         quantity:
             item.category == ItemCategory.consumable &&
                 details.maximumCharges == 0
@@ -672,8 +806,328 @@ extension _MagicItemActions on _CharacterOverviewState {
           '${trackedCost?.label ?? 'No action'} · $spent charges spent'
           '${item.category == ItemCategory.consumable && details.maximumCharges == 0 ? ' · One item consumed' : ''}'
           '${thiefRoll == null ? '' : ' · Use Magic Device d6: $thiefRoll'}'
-          '${spent > 0 && details.currentCharges == spent ? ' · Final charge spent; resolve any item-specific depletion effects.' : ''}',
+          '${spent > 0 && details.currentCharges == spent && !castsSpell && !paralysis && !wonder ? ' · Final charge spent; resolve any item-specific depletion effects.' : ''}',
     );
+    if (wand != null) {
+      endSelfOffensiveEffects('You cast ${wand.spellName} from ${item.name}.');
+      recordWandDamage(wand, cost);
+    }
+    if ((castsSpell || paralysis) &&
+        spent > 0 &&
+        spent == details.currentCharges) {
+      rollFinalWandCharge(item, index);
+    }
+    if (spellOption != null) {
+      await resolveItemSpell(
+        spellOption,
+        unanchoredWeb: unanchoredWeb,
+        command: command,
+      );
+    } else if (paralysis) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Wand of Paralysis · Target save',
+        detail:
+            'Confirm a visible creature within 60 ft. DC 15 Constitution save or Paralyzed for 1 minute. Repeat at the end of each target turn. No Concentration required.',
+      );
+    } else if (wonderPoint != null) {
+      final result = WandOfWonderResult.generate(diceRoller);
+      if (spent > 0 && spent == details.currentCharges) {
+        rollFinalWandCharge(item, index);
+      }
+      await resolveWandOfWonder(result, wonderPoint);
+    }
+  }
+
+  void recordWandDamage(MagicItemDamageWand wand, int cost) {
+    final expression = wand.damageForCharges(cost);
+    final roll = expression.roll(wand.spellName, diceRoller);
+    addRollNotice(
+      title: '${wand.spellName} · Wand damage',
+      calculation:
+          '${expression.notation} · ${roll.dice.join(' + ')}${expression.modifier == 0 ? '' : ' + ${expression.modifier}'}',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail: wand.hasSavingThrow
+          ? '${wand.damageType} · Level ${wand.levelForCharges(cost)} · DC 15 Dexterity save. Failed: ${roll.total}; successful: ${roll.total ~/ 2}. Resolve targets at the table.'
+          : 'Force damage by dart: ${roll.dice.map((die) => die + 1).join(', ')}. Apply each dart to its confirmed target; Shield can block this damage.',
+    );
+  }
+
+  Future<void> resolveWandOfWonder(
+    WandOfWonderResult result,
+    String point,
+  ) async {
+    final outcome = result.outcome;
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Wand of Wonder · ${outcome.label}',
+      detail:
+          'Point: $point · d100: ${result.roll}${result.secondary == null ? '' : ' · d${outcome.secondarySides}: ${result.secondary}'}',
+    );
+    if (result.spell case final spell?) {
+      if (characterState.isRaging) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Wand of Wonder · $spell',
+          detail:
+              'Rage prevents spellcasting. Confirm the resulting effect at the table.',
+        );
+        return;
+      }
+      if (spell == 'Fireball' || spell == 'Lightning Bolt') {
+        endSelfOffensiveEffects('You cast $spell from the Wand of Wonder.');
+        recordWandDamage(
+          spell == 'Fireball'
+              ? MagicItemDamageWand.fireballs
+              : MagicItemDamageWand.lightningBolts,
+          1,
+        );
+        return;
+      }
+      String? target;
+      if (outcome == WandOfWonderOutcome.invisibility) {
+        target = 'Self';
+      } else if (outcome == WandOfWonderOutcome.polymorph) {
+        target = 'Forced form · ${result.polymorphForm}';
+      } else if (outcome == WandOfWonderOutcome.enlarge) {
+        final self = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Wand of Wonder · Enlarge'),
+            content: const Text(
+              'Confirm the closest creature to the point of origin. If it cannot be affected, you become the target. An unwilling target makes a Constitution save DC 15.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Resolve at table'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Other creature'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Wielder affected'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        target = self == true ? 'Self · Enlarge' : 'Other · Enlarge';
+      }
+      await resolveItemSpell(
+        MagicItemSpellOption(
+          spell,
+          1,
+          15,
+          guidance:
+              'Origin $point · Confirm any modified range and targets at the table.',
+        ),
+        selfTarget: target,
+      );
+      return;
+    }
+    switch (outcome) {
+      case WandOfWonderOutcome.stunned:
+        if (!characterState.activeConditions.contains('Stunned')) {
+          updateCharacterState(
+            characterState.copyWith(
+              activeConditions: {...characterState.activeConditions, 'Stunned'},
+              conditionTurns: {...characterState.conditionTurns, 'Stunned': 1},
+            ),
+          );
+        }
+        break;
+      case WandOfWonderOutcome.psychicDamage:
+        final damage = result.secondary!;
+        addRollNotice(
+          title: 'Wand of Wonder · Psychic damage',
+          calculation: '1d6 ($damage)',
+          total: damage,
+          tone: RollNoticeTone.damage,
+          detail: 'Apply to the wielder.',
+        );
+        await applyDirectSelfDamage(damage, IncomingDamageType.psychic);
+        break;
+      case WandOfWonderOutcome.shrink:
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {
+              ...characterState.activeConditions,
+              wandWonderShrinkCondition,
+            },
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              wandWonderShrinkCondition: 10,
+            },
+          ),
+        );
+        break;
+      case WandOfWonderOutcome.gems:
+        final count = result.secondary! * 10;
+        addRollNotice(
+          title: 'Wand of Wonder · Gem barrage',
+          calculation: '1d4 (${result.secondary}) × 10',
+          total: count,
+          tone: RollNoticeTone.damage,
+          detail:
+              '$count gems worth 1 GP each. Divide $count Bludgeoning damage equally among creatures in the 30-by-5-foot Line toward $point.',
+        );
+        break;
+      case WandOfWonderOutcome.creature:
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Wand of Wonder · ${result.creature}',
+          detail:
+              'The creature appears as close as possible to $point, is uncontrolled and disappears after one hour or at 0 HP.',
+        );
+        break;
+      case WandOfWonderOutcome.rain:
+      case WandOfWonderOutcome.butterflies:
+      case WandOfWonderOutcome.grass:
+      case WandOfWonderOutcome.etherealObject:
+      case WandOfWonderOutcome.leaves:
+      case WandOfWonderOutcome.blindingLight:
+      case WandOfWonderOutcome.petrification:
+        final detail = switch (outcome) {
+          WandOfWonderOutcome.rain =>
+            'Lightly Obscured 60-ft.-radius, 120-ft.-high Cylinder at $point for 1 minute.',
+          WandOfWonderOutcome.butterflies =>
+            'Heavily Obscured 25-ft.-radius, 30-ft.-high Cylinder at $point for 10 minutes.',
+          WandOfWonderOutcome.grass =>
+            'Grass grows or enlarges in a 60-ft. Emanation at $point for 1 minute.',
+          WandOfWonderOutcome.etherealObject =>
+            'GM chooses an unattended object no larger than 10 ft. within 120 ft. of the wielder; it vanishes into the Ethereal Plane. If none, nothing happens.',
+          WandOfWonderOutcome.leaves =>
+            'Leaves appear on the nearest creature to $point and fall off after 24 hours.',
+          WandOfWonderOutcome.blindingLight =>
+            '30-ft. Emanation from the wielder. DC 15 Constitution saves or Blinded for 1 minute, repeat at the end of each target turn.',
+          _ =>
+            'Nearest creature to $point makes DC 15 Constitution save or is Restrained and repeats the save at the end of its next turn. Failure replaces Restrained with Petrified until restored.',
+        };
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Wand of Wonder · Effect',
+          detail: detail,
+        );
+        break;
+      default:
+        break;
+    }
+  }
+
+  Future<void> endWonderShrink() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Wand of Wonder · Reduced'),
+        content: const Text('Confirm one minute has elapsed at the table.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('End reduction'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {...characterState.activeConditions}
+          ..remove(wandWonderShrinkCondition),
+        conditionTurns: {...characterState.conditionTurns}
+          ..remove(wandWonderShrinkCondition),
+      ),
+    );
+  }
+
+  void rollFinalWandCharge(InventoryItem item, int index) {
+    final depletion = diceRoller.rollDie(20);
+    if (depletion == 1) {
+      updateInventory(
+        () => inventory[index] = inventory[index].copyWith(
+          quantity: 0,
+          equipped: false,
+        ),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.inventory,
+      '${item.name} · Final charge',
+      detail:
+          'd20: $depletion · ${depletion == 1 ? 'The wand is destroyed.' : 'The wand survives with no charges.'}',
+    );
+  }
+
+  Future<bool?> chooseWebSupport() => showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Web · Support'),
+      content: const Text(
+        'Confirm the webs are anchored between solid objects or layered over a floor, wall, or ceiling. Unsupported webs collapse at the start of your next turn.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Unsupported webs'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Supported webs'),
+        ),
+      ],
+    ),
+  );
+
+  Future<void> resolveItemSpell(
+    MagicItemSpellOption option, {
+    bool unanchoredWeb = false,
+    String? command,
+    String? selfTarget,
+  }) async {
+    final spell = option.spell;
+    endSelfOffensiveEffects('You cast ${spell.name} from a magic item.');
+    if (spell.concentration) {
+      startSpellConcentration(
+        spell,
+        slotLevel: spell.level,
+        unanchoredWeb: unanchoredWeb,
+      );
+      if (characterState.concentrationSpellId == spell.id &&
+          selfTarget != null) {
+        updateCharacterState(
+          characterState.copyWith(concentrationTarget: selfTarget),
+        );
+      }
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${spell.name} · Magic item cast',
+      detail: [
+        if (option.saveDc > 0) 'Save DC ${option.saveDc}',
+        if (option.guidance != null) option.guidance!,
+        if (command != null) 'Command: $command',
+        if (unanchoredWeb)
+          'Unsupported webs collapse at the start of your next turn.',
+        if (spell.concentration) 'Concentration tracked.',
+        'No spell slot expended; confirm eligible targets at the table.',
+      ].join(' · '),
+    );
+    if (spell.isPolymorph) {
+      await managePolymorph(spell);
+    } else if (spell.tracksConcentrationTargets) {
+      await resolveInitialControlSaves(spell);
+    }
   }
 
   Future<void> usePotion(

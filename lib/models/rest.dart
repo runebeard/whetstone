@@ -317,6 +317,7 @@ class RestPlan {
         boonBlinkStepsReadyCondition,
         potionHeroismCondition,
         potionHeroismTemporaryHpCondition,
+        wandWonderShrinkCondition,
         ...currentState.recentCorpseTargets,
         ...currentState.activeForbiddances.where(
           currentState.conditionTurns.containsKey,

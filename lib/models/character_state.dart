@@ -2,6 +2,7 @@ import 'ability.dart';
 import 'character.dart';
 import '../content/wild_shape_forms.dart';
 import '../content/inventory_scroll_spells.dart';
+import '../content/magic_item_spell_casting.dart';
 import 'built_in_class.dart';
 import 'epic_boon.dart';
 import 'metamagic.dart';
@@ -34,6 +35,7 @@ const boonNightSpiritShadowCondition = 'Night Spirit · Dim Light or Darkness';
 const boonNightSpiritInvisibleCondition = 'Night Spirit · Invisible';
 const potionHeroismCondition = 'Potion of Heroism';
 const potionHeroismTemporaryHpCondition = 'Potion of Heroism · Temporary HP';
+const wandWonderShrinkCondition = 'Wand of Wonder · Reduced';
 const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
 const permanentWardSuffix = ' · Permanent';
 const telepathicBondCondition = 'Telepathic Bond';
@@ -839,7 +841,8 @@ class CharacterState {
       character.spells
           .where((spell) => spell.id == concentrationSpellId)
           .firstOrNull ??
-      scrollReferenceSpellById(character, concentrationSpellId);
+      scrollReferenceSpellById(character, concentrationSpellId) ??
+      magicItemReferenceSpellById(concentrationSpellId);
 
   bool hasSelfInvisibilityFor(Character character) =>
       canConcentrate &&
@@ -1125,6 +1128,8 @@ class CharacterState {
       'Foresight · Advantage on D20 Tests; attacks against you have Disadvantage.',
     if (hasTimedCondition(potionHeroismCondition))
       'Potion of Heroism · Bless effect (${conditionTurns[potionHeroismCondition]} turns remaining), no concentration.',
+    if (hasTimedCondition(wandWonderShrinkCondition))
+      'Wand of Wonder · Reduced for ${conditionTurns[wandWonderShrinkCondition]} more turns.',
     if (hasTimedCondition(telepathicBondCondition))
       'Telepathic Bond · Linked creatures can communicate across any distance on the same plane for the spell duration.',
     if (hasTimedCondition(glibnessCondition))

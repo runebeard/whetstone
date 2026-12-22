@@ -1083,6 +1083,7 @@ class Character {
   }
 
   int? spellSaveDc(Spell spell) {
+    if (spell.magicItemSaveDc case final dc?) return dc;
     final ability = spell.castingAbility;
     if (ability == null ||
         (spell.savingThrowAbility == null &&

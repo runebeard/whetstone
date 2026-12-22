@@ -844,6 +844,16 @@ class Spell extends CharacterAction {
   static const inventoryScrollReferencePrefix = 'whetstone:inventory-scroll:';
   bool get isInventoryScrollReference =>
       id.startsWith(inventoryScrollReferencePrefix);
+  static const magicItemReferencePrefix = 'whetstone:magic-item-spell:';
+  bool get isMagicItemReference => id.startsWith(magicItemReferencePrefix);
+  int? get magicItemSaveDc {
+    if (!isMagicItemReference) return null;
+    final dc = int.tryParse(
+      id.substring(magicItemReferencePrefix.length).split(':').first,
+    );
+    return dc != null && dc >= 1 && dc <= 30 ? dc : null;
+  }
+
   String get freeCastResourceId => 'whetstone:free-cast:$id';
   bool get isClassGrant =>
       isCircleGrant ||

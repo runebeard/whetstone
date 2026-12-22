@@ -78,6 +78,9 @@ import '../models/feature.dart';
 import '../models/inventory_item.dart';
 import '../models/armour_details.dart';
 import '../models/magic_item_details.dart';
+import '../content/magic_item_wands.dart';
+import '../content/magic_item_spell_casting.dart';
+import '../content/wand_of_wonder.dart';
 import '../content/beta5_equipment_reference.dart';
 import 'beta5_equipment_picker.dart';
 import '../models/currency_purse.dart';
@@ -2717,7 +2720,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         detail:
             '$destination · Occupied arrival. Force damage to ${companion ? 'both travelers' : 'the caster'}; no teleportation occurs.',
       );
-      await applyTeleportForceDamage(damage.total);
+      await applyDirectSelfDamage(damage.total, IncomingDamageType.force);
       return;
     }
     recordSessionEvent(
@@ -2807,10 +2810,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<void> applyTeleportForceDamage(int damage) async {
+  Future<void> applyDirectSelfDamage(
+    int damage,
+    IncomingDamageType type,
+  ) async {
     final applied = characterState.damageAfterResistance(
       damage,
-      IncomingDamageType.force,
+      type,
       additionalResistances: characterState.classResistancesFor(character),
     );
     if (applied <= 0) return;
@@ -2888,7 +2894,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 '$result · Force damage to ${group ? 'each traveler' : 'the target object'}.',
           );
           if (group) {
-            await applyTeleportForceDamage(damage.total);
+            await applyDirectSelfDamage(damage.total, IncomingDamageType.force);
           }
           if (!mounted) return;
           final reroll = await showDialog<bool>(
@@ -10841,6 +10847,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   int get selfSizeChange {
+    if (characterState.hasEffectiveTimedSpellCondition(
+      wandWonderShrinkCondition,
+    )) {
+      return -1;
+    }
     if (activeConcentrationSpell?.isEnlargeReduce != true ||
         !characterState.canConcentrate) {
       return 0;
@@ -14487,31 +14498,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     var unanchoredWeb = false;
     if (spell.isWeb) {
-      final anchored = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Web · Support'),
-          content: const Text(
-            'Confirm the webs are anchored between solid objects or layered '
-            'over a floor, wall, or ceiling. Unsupported webs collapse at '
-            'the start of your next turn.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Unsupported webs'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Supported webs'),
-            ),
-          ],
-        ),
-      );
+      final anchored = await chooseWebSupport();
       if (!mounted ||
           anchored == null ||
           !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
@@ -17156,12 +17143,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
         );
         return;
       }
+      final forced =
+          state.concentrationTarget?.startsWith('Forced form · ') == true
+          ? state.concentrationTarget!.substring('Forced form · '.length)
+          : null;
+      final reference = forced == null
+          ? null
+          : wildShapeFormNamed(forced)?.reference;
+      final effect = reference == null
+          ? null
+          : PolymorphEffect(
+              form: forced!,
+              maximum: reference.hitPoints,
+              remaining: reference.hitPoints,
+            );
       updateCharacterState(
         state.copyWith(
-          concentrationTarget: 'Awaiting Beast form',
+          concentrationTarget: effect?.label ?? 'Awaiting Beast form',
           concentrationAffectedTargets: {target},
         ),
       );
+      if (effect != null) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Polymorph · ${effect.form}',
+          detail: '$target gains ${effect.maximum} temporary HP.',
+        );
+        return;
+      }
       state = characterState;
     }
     final target = state.concentrationAffectedTargets.first;
@@ -17928,7 +17937,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           }
         : spell.isInvocationSpell ||
               spell.isPactTomeSpell ||
-              spell.isInventoryScrollReference
+              spell.isInventoryScrollReference ||
+              spell.isMagicItemReference
         ? Metamagic.durationTurns(spell.duration)
         : spell.isCircleGrant
         ? switch (spell.name) {
@@ -35737,6 +35747,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Potion of Heroism',
                 icon: const Icon(Icons.hourglass_bottom),
                 onPressed: managePotionHeroism,
+              ),
+            if (characterState.hasTimedCondition(wandWonderShrinkCondition))
+              IconButton(
+                tooltip: 'Wand of Wonder · Reduced',
+                icon: const Icon(Icons.compress),
+                onPressed: endWonderShrink,
               ),
             if (inventory.any((item) => !item.isDepleted && item.isKnownArmour))
               IconButton(
