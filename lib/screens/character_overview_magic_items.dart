@@ -886,7 +886,11 @@ extension _MagicItemActions on _CharacterOverviewState {
                     ? () => Navigator.pop(context, option)
                     : null,
                 child: Text(
-                  '${option.name} · ${option.charges} ${option.charges == 1 ? 'charge' : 'charges'} · DC ${option.saveDc}',
+                  '${option.name} · ${option.charges} ${option.charges == 1 ? 'charge' : 'charges'}${option.usesOwnerSaveDc
+                      ? ' · Your spell save DC'
+                      : option.saveDc > 0
+                      ? ' · DC ${option.saveDc}'
+                      : ''}',
                 ),
               ),
             SimpleDialogOption(
@@ -897,6 +901,16 @@ extension _MagicItemActions on _CharacterOverviewState {
         ),
       );
       if (!mounted || spellOption == null || !canUse()) return;
+      if (spellOption.usesOwnerSaveDc) {
+        final dc = await chooseItemSpellSaveDc();
+        if (!mounted || dc == null || !canUse()) return;
+        spellOption = MagicItemSpellOption(
+          spellOption.name,
+          spellOption.charges,
+          dc,
+          guidance: spellOption.guidance,
+        );
+      }
     }
     var unanchoredWeb = false;
     if (spellOption?.name == 'Web') {
@@ -1086,11 +1100,15 @@ extension _MagicItemActions on _CharacterOverviewState {
       recordWandDamage(wand, cost);
     }
     if ((castsSpell || paralysis) &&
+        item.normalizedEquipmentName != 'wand of magic detection' &&
         spent > 0 &&
         spent == details.currentCharges) {
       rollFinalWandCharge(item, index);
     }
     if (spellOption != null) {
+      if (item.normalizedEquipmentName.startsWith('staff of ')) {
+        recordStaffSpellDamage(spellOption);
+      }
       await resolveItemSpell(
         spellOption,
         unanchoredWeb: unanchoredWeb,
@@ -1109,6 +1127,76 @@ extension _MagicItemActions on _CharacterOverviewState {
         rollFinalWandCharge(item, index);
       }
       await resolveWandOfWonder(result, wonderPoint);
+    }
+  }
+
+  Future<int?> chooseItemSpellSaveDc() async {
+    final abilities = <Ability>{
+      if (character.levelInClass('Druid') > 0 ||
+          character.levelInClass('Cleric') > 0 ||
+          character.levelInClass('Ranger') > 0)
+        Ability.wisdom,
+      if (character.levelInClass('Wizard') > 0 ||
+          character.levelInClass('Artificer') > 0 ||
+          character.subclasses['Fighter'] == 'Eldritch Knight' ||
+          character.subclasses['Rogue'] == 'Arcane Trickster')
+        Ability.intelligence,
+      if (character.levelInClass('Sorcerer') > 0 ||
+          character.levelInClass('Warlock') > 0 ||
+          character.levelInClass('Bard') > 0 ||
+          character.levelInClass('Paladin') > 0)
+        Ability.charisma,
+    };
+    final effective = characterForPhysicalChecks;
+    int dc(Ability? ability) =>
+        8 +
+        effective.proficiencyBonus +
+        (ability == null ? 0 : effective.abilityModifierFor(ability)) +
+        effective.magicItemSpellSaveDcBonus;
+    if (abilities.length <= 1) return dc(abilities.firstOrNull);
+    return showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose spellcasting ability'),
+        children: [
+          for (final ability in abilities)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, dc(ability)),
+              child: Text('${ability.label} · DC ${dc(ability)}'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void recordStaffSpellDamage(MagicItemSpellOption option) {
+    final damage = switch (option.name) {
+      'Burning Hands' => [('3d6', 'Fire', 'Dexterity')],
+      'Fireball' => [('8d6', 'Fire', 'Dexterity')],
+      'Wall of Fire' => [('5d8', 'Fire', 'Dexterity')],
+      'Cone of Cold' => [('8d8', 'Cold', 'Constitution')],
+      'Ice Storm' => [
+        ('2d10', 'Bludgeoning', 'Dexterity'),
+        ('4d6', 'Cold', 'Dexterity'),
+      ],
+      'Wall of Ice' => [('10d6', 'Cold', 'Dexterity')],
+      _ => const <(String, String, String)>[],
+    };
+    for (final (formula, type, save) in damage) {
+      final expression = DiceExpression.tryParse(formula)!;
+      final roll = expression.roll(option.name, diceRoller);
+      addRollNotice(
+        title: '${option.name} · $type damage',
+        calculation: '${expression.notation} · ${roll.dice.join(' + ')}',
+        total: roll.total,
+        tone: RollNoticeTone.damage,
+        detail:
+            'DC ${option.saveDc} $save save. Failed: ${roll.total}; successful: ${roll.total ~/ 2}. Confirm affected creatures and any ongoing terrain or wall effects at the table.',
+      );
     }
   }
 
@@ -1334,7 +1422,7 @@ extension _MagicItemActions on _CharacterOverviewState {
       SessionEventType.inventory,
       '${item.name} · Final charge',
       detail:
-          'd20: $depletion · ${depletion == 1 ? 'The wand is destroyed.' : 'The wand survives with no charges.'}',
+          'd20: $depletion · ${depletion == 1 ? 'The item is destroyed.' : 'The item survives with no charges.'}',
     );
   }
 

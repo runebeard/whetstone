@@ -6,11 +6,13 @@ class MagicItemSpellOption {
   final int charges;
   final int saveDc;
   final String? guidance;
+  final bool usesOwnerSaveDc;
   const MagicItemSpellOption(
     this.name,
     this.charges,
     this.saveDc, {
     this.guidance,
+    this.usesOwnerSaveDc = false,
   });
 
   Spell get spell => magicItemReferenceSpell(name, saveDc);
@@ -27,6 +29,18 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
   ],
   'wand of polymorph': [MagicItemSpellOption('Polymorph', 1, 15)],
   'wand of web': [MagicItemSpellOption('Web', 1, 13)],
+  'wand of magic detection': [MagicItemSpellOption('Detect Magic', 1, 0)],
+  'staff of fire': [
+    MagicItemSpellOption('Burning Hands', 1, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Fireball', 3, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Wall of Fire', 4, 0, usesOwnerSaveDc: true),
+  ],
+  'staff of frost': [
+    MagicItemSpellOption('Cone of Cold', 5, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Ice Storm', 4, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Fog Cloud', 1, 0),
+    MagicItemSpellOption('Wall of Ice', 4, 0, usesOwnerSaveDc: true),
+  ],
 };
 
 Spell magicItemReferenceSpell(String name, int saveDc) => beta5ReferenceSpell(
