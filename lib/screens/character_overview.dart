@@ -2608,6 +2608,118 @@ class _CharacterOverviewState extends State<CharacterOverview>
     endSelfOffensiveEffects('You dealt Forbiddance damage.');
   }
 
+  Future<(String, int, bool, bool)?> chooseShortTeleportDestination(
+    Spell spell,
+  ) {
+    final door = spell.isDimensionDoor;
+    final maximum = door ? 500 : 30;
+    int? feet = maximum;
+    var destination = '';
+    var companion = false;
+    var occupied = false;
+    return showDialog<(String, int, bool, bool)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => AlertDialog(
+          title: Text('${spell.name} · Destination'),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                door
+                    ? 'Choose a space within 500 feet that you can see, visualize or describe by direction and distance. A willing companion within 5 feet can arrive within 5 feet of your destination.'
+                    : 'Confirm a visible, unoccupied destination within 30 feet. Teleporting does not spend walking movement.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Destination or direction',
+                ),
+                maxLength: 100,
+                onChanged: (value) => update(() => destination = value.trim()),
+              ),
+              TextFormField(
+                initialValue: '$maximum',
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: 'Distance (1–$maximum ft.)',
+                ),
+                onChanged: (value) => update(() => feet = int.tryParse(value)),
+              ),
+              if (door) ...[
+                SwitchListTile(
+                  title: const Text('Bring a willing companion'),
+                  value: companion,
+                  onChanged: (value) => update(() => companion = value),
+                ),
+                SwitchListTile(
+                  title: const Text(
+                    'Occupied or completely obstructed landing',
+                  ),
+                  subtitle: const Text(
+                    'Confirm if either arrival space is blocked. Teleportation fails and each traveler takes 4d6 Force damage.',
+                  ),
+                  value: occupied,
+                  onChanged: (value) => update(() => occupied = value),
+                ),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed:
+                  destination.isEmpty ||
+                      feet == null ||
+                      feet! < 1 ||
+                      feet! > maximum
+                  ? null
+                  : () => Navigator.pop(context, (
+                      destination,
+                      feet!,
+                      occupied,
+                      companion,
+                    )),
+              child: const Text('Confirm destination'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> resolveShortTeleport(
+    Spell spell,
+    (String, int, bool, bool) selection,
+  ) async {
+    final (destination, feet, occupied, companion) = selection;
+    if (spell.isDimensionDoor && occupied) {
+      final damage = const DiceExpression(
+        diceCount: 4,
+        dieSides: 6,
+      ).roll('Dimension Door', diceRoller);
+      addRollNotice(
+        title: 'Dimension Door · Failed',
+        calculation: '4d6: ${damage.dice.join(' + ')} = ${damage.total}',
+        total: damage.total,
+        tone: RollNoticeTone.damage,
+        detail:
+            '$destination · Occupied arrival. Force damage to ${companion ? 'both travelers' : 'the caster'}; no teleportation occurs.',
+      );
+      await applyTeleportForceDamage(damage.total);
+      return;
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${spell.name} · Teleported',
+      detail:
+          '$destination · $feet ft.${companion ? ' with one willing companion' : ''}. No ordinary movement spent.',
+    );
+  }
+
   Future<(String, TeleportFamiliarity, bool)?> chooseTeleportDestination() {
     var destination = '';
     var familiarity = TeleportFamiliarity.veryFamiliar;
@@ -14466,6 +14578,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
+    (String, int, bool, bool)? shortTeleport;
+    if (spell.isMistyStep || spell.isDimensionDoor) {
+      shortTeleport = await chooseShortTeleportDestination(spell);
+      if (!mounted ||
+          shortTeleport == null ||
+          !canSpendSpellAction(spell, fromScroll: scrollName != null)) {
+        return;
+      }
+    }
     (String, TeleportFamiliarity, bool)? teleport;
     if (spell.isTeleport) {
       teleport = await chooseTeleportDestination();
@@ -15042,6 +15163,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       trackSpellAction(spell);
       if (spell.isTimeStop) {
         startTimeStop();
+        return;
+      }
+      if (shortTeleport != null) {
+        await resolveShortTeleport(spell, shortTeleport);
         return;
       }
       if (teleport != null) {

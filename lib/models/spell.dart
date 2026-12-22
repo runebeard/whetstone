@@ -421,6 +421,12 @@ class Spell extends CharacterAction {
       damageFormula == null &&
       normalizedName(name) == 'aid';
 
+  bool get isMistyStep =>
+      level == 2 && !concentration && normalizedName(name) == 'misty step';
+
+  bool get isDimensionDoor =>
+      level == 4 && !concentration && normalizedName(name) == 'dimension door';
+
   bool get isTeleport =>
       level == 7 && !concentration && normalizedName(name) == 'teleport';
 
