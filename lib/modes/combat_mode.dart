@@ -537,7 +537,9 @@ class CombatModeView extends StatelessWidget {
                     character.championLevel >= 3 ||
                     characterState.hasSelfInvisibilityFor(character) ||
                     characterState.hideStealthDc != null ||
-                    characterState.hasTimedCondition(foresightCondition) ||
+                    characterState.hasEffectiveTimedSpellCondition(
+                      foresightCondition,
+                    ) ||
                     characterState.enhancedAbilityFor(character) ==
                         Ability.dexterity
                 ? D20Mode.advantage
@@ -546,9 +548,13 @@ class CombatModeView extends StatelessWidget {
           ?formReferenceCard,
           for (final guidance in characterState.timedSpellGuidance)
             Text(guidance),
-          if (characterState.hasTimedCondition(darkvisionSpellCondition))
+          if (characterState.hasEffectiveTimedSpellCondition(
+            darkvisionSpellCondition,
+          ))
             const Text('Darkvision spell · 150 ft.'),
-          if (characterState.hasTimedCondition(featherFallCondition))
+          if (characterState.hasEffectiveTimedSpellCondition(
+            featherFallCondition,
+          ))
             const Text('Feather Fall · Descend up to 60 ft. per round.'),
           if (characterState.hasTimedCondition(seeInvisibilityCondition))
             const Text(

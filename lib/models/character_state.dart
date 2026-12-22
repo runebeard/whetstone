@@ -221,6 +221,7 @@ class CharacterState {
   final int relentlessRageAttempts;
   final int rageTurnsElapsed;
   final String? concentrationSpellId;
+  final bool antimagicFieldConcentration;
   final Map<String, String> spellSummons;
   final Map<String, String> spellDamageTypes;
   final Map<String, SpellSaveEffect> spellSaveEffects;
@@ -290,6 +291,7 @@ class CharacterState {
     this.relentlessRageAttempts = 0,
     this.rageTurnsElapsed = 0,
     this.concentrationSpellId,
+    this.antimagicFieldConcentration = false,
     this.spellSummons = const {},
     this.spellDamageTypes = const {},
     this.spellSaveEffects = const {},
@@ -411,6 +413,8 @@ class CharacterState {
       if (relentlessRageAttempts > 0)
         'relentlessRageAttempts': relentlessRageAttempts,
       'concentrationSpellId': ?concentrationSpellId,
+      if (concentrationSpellId != null && antimagicFieldConcentration)
+        'antimagicFieldConcentration': true,
       if (concentrationSpellId != null && extendedConcentration)
         'extendedConcentration': true,
       if (spellSummons.isNotEmpty) 'spellSummons': spellSummons,
@@ -602,6 +606,9 @@ class CharacterState {
       relentlessRageAttempts: json['relentlessRageAttempts'] as int? ?? 0,
       rageTurnsElapsed: ((json['rageTurnsElapsed'] as int?) ?? 0).clamp(0, 100),
       concentrationSpellId: json['concentrationSpellId'] as String?,
+      antimagicFieldConcentration:
+          json['concentrationSpellId'] != null &&
+          json['antimagicFieldConcentration'] == true,
       spellSaveEffects: {
         for (final entry
             in (json['spellSaveEffects'] as Map<String, Object?>? ?? const {})
@@ -887,9 +894,11 @@ class CharacterState {
   Set<IncomingDamageType> classResistancesFor(Character character) => {
     ...beastResistancesFor(character),
     ...concentrationResistancesFor(character),
-    if (feastBonus > 0) IncomingDamageType.poison,
-    if (hasTimedCondition(warmFireShieldCondition)) IncomingDamageType.cold,
-    if (hasTimedCondition(chillFireShieldCondition)) IncomingDamageType.fire,
+    if (!antimagicFieldActive && feastBonus > 0) IncomingDamageType.poison,
+    if (hasEffectiveTimedSpellCondition(warmFireShieldCondition))
+      IncomingDamageType.cold,
+    if (hasEffectiveTimedSpellCondition(chillFireShieldCondition))
+      IncomingDamageType.fire,
     for (final type in IncomingDamageType.values)
       if (character.origin?.resistances.contains(type.name) ?? false) type,
     ?landResistanceFor(character),
@@ -919,6 +928,14 @@ class CharacterState {
           activeConditions: {...activeConditions}
             ..removeAll(hunterSuperiorDefenseMarkers),
         );
+
+  bool get antimagicFieldActive =>
+      antimagicFieldConcentration &&
+      concentrationSpellId != null &&
+      canConcentrate;
+
+  bool hasEffectiveTimedSpellCondition(String condition) =>
+      !antimagicFieldActive && hasTimedCondition(condition);
 
   bool hasTimedCondition(String condition) =>
       activeConditions.contains(condition) &&
@@ -984,6 +1001,8 @@ class CharacterState {
       activeConditions.where((condition) => condition.startsWith(hallowPrefix));
 
   List<String> get timedSpellGuidance => [
+    if (antimagicFieldActive)
+      'Antimagic Field · 10-ft. Emanation. Ordinary spell effects and magical damage are suppressed within the aura; timed effects keep counting down. Resolve external magic, Artifact/deity exceptions and magic-item properties at the table.',
     for (final hallow in activeHallows)
       '$hallow · Until dispelled. Warded creature types cannot willingly enter; their possession, Charmed and Frightened effects are suspended within the ward. Apply the selected extra effect to confirmed eligible creatures or the area.',
     for (final cage in activeForcecages)
@@ -1118,9 +1137,10 @@ class CharacterState {
     );
   }
 
-  String? get activeFireShield => hasTimedCondition(warmFireShieldCondition)
+  String? get activeFireShield =>
+      hasEffectiveTimedSpellCondition(warmFireShieldCondition)
       ? warmFireShieldCondition
-      : hasTimedCondition(chillFireShieldCondition)
+      : hasEffectiveTimedSpellCondition(chillFireShieldCondition)
       ? chillFireShieldCondition
       : null;
 
@@ -1138,21 +1158,22 @@ class CharacterState {
     return copyWith(activeConditions: effects, conditionTurns: timers);
   }
 
-  bool get hasPoisonProtection => hasTimedCondition(poisonProtectionCondition);
+  bool get hasPoisonProtection =>
+      hasEffectiveTimedSpellCondition(poisonProtectionCondition);
 
   int? mageArmorClassFor(Character character) =>
-      hasTimedCondition(mageArmorCondition)
+      hasEffectiveTimedSpellCondition(mageArmorCondition)
       ? 13 +
             character.abilityModifierFor(Ability.dexterity) +
             (mageArmorShieldWielded ? 2 : 0)
       : null;
 
   int get shieldSpellArmourBonus =>
-      hasTimedCondition(shieldSpellCondition) ? 5 : 0;
+      hasEffectiveTimedSpellCondition(shieldSpellCondition) ? 5 : 0;
 
   int armourClassWithSpellEffects(int adjustedArmourClass) {
     final shielded = adjustedArmourClass + shieldSpellArmourBonus;
-    return hasTimedCondition(barkskinCondition) && shielded < 17
+    return hasEffectiveTimedSpellCondition(barkskinCondition) && shielded < 17
         ? 17
         : shielded;
   }
@@ -1179,7 +1200,7 @@ class CharacterState {
 
   bool immuneToDamage(IncomingDamageType type) =>
       type == IncomingDamageType.psychic &&
-      hasTimedCondition(mindBlankCondition);
+      hasEffectiveTimedSpellCondition(mindBlankCondition);
 
   int damageAfterResistance(
     int amount,
@@ -1191,7 +1212,8 @@ class CharacterState {
       : type == additionalResistance ||
             additionalResistances.contains(type) ||
             (type == IncomingDamageType.poison &&
-                (hasPoisonProtection || feastBonus > 0)) ||
+                (hasPoisonProtection ||
+                    (!antimagicFieldActive && feastBonus > 0))) ||
             (fiendishResistance != null &&
                 fiendishResistance != IncomingDamageType.force &&
                 fiendishResistance != IncomingDamageType.other &&
@@ -1250,10 +1272,11 @@ class CharacterState {
   Map<String, String> conditionProtectionsFor(Character character) => {
     if (hasSelfHeroismFor(character)) 'Frightened': 'Heroism',
     ...paladinConditionAurasFor(character),
-    if (hasTimedCondition(mindBlankCondition)) 'Charmed': 'Mind Blank',
+    if (hasEffectiveTimedSpellCondition(mindBlankCondition))
+      'Charmed': 'Mind Blank',
     if (windWalkCloud) 'Prone': 'Wind Walk',
-    if (feastBonus > 0) 'Frightened': 'Heroes’ Feast',
-    if (feastBonus > 0) 'Poisoned': 'Heroes’ Feast',
+    if (!antimagicFieldActive && feastBonus > 0) 'Frightened': 'Heroes’ Feast',
+    if (!antimagicFieldActive && feastBonus > 0) 'Poisoned': 'Heroes’ Feast',
   };
 
   int heroismTemporaryHpFor(Character character) {
@@ -1603,6 +1626,7 @@ class CharacterState {
     int? relentlessRageAttempts,
     int? rageTurnsElapsed,
     String? concentrationSpellId,
+    bool? antimagicFieldConcentration,
     Map<String, String>? spellSummons,
     Map<String, String>? spellDamageTypes,
     Map<String, SpellSaveEffect>? spellSaveEffects,
@@ -1762,6 +1786,12 @@ class CharacterState {
       concentrationSpellId: clearConcentration
           ? null
           : concentrationSpellId ?? this.concentrationSpellId,
+      antimagicFieldConcentration: clearConcentration
+          ? false
+          : antimagicFieldConcentration ??
+                ((concentrationSpellId == null ||
+                        concentrationSpellId == this.concentrationSpellId) &&
+                    this.antimagicFieldConcentration),
       spellDamageTypes: spellDamageTypes ?? this.spellDamageTypes,
       spellSaveEffects: spellSaveEffects ?? this.spellSaveEffects,
       extendedConcentration:

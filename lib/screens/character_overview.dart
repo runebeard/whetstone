@@ -221,7 +221,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? character.fastMovementSpeedBonus
         : 0;
     final longstriderBonus =
-        characterState.hasTimedCondition(longstriderCondition) ? 10 : 0;
+        characterState.hasEffectiveTimedSpellCondition(longstriderCondition)
+        ? 10
+        : 0;
     final monkBonus =
         activeWildShape == null &&
             character.monkUnarmoredConfirmed &&
@@ -271,7 +273,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final spellFlight = selfConcentration && isFlySpell(spell);
     final spellClimb = selfConcentration && spell.isSpiderClimb;
     final swimmingMatchesWalking =
-        characterState.hasTimedCondition(freedomOfMovementCondition) ||
+        characterState.hasEffectiveTimedSpellCondition(
+          freedomOfMovementCondition,
+        ) ||
         activeAlterSelf?.$1 == AlterSelfForm.aquatic;
     if (form != null) {
       final fly = form.flyingSpeed;
@@ -452,7 +456,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         modes: modes,
         jumpLimitFor: movementJumpLimit,
         beastForm: activeWildShape != null,
-        ignoresDifficultTerrain: characterState.hasTimedCondition(
+        ignoresDifficultTerrain: characterState.hasEffectiveTimedSpellCondition(
           freedomOfMovementCondition,
         ),
       ),
@@ -473,7 +477,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (allowance == null) return;
     final terrainCost =
         difficult &&
-        !characterState.hasTimedCondition(freedomOfMovementCondition);
+        !characterState.hasEffectiveTimedSpellCondition(
+          freedomOfMovementCondition,
+        );
     final cost =
         mode.costPerFoot(
           hasMatchingSpeed: allowance.hasMatchingSpeed,
@@ -534,7 +540,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       !selfResilientSphere &&
       currentMode == CharacterMode.combat &&
       !cloudMovementOnly &&
-      characterState.hasTimedCondition(jumpSpellCondition) &&
+      characterState.hasEffectiveTimedSpellCondition(jumpSpellCondition) &&
       !turnMovement.spellJumpUsed &&
       maximumRemainingMovement >= 10;
 
@@ -619,7 +625,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       !selfResilientSphere &&
       !cloudMovementOnly &&
       currentMode == CharacterMode.combat &&
-      characterState.hasTimedCondition(waterWalkCondition) &&
+      characterState.hasEffectiveTimedSpellCondition(waterWalkCondition) &&
       characterState.canConcentrate &&
       !movementBlocked &&
       !usedCombatActions.contains(CombatActionCost.bonusAction);
@@ -885,6 +891,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .normalizeDragonCompanion(character)
         .normalizeSpellDamageTypes(character)
         .normalizeWildShape(character);
+    if (characterState
+            .activeConcentrationSpellFor(character)
+            ?.isAntimagicField ==
+        true) {
+      characterState = characterState.copyWith(
+        antimagicFieldConcentration: true,
+      );
+    }
     if (character.heavyArmourConfirmed) {
       characterState = characterState.endRage();
     }
@@ -3070,6 +3084,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
             ?detectionNotes,
+            if (spell.isAntimagicField)
+              'A 10-ft. aura surrounds you. Spells and ordinary magic cannot enter or function within it. Neither teleportation nor planar travel is possible there. Dispel Magic cannot end it; Artifact and deity exceptions are table-confirmed.',
             if (spell.isArcaneEye)
               'Invisible and invulnerable eye hovers and sees in every direction with Darkvision 30 ft. It can move 30 ft. with a Bonus Action and pass through an opening at least 1 inch wide.',
             if (spell.isLocateCreature || spell.isLocateObject)
@@ -5991,7 +6007,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final windWalkDescent = characterState.hasTimedCondition(
       windWalkDescentCondition,
     );
-    if (characterState.hasTimedCondition(featherFallCondition) ||
+    if (characterState.hasEffectiveTimedSpellCondition(featherFallCondition) ||
         windWalkDescent) {
       updateCharacterState(
         characterState.copyWith(
@@ -6138,6 +6154,44 @@ class _CharacterOverviewState extends State<CharacterOverview>
     IncomingDamageType type, {
     bool falling = false,
   }) async {
+    if (characterState.antimagicFieldActive && damage > 0 && !falling) {
+      final state = characterState;
+      final magical = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Antimagic Field · Damage source'),
+          content: const Text(
+            'Confirm whether this damage is from an ordinary magical effect suppressed by the aura. Mundane damage and allowed Artifact or deity effects still resolve normally.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Mundane or permitted effect'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Suppressed magical effect'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || magical == null || !identical(state, characterState)) {
+        return null;
+      }
+      if (magical) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Antimagic Field · Damage prevented',
+          detail:
+              '$damage ${type.label} damage from a suppressed magical effect.',
+        );
+        return 0;
+      }
+    }
     if (selfResilientSphere && damage > 0) {
       final state = characterState;
       final outside = await showDialog<bool>(
@@ -6247,6 +6301,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }) async {
     if (!falling &&
         damage > 0 &&
+        !characterState.antimagicFieldActive &&
         characterState.activeMirrorImageDuplicates > 0) {
       final redirected = await resolveMirrorImageHit();
       if (!mounted || redirected == null) return null;
@@ -7032,6 +7087,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
         name.startsWith('spell scroll:') ||
         (name.startsWith('spell scroll (') && name.endsWith(')')) ||
         name.endsWith(' spell scroll');
+    if (characterState.antimagicFieldActive &&
+        (scroll || name.startsWith('potion of '))) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Antimagic Field suppresses this magical item.'),
+        ),
+      );
+      return;
+    }
     if (!scroll) {
       consumeItem(index);
       return;
@@ -9727,6 +9791,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool canSpendSpellAction(Spell spell, {bool fromScroll = false}) {
+    if (characterState.antimagicFieldActive) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Antimagic Field prevents casting spells. End concentration to cast again.',
+          ),
+        ),
+      );
+      return false;
+    }
     if (cloudMovementOnly) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -10853,7 +10927,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void rollBlink() {
     final state = characterState;
-    if (!state.blinkActive || state.blinkRolled) return;
+    if (state.antimagicFieldActive || !state.blinkActive || state.blinkRolled) {
+      return;
+    }
     final die = diceRoller.rollDie(6);
     updateCharacterState(state.recordBlinkRoll(die));
     recordSessionEvent(
@@ -11446,6 +11522,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (!characterState.windWalkActive) return;
     bool canShift() =>
+        !characterState.antimagicFieldActive &&
         characterState.windWalkActive &&
         characterState.windWalkShiftCondition == null &&
         characterState.canConcentrate &&
@@ -17190,6 +17267,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               spell.isPassWithoutTrace ||
               spell.isMislead ||
               spell.isLocateCreature ||
+              spell.isAntimagicField ||
               spell.isArcaneEye ||
               spell.isAntilifeShell
         ? 600
@@ -17301,6 +17379,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           .copyWith(clearConcentration: true)
           .copyWith(
             concentrationSpellId: spell.id,
+            antimagicFieldConcentration: spell.isAntimagicField,
             delayedBlastDice: spell.isDelayedBlastFireball
                 ? 12 + ((slotLevel ?? spell.level) - 7).clamp(0, 2)
                 : null,
@@ -22374,7 +22453,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final selected = useSelectedMode ? nextRollMode : D20Mode.normal;
     final advantage =
         hasAdvantage ||
-        characterState.hasTimedCondition(foresightCondition) ||
+        characterState.hasEffectiveTimedSpellCondition(foresightCondition) ||
         selected == D20Mode.advantage ||
         (includeLucky && luckyAdvantageArmed && canUseLucky);
     final disadvantage = hasDisadvantage || selected == D20Mode.disadvantage;
@@ -22495,7 +22574,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!attackRoll &&
         !savingThrow &&
         checkAbility == Ability.charisma &&
-        characterState.hasTimedCondition(glibnessCondition) &&
+        characterState.hasEffectiveTimedSpellCondition(glibnessCondition) &&
         (minimumRoll ?? 0) < 15) {
       minimumRoll = 15;
       minimumRollReason = 'Glibness';
@@ -30210,6 +30289,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || choice == null || currentMode != CharacterMode.combat) {
       return;
     }
+    if (choice == 'Magic Item' && characterState.antimagicFieldActive) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Antimagic Field suppresses magic items.'),
+        ),
+      );
+      return;
+    }
     if (choice == 'Escape Grapple') {
       await escapeGrapple();
       return;
@@ -30690,7 +30777,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       thiefReflexesUsed = extra;
     }
-    if (characterState.blinkActive && !characterState.blinkRolled) rollBlink();
+    if (!characterState.antimagicFieldActive &&
+        characterState.blinkActive &&
+        !characterState.blinkRolled) {
+      rollBlink();
+    }
     if (characterState.blinkEthereal) {
       recordSessionEvent(
         SessionEventType.combat,
@@ -30801,7 +30892,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var updated = characterState
         .advanceConcentrationTurn()
         .advanceConditionTurn();
-    if (updated.hasTimedCondition(regenerateCondition) &&
+    if (updated.hasEffectiveTimedSpellCondition(regenerateCondition) &&
         updated.currentHp < updated.maxHp &&
         updated.deathSaveFailures < 3 &&
         updated.exhaustionLevel < 6) {
@@ -31197,7 +31288,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   ShillelaghWeapon? get activeShillelaghWeapon =>
-      characterState.hasTimedCondition(shillelaghCondition)
+      characterState.hasEffectiveTimedSpellCondition(shillelaghCondition)
       ? characterState.shillelaghWeapon
       : null;
 
@@ -31412,7 +31503,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final physical = characterForPhysicalChecks;
     if (form != null) return physical.copyWith(weapons: form.combatAttacks);
     final imbued = activeShillelaghWeapon;
-    final magic = characterState.hasTimedCondition(magicWeaponCondition)
+    final magic =
+        characterState.hasEffectiveTimedSpellCondition(magicWeaponCondition)
         ? characterState.magicWeapon
         : null;
     if (imbued != null || magic != null) {
@@ -32789,11 +32881,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
             )
             ? recordMovementSegment
             : null,
-        jumpActive: characterState.hasTimedCondition(jumpSpellCondition),
+        jumpActive: characterState.hasEffectiveTimedSpellCondition(
+          jumpSpellCondition,
+        ),
         onSpellJump: canUseSpellJump ? useSpellJump : null,
         treeStrideActive: treeStrideActive,
         onTreeStride: canUseTreeStride ? useTreeStride : null,
-        waterWalkActive: characterState.hasTimedCondition(waterWalkCondition),
+        waterWalkActive: characterState.hasEffectiveTimedSpellCondition(
+          waterWalkCondition,
+        ),
         onWaterWalkCrossing: canCrossWaterWalkSurface
             ? crossWaterWalkSurface
             : null,
