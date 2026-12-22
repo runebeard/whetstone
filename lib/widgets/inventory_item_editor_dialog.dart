@@ -72,7 +72,10 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
             ? widget.item?.linkedWeaponId
             : null,
         magicItemDetails: quantity == 0
-            ? widget.item?.magicItemDetails?.copyWith(attuned: false)
+            ? widget.item?.magicItemDetails?.copyWith(
+                attuned: false,
+                applyPassiveBonuses: false,
+              )
             : widget.item?.magicItemDetails,
         armourDetails: widget.item?.armourDetails,
       ),
@@ -135,11 +138,7 @@ class _InventoryItemEditorDialogState extends State<InventoryItemEditorDialog> {
                   final quantity = int.tryParse(value ?? '');
                   if (quantity != null &&
                       quantity > 1 &&
-                      widget
-                              .item
-                              ?.magicItemDetails
-                              ?.requiresIndividualTracking ==
-                          true) {
+                      widget.item?.requiresSeparateMagicItem == true) {
                     return 'Track each magic item separately';
                   }
                   return quantity == null || quantity < 0 || quantity > 999

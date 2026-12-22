@@ -22,6 +22,7 @@ class CombatModeView extends StatelessWidget {
   final CharacterState characterState;
   final int? formArmourClass;
   final int armourClassBonus;
+  final int magicItemArmourClassBonus;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
   final bool matchingClimb;
@@ -178,6 +179,7 @@ class CombatModeView extends StatelessWidget {
     required this.characterState,
     this.formArmourClass,
     this.armourClassBonus = 0,
+    this.magicItemArmourClassBonus = 0,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
     this.matchingClimb = false,
@@ -513,6 +515,7 @@ class CombatModeView extends StatelessWidget {
             magicArmourClass: characterState.mageArmorClassFor(character),
             armourClassBonus:
                 armourClassBonus +
+                magicItemArmourClassBonus +
                 characterState.concentrationArmourBonusFor(character),
             conditionProtections: (state) =>
                 state.conditionProtectionsFor(character),
@@ -591,6 +594,23 @@ class CombatModeView extends StatelessWidget {
           if (armourClassBonus > 0)
             const Text(
               'Smite of Protection · Half Cover (+2 AC and Dexterity saves) until your next turn. Confirm allies in the aura at the table.',
+            ),
+          if (magicItemArmourClassBonus != 0 ||
+              character.magicItemSavingThrowBonus != 0 ||
+              character.magicItemSpellAttackBonus != 0 ||
+              character.magicItemSpellSaveDcBonus != 0)
+            Text(
+              [
+                'Magic item bonuses',
+                if (magicItemArmourClassBonus != 0)
+                  'AC $magicItemArmourClassBonus',
+                if (character.magicItemSavingThrowBonus != 0)
+                  'Saves ${character.magicItemSavingThrowBonus}',
+                if (character.magicItemSpellAttackBonus != 0)
+                  'Spell attacks ${character.magicItemSpellAttackBonus}',
+                if (character.magicItemSpellSaveDcBonus != 0)
+                  'Spell save DC ${character.magicItemSpellSaveDcBonus}',
+              ].join(' · '),
             ),
           const SizedBox(height: 20),
           if (onNextTurn != null) ...[

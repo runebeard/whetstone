@@ -117,6 +117,9 @@ class Character {
   // Derived live bonuses are not part of the saved character definition.
   final int savingThrowBonus;
   final int dexteritySavingThrowBonus;
+  final int magicItemSavingThrowBonus;
+  final int magicItemSpellAttackBonus;
+  final int magicItemSpellSaveDcBonus;
   // Keep recovered class rules intact until their format can be decoded.
   final Object? savedClassRules;
   final int level;
@@ -228,6 +231,9 @@ class Character {
     this.saveModifierMinimums = const {},
     this.savingThrowBonus = 0,
     this.dexteritySavingThrowBonus = 0,
+    this.magicItemSavingThrowBonus = 0,
+    this.magicItemSpellAttackBonus = 0,
+    this.magicItemSpellSaveDcBonus = 0,
     this.savedClassRules,
     required this.level,
     required this.currentHp,
@@ -296,6 +302,9 @@ class Character {
     Map<Ability, int>? saveModifierMinimums,
     int? savingThrowBonus,
     int? dexteritySavingThrowBonus,
+    int? magicItemSavingThrowBonus,
+    int? magicItemSpellAttackBonus,
+    int? magicItemSpellSaveDcBonus,
     int? level,
     int? currentHp,
     int? maxHp,
@@ -367,6 +376,12 @@ class Character {
       savingThrowBonus: savingThrowBonus ?? this.savingThrowBonus,
       dexteritySavingThrowBonus:
           dexteritySavingThrowBonus ?? this.dexteritySavingThrowBonus,
+      magicItemSavingThrowBonus:
+          magicItemSavingThrowBonus ?? this.magicItemSavingThrowBonus,
+      magicItemSpellAttackBonus:
+          magicItemSpellAttackBonus ?? this.magicItemSpellAttackBonus,
+      magicItemSpellSaveDcBonus:
+          magicItemSpellSaveDcBonus ?? this.magicItemSpellSaveDcBonus,
       savedClassRules: savedClassRules,
       level: level ?? this.level,
       currentHp: currentHp ?? this.currentHp,
@@ -827,7 +842,9 @@ class Character {
       deriveAttackModifier: true,
       castingAbility: final ability?,
     )) {
-      return proficiencyBonus + abilityModifierFor(ability);
+      return proficiencyBonus +
+          abilityModifierFor(ability) +
+          magicItemSpellAttackBonus;
     }
     if (action is Spell &&
         (action.isEldritchBlast ||
@@ -840,10 +857,15 @@ class Character {
               ? Ability.charisma
               : null);
       if (ability != null) {
-        return proficiencyBonus + abilityModifierFor(ability);
+        return proficiencyBonus +
+            abilityModifierFor(ability) +
+            magicItemSpellAttackBonus;
       }
     }
-    return action.rollModifier;
+    final modifier = action.rollModifier;
+    return modifier == null
+        ? null
+        : modifier + (action is Spell ? magicItemSpellAttackBonus : 0);
   }
 
   bool get hasWardenTraining =>
@@ -1092,6 +1114,7 @@ class Character {
     return 8 +
         proficiencyBonus +
         abilityModifierFor(ability) +
+        magicItemSpellSaveDcBonus +
         (benefitsFromInnateSorcery(spell) ? 1 : 0);
   }
 
@@ -1204,6 +1227,7 @@ class Character {
       modifier:
           (minimum != null && minimum > modifier ? minimum : modifier) +
           savingThrowBonus +
+          magicItemSavingThrowBonus +
           (ability == Ability.dexterity ? dexteritySavingThrowBonus : 0),
       proficient: proficient || minimum != null,
     );

@@ -1,6 +1,157 @@
 part of 'character_overview.dart';
 
 extension _MagicItemActions on _CharacterOverviewState {
+  Iterable<MagicItemDetails> get activeMagicItemPassives sync* {
+    if (characterState.antimagicFieldActive ||
+        activeWildShape != null ||
+        cloudMovementOnly) {
+      return;
+    }
+    final seen = <String>{};
+    for (final item in inventory) {
+      final details = item.magicItemDetails;
+      if (item.quantity != 1 ||
+          !item.equipped ||
+          details == null ||
+          !details.applyPassiveBonuses ||
+          (details.requiresAttunement && !details.attuned) ||
+          !seen.add(item.normalizedEquipmentName)) {
+        continue;
+      }
+      yield details;
+    }
+  }
+
+  int get magicItemArmourClassBonus => activeMagicItemPassives.fold(
+    0,
+    (sum, details) => sum + details.armourClassBonus,
+  );
+
+  bool isAnotherAttunedCopy(InventoryItem item) => inventory.any(
+    (other) =>
+        !identical(item, other) &&
+        !other.isDepleted &&
+        other.normalizedEquipmentName == item.normalizedEquipmentName &&
+        other.magicItemDetails?.attuned == true,
+  );
+
+  bool hasLinkedMagicWeapon(String weaponId, {InventoryItem? except}) =>
+      inventory.any(
+        (item) =>
+            !identical(item, except) &&
+            !item.isDepleted &&
+            item.canLinkMagicWeapon &&
+            item.linkedWeaponId == weaponId,
+      );
+
+  Weapon applyMagicItemWeapon(Weapon weapon) {
+    if (characterState.antimagicFieldActive ||
+        activeWildShape != null ||
+        cloudMovementOnly) {
+      return weapon;
+    }
+    final item = inventory
+        .where(
+          (item) =>
+              item.canLinkMagicWeapon &&
+              item.equipped &&
+              item.linkedWeaponId == weapon.id &&
+              item.magicItemDetails!.applyPassiveBonuses &&
+              (!item.magicItemDetails!.requiresAttunement ||
+                  item.magicItemDetails!.attuned),
+        )
+        .firstOrNull;
+    if (item == null) return weapon;
+    final details = item.magicItemDetails!;
+    String? increased(String? formula) {
+      if (formula == null) return null;
+      final dice = DiceExpression.tryParse(formula);
+      if (dice != null) {
+        return dice.withModifierBonus(details.damageBonus).notation;
+      }
+      final fixed = int.tryParse(formula);
+      return fixed == null ? formula : '${fixed + details.damageBonus}';
+    }
+
+    return weapon.withAttackProfile(
+      ability: weapon.attackAbility,
+      attackModifier: weapon.attackModifier + details.attackBonus,
+      damageFormula: increased(weapon.damageFormula),
+      versatileDamageFormula: increased(weapon.versatileDamageFormula),
+      damageType: weapon.damageType,
+    );
+  }
+
+  Future<void> linkMagicWeapon(InventoryItem item) async {
+    final options = character.weapons
+        .where((weapon) => !hasLinkedMagicWeapon(weapon.id, except: item))
+        .toList();
+    if (options.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Add a compatible weapon to the character first.'),
+        ),
+      );
+      return;
+    }
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('Link ${item.name}'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm this weapon is the compatible magic item and its listed bonuses apply now. The weapon profile and other manually entered statistics must exclude these bonuses.',
+            ),
+          ),
+          for (final weapon in options)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, weapon.id),
+              child: Text(weapon.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        !inventory.contains(item) ||
+        !character.weapons.any((weapon) => weapon.id == selected) ||
+        hasLinkedMagicWeapon(selected, except: item)) {
+      return;
+    }
+    final details = item.magicItemDetails!;
+    final enabled = !details.requiresAttunement || details.attuned;
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        linkedWeaponId: selected,
+        equipped: enabled,
+        magicItemDetails: details.copyWith(applyPassiveBonuses: enabled),
+      ),
+    );
+    if (characterState.magicWeapon?.weaponId == selected) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {...characterState.activeConditions}
+            ..remove(magicWeaponCondition),
+          conditionTurns: {...characterState.conditionTurns}
+            ..remove(magicWeaponCondition),
+        ),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.inventory,
+      '${item.name} · Weapon linked',
+      detail: character.weapons
+          .singleWhere((weapon) => weapon.id == selected)
+          .name,
+    );
+  }
+
   bool get hasUseMagicDevice => hasThiefUseMagicDevice(character);
 
   int get attunementLimit => hasUseMagicDevice ? 4 : 3;
@@ -110,6 +261,31 @@ extension _MagicItemActions on _CharacterOverviewState {
             Text('Attunement $attunedItemCount/$attunementLimit'),
             if (details.requiresAttunement)
               Text(details.attuned ? 'Attuned' : 'Requires attunement'),
+            if (details.hasPassiveBonuses) ...[
+              Text(
+                [
+                  if (details.armourClassBonus != 0)
+                    'AC ${details.armourClassBonus}',
+                  if (details.savingThrowBonus != 0)
+                    'Saves ${details.savingThrowBonus}',
+                  if (details.spellAttackBonus != 0)
+                    'Spell attacks ${details.spellAttackBonus}',
+                  if (details.spellSaveDcBonus != 0)
+                    'Spell save DC ${details.spellSaveDcBonus}',
+                ].join(' · '),
+              ),
+              Text(
+                details.applyPassiveBonuses &&
+                        item.equipped &&
+                        (!details.requiresAttunement || details.attuned)
+                    ? 'Bonuses enabled'
+                    : 'Bonuses disabled',
+              ),
+            ],
+            if (item.canLinkMagicWeapon)
+              Text(
+                'Weapon bonuses · Attack ${details.attackBonus}, damage ${details.damageBonus} · ${character.weapons.where((weapon) => weapon.id == item.linkedWeaponId).firstOrNull?.name ?? 'No weapon linked'}',
+              ),
             if (details.maximumCharges > 0)
               Text(
                 '${details.currentCharges}/${details.maximumCharges} charges',
@@ -136,10 +312,36 @@ extension _MagicItemActions on _CharacterOverviewState {
                   details.attuned ||
                       (singleItem &&
                           currentMode != CharacterMode.combat &&
+                          !isAnotherAttunedCopy(item) &&
                           attunedItemCount < attunementLimit)
                   ? () => Navigator.pop(context, 'attune')
                   : null,
               child: Text(details.attuned ? 'End attunement' : 'Attune'),
+            ),
+          if (item.canLinkMagicWeapon)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'link'),
+              child: const Text('Link weapon'),
+            ),
+          if (item.canLinkMagicWeapon && item.linkedWeaponId != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'unlink'),
+              child: const Text('Unlink weapon'),
+            ),
+          if (details.hasPassiveBonuses ||
+              (item.canLinkMagicWeapon && item.linkedWeaponId != null))
+            TextButton(
+              onPressed:
+                  details.applyPassiveBonuses ||
+                      (singleItem &&
+                          (!details.requiresAttunement || details.attuned))
+                  ? () => Navigator.pop(context, 'passives')
+                  : null,
+              child: Text(
+                details.applyPassiveBonuses
+                    ? 'Disable passive bonuses'
+                    : 'Enable passive bonuses',
+              ),
             ),
           if (singleItem && details.maximumCharges > 0) ...[
             if (details.rechargeTrigger == 'dawn' &&
@@ -195,17 +397,72 @@ extension _MagicItemActions on _CharacterOverviewState {
           confirmed != true ||
           (!ending &&
               (currentMode == CharacterMode.combat ||
+                  isAnotherAttunedCopy(item) ||
                   attunedItemCount >= attunementLimit))) {
         return;
       }
       updateInventory(
         () => inventory[inventory.indexOf(item)] = item.copyWith(
-          magicItemDetails: details.copyWith(attuned: !ending),
+          magicItemDetails: details.copyWith(
+            attuned: !ending,
+            applyPassiveBonuses: ending ? false : details.applyPassiveBonuses,
+          ),
         ),
       );
       recordSessionEvent(
         SessionEventType.inventory,
         '${item.name} · ${ending ? 'Attunement ended' : 'Attuned'}',
+      );
+    } else if (choice == 'link') {
+      await linkMagicWeapon(item);
+    } else if (choice == 'unlink') {
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.copyWith(
+          clearLinkedWeaponId: true,
+          magicItemDetails: details.copyWith(
+            applyPassiveBonuses:
+                details.hasPassiveBonuses && details.applyPassiveBonuses,
+          ),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · Weapon unlinked',
+      );
+    } else if (choice == 'passives') {
+      final enable = !details.applyPassiveBonuses;
+      final confirmed =
+          !enable ||
+          await showDialog<bool>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Enable passive bonuses'),
+                  content: const Text(
+                    'Confirm you are wearing or holding the item, meet its requirements and its listed bonuses apply now. Your manually entered base AC, saves and spell modifiers must exclude these bonuses. Resolve situational or weapon-specific bonuses at the table.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Confirm bonuses'),
+                    ),
+                  ],
+                ),
+              ) ==
+              true;
+      if (!stillCarried() || !confirmed) return;
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.copyWith(
+          equipped: enable ? true : item.equipped,
+          magicItemDetails: details.copyWith(applyPassiveBonuses: enable),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · Passive bonuses ${enable ? 'enabled' : 'disabled'}',
       );
     } else if (choice == 'edit') {
       final amount = await showDialog<int>(

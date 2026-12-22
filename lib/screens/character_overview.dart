@@ -1526,7 +1526,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? null
         : characterState.concentrationFromScroll
         ? activeConcentrationSpell!.scrollSaveDc
-        : character.spellSaveDc(activeConcentrationSpell!);
+        : characterForPhysicalChecks.spellSaveDc(activeConcentrationSpell!);
     final blastRemaining = characterState.concentrationTurnsRemaining ?? 1;
     final wallDisappears =
         activeConcentrationSpell?.isWallOfStone == true &&
@@ -3260,7 +3260,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<String?> chooseForcecage(Spell spell, {required bool fromScroll}) {
     var location = '';
-    final dc = fromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell);
+    final dc = fromScroll
+        ? spell.scrollSaveDc
+        : characterForPhysicalChecks.spellSaveDc(spell);
     return showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
@@ -3417,7 +3419,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final selected = <String>{};
     var reversed = false;
     var location = '';
-    final dc = fromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell);
+    final dc = fromScroll
+        ? spell.scrollSaveDc
+        : characterForPhysicalChecks.spellSaveDc(spell);
     return showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
@@ -3592,7 +3596,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             if (spell.isMislead)
               'Your intangible, invulnerable double lasts while you concentrate. ${trackingSelf ? 'You are Invisible until you attack, deal damage or cast another spell.' : 'Your invisibility has ended.'} You can see and hear through the double. Move it up to twice your Speed or have it gesture and speak with a Magic action.',
             if (spell.isSilentImage)
-              'Visual image no larger than a 15-ft. cube. Move it within range with a Magic action. Physical interaction reveals the illusion; Study permits an Intelligence (Investigation) check against ${characterState.concentrationFromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell) ?? 'your spell save DC'}.',
+              'Visual image no larger than a 15-ft. cube. Move it within range with a Magic action. Physical interaction reveals the illusion; Study permits an Intelligence (Investigation) check against ${characterState.concentrationFromScroll ? spell.scrollSaveDc : characterForPhysicalChecks.spellSaveDc(spell) ?? 'your spell save DC'}.',
             if (spell.isAlterSelf)
               switch (activeAlterSelf?.$1) {
                 AlterSelfForm.aquatic =>
@@ -9561,7 +9565,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     HapticFeedback.selectionClick();
-    final modifier = character.attackModifierFor(action);
+    final modifier = characterForPhysicalChecks.attackModifierFor(action);
     if (modifier == null ||
         (action is Spell &&
             (!action.isAvailableInCombat || action.isProduceFlame))) {
@@ -10714,7 +10718,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Ability? healingCastingAbility(Spell spell) {
     if (spell.concentration ||
         spell.damageFormula != null ||
-        character.attackModifierFor(spell) != null) {
+        characterForPhysicalChecks.attackModifierFor(spell) != null) {
       return null;
     }
     if (spell.isLifeDomainGrant &&
@@ -10870,7 +10874,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || effect == null) return null;
-    final dc = fromScroll ? spell.scrollSaveDc : character.spellSaveDc(spell);
+    final dc = fromScroll
+        ? spell.scrollSaveDc
+        : characterForPhysicalChecks.spellSaveDc(spell);
     final target = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -11145,7 +11151,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final name = target.substring(prefix.length);
     final dc = state.concentrationFromScroll
         ? spell.scrollSaveDc
-        : character.spellSaveDc(spell);
+        : characterForPhysicalChecks.spellSaveDc(spell);
     final successful = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -13843,7 +13849,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell.level == 6 &&
         !spell.concentration &&
         spell.damageFormula == null &&
-        character.attackModifierFor(spell) == null;
+        characterForPhysicalChecks.attackModifierFor(spell) == null;
     (bool, int)? healingTargets;
     if (fixedHealing || (scrollName == null && healingAbility != null)) {
       healingTargets = await chooseHealingTargets(spell);
@@ -13858,13 +13864,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell.level == 2 &&
         !spell.concentration &&
         spell.damageFormula == null &&
-        character.attackModifierFor(spell) == null;
+        characterForPhysicalChecks.attackModifierFor(spell) == null;
     final greaterRestoration =
         Spell.normalizedName(spell.name) == 'greater restoration' &&
         spell.level == 5 &&
         !spell.concentration &&
         spell.damageFormula == null &&
-        character.attackModifierFor(spell) == null;
+        characterForPhysicalChecks.attackModifierFor(spell) == null;
     (bool, String)? restorationTarget;
     if (lesserRestoration || greaterRestoration) {
       restorationTarget = await chooseRestorationTarget(
@@ -14213,7 +14219,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell.level == 4 &&
         !spell.concentration &&
         spell.damageFormula == null &&
-        character.attackModifierFor(spell) == null) {
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       freedomTarget = await chooseSpellSelfTarget(
         'Freedom of Movement target',
         'Confirm whether you are one of the willing creatures touched. '
@@ -14350,7 +14356,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     String? levitateTarget;
-    if (spell.isLevitate && character.attackModifierFor(spell) == null) {
+    if (spell.isLevitate &&
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       levitateTarget = spell.id == WarlockInvocation.ascendantStep.spellId
           ? 'Self'
           : await showDialog<String>(
@@ -14382,7 +14389,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     String? climbTarget;
-    if (spell.isSpiderClimb && character.attackModifierFor(spell) == null) {
+    if (spell.isSpiderClimb &&
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       final self = await chooseSpellSelfTarget(
         'Spider Climb · Target',
         'Confirm a willing creature you touch. It can climb walls and ceilings hands-free. Higher-level slots add one target per level above 2.',
@@ -14395,7 +14403,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       climbTarget = self ? 'Self' : 'Other creature';
     }
     String? enhancementTarget;
-    if (spell.isEnhanceAbility && character.attackModifierFor(spell) == null) {
+    if (spell.isEnhanceAbility &&
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       final self = await chooseSpellSelfTarget(
         'Enhance Ability · Target',
         'Confirm the creatures you touch. Choose one ability per target. Higher-level slots add one target per level above 2.',
@@ -14444,7 +14453,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     var existingStorm = false;
-    if (spell.isCallLightning && character.attackModifierFor(spell) == null) {
+    if (spell.isCallLightning &&
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       final choice = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -14510,7 +14520,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       unanchoredWeb = !anchored;
     }
     bool? heroismTarget;
-    if (spell.isHeroism && character.attackModifierFor(spell) == null) {
+    if (spell.isHeroism &&
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       heroismTarget = await chooseSpellSelfTarget(
         'Heroism · Target',
         'Confirm a willing creature you touch. It is immune to Frightened and gains '
@@ -14524,7 +14535,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     bool? hasteTarget;
-    if (spell.isHaste && character.attackModifierFor(spell) == null) {
+    if (spell.isHaste &&
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       hasteTarget = await chooseSpellSelfTarget(
         'Haste · Target',
         'Confirm one willing creature within 30 ft. The target doubles Speed, '
@@ -14542,7 +14554,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if ((spell.isProtectionFromEnergy ||
             spell.isStoneskin ||
             spell.isProtectionFromEvilAndGood) &&
-        character.attackModifierFor(spell) == null) {
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       final usesComponents =
           scrollName == null && interveningSpellId != spell.id;
       final components = usesComponents
@@ -14595,7 +14607,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell.level == 1 &&
         spell.concentration &&
         spell.damageFormula == null &&
-        character.attackModifierFor(spell) == null) {
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       shieldOfFaithTarget = await chooseSpellSelfTarget(
         'Shield of Faith · Target',
         'Confirm a creature within range. It gains +2 AC while you concentrate.',
@@ -14931,7 +14943,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (timedSpellEffects != null &&
         !spell.concentration &&
         spell.damageFormula == null &&
-        character.attackModifierFor(spell) == null) {
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       timedSpellSelf =
           timedSpellEffects.others == null ||
               (spell.id == WarlockInvocation.otherworldlyLeap.spellId &&
@@ -14971,7 +14983,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spell.level == 1 &&
         !spell.concentration &&
         spell.damageFormula == null &&
-        character.attackModifierFor(spell) == null;
+        characterForPhysicalChecks.attackModifierFor(spell) == null;
     final mageArmorTurns = extendingSpell(spell) ? 9600 : 4800;
     (bool, bool)? mageArmorTarget;
     if (mageArmor) {
@@ -14991,7 +15003,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         spellActionCost(spell) == CombatActionCost.reaction &&
         !spell.concentration &&
         spell.damageFormula == null &&
-        character.attackModifierFor(spell) == null) {
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       shieldTrigger = await chooseShieldTrigger();
       if (!mounted ||
           shieldTrigger == null ||
@@ -15000,7 +15012,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     final counterspell =
-        spell.isCounterspell && character.attackModifierFor(spell) == null;
+        spell.isCounterspell &&
+        characterForPhysicalChecks.attackModifierFor(spell) == null;
     if (counterspell) {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -15030,7 +15043,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     }
     List<int>? dispelLevels;
-    if (spell.isDispelMagic && character.attackModifierFor(spell) == null) {
+    if (spell.isDispelMagic &&
+        characterForPhysicalChecks.attackModifierFor(spell) == null) {
       dispelLevels = await chooseDispelLevels();
       if (!mounted ||
           dispelLevels == null ||
@@ -15074,7 +15088,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if ((!spell.isVampiricTouch &&
-            character.attackModifierFor(spell) != null) ||
+            characterForPhysicalChecks.attackModifierFor(spell) != null) ||
         (((spell.deriveAttackModifier && !spell.isVampiricTouch) ||
                 spell.isEldritchBlast ||
                 spell.isScorchingRay ||
@@ -15461,7 +15475,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       if (sanctuarySelf != null) {
         final dc = scrollName == null
-            ? character.spellSaveDc(spell)
+            ? characterForPhysicalChecks.spellSaveDc(spell)
             : spell.scrollSaveDc;
         if (sanctuarySelf) {
           updateCharacterState(
@@ -15481,7 +15495,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       if (illusionDescription != null) {
         final dc = scrollName == null
-            ? character.spellSaveDc(spell)
+            ? characterForPhysicalChecks.spellSaveDc(spell)
             : spell.scrollSaveDc;
         if (spell.isDisguiseSelf) {
           updateCharacterState(
@@ -19782,9 +19796,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (key == 'unarmed') {
       await useUnarmedStrike(asReaction: true);
     } else {
-      if (weapon == null || !characterInCombat.weapons.contains(weapon)) return;
+      final liveWeapon = characterInCombat.weapons
+          .where((entry) => entry.actionKey == key)
+          .firstOrNull;
+      if (weapon == null || liveWeapon == null) return;
       await rollAttack(
-        weapon,
+        liveWeapon,
         asReaction: true,
         retaliation: true,
         tacticalMastery: mastery,
@@ -20227,7 +20244,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (retaliation && !canRetaliate) return;
     final modifier = scrollName != null && action is Spell
         ? action.scrollAttackBonus
-        : character.attackModifierFor(action);
+        : characterForPhysicalChecks.attackModifierFor(action);
     if (modifier == null) return;
     final beastAttack = action.id.startsWith('wild-shape-');
     if (beastAttack && action is Weapon && !requireBeastAttackReady(action)) {
@@ -21871,7 +21888,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : null;
     final attack = rollCheck(
       '${weapon.name} $mastery Attack',
-      (character.attackModifierFor(weapon) ?? weapon.attackModifier) +
+      (characterForPhysicalChecks.attackModifierFor(weapon) ??
+              weapon.attackModifier) +
           sacredWeaponAttackBonus(weapon),
       strengthAttack: weapon.usesStrength,
       peerlessEligible: true,
@@ -22521,7 +22539,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         )
         when formula.isNotEmpty &&
             !(wallOfFire && repeatingEffect) &&
-            character.attackModifierFor(action) == null) {
+            characterForPhysicalChecks.attackModifierFor(action) == null) {
       final repeatFromScroll =
           repeatingEffect &&
           (characterState.concentrationFromScroll ||
@@ -32318,6 +32336,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       savingThrowBonus: aura,
       dexteritySavingThrowBonus: hasSmiteOfProtectionCover ? 2 : 0,
       innateSorceryActive: innateSorceryActive,
+      magicItemSavingThrowBonus: activeMagicItemPassives.fold<int>(
+        0,
+        (sum, item) => sum + item.savingThrowBonus,
+      ),
+      magicItemSpellAttackBonus: activeMagicItemPassives.fold<int>(
+        0,
+        (sum, item) => sum + item.spellAttackBonus,
+      ),
+      magicItemSpellSaveDcBonus: activeMagicItemPassives.fold<int>(
+        0,
+        (sum, item) => sum + item.spellSaveDcBonus,
+      ),
     );
     if (form == null) return base;
     return base.copyWith(
@@ -32458,7 +32488,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           child: Text('Confirm the weapon is nonmagical and within reach.'),
         ),
         if (activeWildShape == null)
-          for (final weapon in character.weapons)
+          for (final weapon in character.weapons.where(
+            (entry) => !hasLinkedMagicWeapon(entry.id),
+          ))
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, weapon.id),
               child: Text(weapon.name),
@@ -32477,7 +32509,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void applyMagicWeaponCast(Spell spell, String weaponId, int tier) {
     final target = character.weapons
-        .where((weapon) => weapon.id == weaponId)
+        .where(
+          (weapon) => weapon.id == weaponId && !hasLinkedMagicWeapon(weapon.id),
+        )
         .firstOrNull;
     final active = {...characterState.activeConditions}
       ..remove(magicWeaponCondition);
@@ -32568,22 +32602,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
         characterState.hasEffectiveTimedSpellCondition(magicWeaponCondition)
         ? characterState.magicWeapon
         : null;
-    if (imbued != null || magic != null) {
-      return physical.copyWith(
-        weapons: [
-          for (final weapon in heldWeaponEntries)
-            applyMagicWeapon(applyShillelagh(weapon, imbued), magic),
-        ],
-      );
+    if (imbued == null &&
+        magic == null &&
+        characterState.pactWeaponBond == null &&
+        !inventory.any(
+          (item) => item.canLinkMagicWeapon && item.linkedWeaponId != null,
+        )) {
+      return physical;
     }
-    final bond = characterState.pactWeaponBond;
-    final weapon = bond == null ? null : resolvePactWeapon(character, bond);
-    if (weapon == null) return physical;
     return physical.copyWith(
       weapons: [
-        for (final carried in physical.weapons)
-          if (carried.id == weapon.id) weapon else carried,
-        if (bond!.ownedWeaponId == null) weapon,
+        for (final weapon in heldWeaponEntries)
+          applyMagicItemWeapon(
+            applyMagicWeapon(
+              applyShillelagh(weapon, imbued),
+              hasLinkedMagicWeapon(weapon.id) ? null : magic,
+            ),
+          ),
       ],
     );
   }
@@ -32597,6 +32632,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       character: characterForPhysicalChecks,
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
+      magicItemArmourClassBonus: magicItemArmourClassBonus,
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
       matchingClimb: usesSecondStoryWork,
@@ -33771,6 +33807,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
       armourClassBonus: hasSmiteOfProtectionCover ? 2 : 0,
+      magicItemArmourClassBonus: magicItemArmourClassBonus,
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
       matchingClimb: usesSecondStoryWork,

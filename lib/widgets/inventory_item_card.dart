@@ -54,6 +54,10 @@ class InventoryItemCard extends StatelessWidget {
                               : '${armour.category.name} armor · Base AC ${armour.baseArmourClass}',
                         ),
                       if (item.magicItemDetails case final details?) ...[
+                        if (details.applyPassiveBonuses &&
+                            item.equipped &&
+                            (!details.requiresAttunement || details.attuned))
+                          const Text('Passive bonuses enabled'),
                         if (details.requiresAttunement)
                           Text(
                             details.attuned ? 'Attuned' : 'Requires attunement',

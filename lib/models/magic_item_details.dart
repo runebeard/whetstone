@@ -17,6 +17,7 @@ class MagicItemDetails {
   final int spellAttackBonus;
   final int spellSaveDcBonus;
   final int temporaryHitPoints;
+  final bool applyPassiveBonuses;
 
   const MagicItemDetails({
     required this.rarity,
@@ -37,35 +38,48 @@ class MagicItemDetails {
     this.spellAttackBonus = 0,
     this.spellSaveDcBonus = 0,
     this.temporaryHitPoints = 0,
+    this.applyPassiveBonuses = false,
   });
 
   bool get requiresIndividualTracking =>
-      requiresAttunement || maximumCharges > 0;
+      requiresAttunement || maximumCharges > 0 || hasPassiveBonuses;
 
-  MagicItemDetails copyWith({bool? attuned, int? currentCharges}) =>
-      MagicItemDetails(
-        rarity: rarity,
-        requiresAttunement: requiresAttunement,
-        attuned: requiresAttunement && (attuned ?? this.attuned),
-        maximumCharges: maximumCharges,
-        currentCharges: (currentCharges ?? this.currentCharges).clamp(
-          0,
-          maximumCharges,
-        ),
-        rechargeTrigger: rechargeTrigger,
-        rechargeAmount: rechargeAmount,
-        rechargeFormula: rechargeFormula,
-        useActionCost: useActionCost,
-        useReminder: useReminder,
-        healingFormula: healingFormula,
-        armourClassBonus: armourClassBonus,
-        attackBonus: attackBonus,
-        damageBonus: damageBonus,
-        savingThrowBonus: savingThrowBonus,
-        spellAttackBonus: spellAttackBonus,
-        spellSaveDcBonus: spellSaveDcBonus,
-        temporaryHitPoints: temporaryHitPoints,
-      );
+  bool get hasPassiveBonuses =>
+      armourClassBonus != 0 ||
+      savingThrowBonus != 0 ||
+      spellAttackBonus != 0 ||
+      spellSaveDcBonus != 0;
+
+  bool get hasWeaponBonuses => attackBonus != 0 || damageBonus != 0;
+
+  MagicItemDetails copyWith({
+    bool? attuned,
+    int? currentCharges,
+    bool? applyPassiveBonuses,
+  }) => MagicItemDetails(
+    rarity: rarity,
+    requiresAttunement: requiresAttunement,
+    attuned: requiresAttunement && (attuned ?? this.attuned),
+    maximumCharges: maximumCharges,
+    currentCharges: (currentCharges ?? this.currentCharges).clamp(
+      0,
+      maximumCharges,
+    ),
+    rechargeTrigger: rechargeTrigger,
+    rechargeAmount: rechargeAmount,
+    rechargeFormula: rechargeFormula,
+    useActionCost: useActionCost,
+    useReminder: useReminder,
+    healingFormula: healingFormula,
+    armourClassBonus: armourClassBonus,
+    attackBonus: attackBonus,
+    damageBonus: damageBonus,
+    savingThrowBonus: savingThrowBonus,
+    spellAttackBonus: spellAttackBonus,
+    spellSaveDcBonus: spellSaveDcBonus,
+    temporaryHitPoints: temporaryHitPoints,
+    applyPassiveBonuses: applyPassiveBonuses ?? this.applyPassiveBonuses,
+  );
 
   factory MagicItemDetails.fromJson(Map<String, Object?> json) {
     int integer(String key) => json[key] is int ? json[key] as int : 0;
@@ -92,6 +106,7 @@ class MagicItemDetails {
       spellAttackBonus: integer('spellAttackBonus'),
       spellSaveDcBonus: integer('spellSaveDcBonus'),
       temporaryHitPoints: integer('temporaryHitPoints'),
+      applyPassiveBonuses: json['applyPassiveBonuses'] == true,
     );
   }
 
@@ -114,5 +129,6 @@ class MagicItemDetails {
     'spellAttackBonus': spellAttackBonus,
     'spellSaveDcBonus': spellSaveDcBonus,
     'temporaryHitPoints': temporaryHitPoints,
+    if (applyPassiveBonuses) 'applyPassiveBonuses': true,
   };
 }

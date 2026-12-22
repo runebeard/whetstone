@@ -36,6 +36,8 @@ class InventoryItem {
     double? weightPerItem,
     ItemCategory? category,
     bool? equipped,
+    String? linkedWeaponId,
+    bool clearLinkedWeaponId = false,
     MagicItemDetails? magicItemDetails,
     ArmourDetails? armourDetails,
   }) {
@@ -50,9 +52,11 @@ class InventoryItem {
       cost: cost,
       description: description,
       equipped: equipped ?? this.equipped,
-      linkedWeaponId: linkedWeaponId,
+      linkedWeaponId: clearLinkedWeaponId
+          ? null
+          : linkedWeaponId ?? this.linkedWeaponId,
       magicItemDetails: updatedQuantity == 0
-          ? details?.copyWith(attuned: false)
+          ? details?.copyWith(attuned: false, applyPassiveBonuses: false)
           : details,
       armourDetails: armourDetails ?? this.armourDetails,
     );
@@ -105,6 +109,18 @@ class InventoryItem {
 
   double get totalWeight => weightPerItem * quantity;
   bool get isDepleted => quantity == 0;
+
+  bool get canLinkMagicWeapon =>
+      quantity == 1 &&
+      category == ItemCategory.equipment &&
+      magicItemDetails?.hasWeaponBonuses == true &&
+      !normalizedEquipmentName.startsWith('ammunition ');
+
+  bool get requiresSeparateMagicItem =>
+      magicItemDetails?.requiresIndividualTracking == true ||
+      (category == ItemCategory.equipment &&
+          magicItemDetails?.hasWeaponBonuses == true &&
+          !normalizedEquipmentName.startsWith('ammunition '));
 
   String get normalizedEquipmentName =>
       name.trim().toLowerCase().replaceAll('armour', 'armor');

@@ -36,12 +36,13 @@ mixin _InventoryActions on State<CharacterOverview> {
   void restockItem(int index) {
     final item = inventory[index];
     final details = item.magicItemDetails;
-    if (details?.requiresIndividualTracking == true) {
+    if (item.requiresSeparateMagicItem) {
       final replacement = LibraryContentCopy.item(item).copyWith(
         quantity: 1,
         magicItemDetails: details!.copyWith(
           currentCharges: details.maximumCharges,
           attuned: false,
+          applyPassiveBonuses: false,
         ),
       );
       updateInventory(() {
@@ -151,7 +152,11 @@ mixin _InventoryActions on State<CharacterOverview> {
         archivedInventory.removeAt(index);
         inventory.add(
           item.copyWith(
-            magicItemDetails: item.magicItemDetails?.copyWith(attuned: false),
+            clearLinkedWeaponId: item.canLinkMagicWeapon,
+            magicItemDetails: item.magicItemDetails?.copyWith(
+              attuned: false,
+              applyPassiveBonuses: false,
+            ),
           ),
         );
       });
@@ -455,7 +460,11 @@ mixin _InventoryActions on State<CharacterOverview> {
           final item = inventory[index];
           archivedInventory.add(
             item.copyWith(
-              magicItemDetails: item.magicItemDetails?.copyWith(attuned: false),
+              clearLinkedWeaponId: item.canLinkMagicWeapon,
+              magicItemDetails: item.magicItemDetails?.copyWith(
+                attuned: false,
+                applyPassiveBonuses: false,
+              ),
             ),
           );
           inventory.removeAt(index);
@@ -586,9 +595,7 @@ mixin _InventoryActions on State<CharacterOverview> {
                         weight < 0 ||
                         quantity == null ||
                         quantity < 0 ||
-                        (quantity > 1 &&
-                            item.magicItemDetails?.requiresIndividualTracking ==
-                                true)) {
+                        (quantity > 1 && item.requiresSeparateMagicItem)) {
                       return;
                     }
 

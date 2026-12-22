@@ -21,6 +21,7 @@ class ExplorationModeView extends StatelessWidget {
   final Character character;
   final CharacterState characterState;
   final int? formArmourClass;
+  final int magicItemArmourClassBonus;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
   final bool matchingClimb;
@@ -85,6 +86,7 @@ class ExplorationModeView extends StatelessWidget {
     required this.character,
     required this.characterState,
     this.formArmourClass,
+    this.magicItemArmourClassBonus = 0,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
     this.matchingClimb = false,
@@ -185,9 +187,9 @@ class ExplorationModeView extends StatelessWidget {
             characterState: characterState,
             formArmourClass: formArmourClass,
             magicArmourClass: characterState.mageArmorClassFor(character),
-            armourClassBonus: characterState.concentrationArmourBonusFor(
-              character,
-            ),
+            armourClassBonus:
+                magicItemArmourClassBonus +
+                characterState.concentrationArmourBonusFor(character),
             conditionProtections: (state) =>
                 state.conditionProtectionsFor(character),
             walkingSpeed: walkingSpeed,
