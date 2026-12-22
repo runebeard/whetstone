@@ -27,6 +27,7 @@ enum ActionSurgeState { available, spent }
 enum BrutalStrikeState { available, armed, spent }
 
 typedef ProneTargetAttack = ({String target, bool withinFiveFeet});
+typedef PendingToppleSave = ({String weapon, int dc, String target});
 
 class CharacterSession {
   final CharacterState characterState;
@@ -39,6 +40,8 @@ class CharacterSession {
   final Map<String, int> guidingBoltTargets;
   final String? armedGuidingBoltTarget;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects;
+  final List<PendingToppleSave> pendingToppleSaves;
+  static const maximumPendingToppleSaves = 24;
   final String? armedVexTarget;
   final ProneTargetAttack? proneTargetAttack;
   final String? armedLitTarget;
@@ -116,6 +119,7 @@ class CharacterSession {
     this.guidingBoltTargets = const {},
     this.armedGuidingBoltTarget,
     this.targetMasteryEffects = const {},
+    this.pendingToppleSaves = const [],
     this.armedVexTarget,
     this.proneTargetAttack,
     this.armedLitTarget,
@@ -359,6 +363,11 @@ class CharacterSession {
         'guidingBoltTargets': guidingBoltTargets,
       if (isInCombat && guidingBoltTargets.containsKey(armedGuidingBoltTarget))
         'armedGuidingBoltTarget': ?armedGuidingBoltTarget,
+      if (isInCombat && pendingToppleSaves.isNotEmpty)
+        'pendingToppleSaves': [
+          for (final save in pendingToppleSaves)
+            {'weapon': save.weapon, 'dc': save.dc, 'target': save.target},
+        ],
       if (isInCombat && targetMasteryEffects.isNotEmpty)
         'targetMasteryEffects': {
           for (final entry in targetMasteryEffects.entries)
@@ -462,6 +471,29 @@ class CharacterSession {
       label.length <= 60 &&
       label.trim() == label &&
       !RegExp(r'[\x00-\x1f\x7f]').hasMatch(label);
+
+  static List<PendingToppleSave> decodePendingToppleSaves(Object? raw) {
+    if (raw is! List) return [];
+    final saves = <PendingToppleSave>[];
+    for (final entry in raw.take(maximumPendingToppleSaves)) {
+      if (entry is! Map) continue;
+      final weapon = entry['weapon'];
+      final dc = entry['dc'];
+      final target = entry['target'];
+      if (weapon is! String ||
+          weapon.trim().isEmpty ||
+          weapon.length > 200 ||
+          dc is! int ||
+          dc < 1 ||
+          dc > 99 ||
+          target is! String ||
+          (target.isNotEmpty && !validVexTarget(target))) {
+        continue;
+      }
+      saves.add((weapon: weapon, dc: dc, target: target));
+    }
+    return saves;
+  }
 
   static Map<String, Set<WeaponMastery>> decodeTargetMasteryEffects(
     Object? raw,
@@ -575,6 +607,9 @@ class CharacterSession {
           ? json['armedGuidingBoltTarget'] as String
           : null,
       targetMasteryEffects: masteryEffects,
+      pendingToppleSaves: json['isInCombat'] == true
+          ? decodePendingToppleSaves(json['pendingToppleSaves'])
+          : const [],
       proneTargetAttack: proneAttack,
       armedLitTarget: switch (json['armedLitTarget'] ??
           json['armedShiningSmiteTarget']) {

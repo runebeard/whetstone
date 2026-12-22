@@ -773,6 +773,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   String? armedStudiedAttackTarget;
   CheckRoll? pendingStudiedAttack;
   final Map<String, Set<WeaponMastery>> targetMasteryEffects = {};
+  final List<PendingToppleSave> pendingToppleSaves = [];
   ProneTargetAttack? proneTargetAttack;
   String? armedLitTarget;
   String? armedVexTarget;
@@ -937,6 +938,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       armedGuidingBoltTarget = widget.initialSession.armedGuidingBoltTarget;
       proneTargetAttack = widget.initialSession.proneTargetAttack;
       armedLitTarget = widget.initialSession.armedLitTarget;
+      pendingToppleSaves.addAll(widget.initialSession.pendingToppleSaves);
       targetMasteryEffects.addAll({
         for (final entry in widget.initialSession.targetMasteryEffects.entries)
           entry.key: {...entry.value},
@@ -1230,6 +1232,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         armedGuidingBoltTarget: armedGuidingBoltTarget,
         proneTargetAttack: proneTargetAttack,
         armedLitTarget: armedLitTarget,
+        pendingToppleSaves: [...pendingToppleSaves],
         targetMasteryEffects: {
           for (final entry in targetMasteryEffects.entries)
             entry.key: {...entry.value},
@@ -20332,11 +20335,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> showMasteryTargets() async {
-    if (targetMasteryEffects.isEmpty || currentMode != CharacterMode.combat) {
+    if ((targetMasteryEffects.isEmpty && pendingToppleSaves.isEmpty) ||
+        currentMode != CharacterMode.combat) {
       return;
     }
     final round = combatRound;
-    final chosen = await showDialog<(String, WeaponMastery, bool)>(
+    final chosen = await showDialog<Object>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Mastery targets'),
@@ -20344,9 +20348,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             child: Text(
-              'Sap and Slow expire at the start of your next turn. Record when a prone target stands up.',
+              'Resolve pending Topple saves. Sap and Slow expire at the start of your next turn. Record when a prone target stands up.',
             ),
           ),
+          for (var index = 0; index < pendingToppleSaves.length; index++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, index),
+              child: Text(
+                'Resolve Topple save · ${pendingToppleSaves[index].target.isEmpty ? 'Unnamed target' : pendingToppleSaves[index].target} · DC ${pendingToppleSaves[index].dc}',
+              ),
+            ),
           for (final entry in targetMasteryEffects.entries)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
@@ -20415,13 +20426,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ],
       ),
     );
-    if (!mounted ||
-        chosen == null ||
-        combatRound != round ||
-        targetMasteryEffects[chosen.$1]?.contains(chosen.$2) != true) {
+    if (!mounted || chosen == null || combatRound != round) return;
+    if (chosen is int) {
+      await resolvePendingTopple(chosen);
       return;
     }
+    if (chosen is! (String, WeaponMastery, bool)) return;
     final (target, mastery, aim) = chosen;
+    if (targetMasteryEffects[target]?.contains(mastery) != true) return;
     if (aim) {
       await prepareAttackAgainstProne(target, round);
       return;
@@ -20703,60 +20715,114 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (mastery == WeaponMastery.topple) {
       final round = combatRound;
-      var target = '';
-      final failed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Topple saving throw'),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'The target makes a DC $toppleDc Constitution save. '
-                'Resolve its roll and any immunities at the table.',
-              ),
-              if (currentMode == CharacterMode.combat)
-                TextField(
-                  decoration: const InputDecoration(
-                    labelText: 'Prone target name (optional)',
-                  ),
-                  maxLength: 60,
-                  onChanged: (value) => target = value.trim(),
+      final (failed, target) = await promptToppleSave(toppleDc);
+      if (!mounted || combatRound != round) return;
+      if (failed == null) {
+        if (currentMode == CharacterMode.combat) {
+          if (pendingToppleSaves.length >=
+              CharacterSession.maximumPendingToppleSaves) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Resolve existing Topple saves before queuing another.',
                 ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Resolve later'),
+              ),
+            );
+          } else {
+            setState(
+              () => pendingToppleSaves.add((
+                weapon: weapon.name,
+                dc: toppleDc,
+                target: CharacterSession.validVexTarget(target) ? target : '',
+              )),
+            );
+            publishSession();
+          }
+        }
+        return;
+      }
+      recordToppleOutcome(weapon.name, toppleDc, target, failed);
+    }
+  }
+
+  Future<(bool?, String)> promptToppleSave(
+    int dc, {
+    String initialTarget = '',
+  }) async {
+    var target = initialTarget;
+    final failed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Topple saving throw'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'The target makes a DC $dc Constitution save. Resolve its roll and any immunities at the table.',
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Save succeeded'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Save failed · Prone'),
-            ),
+            if (currentMode == CharacterMode.combat)
+              TextFormField(
+                initialValue: initialTarget,
+                decoration: const InputDecoration(
+                  labelText: 'Prone target name (optional)',
+                ),
+                maxLength: 60,
+                onChanged: (value) => target = value.trim(),
+              ),
           ],
         ),
-      );
-      if (!mounted || failed == null || combatRound != round) return;
-      recordSessionEvent(
-        SessionEventType.combat,
-        '${weapon.name} · Topple ${failed ? 'failed save' : 'successful save'}',
-        detail: failed
-            ? 'The target falls Prone (DC $toppleDc Constitution save).'
-            : 'The target stays standing (DC $toppleDc Constitution save).',
-      );
-      if (failed &&
-          currentMode == CharacterMode.combat &&
-          CharacterSession.validVexTarget(target)) {
-        recordTargetMastery(WeaponMastery.topple, target);
-      }
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Resolve later'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Save succeeded'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Save failed · Prone'),
+          ),
+        ],
+      ),
+    );
+    return (failed, target);
+  }
+
+  void recordToppleOutcome(String weapon, int dc, String target, bool failed) {
+    recordSessionEvent(
+      SessionEventType.combat,
+      '$weapon · Topple ${failed ? 'failed save' : 'successful save'}',
+      detail: failed
+          ? 'The target falls Prone (DC $dc Constitution save).'
+          : 'The target stays standing (DC $dc Constitution save).',
+    );
+    if (failed &&
+        currentMode == CharacterMode.combat &&
+        CharacterSession.validVexTarget(target)) {
+      recordTargetMastery(WeaponMastery.topple, target);
     }
+  }
+
+  Future<void> resolvePendingTopple(int index) async {
+    if (index < 0 || index >= pendingToppleSaves.length) return;
+    final pending = pendingToppleSaves[index];
+    final (failed, target) = await promptToppleSave(
+      pending.dc,
+      initialTarget: pending.target,
+    );
+    if (!mounted ||
+        failed == null ||
+        currentMode != CharacterMode.combat ||
+        index >= pendingToppleSaves.length ||
+        pendingToppleSaves[index] != pending) {
+      return;
+    }
+    setState(() => pendingToppleSaves.removeAt(index));
+    recordToppleOutcome(pending.weapon, pending.dc, target, failed);
   }
 
   Future<void> resolveBeastCharge(Weapon weapon, CheckRoll attack) async {
@@ -26960,6 +27026,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
+    pendingToppleSaves.clear();
     proneTargetAttack = null;
     armedLitTarget = null;
     armedVexTarget = null;
@@ -28829,6 +28896,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
+    pendingToppleSaves.clear();
     proneTargetAttack = null;
     armedLitTarget = null;
     armedVexTarget = null;
@@ -30836,6 +30904,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     armedStudiedAttackTarget = null;
     pendingStudiedAttack = null;
     targetMasteryEffects.clear();
+    pendingToppleSaves.clear();
     proneTargetAttack = null;
     armedLitTarget = null;
     armedVexTarget = null;
@@ -32532,7 +32601,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return CombatModeView(
       character: characterInCombat,
       onPactBlade: hasPactOfTheBlade(character) ? managePactBlade : null,
-      onMasteryTargets: targetMasteryEffects.isEmpty
+      onMasteryTargets:
+          targetMasteryEffects.isEmpty && pendingToppleSaves.isEmpty
           ? null
           : showMasteryTargets,
       beastRechargeStatus: activeBeastRechargeStatus,

@@ -455,6 +455,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       guidingBoltTargets: session.guidingBoltTargets,
       armedGuidingBoltTarget: session.armedGuidingBoltTarget,
       targetMasteryEffects: session.targetMasteryEffects,
+      pendingToppleSaves: session.pendingToppleSaves,
       armedVexTarget: session.armedVexTarget,
       proneTargetAttack: session.proneTargetAttack,
       armedLitTarget: session.armedLitTarget,
