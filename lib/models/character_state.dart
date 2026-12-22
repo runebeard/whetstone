@@ -32,6 +32,8 @@ const boonPeerlessAimUsedCondition = 'Peerless Aim used';
 const boonBlinkStepsReadyCondition = 'Blink Steps ready';
 const boonNightSpiritShadowCondition = 'Night Spirit · Dim Light or Darkness';
 const boonNightSpiritInvisibleCondition = 'Night Spirit · Invisible';
+const potionHeroismCondition = 'Potion of Heroism';
+const potionHeroismTemporaryHpCondition = 'Potion of Heroism · Temporary HP';
 const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
 const permanentWardSuffix = ' · Permanent';
 const telepathicBondCondition = 'Telepathic Bond';
@@ -1121,6 +1123,8 @@ class CharacterState {
       'Mind Blank · Immune to Psychic damage and Charmed.',
     if (hasTimedCondition(foresightCondition))
       'Foresight · Advantage on D20 Tests; attacks against you have Disadvantage.',
+    if (hasTimedCondition(potionHeroismCondition))
+      'Potion of Heroism · Bless effect (${conditionTurns[potionHeroismCondition]} turns remaining), no concentration.',
     if (hasTimedCondition(telepathicBondCondition))
       'Telepathic Bond · Linked creatures can communicate across any distance on the same plane for the spell duration.',
     if (hasTimedCondition(glibnessCondition))
@@ -1682,6 +1686,7 @@ class CharacterState {
     bool? prayerHealingReceived,
     List<SpellLight>? spellLights,
     int? temporaryHp,
+    bool renewPotionHeroismTemporaryHp = false,
     bool? mageArmorShieldWielded,
     int? mirrorImageDuplicates,
     int? exhaustionLevel,
@@ -1746,6 +1751,25 @@ class CharacterState {
     Set<String>? pinnedActionKeys,
     Map<String, int>? resourceValues,
   }) {
+    if (hasTimedCondition(potionHeroismTemporaryHpCondition)) {
+      final conditions = {...activeConditions ?? this.activeConditions};
+      final timers = {...conditionTurns ?? this.conditionTurns};
+      final remaining = timers[potionHeroismTemporaryHpCondition] ?? 0;
+      final nextTemporary = temporaryHp ?? this.temporaryHp;
+      if (!conditions.contains(potionHeroismTemporaryHpCondition) ||
+          remaining <= 0) {
+        if (nextTemporary <= this.temporaryHp) temporaryHp = 0;
+        conditions.remove(potionHeroismTemporaryHpCondition);
+        timers.remove(potionHeroismTemporaryHpCondition);
+      } else if (nextTemporary == 0 ||
+          (nextTemporary > this.temporaryHp &&
+              !renewPotionHeroismTemporaryHp)) {
+        conditions.remove(potionHeroismTemporaryHpCondition);
+        timers.remove(potionHeroismTemporaryHpCondition);
+      }
+      activeConditions = conditions;
+      conditionTurns = timers;
+    }
     if (windWalkActive ||
         activeConditions?.contains(windWalkCondition) == true) {
       final conditions = {...activeConditions ?? this.activeConditions};

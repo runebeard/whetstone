@@ -77,6 +77,7 @@ import '../models/character_state.dart';
 import '../models/feature.dart';
 import '../models/inventory_item.dart';
 import '../models/armour_details.dart';
+import '../models/magic_item_details.dart';
 import '../content/beta5_equipment_reference.dart';
 import 'beta5_equipment_picker.dart';
 import '../models/currency_purse.dart';
@@ -7565,10 +7566,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (characterState.windWalkCloud) return;
     final item = inventory[index];
     final name = item.name.trim().toLowerCase();
-    final scroll =
-        name.startsWith('spell scroll:') ||
-        (name.startsWith('spell scroll (') && name.endsWith(')')) ||
-        name.endsWith(' spell scroll');
+    final scroll = isInventoryScrollName(name);
     if (characterState.antimagicFieldActive &&
         (scroll || name.startsWith('potion of '))) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -7579,7 +7577,28 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!scroll) {
-      consumeItem(index);
+      if (item.magicItemDetails == null &&
+          (name.startsWith('potion of healing') ||
+              name == 'potion of heroism')) {
+        final catalog = await loadBeta5EquipmentReference();
+        if (!mounted || !inventory.contains(item)) return;
+        final reference = catalog
+            .where((entry) => entry.name.toLowerCase() == name)
+            .firstOrNull;
+        if (reference?.magicItemDetails case final details?) {
+          await usePotion(item, recoveredDetails: details);
+          return;
+        }
+      }
+      if (item.magicItemDetails?.healingFormula != null ||
+          item.name.toLowerCase() == 'potion of heroism' &&
+              item.magicItemDetails != null ||
+          item.magicItemDetails?.useActionCost != null ||
+          item.magicItemDetails?.useReminder != null) {
+        await manageMagicItem(index);
+      } else {
+        consumeItem(index);
+      }
       return;
     }
     final spells = character.spells
@@ -18791,7 +18810,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
     });
     widget.onCharacterChanged(updated);
-    final state = heavy ? characterState.endRage() : characterState;
+    var state = heavy ? characterState.endRage() : characterState;
+    if (state.hasTimedCondition(mageArmorCondition)) {
+      if (body != -1) {
+        state = state.copyWith(
+          activeConditions: {...state.activeConditions}
+            ..remove(mageArmorCondition),
+          conditionTurns: {...state.conditionTurns}..remove(mageArmorCondition),
+        );
+      } else {
+        state = state.copyWith(mageArmorShieldWielded: shield != -1);
+      }
+    }
     updateCharacterState(state.copyWith(armourClass: ac));
     recordSessionEvent(
       SessionEventType.inventory,
@@ -23389,9 +23419,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     onD20Rolled?.call(mode, [first, ?second]);
     final blessBonus =
         (attackRoll || savingThrow) &&
-            characterState.canConcentrate &&
-            characterState.concentrationTarget == 'Self' &&
-            activeConcentrationSpell?.isBless == true
+            ((characterState.canConcentrate &&
+                    characterState.concentrationTarget == 'Self' &&
+                    activeConcentrationSpell?.isBless == true) ||
+                characterState.hasEffectiveTimedSpellCondition(
+                  potionHeroismCondition,
+                ))
         ? diceRoller.rollDie(4)
         : 0;
     final guidanceBonus =
@@ -35658,6 +35691,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   onPressed: showLucky,
                 ),
             ],
+            if (characterState.hasTimedCondition(potionHeroismCondition))
+              IconButton(
+                tooltip: 'Potion of Heroism',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: managePotionHeroism,
+              ),
             if (inventory.any((item) => !item.isDepleted && item.isKnownArmour))
               IconButton(
                 tooltip: 'Armor and shield',

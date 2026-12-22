@@ -1,8 +1,7 @@
 part of 'character_overview.dart';
 
 extension _MagicItemActions on _CharacterOverviewState {
-  bool get hasUseMagicDevice =>
-      hasFastHands && character.levelInClass('Rogue') >= 13;
+  bool get hasUseMagicDevice => hasThiefUseMagicDevice(character);
 
   int get attunementLimit => hasUseMagicDevice ? 4 : 3;
 
@@ -37,7 +36,25 @@ extension _MagicItemActions on _CharacterOverviewState {
             if (!item.isDepleted && item.magicItemDetails != null)
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, item),
-                child: Text(item.name),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.name),
+                    if (item.magicItemDetails case final details?
+                        when item.quantity > 1 ||
+                            details.maximumCharges > 0 ||
+                            details.requiresAttunement)
+                      Text(
+                        [
+                          if (item.quantity > 1) '${item.quantity} carried',
+                          if (details.maximumCharges > 0)
+                            '${details.currentCharges}/${details.maximumCharges} charges',
+                          if (details.requiresAttunement)
+                            details.attuned ? 'Attuned' : 'Requires attunement',
+                        ].join(' · '),
+                      ),
+                  ],
+                ),
               ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context),
@@ -48,7 +65,14 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
     if (!mounted || selected == null) return;
     final index = inventory.indexOf(selected);
-    if (index >= 0) await manageMagicItem(index);
+    if (index >= 0) {
+      if (selected.category == ItemCategory.consumable &&
+          isInventoryScrollName(selected.name)) {
+        await useInventoryConsumable(index);
+      } else {
+        await manageMagicItem(index);
+      }
+    }
   }
 
   Future<void> manageMagicItem(int index) async {
@@ -56,7 +80,14 @@ extension _MagicItemActions on _CharacterOverviewState {
     final item = inventory[index];
     final details = item.magicItemDetails;
     if (details == null || item.isDepleted) return;
-    final singleItem = item.quantity == 1;
+    if (item.category == ItemCategory.consumable &&
+        (details.healingFormula != null ||
+            item.name.toLowerCase() == 'potion of heroism')) {
+      await usePotion(item);
+      return;
+    }
+    final singleItem =
+        item.quantity == 1 || !details.requiresIndividualTracking;
     bool canActivate() =>
         singleItem &&
         characterState.canConcentrate &&
@@ -351,6 +382,11 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
     updateInventory(
       () => inventory[inventory.indexOf(item)] = item.copyWith(
+        quantity:
+            item.category == ItemCategory.consumable &&
+                details.maximumCharges == 0
+            ? item.quantity - 1
+            : item.quantity,
         magicItemDetails: details.copyWith(
           currentCharges: details.currentCharges - spent,
         ),
@@ -361,8 +397,183 @@ extension _MagicItemActions on _CharacterOverviewState {
       '${item.name} activated',
       detail:
           '${trackedCost?.label ?? 'No action'} · $spent charges spent'
+          '${item.category == ItemCategory.consumable && details.maximumCharges == 0 ? ' · One item consumed' : ''}'
           '${thiefRoll == null ? '' : ' · Use Magic Device d6: $thiefRoll'}'
           '${spent > 0 && details.currentCharges == spent ? ' · Final charge spent; resolve any item-specific depletion effects.' : ''}',
+    );
+  }
+
+  Future<void> usePotion(
+    InventoryItem item, {
+    MagicItemDetails? recoveredDetails,
+  }) async {
+    final details = item.magicItemDetails ?? recoveredDetails!;
+    final heroism = item.name.trim().toLowerCase() == 'potion of heroism';
+    final healing = DiceExpression.tryParse(details.healingFormula ?? '');
+    if (!heroism && healing == null) return;
+    final mode = currentMode;
+    final round = combatRound;
+    bool canUse() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        !item.isDepleted &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        (mode != CharacterMode.combat ||
+            (combatRound == round &&
+                !usedCombatActions.contains(CombatActionCost.bonusAction)));
+    if (!canUse()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'A potion requires an available Bonus Action and the ability to use it.',
+          ),
+        ),
+      );
+      return;
+    }
+    final recipient = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(item.name),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              heroism
+                  ? 'Gain 10 Temporary HP and the effects of Bless for 1 hour without Concentration.'
+                  : 'Recover ${healing!.notation} HP.',
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Consume one potion and spend a Bonus Action. Confirm the recipient at the table.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Administer to another'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Drink potion'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || recipient == null || !canUse()) return;
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+    } else {
+      clearNightSpiritInvisibility();
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        quantity: item.quantity - 1,
+        magicItemDetails: details,
+      ),
+    );
+    if (heroism) {
+      if (recipient) {
+        final state = characterState;
+        final ownsTemporaryHp = state.hasTimedCondition(
+          potionHeroismTemporaryHpCondition,
+        );
+        final grantTemporary = state.temporaryHp < 10 || ownsTemporaryHp;
+        updateCharacterState(
+          state.copyWith(
+            temporaryHp: grantTemporary ? 10 : state.temporaryHp,
+            renewPotionHeroismTemporaryHp: grantTemporary,
+            activeConditions: {
+              ...state.activeConditions,
+              potionHeroismCondition,
+              if (grantTemporary) potionHeroismTemporaryHpCondition,
+            },
+            conditionTurns: {
+              ...state.conditionTurns,
+              potionHeroismCondition: 600,
+              if (grantTemporary) potionHeroismTemporaryHpCondition: 600,
+            },
+          ),
+        );
+      }
+      recordSessionEvent(
+        SessionEventType.health,
+        'Potion of Heroism used',
+        detail: recipient
+            ? 'Bless effect for one hour and up to 10 Temporary HP. No Concentration.'
+            : 'Apply the one-hour Bless and Temporary HP effects to the confirmed recipient.',
+      );
+    } else {
+      final formula = healing!;
+      final total = recipient && selfBeaconOfHope
+          ? formula.diceCount * formula.dieSides + formula.modifier
+          : formula.roll(item.name, diceRoller).total;
+      final restored = recipient
+          ? total.clamp(0, characterState.maxHp - characterState.currentHp)
+          : 0;
+      if (recipient) {
+        updateCharacterState(
+          characterState.copyWith(
+            currentHp: characterState.currentHp + restored,
+          ),
+        );
+      }
+      recordSessionEvent(
+        SessionEventType.health,
+        '${item.name} · $total HP',
+        detail: recipient
+            ? '$restored HP recovered; one potion consumed.'
+            : 'Apply $total HP to the confirmed recipient; one potion consumed.',
+      );
+    }
+  }
+
+  Future<void> managePotionHeroism() async {
+    if (!characterState.hasTimedCondition(potionHeroismCondition)) return;
+    final minutes = await showDialog<int>(
+      context: context,
+      builder: (_) => const StatEditDialog(
+        initialValue: 1,
+        title: 'Minutes elapsed · Potion of Heroism',
+      ),
+    );
+    if (!mounted ||
+        minutes == null ||
+        !characterState.hasTimedCondition(potionHeroismCondition)) {
+      return;
+    }
+    final state = characterState;
+    final elapsed = minutes.clamp(0, 60) * 10;
+    final conditions = {...state.activeConditions};
+    final timers = {...state.conditionTurns};
+    for (final effect in [
+      potionHeroismCondition,
+      potionHeroismTemporaryHpCondition,
+    ]) {
+      final remaining = (timers[effect] ?? 0) - elapsed;
+      if (remaining > 0) {
+        timers[effect] = remaining;
+      } else {
+        timers.remove(effect);
+        conditions.remove(effect);
+      }
+    }
+    updateCharacterState(
+      state.copyWith(activeConditions: conditions, conditionTurns: timers),
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      'Potion of Heroism · Time advanced',
+      detail: '$minutes minutes confirmed.',
     );
   }
 }

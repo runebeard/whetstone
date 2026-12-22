@@ -15,6 +15,13 @@ bool hasThiefUseMagicDevice(Character character) =>
     character.levelInClass('Rogue') >= 13 &&
     character.subclasses['Rogue'] == 'Thief';
 
+bool isInventoryScrollName(String name) {
+  final label = name.trim().toLowerCase();
+  return label.startsWith('spell scroll:') ||
+      (label.startsWith('spell scroll (') && label.endsWith(')')) ||
+      label.endsWith(' spell scroll');
+}
+
 Ability scrollCastingAbilityFor(BuiltInClass type) => type == BuiltInClass.rogue
     ? Ability.intelligence
     : quickCastingAbility(type);

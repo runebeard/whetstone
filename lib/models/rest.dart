@@ -315,6 +315,8 @@ class RestPlan {
         ...currentState.activeCorpseConversations.map((entry) => entry.key),
         boonPeerlessAimUsedCondition,
         boonBlinkStepsReadyCondition,
+        potionHeroismCondition,
+        potionHeroismTemporaryHpCondition,
         ...currentState.recentCorpseTargets,
         ...currentState.activeForbiddances.where(
           currentState.conditionTurns.containsKey,

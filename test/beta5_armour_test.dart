@@ -105,8 +105,8 @@ void main() {
     );
     var s = CharacterSession(
       characterState: CharacterState.fromCharacter(c).copyWith(
-        activeConditions: {ragingCondition},
-        conditionTurns: {ragingCondition: 2},
+        activeConditions: {ragingCondition, mageArmorCondition},
+        conditionTurns: {ragingCondition: 2, mageArmorCondition: 4800},
       ),
       inventory: items,
       archivedInventory: [],
@@ -127,6 +127,7 @@ void main() {
     );
     expect(s.characterState.armourClass, 18);
     expect(s.characterState.isRaging, isFalse);
+    expect(s.characterState.hasTimedCondition(mageArmorCondition), isFalse);
     expect(find.text('Walking allowance this turn: 20 ft.'), findsOneWidget);
 
     s = CharacterSession(
