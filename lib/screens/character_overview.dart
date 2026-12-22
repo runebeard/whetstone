@@ -23359,6 +23359,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     hasAdvantage =
         hasAdvantage ||
+        (skillName?.toLowerCase() == 'perception' &&
+            checkAbility == Ability.wisdom &&
+            magicItemPerceptionAdvantage) ||
         preciseApplies ||
         vexTarget != null ||
         guidedTarget != null ||
@@ -33808,6 +33811,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       formArmourClass: activeWildShape?.armourClass,
       armourClassBonus: hasSmiteOfProtectionCover ? 2 : 0,
       magicItemArmourClassBonus: magicItemArmourClassBonus,
+      magicItemInitiativeAdvantage: magicItemInitiativeAdvantage,
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
       matchingClimb: usesSecondStoryWork,

@@ -23,6 +23,7 @@ class CombatModeView extends StatelessWidget {
   final int? formArmourClass;
   final int armourClassBonus;
   final int magicItemArmourClassBonus;
+  final bool magicItemInitiativeAdvantage;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
   final bool matchingClimb;
@@ -180,6 +181,7 @@ class CombatModeView extends StatelessWidget {
     this.formArmourClass,
     this.armourClassBonus = 0,
     this.magicItemArmourClassBonus = 0,
+    this.magicItemInitiativeAdvantage = false,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
     this.matchingClimb = false,
@@ -538,6 +540,7 @@ class CombatModeView extends StatelessWidget {
             onInitiativeRollStarted: onInitiativeRollStarted,
             initiativeMode:
                 character.levelInClass('Barbarian') >= 7 ||
+                    magicItemInitiativeAdvantage ||
                     character.championLevel >= 3 ||
                     characterState.hasSelfInvisibilityFor(character) ||
                     characterState.hasNightSpiritInvisibilityFor(character) ||

@@ -11,11 +11,54 @@ import 'package:whetstone/models/spell.dart';
 import 'package:whetstone/models/weapon.dart';
 import 'package:whetstone/modes/combat_mode.dart';
 import 'package:whetstone/widgets/ac_box.dart';
+import 'package:whetstone/widgets/skill_tile.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Sentinel Shield gives initiative and Perception advantage after confirmation',
+    (tester) async {
+      const shield = InventoryItem(
+        name: 'Sentinel Shield',
+        quantity: 1,
+        weightPerItem: 6,
+        category: ItemCategory.equipment,
+        magicItemDetails: MagicItemDetails(rarity: 'uncommon'),
+      );
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Fighter',
+        level: 1,
+      );
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(c),
+        inventory: [shield],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([2, 17, 3, 16]);
+      await lucky.show(tester, c, s, dice, (value) => s = value);
+      await helpers.tap(tester, find.byTooltip('Magic items'));
+      await helpers.tap(tester, find.text('Sentinel Shield'));
+      await helpers.tap(tester, find.text('Enable passive bonuses'));
+      await helpers.tap(tester, find.text('Confirm bonuses'));
+      await helpers.tap(tester, find.text('⚡ Init'));
+      await helpers.tap(tester, find.text('Record Initiative'));
+      expect(s.combatInitiative, 17 + s.characterState.initiativeModifier);
+      expect(dice.index, 2);
+      s = CharacterSession(
+        characterState: s.characterState,
+        inventory: s.inventory,
+        archivedInventory: [],
+        isInCombat: false,
+      );
+      await lucky.show(tester, c, s, dice, (value) => s = value);
+      await helpers.tap(tester, find.widgetWithText(SkillTile, 'Perception'));
+      expect(dice.index, 4);
+    },
+  );
+
   const staff = InventoryItem(
     name: 'Staff of Power',
     quantity: 1,

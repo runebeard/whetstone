@@ -118,9 +118,17 @@ class InventoryItem {
 
   bool get requiresSeparateMagicItem =>
       magicItemDetails?.requiresIndividualTracking == true ||
+      hasReadinessEffect ||
       (category == ItemCategory.equipment &&
           magicItemDetails?.hasWeaponBonuses == true &&
           !normalizedEquipmentName.startsWith('ammunition '));
+
+  bool get hasReadinessEffect =>
+      magicItemDetails != null &&
+      const {
+        'weapon of warning',
+        'sentinel shield',
+      }.contains(normalizedEquipmentName);
 
   String get normalizedEquipmentName =>
       name.trim().toLowerCase().replaceAll('armour', 'armor');

@@ -1,7 +1,7 @@
 part of 'character_overview.dart';
 
 extension _MagicItemActions on _CharacterOverviewState {
-  Iterable<MagicItemDetails> get activeMagicItemPassives sync* {
+  Iterable<InventoryItem> get activeMagicItems sync* {
     if (characterState.antimagicFieldActive ||
         activeWildShape != null ||
         cloudMovementOnly) {
@@ -18,9 +18,19 @@ extension _MagicItemActions on _CharacterOverviewState {
           !seen.add(item.normalizedEquipmentName)) {
         continue;
       }
-      yield details;
+      yield item;
     }
   }
+
+  Iterable<MagicItemDetails> get activeMagicItemPassives =>
+      activeMagicItems.map((item) => item.magicItemDetails!);
+
+  bool get magicItemInitiativeAdvantage =>
+      activeMagicItems.any((item) => item.hasReadinessEffect);
+
+  bool get magicItemPerceptionAdvantage => activeMagicItems.any(
+    (item) => item.normalizedEquipmentName == 'sentinel shield',
+  );
 
   int get magicItemArmourClassBonus => activeMagicItemPassives.fold(
     0,
@@ -237,8 +247,7 @@ extension _MagicItemActions on _CharacterOverviewState {
       await usePotion(item);
       return;
     }
-    final singleItem =
-        item.quantity == 1 || !details.requiresIndividualTracking;
+    final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
     bool canActivate() =>
         singleItem &&
         characterState.canConcentrate &&
@@ -282,6 +291,12 @@ extension _MagicItemActions on _CharacterOverviewState {
                     : 'Bonuses disabled',
               ),
             ],
+            if (item.hasReadinessEffect)
+              Text(
+                item.normalizedEquipmentName == 'sentinel shield'
+                    ? 'Advantage on Initiative and Wisdom (Perception) when held.'
+                    : 'Advantage on Initiative for you and eligible nearby allies.',
+              ),
             if (item.canLinkMagicWeapon)
               Text(
                 'Weapon bonuses · Attack ${details.attackBonus}, damage ${details.damageBonus} · ${character.weapons.where((weapon) => weapon.id == item.linkedWeaponId).firstOrNull?.name ?? 'No weapon linked'}',
@@ -329,6 +344,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               child: const Text('Unlink weapon'),
             ),
           if (details.hasPassiveBonuses ||
+              item.hasReadinessEffect ||
               (item.canLinkMagicWeapon && item.linkedWeaponId != null))
             TextButton(
               onPressed:
