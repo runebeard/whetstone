@@ -36,6 +36,7 @@ const boonNightSpiritInvisibleCondition = 'Night Spirit · Invisible';
 const potionHeroismCondition = 'Potion of Heroism';
 const potionHeroismTemporaryHpCondition = 'Potion of Heroism · Temporary HP';
 const potionResistancePrefix = 'Potion of Resistance · ';
+const metalShellCondition = 'Armor of Invulnerability · Metal Shell';
 const potionFlyingCondition = 'Potion of Flying';
 const potionClimbingCondition = 'Potion of Climbing';
 const potionSpeedCondition = 'Potion of Speed';
@@ -1153,6 +1154,8 @@ class CharacterState {
       'Potion of Speed · Haste without Concentration or expiry lethargy.',
     if (hasTimedCondition(potionInvisibilityCondition))
       'Potion of Invisibility · Invisible until expiry, an attack roll, dealing damage, or casting a spell.',
+    if (hasTimedCondition(metalShellCondition))
+      'Metal Shell · Immune to Bludgeoning, Piercing and Slashing damage while wearing the armor.',
     for (final condition in activeConditions.where(
       (value) => value.startsWith(potionResistancePrefix),
     ))
@@ -1324,8 +1327,14 @@ class CharacterState {
       (hasSelfHasteFor(character) ? 2 : 0) + shieldOfFaithBonusFor(character);
 
   bool immuneToDamage(IncomingDamageType type) =>
-      type == IncomingDamageType.psychic &&
-      hasEffectiveTimedSpellCondition(mindBlankCondition);
+      (type == IncomingDamageType.psychic &&
+          hasEffectiveTimedSpellCondition(mindBlankCondition)) ||
+      (const {
+            IncomingDamageType.bludgeoning,
+            IncomingDamageType.piercing,
+            IncomingDamageType.slashing,
+          }.contains(type) &&
+          hasEffectiveTimedSpellCondition(metalShellCondition));
 
   int damageAfterResistance(
     int amount,

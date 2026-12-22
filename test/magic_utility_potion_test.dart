@@ -7,12 +7,41 @@ import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/weapon.dart';
 import 'package:whetstone/widgets/ac_box.dart';
+import 'package:whetstone/widgets/skill_tile.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets(
+    'Climbing potion prompts for the situational Athletics advantage',
+    (tester) async {
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Fighter',
+        level: 1,
+      );
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(c).copyWith(
+          activeConditions: {potionClimbingCondition},
+          conditionTurns: {potionClimbingCondition: 600},
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: false,
+      );
+      final dice = SequenceDiceRoller([4, 16, 11]);
+      await lucky.show(tester, c, s, dice, (value) => s = value);
+      await helpers.tap(tester, find.widgetWithText(SkillTile, 'Athletics'));
+      await helpers.tap(tester, find.text('Climbing check · Advantage'));
+      expect(dice.index, 2);
+      expect(s.timeline.first.title, contains('Athletics'));
+      await helpers.tap(tester, find.widgetWithText(SkillTile, 'Athletics'));
+      await helpers.tap(tester, find.text('Other Athletics check'));
+      expect(dice.index, 3);
+    },
+  );
 
   for (final (name, movement) in [
     (potionFlyingCondition, 'Flying'),

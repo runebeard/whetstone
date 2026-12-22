@@ -14,6 +14,27 @@ const _magicResistanceTypes = [
 ];
 
 extension _MagicItemActions on _CharacterOverviewState {
+  CharacterState clearInvalidMetalShell(CharacterState state) {
+    if (!state.hasTimedCondition(metalShellCondition)) return state;
+    if (state.wildShapeForm == null &&
+        !state.windWalkCloud &&
+        !state.hasSelfGaseousFormFor(character) &&
+        inventory.any(
+          (item) =>
+              item.hasMetalShell &&
+              !item.isDepleted &&
+              item.equipped &&
+              item.magicItemDetails!.attuned,
+        )) {
+      return state;
+    }
+    return state.copyWith(
+      activeConditions: {...state.activeConditions}
+        ..remove(metalShellCondition),
+      conditionTurns: {...state.conditionTurns}..remove(metalShellCondition),
+    );
+  }
+
   Iterable<InventoryItem> get activeMagicItems sync* {
     if (characterState.antimagicFieldActive ||
         activeWildShape != null ||
@@ -379,6 +400,10 @@ extension _MagicItemActions on _CharacterOverviewState {
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
         (!details.requiresAttunement || details.attuned) &&
+        (!item.hasMetalShell ||
+            (item.equipped &&
+                !details.dailyPropertyUsed &&
+                activeWildShape == null)) &&
         (details.maximumCharges == 0
             ? details.useReminder != null || details.useActionCost != null
             : details.currentCharges > 0);
@@ -425,6 +450,17 @@ extension _MagicItemActions on _CharacterOverviewState {
             if (item.hasMagicResistance)
               Text(
                 'Resistance · ${item.choosesMagicResistance ? details.resistanceType ?? 'Choose type' : item.fixedMagicResistanceNames.join(', ')}',
+              ),
+            if ((item.isKnownArmour && !item.equipped) ||
+                item.needsMagicArmourType)
+              const Text(
+                'Confirm this item in Armor and shield before enabling its worn bonuses.',
+              ),
+            if (item.hasMetalShell)
+              Text(
+                details.dailyPropertyUsed
+                    ? 'Metal Shell · Used until dawn'
+                    : 'Metal Shell · Ready once per dawn',
               ),
             if (item.normalizedEquipmentName ==
                 'stone of good luck (luckstone)')
@@ -498,6 +534,8 @@ extension _MagicItemActions on _CharacterOverviewState {
               onPressed:
                   details.applyPassiveBonuses ||
                       (singleItem &&
+                          !item.needsMagicArmourType &&
+                          (!item.isKnownArmour || item.equipped) &&
                           (!details.requiresAttunement || details.attuned))
                   ? () => Navigator.pop(context, 'passives')
                   : null,
@@ -519,6 +557,11 @@ extension _MagicItemActions on _CharacterOverviewState {
               child: const Text('Adjust charges'),
             ),
           ],
+          if (singleItem && item.hasMetalShell && details.dailyPropertyUsed)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'metal-dawn'),
+              child: const Text('Record dawn recharge'),
+            ),
           if (details.maximumCharges > 0 ||
               details.useReminder != null ||
               details.useActionCost != null)
@@ -527,7 +570,11 @@ extension _MagicItemActions on _CharacterOverviewState {
                   ? () => Navigator.pop(context, 'use')
                   : null,
               child: Text(
-                details.maximumCharges > 0 ? 'Use charges' : 'Use property',
+                item.hasMetalShell
+                    ? 'Activate Metal Shell'
+                    : details.maximumCharges > 0
+                    ? 'Use charges'
+                    : 'Use property',
               ),
             ),
         ],
@@ -682,6 +729,36 @@ extension _MagicItemActions on _CharacterOverviewState {
         '${item.name} · Charges adjusted',
         detail: '${details.currentCharges} → $amount',
       );
+    } else if (choice == 'metal-dawn') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Dawn recharge'),
+          content: const Text(
+            'Confirm that a new dawn has occurred and Metal Shell is ready again.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Record dawn'),
+            ),
+          ],
+        ),
+      );
+      if (!stillCarried() || confirmed != true) return;
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.copyWith(
+          magicItemDetails: details.copyWith(dailyPropertyUsed: false),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · Metal Shell recharged',
+      );
     } else if (choice == 'dawn') {
       final formula = DiceExpression.tryParse(details.rechargeFormula ?? '');
       final confirmed = await showDialog<bool>(
@@ -743,6 +820,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final spellOptions = magicItemSpellOptions[item.normalizedEquipmentName];
     final paralysis = item.normalizedEquipmentName == 'wand of paralysis';
     final wonder = item.normalizedEquipmentName == 'wand of wonder';
+    final metalShell = item.hasMetalShell;
     final castsSpell = wand != null || spellOptions != null;
     final mode = currentMode;
     final round = combatRound;
@@ -754,7 +832,12 @@ extension _MagicItemActions on _CharacterOverviewState {
         characterState.canConcentrate &&
         (!castsSpell || !characterState.isRaging) &&
         !cloudMovementOnly &&
-        !characterState.antimagicFieldActive;
+        !characterState.antimagicFieldActive &&
+        (!metalShell ||
+            (item.equipped &&
+                details.attuned &&
+                !details.dailyPropertyUsed &&
+                activeWildShape == null));
     if (!canUse()) return;
     String? wonderPoint;
     if (wonder) {
@@ -892,7 +975,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         cost > details.currentCharges) {
       return;
     }
-    final printedAction = castsSpell || paralysis || wonder
+    final printedAction = castsSpell || paralysis || wonder || metalShell
         ? CombatActionCost.action
         : CombatActionCost.values
               .where((action) => action.name == details.useActionCost)
@@ -909,10 +992,12 @@ extension _MagicItemActions on _CharacterOverviewState {
       builder: (context) => SimpleDialog(
         title: Text('Activate ${item.name}'),
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
             child: Text(
-              'Confirm the property, charge cost and target or reaction trigger at the table.',
+              metalShell
+                  ? 'Gain immunity to Bludgeoning, Piercing and Slashing damage for 10 minutes while wearing the armor. Use once per dawn.'
+                  : 'Confirm the property, charge cost and target or reaction trigger at the table.',
             ),
           ),
           for (final option in availableActions)
@@ -969,9 +1054,24 @@ extension _MagicItemActions on _CharacterOverviewState {
             : item.quantity,
         magicItemDetails: details.copyWith(
           currentCharges: details.currentCharges - spent,
+          dailyPropertyUsed: metalShell ? true : null,
         ),
       ),
     );
+    if (metalShell) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {
+            ...characterState.activeConditions,
+            metalShellCondition,
+          },
+          conditionTurns: {
+            ...characterState.conditionTurns,
+            metalShellCondition: 100,
+          },
+        ),
+      );
+    }
     recordSessionEvent(
       SessionEventType.inventory,
       '${item.name} activated',

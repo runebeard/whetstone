@@ -318,6 +318,7 @@ class RestPlan {
         potionHeroismCondition,
         potionHeroismTemporaryHpCondition,
         ...utilityPotionConditions,
+        metalShellCondition,
         ...currentState.activeConditions.where(
           (condition) => condition.startsWith(potionResistancePrefix),
         ),

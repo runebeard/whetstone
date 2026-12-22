@@ -1095,6 +1095,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         widget.initialSession.isInCombat &&
         widget.initialSession.hasteActionSpent;
     inventory = [...widget.initialSession.inventory];
+    characterState = clearInvalidMetalShell(characterState);
     archivedInventory = [...widget.initialSession.archivedInventory];
     timeline = [...widget.initialSession.timeline];
     currentMode = widget.initialSession.isInCombat
@@ -1210,6 +1211,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void publishSession() {
+    characterState = clearInvalidMetalShell(characterState);
     if (formCardStats != null &&
         (!characterState.canConcentrate ||
             activeWildShape?.name != formCardStats!.formName)) {
@@ -1711,10 +1713,43 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || primal == null) return;
     final search = await chooseHuntersMarkSearch(check, primal: primal);
     if (!mounted || search == null) return;
+    var climbing = false;
+    if (check.skill.id == 'athletics' &&
+        check.skill.ability == Ability.strength &&
+        characterState.hasEffectiveTimedSpellCondition(
+          potionClimbingCondition,
+        )) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Potion of Climbing · Athletics'),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Climbing check · Advantage'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Other Athletics check'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed == null) return;
+      climbing =
+          confirmed &&
+          characterState.hasEffectiveTimedSpellCondition(
+            potionClimbingCondition,
+          );
+    }
     tacticalMindCheck = rollSkillCheck(
       check,
       usePrimalKnowledge: primal,
-      hasAdvantage: search.$1 != null,
+      hasAdvantage: climbing || search.$1 != null,
       describe: search.$1 == null
           ? null
           : (_) => 'Hunter’s Mark · Finding ${search.$1}',
@@ -6755,8 +6790,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (characterState.immuneToDamage(type)) {
       recordSessionEvent(
         SessionEventType.combat,
-        'Mind Blank · Psychic immunity',
-        detail: '$damage Psychic damage prevented.',
+        type == IncomingDamageType.psychic
+            ? 'Mind Blank · Psychic immunity'
+            : 'Metal Shell · ${type.label} immunity',
+        detail: '$damage ${type.label} damage prevented.',
       );
       return 0;
     }
@@ -35809,6 +35846,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Timed potions',
                 icon: const Icon(Icons.hourglass_bottom),
                 onPressed: manageUtilityPotions,
+              ),
+            if (characterState.hasTimedCondition(metalShellCondition))
+              IconButton(
+                tooltip: 'Metal Shell',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: () => advancePotionTimers('Metal Shell', const [
+                  metalShellCondition,
+                ]),
               ),
             if (characterState.hasTimedCondition(wandWonderShrinkCondition))
               IconButton(

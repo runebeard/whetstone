@@ -161,6 +161,10 @@ class InventoryItem {
   bool get hasMagicResistance =>
       choosesMagicResistance || fixedMagicResistanceNames.isNotEmpty;
 
+  bool get hasMetalShell =>
+      magicItemDetails != null &&
+      normalizedEquipmentName == 'armor of invulnerability';
+
   static const knownArmourNames = {
     'padded armor',
     'leather armor',

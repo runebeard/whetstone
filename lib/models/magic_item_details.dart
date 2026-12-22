@@ -19,6 +19,7 @@ class MagicItemDetails {
   final int temporaryHitPoints;
   final bool applyPassiveBonuses;
   final String? resistanceType;
+  final bool dailyPropertyUsed;
 
   const MagicItemDetails({
     required this.rarity,
@@ -41,6 +42,7 @@ class MagicItemDetails {
     this.temporaryHitPoints = 0,
     this.applyPassiveBonuses = false,
     this.resistanceType,
+    this.dailyPropertyUsed = false,
   });
 
   bool get requiresIndividualTracking =>
@@ -59,6 +61,7 @@ class MagicItemDetails {
     int? currentCharges,
     bool? applyPassiveBonuses,
     String? resistanceType,
+    bool? dailyPropertyUsed,
   }) => MagicItemDetails(
     rarity: rarity,
     requiresAttunement: requiresAttunement,
@@ -83,6 +86,7 @@ class MagicItemDetails {
     temporaryHitPoints: temporaryHitPoints,
     applyPassiveBonuses: applyPassiveBonuses ?? this.applyPassiveBonuses,
     resistanceType: resistanceType ?? this.resistanceType,
+    dailyPropertyUsed: dailyPropertyUsed ?? this.dailyPropertyUsed,
   );
 
   factory MagicItemDetails.fromJson(Map<String, Object?> json) {
@@ -112,6 +116,7 @@ class MagicItemDetails {
       temporaryHitPoints: integer('temporaryHitPoints'),
       applyPassiveBonuses: json['applyPassiveBonuses'] == true,
       resistanceType: json['resistanceType'] as String?,
+      dailyPropertyUsed: json['dailyPropertyUsed'] == true,
     );
   }
 
@@ -136,5 +141,6 @@ class MagicItemDetails {
     'temporaryHitPoints': temporaryHitPoints,
     if (applyPassiveBonuses) 'applyPassiveBonuses': true,
     'resistanceType': ?resistanceType,
+    if (dailyPropertyUsed) 'dailyPropertyUsed': true,
   };
 }
