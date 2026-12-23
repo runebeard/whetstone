@@ -51,6 +51,11 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
     MagicItemSpellOption('Lesser Restoration', 2, 0),
     MagicItemSpellOption('Mass Cure Wounds', 5, 0),
   ],
+  'staff of charming': [
+    MagicItemSpellOption('Charm Person', 1, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Command', 1, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Comprehend Languages', 1, 0),
+  ],
 };
 
 Spell magicItemReferenceSpell(String name, int saveDc) => beta5ReferenceSpell(

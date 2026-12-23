@@ -390,6 +390,15 @@ extension _MagicItemActions on _CharacterOverviewState {
       return;
     }
     final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
+    final charming = item.normalizedEquipmentName == 'staff of charming';
+    bool canUseCharmingProperty() =>
+        charming &&
+        singleItem &&
+        details.attuned &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null;
     final castsSpell =
         MagicItemDamageWand.forName(item.name) != null ||
         magicItemSpellOptions.containsKey(item.normalizedEquipmentName);
@@ -461,6 +470,12 @@ extension _MagicItemActions on _CharacterOverviewState {
                 details.dailyPropertyUsed
                     ? 'Metal Shell · Used until dawn'
                     : 'Metal Shell · Ready once per dawn',
+              ),
+            if (charming)
+              Text(
+                details.dailyPropertyUsed
+                    ? 'Resist Enchantment · Used until dawn'
+                    : 'Resist Enchantment · Ready once per dawn',
               ),
             if (item.normalizedEquipmentName ==
                 'stone of good luck (luckstone)')
@@ -547,7 +562,8 @@ extension _MagicItemActions on _CharacterOverviewState {
             ),
           if (singleItem && details.maximumCharges > 0) ...[
             if (details.rechargeTrigger == 'dawn' &&
-                details.currentCharges < details.maximumCharges)
+                (details.currentCharges < details.maximumCharges ||
+                    (charming && details.dailyPropertyUsed)))
               TextButton(
                 onPressed: () => Navigator.pop(context, 'dawn'),
                 child: const Text('Record dawn recharge'),
@@ -562,6 +578,26 @@ extension _MagicItemActions on _CharacterOverviewState {
               onPressed: () => Navigator.pop(context, 'metal-dawn'),
               child: const Text('Record dawn recharge'),
             ),
+          if (charming) ...[
+            TextButton(
+              onPressed: canUseCharmingProperty() && !details.dailyPropertyUsed
+                  ? () => Navigator.pop(context, 'resist-enchantment')
+                  : null,
+              child: const Text('Resist Enchantment'),
+            ),
+            TextButton(
+              onPressed:
+                  canUseCharmingProperty() &&
+                      details.currentCharges > 0 &&
+                      (currentMode != CharacterMode.combat ||
+                          !usedCombatActions.contains(
+                            CombatActionCost.reaction,
+                          ))
+                  ? () => Navigator.pop(context, 'reflect-enchantment')
+                  : null,
+              child: const Text('Reflect Enchantment'),
+            ),
+          ],
           if (details.maximumCharges > 0 ||
               details.useReminder != null ||
               details.useActionCost != null)
@@ -759,6 +795,14 @@ extension _MagicItemActions on _CharacterOverviewState {
         SessionEventType.inventory,
         '${item.name} · Metal Shell recharged',
       );
+    } else if (choice == 'resist-enchantment' ||
+        choice == 'reflect-enchantment') {
+      if (canUseCharmingProperty()) {
+        await useStaffEnchantmentDefense(
+          item,
+          reflect: choice == 'reflect-enchantment',
+        );
+      }
     } else if (choice == 'dawn') {
       final formula = DiceExpression.tryParse(details.rechargeFormula ?? '');
       final confirmed = await showDialog<bool>(
@@ -782,8 +826,10 @@ extension _MagicItemActions on _CharacterOverviewState {
         ),
       );
       if (!mounted || !stillCarried() || confirmed != true) return;
-      final recovered =
-          formula?.roll(item.name, diceRoller).total ?? details.rechargeAmount;
+      final recovered = details.currentCharges == details.maximumCharges
+          ? 0
+          : formula?.roll(item.name, diceRoller).total ??
+                details.rechargeAmount;
       if (recovered == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -800,7 +846,10 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
       updateInventory(
         () => inventory[inventory.indexOf(item)] = item.copyWith(
-          magicItemDetails: details.copyWith(currentCharges: amount),
+          magicItemDetails: details.copyWith(
+            currentCharges: amount,
+            dailyPropertyUsed: charming ? false : null,
+          ),
         ),
       );
       recordSessionEvent(
@@ -944,12 +993,18 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
     String? command;
     if (spellOption?.name == 'Command') {
+      final fear = item.normalizedEquipmentName == 'wand of fear';
       command = await showDialog<String>(
         context: context,
         builder: (context) => SimpleDialog(
-          title: const Text('Wand of Fear · Command'),
+          title: Text('${item.name} · Command'),
           children: [
-            for (final word in ['Flee', 'Grovel'])
+            for (final word in [
+              if (!fear) ...['Approach', 'Drop'],
+              'Flee',
+              'Grovel',
+              if (!fear) 'Halt',
+            ])
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, word),
                 child: Text(word),
@@ -1191,6 +1246,78 @@ extension _MagicItemActions on _CharacterOverviewState {
       }
       await resolveWandOfWonder(result, wonderPoint);
     }
+  }
+
+  Future<void> useStaffEnchantmentDefense(
+    InventoryItem item, {
+    required bool reflect,
+  }) async {
+    final details = item.magicItemDetails!;
+    final round = combatRound;
+    final mode = currentMode;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat || round == combatRound) &&
+        details.attuned &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null &&
+        (reflect
+            ? details.currentCharges > 0 &&
+                  (mode != CharacterMode.combat ||
+                      !usedCombatActions.contains(CombatActionCost.reaction))
+            : !details.dailyPropertyUsed);
+    if (!available()) return;
+    final title = reflect ? 'Reflect Enchantment' : 'Resist Enchantment';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(
+          reflect
+              ? 'Confirm you are holding the staff and just succeeded on a save against an Enchantment spell that targets only you. Spend a Reaction and one charge to turn the spell back on the caster.'
+              : 'Confirm you are holding the staff and just failed a save against an Enchantment spell that targets only you. Turn that failed save into a success. This property recharges at dawn.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(title),
+          ),
+        ],
+      ),
+    );
+    if (!available() || confirmed != true) return;
+    final roll = reflect && hasUseMagicDevice ? diceRoller.rollDie(6) : null;
+    final spent = reflect && roll != 6 ? 1 : 0;
+    if (reflect && mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.reaction, true);
+    }
+    final index = inventory.indexOf(item);
+    updateInventory(
+      () => inventory[index] = item.copyWith(
+        magicItemDetails: details.copyWith(
+          currentCharges: details.currentCharges - spent,
+          dailyPropertyUsed: reflect ? null : true,
+        ),
+      ),
+    );
+    if (spent > 0 && details.currentCharges == spent) {
+      rollFinalWandCharge(item, index);
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Staff of Charming · $title',
+      detail: reflect
+          ? 'Reaction · $spent charges spent. Resolve the reflected spell against its original caster at the table.'
+          : 'Failed save changed to a success. Used until dawn.',
+    );
   }
 
   Set<Ability> get itemSpellcastingAbilities => <Ability>{
@@ -1542,6 +1669,20 @@ extension _MagicItemActions on _CharacterOverviewState {
   }) async {
     final spell = option.spell;
     endSelfOffensiveEffects('You cast ${spell.name} from a magic item.');
+    if (spell.name == 'Comprehend Languages') {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {
+            ...characterState.activeConditions,
+            comprehendLanguagesCondition,
+          },
+          conditionTurns: {
+            ...characterState.conditionTurns,
+            comprehendLanguagesCondition: 600,
+          },
+        ),
+      );
+    }
     if (spell.concentration) {
       startSpellConcentration(
         spell,
