@@ -161,6 +161,18 @@ class InventoryItem {
   bool get hasMagicResistance =>
       choosesMagicResistance || fixedMagicResistanceNames.isNotEmpty;
 
+  bool get choosesGiantStrength =>
+      magicItemDetails != null &&
+      normalizedEquipmentName == 'belt of giant strength';
+
+  bool get hasAbilityScoreEffect =>
+      choosesGiantStrength ||
+      (magicItemDetails != null &&
+          const {
+            'gauntlets of ogre power',
+            'headband of intellect',
+          }.contains(normalizedEquipmentName));
+
   bool get hasMetalShell =>
       magicItemDetails != null &&
       normalizedEquipmentName == 'armor of invulnerability';

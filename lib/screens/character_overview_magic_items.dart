@@ -89,6 +89,82 @@ extension _MagicItemActions on _CharacterOverviewState {
     },
   };
 
+  Map<Ability, int> get effectiveItemAbilityScores {
+    final scores = {...character.abilityScores};
+    void minimum(Ability ability, int value) {
+      scores[ability] = math.max(scores[ability] ?? 10, value);
+    }
+
+    for (final item in activeMagicItems) {
+      switch (item.normalizedEquipmentName) {
+        case 'gauntlets of ogre power':
+          minimum(Ability.strength, 19);
+        case 'belt of giant strength':
+          final value = item.magicItemDetails!.giantStrengthScore;
+          if (value != null) minimum(Ability.strength, value);
+        case 'headband of intellect':
+          minimum(Ability.intelligence, 19);
+      }
+    }
+    final potionScore = characterState.giantStrengthPotionScore;
+    if (characterState.hasEffectiveTimedSpellCondition(
+          potionGiantStrengthCondition,
+        ) &&
+        potionScore != null) {
+      minimum(Ability.strength, potionScore);
+    }
+    return scores;
+  }
+
+  Future<int?> chooseGiantStrengthScore() => showDialog<int>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: const Text('Giant Strength · Type'),
+      children: [
+        for (final (name, score) in [
+          ('Hill', 21),
+          ('Frost or stone', 23),
+          ('Fire', 25),
+          ('Cloud', 27),
+          ('Storm', 29),
+        ])
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, score),
+            child: Text('$name · Strength $score'),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  Weapon applyItemAbilityModifier(Weapon weapon, Character effective) {
+    final ability = weapon.attackAbility;
+    final delta =
+        effective.abilityModifierFor(ability) -
+        character.abilityModifierFor(ability);
+    if (delta == 0) return weapon;
+    String? adjusted(String? formula) {
+      if (formula == null) return null;
+      final expression = DiceExpression.tryParse(formula);
+      if (expression != null) {
+        return expression.withModifierBonus(delta).notation;
+      }
+      final fixed = int.tryParse(formula);
+      return fixed == null ? formula : '${fixed + delta}';
+    }
+
+    return weapon.withAttackProfile(
+      ability: ability,
+      attackModifier: weapon.attackModifier + delta,
+      damageFormula: adjusted(weapon.damageFormula),
+      versatileDamageFormula: adjusted(weapon.versatileDamageFormula),
+      damageType: weapon.damageType,
+    );
+  }
+
   Future<String?> chooseMagicResistanceType() async {
     final choice = await showDialog<String>(
       context: context,
@@ -460,6 +536,13 @@ extension _MagicItemActions on _CharacterOverviewState {
               Text(
                 'Resistance · ${item.choosesMagicResistance ? details.resistanceType ?? 'Choose type' : item.fixedMagicResistanceNames.join(', ')}',
               ),
+            if (item.hasAbilityScoreEffect)
+              Text(switch (item.normalizedEquipmentName) {
+                'belt of giant strength' =>
+                  'Strength · ${details.giantStrengthScore ?? 'Choose giant type'}',
+                'gauntlets of ogre power' => 'Strength at least 19',
+                _ => 'Intelligence at least 19',
+              }),
             if ((item.isKnownArmour && !item.equipped) ||
                 item.needsMagicArmourType)
               const Text(
@@ -536,6 +619,15 @@ extension _MagicItemActions on _CharacterOverviewState {
                     : 'Correct resistance type',
               ),
             ),
+          if (item.choosesGiantStrength && currentMode != CharacterMode.combat)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'giant-type'),
+              child: Text(
+                details.giantStrengthScore == null
+                    ? 'Choose giant type'
+                    : 'Correct giant type',
+              ),
+            ),
           if (item.canLinkMagicWeapon && item.linkedWeaponId != null)
             TextButton(
               onPressed: () => Navigator.pop(context, 'unlink'),
@@ -543,6 +635,7 @@ extension _MagicItemActions on _CharacterOverviewState {
             ),
           if (details.hasPassiveBonuses ||
               item.hasMagicResistance ||
+              item.hasAbilityScoreEffect ||
               item.hasReadinessEffect ||
               (item.canLinkMagicWeapon && item.linkedWeaponId != null))
             TextButton(
@@ -664,6 +757,22 @@ extension _MagicItemActions on _CharacterOverviewState {
       await linkMagicWeapon(item);
     } else if (choice == 'armor-type') {
       await chooseMagicArmourType(item);
+    } else if (choice == 'giant-type') {
+      final score = await chooseGiantStrengthScore();
+      if (!stillCarried() ||
+          score == null ||
+          currentMode == CharacterMode.combat) {
+        return;
+      }
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.copyWith(
+          magicItemDetails: details.copyWith(giantStrengthScore: score),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · Strength $score',
+      );
     } else if (choice == 'resistance-type') {
       final type = await chooseMagicResistanceType();
       if (!stillCarried() ||
@@ -698,6 +807,11 @@ extension _MagicItemActions on _CharacterOverviewState {
     } else if (choice == 'passives') {
       final enable = !details.applyPassiveBonuses;
       var resistance = details.resistanceType;
+      var giantScore = details.giantStrengthScore;
+      if (enable && item.choosesGiantStrength && giantScore == null) {
+        giantScore = await chooseGiantStrengthScore();
+        if (!mounted || !stillCarried() || giantScore == null) return;
+      }
       if (enable &&
           item.choosesMagicResistance &&
           !_magicResistanceTypes.any((type) => type.name == resistance)) {
@@ -733,6 +847,7 @@ extension _MagicItemActions on _CharacterOverviewState {
           magicItemDetails: details.copyWith(
             applyPassiveBonuses: enable,
             resistanceType: resistance,
+            giantStrengthScore: giantScore,
           ),
         ),
       );
@@ -1747,6 +1862,8 @@ extension _MagicItemActions on _CharacterOverviewState {
         'Gain Reduce for 1d4 hours without Concentration.',
       potionGaseousCondition =>
         'Gain Gaseous Form for one hour without Concentration. End early as a Bonus Action.',
+      potionGiantStrengthCondition =>
+        'Set Strength to the chosen giant type for one hour if that score is higher than your normal Strength.',
       _ => null,
     };
     final healing = DiceExpression.tryParse(details.healingFormula ?? '');
@@ -1782,7 +1899,14 @@ extension _MagicItemActions on _CharacterOverviewState {
     final resistanceType = resistancePotion
         ? await chooseMagicResistanceType()
         : null;
-    if (!mounted || !canUse() || (resistancePotion && resistanceType == null)) {
+    final giantStrengthScore = utilityPotion == potionGiantStrengthCondition
+        ? await chooseGiantStrengthScore()
+        : null;
+    if (!mounted ||
+        !canUse() ||
+        (resistancePotion && resistanceType == null) ||
+        (utilityPotion == potionGiantStrengthCondition &&
+            giantStrengthScore == null)) {
       return;
     }
     final recipient = await showDialog<bool>(
@@ -1884,6 +2008,7 @@ extension _MagicItemActions on _CharacterOverviewState {
                     utilityPotion == potionDiminutionCondition
                 ? {for (final weapon in character.weapons) weapon.id}
                 : null,
+            giantStrengthPotionScore: giantStrengthScore,
             activeConditions: conditions,
             conditionTurns: timers,
           ),
@@ -1893,7 +2018,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         SessionEventType.health,
         '${item.name} used',
         detail:
-            '$utilityGuidance ${recipient ? 'Self' : 'Confirmed recipient'}. Duration: $duration turns.',
+            '$utilityGuidance ${giantStrengthScore == null ? '' : 'Strength $giantStrengthScore. '}${recipient ? 'Self' : 'Confirmed recipient'}. Duration: $duration turns.',
       );
     } else if (heroism) {
       if (recipient) {

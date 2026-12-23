@@ -449,17 +449,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (mode == MovementMode.longJump && running && runningLeap != null) {
       return runningLeap;
     }
+    final effective = characterForPhysicalChecks;
     final ability =
         usesSecondStoryWork &&
-            character.scoreFor(Ability.dexterity) >
-                character.scoreFor(Ability.strength)
+            effective.scoreFor(Ability.dexterity) >
+                effective.scoreFor(Ability.strength)
         ? Ability.dexterity
         : Ability.strength;
-    final score = form?.strength ?? character.scoreFor(ability);
+    final score = form?.strength ?? effective.scoreFor(ability);
     return mode.jumpLimit(
       strength: score,
       modifier: form == null
-          ? character.abilityModifierFor(ability)
+          ? effective.abilityModifierFor(ability)
           : score ~/ 2 - 5,
       running: running,
     );
@@ -13352,7 +13353,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     ];
     final modifier = ability == null
         ? 0
-        : character.abilityModifierFor(ability);
+        : characterForPhysicalChecks.abilityModifierFor(ability);
     final fixedHealing = spell.name == 'Heal';
     final baseHealing = fixedHealing
         ? 70 + 10 * (level - 6)
@@ -20067,15 +20068,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
       spendAttackActionAttack();
     }
     if (characterState.isRaging && !asReaction) extendRage();
-    final strength = character.abilityModifierFor(Ability.strength);
-    final dexterity = character.abilityModifierFor(Ability.dexterity);
+    final effective = characterForPhysicalChecks;
+    final strength = effective.abilityModifierFor(Ability.strength);
+    final dexterity = effective.abilityModifierFor(Ability.dexterity);
     final useDexterity = martialArts && dexterity > strength;
     final ability = natural
         ? alteration!.$2
         : useDexterity
         ? Ability.dexterity
         : Ability.strength;
-    final modifier = character.abilityModifierFor(ability);
+    final modifier = effective.abilityModifierFor(ability);
     final usesStrength = ability == Ability.strength;
     final abilityLabel = ability.label;
     if (choice == 'Damage' || natural) {
@@ -21472,7 +21474,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await resolveCleave(weapon, roll);
       return;
     }
-    final modifier = character.abilityModifierFor(weapon.attackAbility);
+    final modifier = characterForPhysicalChecks.abilityModifierFor(
+      weapon.attackAbility,
+    );
     final grazeDamage = modifier > 0 ? modifier : 0;
     final toppleDc = 8 + modifier + character.proficiencyBonus;
     final effect = switch (mastery) {
@@ -22059,7 +22063,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (radiant == null) return;
       if (radiant) damageType = 'Radiant';
     }
-    final modifier = character.abilityModifierFor(weapon.attackAbility);
+    final modifier = characterForPhysicalChecks.abilityModifierFor(
+      weapon.attackAbility,
+    );
     if (modifier > 0 && !(isLightAttack && character.hasTwoWeaponFighting)) {
       expression = expression.withModifierBonus(-modifier);
     }
@@ -32452,6 +32458,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? character.abilityModifierFor(Ability.charisma).clamp(1, 999)
         : 0;
     final base = character.copyWith(
+      abilityScores: effectiveItemAbilityScores,
       savingThrowBonus: aura,
       dexteritySavingThrowBonus: hasSmiteOfProtectionCover ? 2 : 0,
       innateSorceryActive: innateSorceryActive,
@@ -32475,7 +32482,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       skillModifierMinimums: form.skillModifiers,
       saveModifierMinimums: form.saveModifiers,
       abilityScores: {
-        ...character.abilityScores,
+        ...base.abilityScores,
         Ability.strength: form.strength,
         Ability.dexterity: form.dexterity,
         Ability.constitution: form.constitution,
@@ -32726,6 +32733,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (imbued == null &&
         magic == null &&
         characterState.pactWeaponBond == null &&
+        !Ability.values.any(
+          (ability) =>
+              physical.abilityModifierFor(ability) !=
+              character.abilityModifierFor(ability),
+        ) &&
         !inventory.any(
           (item) => item.canLinkMagicWeapon && item.linkedWeaponId != null,
         )) {
@@ -32734,11 +32746,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return physical.copyWith(
       weapons: [
         for (final weapon in heldWeaponEntries)
-          applyMagicItemWeapon(
-            applyMagicWeapon(
-              applyShillelagh(weapon, imbued),
-              hasLinkedMagicWeapon(weapon.id) ? null : magic,
+          applyItemAbilityModifier(
+            applyMagicItemWeapon(
+              applyMagicWeapon(
+                applyShillelagh(weapon, imbued),
+                hasLinkedMagicWeapon(weapon.id) ? null : magic,
+              ),
             ),
+            physical,
           ),
       ],
     );

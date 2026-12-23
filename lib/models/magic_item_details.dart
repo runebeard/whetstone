@@ -20,6 +20,7 @@ class MagicItemDetails {
   final bool applyPassiveBonuses;
   final String? resistanceType;
   final bool dailyPropertyUsed;
+  final int? giantStrengthScore;
 
   const MagicItemDetails({
     required this.rarity,
@@ -43,6 +44,7 @@ class MagicItemDetails {
     this.applyPassiveBonuses = false,
     this.resistanceType,
     this.dailyPropertyUsed = false,
+    this.giantStrengthScore,
   });
 
   bool get requiresIndividualTracking =>
@@ -62,6 +64,7 @@ class MagicItemDetails {
     bool? applyPassiveBonuses,
     String? resistanceType,
     bool? dailyPropertyUsed,
+    int? giantStrengthScore,
   }) => MagicItemDetails(
     rarity: rarity,
     requiresAttunement: requiresAttunement,
@@ -87,6 +90,7 @@ class MagicItemDetails {
     applyPassiveBonuses: applyPassiveBonuses ?? this.applyPassiveBonuses,
     resistanceType: resistanceType ?? this.resistanceType,
     dailyPropertyUsed: dailyPropertyUsed ?? this.dailyPropertyUsed,
+    giantStrengthScore: giantStrengthScore ?? this.giantStrengthScore,
   );
 
   factory MagicItemDetails.fromJson(Map<String, Object?> json) {
@@ -117,6 +121,10 @@ class MagicItemDetails {
       applyPassiveBonuses: json['applyPassiveBonuses'] == true,
       resistanceType: json['resistanceType'] as String?,
       dailyPropertyUsed: json['dailyPropertyUsed'] == true,
+      giantStrengthScore:
+          const {21, 23, 25, 27, 29}.contains(json['giantStrengthScore'])
+          ? json['giantStrengthScore'] as int
+          : null,
     );
   }
 
@@ -142,5 +150,6 @@ class MagicItemDetails {
     if (applyPassiveBonuses) 'applyPassiveBonuses': true,
     'resistanceType': ?resistanceType,
     if (dailyPropertyUsed) 'dailyPropertyUsed': true,
+    'giantStrengthScore': ?giantStrengthScore,
   };
 }

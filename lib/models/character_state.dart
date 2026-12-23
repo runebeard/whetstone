@@ -47,6 +47,7 @@ const potionWaterBreathingCondition = 'Potion of Water Breathing';
 const potionGrowthCondition = 'Potion of Growth';
 const potionDiminutionCondition = 'Potion of Diminution';
 const potionGaseousCondition = 'Potion of Gaseous Form';
+const potionGiantStrengthCondition = 'Potion of Giant Strength';
 const utilityPotionConditions = {
   potionFlyingCondition,
   potionClimbingCondition,
@@ -58,6 +59,7 @@ const utilityPotionConditions = {
   potionGrowthCondition,
   potionDiminutionCondition,
   potionGaseousCondition,
+  potionGiantStrengthCondition,
 };
 const wandWonderShrinkCondition = 'Wand of Wonder · Reduced';
 const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
@@ -278,6 +280,7 @@ class CharacterState {
   final List<SearingSmiteEffect> searingSmites;
   final Set<String> concentrationAffectedTargets;
   final Set<String> potionSizeWeaponIds;
+  final int? giantStrengthPotionScore;
   final Set<String> sleepingTargets;
   final int? concentrationTurnsRemaining;
   final bool extendedConcentration;
@@ -349,6 +352,7 @@ class CharacterState {
     this.searingSmites = const [],
     this.concentrationAffectedTargets = const {},
     this.potionSizeWeaponIds = const {},
+    this.giantStrengthPotionScore,
     this.sleepingTargets = const {},
     this.concentrationTurnsRemaining,
     this.extendedConcentration = false,
@@ -498,6 +502,7 @@ class CharacterState {
         'concentrationAffectedTargets': concentrationAffectedTargets.toList(),
       if (potionSizeWeaponIds.isNotEmpty)
         'potionSizeWeaponIds': potionSizeWeaponIds.toList(),
+      'giantStrengthPotionScore': ?giantStrengthPotionScore,
       if (sleepingTargets.isNotEmpty)
         'sleepingTargets': sleepingTargets.toList(),
       'concentrationTurnsRemaining': ?concentrationTurnsRemaining,
@@ -734,6 +739,10 @@ class CharacterState {
       potionSizeWeaponIds:
           (json['potionSizeWeaponIds'] as List?)?.whereType<String>().toSet() ??
           const {},
+      giantStrengthPotionScore:
+          const {21, 23, 25, 27, 29}.contains(json['giantStrengthPotionScore'])
+          ? json['giantStrengthPotionScore'] as int
+          : null,
       sleepingTargets: Set.unmodifiable(
         readConcentrationTargets(
           json['sleepingTargets'],
@@ -1192,6 +1201,8 @@ class CharacterState {
       'Potion of Diminution · Reduce without Concentration.',
     if (hasTimedCondition(potionGaseousCondition))
       'Potion of Gaseous Form · Hover and fly 10 ft.; resist physical damage. End as a Bonus Action.',
+    if (hasTimedCondition(potionGiantStrengthCondition))
+      'Potion of Giant Strength · Strength at least $giantStrengthPotionScore.',
     if (hasTimedCondition(metalShellCondition))
       'Metal Shell · Immune to Bludgeoning, Piercing and Slashing damage while wearing the armor.',
     for (final condition in activeConditions.where(
@@ -1830,6 +1841,7 @@ class CharacterState {
     List<SearingSmiteEffect>? searingSmites,
     Set<String>? concentrationAffectedTargets,
     Set<String>? potionSizeWeaponIds,
+    int? giantStrengthPotionScore,
     Set<String>? sleepingTargets,
     int? concentrationTurnsRemaining,
     bool? extendedConcentration,
@@ -2067,6 +2079,12 @@ class CharacterState {
           )
           ? potionSizeWeaponIds ?? this.potionSizeWeaponIds
           : const {},
+      giantStrengthPotionScore:
+          (activeConditions ?? this.activeConditions).contains(
+            potionGiantStrengthCondition,
+          )
+          ? giantStrengthPotionScore ?? this.giantStrengthPotionScore
+          : null,
       sleepingTargets:
           clearConcentration ||
               (concentrationSpellId != null &&

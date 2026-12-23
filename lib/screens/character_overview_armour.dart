@@ -8,7 +8,7 @@ extension _ArmourActions on _CharacterOverviewState {
                 !item.isDepleted &&
                 item.equipped &&
                 (item.armourDetails?.strengthRequirement ?? 0) >
-                    character.scoreFor(Ability.strength),
+                    characterForPhysicalChecks.scoreFor(Ability.strength),
           )
       ? 10
       : 0;
@@ -82,7 +82,7 @@ extension _ArmourActions on _CharacterOverviewState {
           final shieldDetails = available[shield];
           final strengthPenalty =
               (armor?.strengthRequirement ?? 0) >
-              character.scoreFor(Ability.strength);
+              characterForPhysicalChecks.scoreFor(Ability.strength);
           final base =
               armor?.wornArmourClass(dexterity) ?? unarmoredOptions[unarmored]!;
           final total =
