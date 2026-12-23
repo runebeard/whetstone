@@ -14,6 +14,50 @@ const _magicResistanceTypes = [
 ];
 
 extension _MagicItemActions on _CharacterOverviewState {
+  bool itemEffectWorn(InventoryItem item) =>
+      item.quantity == 1 &&
+      item.equipped &&
+      item.magicItemDetails != null &&
+      (!item.magicItemDetails!.requiresAttunement ||
+          item.magicItemDetails!.attuned);
+
+  CharacterState clearInvalidMovementItemEffects(CharacterState state) {
+    final canWear =
+        state.wildShapeForm == null &&
+        !state.windWalkCloud &&
+        !state.hasSelfGaseousFormFor(character);
+    final effects = {
+      ringInvisibilityCondition: 'ring of invisibility',
+      bootsSpeedCondition: 'boots of speed',
+      wingedBootsCondition: 'winged boots',
+    };
+    final invalid = {
+      for (final entry in effects.entries)
+        if (state.activeConditions.contains(entry.key) &&
+            (!canWear ||
+                !inventory.any(
+                  (item) =>
+                      item.normalizedEquipmentName == entry.value &&
+                      itemEffectWorn(item),
+                )))
+          entry.key,
+    };
+    if (invalid.isEmpty) return state;
+    return state.copyWith(
+      activeConditions: state.activeConditions.difference(invalid),
+      conditionTurns: {...state.conditionTurns}
+        ..removeWhere((key, _) => invalid.contains(key)),
+      bootsSpeedTurnsAvailable: invalid.contains(bootsSpeedCondition)
+          ? state.bootsSpeedRemaining
+          : null,
+    );
+  }
+
+  bool get ringInvisible =>
+      !characterState.antimagicFieldActive &&
+      characterState.activeConditions.contains(ringInvisibilityCondition);
+  bool get speedBootsActive =>
+      characterState.hasEffectiveTimedSpellCondition(bootsSpeedCondition);
   CharacterState clearInvalidEnemyDetection(CharacterState state) {
     if (!state.hasTimedCondition(enemyDetectionWandCondition)) return state;
     if (state.wildShapeForm == null &&
@@ -505,6 +549,17 @@ extension _MagicItemActions on _CharacterOverviewState {
     final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
     final charming = item.normalizedEquipmentName == 'staff of charming';
     final staffOfPower = item.normalizedEquipmentName == 'staff of power';
+    final ringOfInvisibility =
+        item.normalizedEquipmentName == 'ring of invisibility';
+    final bootsOfSpeed = item.normalizedEquipmentName == 'boots of speed';
+    final toggledCondition = ringOfInvisibility
+        ? ringInvisibilityCondition
+        : bootsOfSpeed
+        ? bootsSpeedCondition
+        : null;
+    final toggledActive =
+        toggledCondition != null &&
+        characterState.activeConditions.contains(toggledCondition);
     bool canUseCharmingProperty() =>
         charming &&
         singleItem &&
@@ -624,6 +679,16 @@ extension _MagicItemActions on _CharacterOverviewState {
             if (item.hasOnHitMagicStaff)
               const Text(
                 'Link the staff to its Quarterstaff attack. The charge property is offered on a confirmed hit.',
+              ),
+            if (bootsOfSpeed)
+              Text(
+                'Speed duration available: ${characterState.bootsSpeedRemaining} turns · ${toggledActive ? 'Active' : 'Inactive'}',
+              ),
+            if (ringOfInvisibility)
+              Text(
+                toggledActive
+                    ? 'Invisible while wearing the ring.'
+                    : 'Visible.',
               ),
             if (details.maximumCharges > 0)
               Text(
@@ -763,6 +828,33 @@ extension _MagicItemActions on _CharacterOverviewState {
                   : null,
               child: const Text('Retributive Strike'),
             ),
+          if (toggledCondition != null)
+            FilledButton(
+              onPressed:
+                  canActivate() &&
+                      (!bootsOfSpeed ||
+                          toggledActive ||
+                          characterState.bootsSpeedRemaining > 0)
+                  ? () => Navigator.pop(context, 'toggle-worn-effect')
+                  : null,
+              child: Text(
+                ringOfInvisibility
+                    ? toggledActive
+                          ? 'Become visible'
+                          : 'Become Invisible'
+                    : toggledActive
+                    ? 'End Boots of Speed'
+                    : 'Activate Boots of Speed',
+              ),
+            ),
+          if (toggledActive ||
+              (item.normalizedEquipmentName == 'winged boots' &&
+                  item.equipped &&
+                  characterState.hasTimedCondition(wingedBootsCondition)))
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'remove-worn-effect'),
+              child: const Text('Remove item'),
+            ),
           if (item.normalizedEquipmentName == 'wand of enemy detection' &&
               item.equipped &&
               characterState.hasTimedCondition(enemyDetectionWandCondition))
@@ -771,6 +863,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               child: const Text('Stop holding wand'),
             ),
           if (!item.hasOnHitMagicStaff &&
+              toggledCondition == null &&
               (details.maximumCharges > 0 ||
                   castsSpell ||
                   details.useReminder != null ||
@@ -991,6 +1084,34 @@ extension _MagicItemActions on _CharacterOverviewState {
         SessionEventType.inventory,
         '${item.name} · Metal Shell recharged',
       );
+    } else if (choice == 'remove-worn-effect') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Remove ${item.name}'),
+          content: const Text(
+            'Confirm you removed the worn item. Its active magic ends.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Remove item'),
+            ),
+          ],
+        ),
+      );
+      if (!stillCarried() || confirmed != true) return;
+      updateInventory(
+        () =>
+            inventory[inventory.indexOf(item)] = item.copyWith(equipped: false),
+      );
+      recordSessionEvent(SessionEventType.inventory, '${item.name} removed');
+    } else if (choice == 'toggle-worn-effect' && canActivate()) {
+      await toggleWornMovementEffect(item, toggledCondition!);
     } else if (choice == 'stop-holding-wand') {
       updateInventory(
         () =>
@@ -1080,6 +1201,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final enemyDetection =
         item.normalizedEquipmentName == 'wand of enemy detection';
     final secrets = item.normalizedEquipmentName == 'wand of secrets';
+    final wingedBoots = item.normalizedEquipmentName == 'winged boots';
     final castsSpell = wand != null || spellOptions != null;
     final mode = currentMode;
     final round = combatRound;
@@ -1259,7 +1381,11 @@ extension _MagicItemActions on _CharacterOverviewState {
     int? cost;
     if (spellOption != null) {
       cost = spellOption.charges;
-    } else if (paralysis || wonder || enemyDetection || secrets) {
+    } else if (paralysis ||
+        wonder ||
+        enemyDetection ||
+        secrets ||
+        wingedBoots) {
       cost = 1;
     } else if (wand != null) {
       if (!mounted) return;
@@ -1396,6 +1522,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         ),
         equipped:
             enemyDetection ||
+                wingedBoots ||
                 (spellOption != null &&
                     item.normalizedEquipmentName.startsWith('ring of '))
             ? true
@@ -1482,6 +1609,25 @@ extension _MagicItemActions on _CharacterOverviewState {
         command: command,
         selfTarget: spellTarget,
       );
+    } else if (wingedBoots) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {
+            ...characterState.activeConditions,
+            wingedBootsCondition,
+          },
+          conditionTurns: {
+            ...characterState.conditionTurns,
+            wingedBootsCondition: 600,
+          },
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Winged Boots · Flight',
+        detail:
+            'Fly Speed 30 feet for one hour. If airborne at expiry, descend 30 feet per round until landing.',
+      );
     } else if (secrets) {
       recordSessionEvent(
         SessionEventType.combat,
@@ -1524,6 +1670,101 @@ extension _MagicItemActions on _CharacterOverviewState {
       }
       await resolveWandOfWonder(result, wonderPoint);
     }
+  }
+
+  Future<void> toggleWornMovementEffect(
+    InventoryItem item,
+    String condition,
+  ) async {
+    final invisibility = condition == ringInvisibilityCondition;
+    final ending = characterState.activeConditions.contains(condition);
+    final mode = currentMode;
+    final round = combatRound;
+    bool valid() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        combatRound == round &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null &&
+        item.magicItemDetails?.attuned == true &&
+        characterState.activeConditions.contains(condition) == ending &&
+        (invisibility || ending || characterState.bootsSpeedRemaining > 0);
+    if (!valid()) return;
+    final costs = invisibility && !ending
+        ? [
+            CombatActionCost.action,
+            if (hasFastHands) CombatActionCost.bonusAction,
+          ]
+        : [CombatActionCost.bonusAction];
+    final cost = await showDialog<CombatActionCost>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(
+          invisibility
+              ? (ending ? 'Become visible' : 'Become Invisible')
+              : (ending ? 'End Boots of Speed' : 'Activate Boots of Speed'),
+        ),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              invisibility
+                  ? 'Confirm you are wearing the ring. The effect persists through attacks and spellcasting until removed or ended.'
+                  : '${characterState.bootsSpeedRemaining} turns of doubled Speed remain. Stop to retain unused duration; a Long Rest restores the full ten minutes. Opportunity Attacks against you have Disadvantage while active.',
+            ),
+          ),
+          for (final option in costs)
+            SimpleDialogOption(
+              onPressed:
+                  mode != CharacterMode.combat ||
+                      !usedCombatActions.contains(option)
+                  ? () => Navigator.pop(context, option)
+                  : null,
+              child: Text(option.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!valid() ||
+        cost == null ||
+        (mode == CharacterMode.combat && usedCombatActions.contains(cost))) {
+      return;
+    }
+    if (mode == CharacterMode.combat) setCombatActionUsed(cost, true);
+    final remaining = characterState.bootsSpeedRemaining;
+    if (!ending) {
+      updateInventory(
+        () =>
+            inventory[inventory.indexOf(item)] = item.copyWith(equipped: true),
+      );
+    }
+    final conditions = {...characterState.activeConditions};
+    final timers = {...characterState.conditionTurns};
+    if (ending) {
+      conditions.remove(condition);
+      timers.remove(condition);
+    } else {
+      conditions.add(condition);
+      if (!invisibility) timers[condition] = remaining;
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: conditions,
+        conditionTurns: timers,
+        bootsSpeedTurnsAvailable: !invisibility && ending ? remaining : null,
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      '${item.name} · ${ending ? 'Ended' : 'Activated'}',
+    );
   }
 
   Future<void> useStaffEnchantmentDefense(

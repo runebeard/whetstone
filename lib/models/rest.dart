@@ -326,6 +326,8 @@ class RestPlan {
         potionThoughtsReadThisTurn,
         poisonPotionCondition,
         enemyDetectionWandCondition,
+        bootsSpeedCondition,
+        wingedBootsCondition,
         if (currentState.hasTimedCondition(poisonPotionCondition) &&
             currentState.conditionTurns[poisonPotionCondition] ==
                 currentState.conditionTurns['Poisoned'])
@@ -489,6 +491,7 @@ class RestPlan {
         prayerHealingReceived: type == RestType.longRest
             ? false
             : currentState.prayerHealingReceived,
+        bootsSpeedTurnsAvailable: type == RestType.longRest ? 100 : null,
         searingSmites: const [],
         clearConcentration: endConcentration,
         concentrationTurnsRemaining: concentrationRemaining,

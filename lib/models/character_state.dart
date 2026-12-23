@@ -53,6 +53,9 @@ const potionMindReadingCondition = 'Potion of Mind Reading';
 const potionThoughtsReadThisTurn = 'Potion of Mind Reading · Read this turn';
 const poisonPotionCondition = 'Potion of Poison · Poisoned';
 const enemyDetectionWandCondition = 'Wand of Enemy Detection';
+const ringInvisibilityCondition = 'Ring of Invisibility · Invisible';
+const bootsSpeedCondition = 'Boots of Speed · Active';
+const wingedBootsCondition = 'Winged Boots · Flying';
 const utilityPotionConditions = {
   potionFlyingCondition,
   potionClimbingCondition,
@@ -292,6 +295,7 @@ class CharacterState {
   final String? potionClairvoyanceSense;
   final String? potionThoughtsTarget;
   final int longevityPotionUses;
+  final int bootsSpeedTurnsAvailable;
   final Set<String> sleepingTargets;
   final int? concentrationTurnsRemaining;
   final bool extendedConcentration;
@@ -368,6 +372,7 @@ class CharacterState {
     this.potionClairvoyanceSense,
     this.potionThoughtsTarget,
     this.longevityPotionUses = 0,
+    this.bootsSpeedTurnsAvailable = 100,
     this.sleepingTargets = const {},
     this.concentrationTurnsRemaining,
     this.extendedConcentration = false,
@@ -522,6 +527,8 @@ class CharacterState {
       'potionClairvoyanceSense': ?potionClairvoyanceSense,
       'potionThoughtsTarget': ?potionThoughtsTarget,
       if (longevityPotionUses > 0) 'longevityPotionUses': longevityPotionUses,
+      if (bootsSpeedTurnsAvailable != 100)
+        'bootsSpeedTurnsAvailable': bootsSpeedTurnsAvailable,
       if (sleepingTargets.isNotEmpty)
         'sleepingTargets': sleepingTargets.toList(),
       'concentrationTurnsRemaining': ?concentrationTurnsRemaining,
@@ -769,6 +776,8 @@ class CharacterState {
         0,
         999999,
       ),
+      bootsSpeedTurnsAvailable:
+          (json['bootsSpeedTurnsAvailable'] as int? ?? 100).clamp(0, 100),
       sleepingTargets: Set.unmodifiable(
         readConcentrationTargets(
           json['sleepingTargets'],
@@ -1235,6 +1244,12 @@ class CharacterState {
       'Potion of Mind Reading · ${potionThoughtsTarget ?? 'Sense Thoughts'} · DC 13.',
     if (hasTimedCondition(enemyDetectionWandCondition))
       'Wand of Enemy Detection · Direction of the nearest Hostile creature within 60 feet while holding the wand.',
+    if (activeConditions.contains(ringInvisibilityCondition))
+      'Ring of Invisibility · Invisible until removed or dismissed with a Bonus Action.',
+    if (hasTimedCondition(bootsSpeedCondition))
+      'Boots of Speed · Speed doubled. Opportunity Attacks against you have Disadvantage.',
+    if (hasTimedCondition(wingedBootsCondition))
+      'Winged Boots · Fly Speed 30 ft. If duration expires while airborne, descend 30 ft. per round until landing.',
     if (hasTimedCondition(metalShellCondition))
       'Metal Shell · Immune to Bludgeoning, Piercing and Slashing damage while wearing the armor.',
     for (final condition in activeConditions.where(
@@ -1403,6 +1418,10 @@ class CharacterState {
   bool hasSelfHasteFor(Character character) =>
       hasEffectiveTimedSpellCondition(potionSpeedCondition) ||
       hasConcentratingHasteFor(character);
+
+  int get bootsSpeedRemaining => hasTimedCondition(bootsSpeedCondition)
+      ? (conditionTurns[bootsSpeedCondition] ?? 0).clamp(0, 100)
+      : bootsSpeedTurnsAvailable;
 
   int concentrationArmourBonusFor(Character character) =>
       (hasSelfHasteFor(character) ? 2 : 0) + shieldOfFaithBonusFor(character);
@@ -1878,6 +1897,7 @@ class CharacterState {
     String? potionClairvoyanceSense,
     String? potionThoughtsTarget,
     int? longevityPotionUses,
+    int? bootsSpeedTurnsAvailable,
     Set<String>? sleepingTargets,
     int? concentrationTurnsRemaining,
     bool? extendedConcentration,
@@ -1895,6 +1915,12 @@ class CharacterState {
   }) {
     final currentConditions = activeConditions ?? this.activeConditions;
     final currentTimers = conditionTurns ?? this.conditionTurns;
+    if (bootsSpeedTurnsAvailable == null &&
+        hasTimedCondition(bootsSpeedCondition) &&
+        (!currentConditions.contains(bootsSpeedCondition) ||
+            (currentTimers[bootsSpeedCondition] ?? 0) <= 0)) {
+      bootsSpeedTurnsAvailable = 0;
+    }
     if (currentConditions.contains(poisonPotionCondition) &&
         (!currentConditions.contains('Poisoned') ||
             currentTimers[poisonPotionCondition] !=
@@ -2149,6 +2175,8 @@ class CharacterState {
           ? potionThoughtsTarget ?? this.potionThoughtsTarget
           : null,
       longevityPotionUses: longevityPotionUses ?? this.longevityPotionUses,
+      bootsSpeedTurnsAvailable:
+          bootsSpeedTurnsAvailable ?? this.bootsSpeedTurnsAvailable,
       sleepingTargets:
           clearConcentration ||
               (concentrationSpellId != null &&

@@ -259,7 +259,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   int adjustedMovementSpeed(int base) => movementBlocked
       ? 0
       : ((base + movementSpeedAdjustment) *
-                (characterState.hasSelfHasteFor(character) ? 2 : 1))
+                (characterState.hasSelfHasteFor(character) ? 2 : 1) *
+                (speedBootsActive ? 2 : 1))
             .clamp(0, FormCardStats.limit);
 
   int get movementReferenceSpeed => adjustedMovementSpeed(
@@ -326,6 +327,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     final wingsSpeed = dragonWingsActive || spellFlight
         ? adjustedMovementSpeed(60)
+        : characterState.hasEffectiveTimedSpellCondition(wingedBootsCondition)
+        ? adjustedMovementSpeed(30)
         : null;
     return {
       if (originFlight || potionFlight || wingsSpeed != null)
@@ -1136,6 +1139,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     inventory = [...widget.initialSession.inventory];
     characterState = clearInvalidMetalShell(characterState);
     characterState = clearInvalidEnemyDetection(characterState);
+    characterState = clearInvalidMovementItemEffects(characterState);
     archivedInventory = [...widget.initialSession.archivedInventory];
     timeline = [...widget.initialSession.timeline];
     currentMode = widget.initialSession.isInCombat
@@ -1253,6 +1257,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   void publishSession() {
     characterState = clearInvalidMetalShell(characterState);
     characterState = clearInvalidEnemyDetection(characterState);
+    characterState = clearInvalidMovementItemEffects(characterState);
     if (formCardStats != null &&
         (!characterState.canConcentrate ||
             activeWildShape?.name != formCardStats!.formName)) {
@@ -32828,6 +32833,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       magicItemArmourClassBonus: magicItemArmourClassBonus,
       magicItemInitiativeAdvantage:
           magicItemInitiativeAdvantage ||
+          ringInvisible ||
           characterState.hasEffectiveTimedSpellCondition(
             potionInvisibilityCondition,
           ),
@@ -34011,6 +34017,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       magicItemArmourClassBonus: magicItemArmourClassBonus,
       magicItemInitiativeAdvantage:
           magicItemInitiativeAdvantage ||
+          ringInvisible ||
           characterState.hasEffectiveTimedSpellCondition(
             potionInvisibilityCondition,
           ),
@@ -36001,6 +36008,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   'Wand of Enemy Detection',
                   const [enemyDetectionWandCondition],
                 ),
+              ),
+            if (characterState.hasTimedCondition(bootsSpeedCondition))
+              IconButton(
+                tooltip: 'Boots of Speed · Elapsed time',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: () => advancePotionTimers('Boots of Speed', const [
+                  bootsSpeedCondition,
+                ]),
+              ),
+            if (characterState.hasTimedCondition(wingedBootsCondition))
+              IconButton(
+                tooltip: 'Winged Boots · Elapsed time',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: () => advancePotionTimers('Winged Boots', const [
+                  wingedBootsCondition,
+                ]),
               ),
             if (characterState.hasTimedCondition(wandWonderShrinkCondition))
               IconButton(
