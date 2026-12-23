@@ -4279,7 +4279,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
               child: const Text('End effect on a target'),
             ),
           if (spell.isGaseousForm &&
-              selfGaseous &&
+              characterState.concentrationTarget == 'Self' &&
               (characterState.concentrationSlotLevel ?? spell.level) >
                   spell.level)
             TextButton(
@@ -4581,7 +4581,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (action == 'end-self-gaseous') {
-      if (!selfGaseous ||
+      if (characterState.concentrationTarget != 'Self' ||
+          !selfGaseous ||
           (currentMode == CharacterMode.combat &&
               usedCombatActions.contains(CombatActionCost.action))) {
         return;
@@ -9036,7 +9037,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
             0) {
       return;
     }
-    final die = selfBeaconOfHope ? sides : diceRoller.rollDie(sides);
+    final die =
+        selfBeaconOfHope ||
+            characterState.hasEffectiveTimedSpellCondition(
+              potionVitalityCondition,
+            )
+        ? sides
+        : diceRoller.rollDie(sides);
     final constitution = character.abilityModifierFor(Ability.constitution);
     final healing = (die + constitution).clamp(
       1,
@@ -10918,6 +10925,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   int get selfSizeChange {
+    if (characterState.hasEffectiveTimedSpellCondition(potionGrowthCondition)) {
+      return 1;
+    }
+    if (characterState.hasEffectiveTimedSpellCondition(
+      potionDiminutionCondition,
+    )) {
+      return -1;
+    }
     if (characterState.hasEffectiveTimedSpellCondition(
       wandWonderShrinkCondition,
     )) {
@@ -11057,9 +11072,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     Weapon? weapon,
   }) {
     final change = selfSizeChange;
-    if (change == 0 ||
-        (weapon != null &&
-            !characterState.concentrationAffectedTargets.contains(weapon.id))) {
+    final potionSize =
+        characterState.hasEffectiveTimedSpellCondition(potionGrowthCondition) ||
+        characterState.hasEffectiveTimedSpellCondition(
+          potionDiminutionCondition,
+        );
+    final affected = potionSize
+        ? characterState.potionSizeWeaponIds
+        : characterState.concentrationAffectedTargets;
+    if (change == 0 || (weapon != null && !affected.contains(weapon.id))) {
       return (base, '');
     }
     final count = change > 0 && critical ? 2 : 1;
@@ -13240,7 +13261,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final die = stabilize
         ? 0
-        : self && selfBeaconOfHope
+        : self &&
+              (selfBeaconOfHope ||
+                  characterState.hasEffectiveTimedSpellCondition(
+                    potionVitalityCondition,
+                  ))
         ? sides
         : rollHealerHealingDie(sides);
     final healing = stabilize ? 0 : die + character.proficiencyBonus;
@@ -35846,6 +35871,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'Timed potions',
                 icon: const Icon(Icons.hourglass_bottom),
                 onPressed: manageUtilityPotions,
+              ),
+            if (characterState.hasTimedCondition(potionGaseousCondition))
+              IconButton(
+                tooltip: 'End gaseous potion',
+                icon: const Icon(Icons.air),
+                onPressed: endGaseousPotion,
+              ),
+            if (characterState.potionSizeWeaponIds.isNotEmpty &&
+                (characterState.hasTimedCondition(potionGrowthCondition) ||
+                    characterState.hasTimedCondition(
+                      potionDiminutionCondition,
+                    )))
+              IconButton(
+                tooltip: 'Restore potion weapon size',
+                icon: const Icon(Icons.compress),
+                onPressed: restorePotionWeaponSize,
               ),
             if (characterState.hasTimedCondition(metalShellCondition))
               IconButton(

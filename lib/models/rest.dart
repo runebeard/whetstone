@@ -133,7 +133,12 @@ class RestPlan {
       final limit = entry.value.clamp(0, available[sides] ?? 0);
       final rolls = <int>[];
       while (rolls.length < limit && hp < updatedState.maxHp) {
-        final roll = roller.rollDie(sides);
+        final roll =
+            updatedState.hasEffectiveTimedSpellCondition(
+              potionVitalityCondition,
+            )
+            ? sides
+            : roller.rollDie(sides);
         rolls.add(roll);
         hp += (roll + constitution).clamp(0, updatedState.maxHp - hp);
       }

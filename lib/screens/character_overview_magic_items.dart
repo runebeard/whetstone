@@ -1511,6 +1511,17 @@ extension _MagicItemActions on _CharacterOverviewState {
         'Gain the Haste effect for one minute without Concentration or expiry lethargy.',
       potionInvisibilityCondition =>
         'Become Invisible for one hour or until you attack, deal damage or cast a spell.',
+      potionInvulnerabilityCondition =>
+        'Gain Resistance to all damage for one minute.',
+      potionVitalityCondition =>
+        'Remove all Exhaustion and end Poisoned. For 24 hours, any Hit Die spent to heal restores its maximum HP.',
+      potionWaterBreathingCondition => 'Breathe underwater for 24 hours.',
+      potionGrowthCondition =>
+        'Gain Enlarge for ten minutes without Concentration.',
+      potionDiminutionCondition =>
+        'Gain Reduce for 1d4 hours without Concentration.',
+      potionGaseousCondition =>
+        'Gain Gaseous Form for one hour without Concentration. End early as a Bonus Action.',
       _ => null,
     };
     final healing = DiceExpression.tryParse(details.healingFormula ?? '');
@@ -1615,17 +1626,41 @@ extension _MagicItemActions on _CharacterOverviewState {
             'Resistance to $resistanceType for one hour · ${recipient ? 'Self' : 'confirmed recipient'}.',
       );
     } else if (utilityPotion != null) {
+      final duration = switch (utilityPotion) {
+        potionSpeedCondition || potionInvulnerabilityCondition => 10,
+        potionVitalityCondition || potionWaterBreathingCondition => 14400,
+        potionGrowthCondition => 100,
+        potionDiminutionCondition => 600 * diceRoller.rollDie(4),
+        _ => 600,
+      };
       if (recipient) {
+        final conditions = {...characterState.activeConditions, utilityPotion};
+        final timers = {
+          ...characterState.conditionTurns,
+          utilityPotion: duration,
+        };
+        if (utilityPotion == potionVitalityCondition) {
+          conditions.remove('Poisoned');
+          timers.remove('Poisoned');
+        } else if (utilityPotion == potionGrowthCondition) {
+          conditions.remove(potionDiminutionCondition);
+          timers.remove(potionDiminutionCondition);
+        } else if (utilityPotion == potionDiminutionCondition) {
+          conditions.remove(potionGrowthCondition);
+          timers.remove(potionGrowthCondition);
+        }
         updateCharacterState(
           characterState.copyWith(
-            activeConditions: {
-              ...characterState.activeConditions,
-              utilityPotion,
-            },
-            conditionTurns: {
-              ...characterState.conditionTurns,
-              utilityPotion: utilityPotion == potionSpeedCondition ? 10 : 600,
-            },
+            exhaustionLevel: utilityPotion == potionVitalityCondition
+                ? 0
+                : null,
+            potionSizeWeaponIds:
+                utilityPotion == potionGrowthCondition ||
+                    utilityPotion == potionDiminutionCondition
+                ? {for (final weapon in character.weapons) weapon.id}
+                : null,
+            activeConditions: conditions,
+            conditionTurns: timers,
           ),
         );
       }
@@ -1633,7 +1668,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         SessionEventType.health,
         '${item.name} used',
         detail:
-            '$utilityGuidance ${recipient ? 'Self' : 'Confirmed recipient'}.',
+            '$utilityGuidance ${recipient ? 'Self' : 'Confirmed recipient'}. Duration: $duration turns.',
       );
     } else if (heroism) {
       if (recipient) {
@@ -1711,6 +1746,84 @@ extension _MagicItemActions on _CharacterOverviewState {
     utilityPotionConditions.where(characterState.hasTimedCondition).toList(),
   );
 
+  Future<void> endGaseousPotion() async {
+    bool canEnd() =>
+        characterState.hasEffectiveTimedSpellCondition(
+          potionGaseousCondition,
+        ) &&
+        characterState.canConcentrate &&
+        (currentMode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.bonusAction));
+    if (!canEnd()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('End Gaseous Form'),
+        content: const Text(
+          'Confirm you return to normal form and spend a Bonus Action.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('End form'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canEnd()) return;
+    if (currentMode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+    }
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {...characterState.activeConditions}
+          ..remove(potionGaseousCondition),
+        conditionTurns: {...characterState.conditionTurns}
+          ..remove(potionGaseousCondition),
+      ),
+    );
+    recordSessionEvent(SessionEventType.combat, 'Potion of Gaseous Form ended');
+  }
+
+  Future<void> restorePotionWeaponSize() async {
+    final state = characterState;
+    final weaponId = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Weapon returned to normal size'),
+        children: [
+          for (final weapon in character.weapons.where(
+            (weapon) => state.potionSizeWeaponIds.contains(weapon.id),
+          ))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, weapon.id),
+              child: Text(weapon.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || weaponId == null || !identical(state, characterState)) {
+      return;
+    }
+    updateCharacterState(
+      state.copyWith(
+        potionSizeWeaponIds: state.potionSizeWeaponIds.difference({weaponId}),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.inventory,
+      'Weapon returned to normal size',
+    );
+  }
+
   Future<void> advancePotionTimers(String title, List<String> effects) async {
     final minutes = await showDialog<int>(
       context: context,
@@ -1723,7 +1836,7 @@ extension _MagicItemActions on _CharacterOverviewState {
       return;
     }
     final state = characterState;
-    final elapsed = minutes.clamp(0, 60) * 10;
+    final elapsed = minutes.clamp(0, 1440) * 10;
     final conditions = {...state.activeConditions};
     final timers = {...state.conditionTurns};
     for (final effect in effects) {

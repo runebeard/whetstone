@@ -41,11 +41,23 @@ const potionFlyingCondition = 'Potion of Flying';
 const potionClimbingCondition = 'Potion of Climbing';
 const potionSpeedCondition = 'Potion of Speed';
 const potionInvisibilityCondition = 'Potion of Invisibility';
+const potionInvulnerabilityCondition = 'Potion of Invulnerability';
+const potionVitalityCondition = 'Potion of Vitality';
+const potionWaterBreathingCondition = 'Potion of Water Breathing';
+const potionGrowthCondition = 'Potion of Growth';
+const potionDiminutionCondition = 'Potion of Diminution';
+const potionGaseousCondition = 'Potion of Gaseous Form';
 const utilityPotionConditions = {
   potionFlyingCondition,
   potionClimbingCondition,
   potionSpeedCondition,
   potionInvisibilityCondition,
+  potionInvulnerabilityCondition,
+  potionVitalityCondition,
+  potionWaterBreathingCondition,
+  potionGrowthCondition,
+  potionDiminutionCondition,
+  potionGaseousCondition,
 };
 const wandWonderShrinkCondition = 'Wand of Wonder · Reduced';
 const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
@@ -265,6 +277,7 @@ class CharacterState {
   final MagicWeaponBonus? magicWeapon;
   final List<SearingSmiteEffect> searingSmites;
   final Set<String> concentrationAffectedTargets;
+  final Set<String> potionSizeWeaponIds;
   final Set<String> sleepingTargets;
   final int? concentrationTurnsRemaining;
   final bool extendedConcentration;
@@ -335,6 +348,7 @@ class CharacterState {
     this.magicWeapon,
     this.searingSmites = const [],
     this.concentrationAffectedTargets = const {},
+    this.potionSizeWeaponIds = const {},
     this.sleepingTargets = const {},
     this.concentrationTurnsRemaining,
     this.extendedConcentration = false,
@@ -482,6 +496,8 @@ class CharacterState {
         },
       if (concentrationAffectedTargets.isNotEmpty)
         'concentrationAffectedTargets': concentrationAffectedTargets.toList(),
+      if (potionSizeWeaponIds.isNotEmpty)
+        'potionSizeWeaponIds': potionSizeWeaponIds.toList(),
       if (sleepingTargets.isNotEmpty)
         'sleepingTargets': sleepingTargets.toList(),
       'concentrationTurnsRemaining': ?concentrationTurnsRemaining,
@@ -715,6 +731,9 @@ class CharacterState {
           json['concentrationSpellId'] != null &&
           json['flameBladeReleased'] == true,
       concentrationAffectedTargets: affected,
+      potionSizeWeaponIds:
+          (json['potionSizeWeaponIds'] as List?)?.whereType<String>().toSet() ??
+          const {},
       sleepingTargets: Set.unmodifiable(
         readConcentrationTargets(
           json['sleepingTargets'],
@@ -891,9 +910,10 @@ class CharacterState {
       activeConcentrationSpellFor(character)?.isResilientSphere == true;
 
   bool hasSelfGaseousFormFor(Character character) =>
-      concentrationTarget == 'Self' &&
-      canConcentrate &&
-      activeConcentrationSpellFor(character)?.isGaseousForm == true;
+      hasEffectiveTimedSpellCondition(potionGaseousCondition) ||
+      (concentrationTarget == 'Self' &&
+          canConcentrate &&
+          activeConcentrationSpellFor(character)?.isGaseousForm == true);
 
   Set<IncomingDamageType> concentrationResistancesFor(Character character) {
     if (!canConcentrate || isRaging) return {};
@@ -929,6 +949,11 @@ class CharacterState {
   Set<IncomingDamageType> classResistancesFor(Character character) => {
     ...beastResistancesFor(character),
     ...concentrationResistancesFor(character),
+    if (hasEffectiveTimedSpellCondition(potionGaseousCondition)) ...const {
+      IncomingDamageType.bludgeoning,
+      IncomingDamageType.piercing,
+      IncomingDamageType.slashing,
+    },
     if (hasNightSpiritShadowFor(character))
       for (final type in IncomingDamageType.values)
         if (type != IncomingDamageType.other &&
@@ -945,7 +970,8 @@ class CharacterState {
     if (!antimagicFieldActive)
       for (final type in IncomingDamageType.values)
         if (type != IncomingDamageType.other &&
-            (character.magicItemResistances.contains(type.name) ||
+            (hasTimedCondition(potionInvulnerabilityCondition) ||
+                character.magicItemResistances.contains(type.name) ||
                 hasTimedCondition('$potionResistancePrefix${type.name}')))
           type,
     ?landResistanceFor(character),
@@ -1154,6 +1180,18 @@ class CharacterState {
       'Potion of Speed · Haste without Concentration or expiry lethargy.',
     if (hasTimedCondition(potionInvisibilityCondition))
       'Potion of Invisibility · Invisible until expiry, an attack roll, dealing damage, or casting a spell.',
+    if (hasTimedCondition(potionInvulnerabilityCondition))
+      'Potion of Invulnerability · Resistance to every damage type.',
+    if (hasTimedCondition(potionVitalityCondition))
+      'Potion of Vitality · Spent Hit Dice restore their maximum HP.',
+    if (hasTimedCondition(potionWaterBreathingCondition))
+      'Potion of Water Breathing · Breathe underwater for the remaining duration.',
+    if (hasTimedCondition(potionGrowthCondition))
+      'Potion of Growth · Enlarge without Concentration.',
+    if (hasTimedCondition(potionDiminutionCondition))
+      'Potion of Diminution · Reduce without Concentration.',
+    if (hasTimedCondition(potionGaseousCondition))
+      'Potion of Gaseous Form · Hover and fly 10 ft.; resist physical damage. End as a Bonus Action.',
     if (hasTimedCondition(metalShellCondition))
       'Metal Shell · Immune to Bludgeoning, Piercing and Slashing damage while wearing the armor.',
     for (final condition in activeConditions.where(
@@ -1345,6 +1383,13 @@ class CharacterState {
       ? 0
       : type == additionalResistance ||
             additionalResistances.contains(type) ||
+            hasEffectiveTimedSpellCondition(potionInvulnerabilityCondition) ||
+            (hasEffectiveTimedSpellCondition(potionGaseousCondition) &&
+                const {
+                  IncomingDamageType.bludgeoning,
+                  IncomingDamageType.piercing,
+                  IncomingDamageType.slashing,
+                }.contains(type)) ||
             (type == IncomingDamageType.poison &&
                 (hasPoisonProtection ||
                     (!antimagicFieldActive && feastBonus > 0))) ||
@@ -1784,6 +1829,7 @@ class CharacterState {
     MagicWeaponBonus? magicWeapon,
     List<SearingSmiteEffect>? searingSmites,
     Set<String>? concentrationAffectedTargets,
+    Set<String>? potionSizeWeaponIds,
     Set<String>? sleepingTargets,
     int? concentrationTurnsRemaining,
     bool? extendedConcentration,
@@ -2015,6 +2061,12 @@ class CharacterState {
                         concentrationSpellId == this.concentrationSpellId
                     ? this.concentrationAffectedTargets
                     : const {}),
+      potionSizeWeaponIds:
+          (activeConditions ?? this.activeConditions).any(
+            const {potionGrowthCondition, potionDiminutionCondition}.contains,
+          )
+          ? potionSizeWeaponIds ?? this.potionSizeWeaponIds
+          : const {},
       sleepingTargets:
           clearConcentration ||
               (concentrationSpellId != null &&
