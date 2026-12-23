@@ -121,6 +121,7 @@ class Character {
   final int magicItemSpellAttackBonus;
   final int magicItemSpellSaveDcBonus;
   final int magicItemAbilityCheckBonus;
+  final int magicItemSleightOfHandBonus;
   final Set<String> magicItemResistances;
   final bool magicItemPoisonImmunity;
   final bool magicItemColdReduction;
@@ -240,6 +241,7 @@ class Character {
     this.magicItemSpellAttackBonus = 0,
     this.magicItemSpellSaveDcBonus = 0,
     this.magicItemAbilityCheckBonus = 0,
+    this.magicItemSleightOfHandBonus = 0,
     this.magicItemResistances = const {},
     this.magicItemPoisonImmunity = false,
     this.magicItemColdReduction = false,
@@ -316,6 +318,7 @@ class Character {
     int? magicItemSpellAttackBonus,
     int? magicItemSpellSaveDcBonus,
     int? magicItemAbilityCheckBonus,
+    int? magicItemSleightOfHandBonus,
     Set<String>? magicItemResistances,
     bool? magicItemPoisonImmunity,
     bool? magicItemColdReduction,
@@ -399,6 +402,8 @@ class Character {
           magicItemSpellSaveDcBonus ?? this.magicItemSpellSaveDcBonus,
       magicItemAbilityCheckBonus:
           magicItemAbilityCheckBonus ?? this.magicItemAbilityCheckBonus,
+      magicItemSleightOfHandBonus:
+          magicItemSleightOfHandBonus ?? this.magicItemSleightOfHandBonus,
       magicItemResistances: magicItemResistances ?? this.magicItemResistances,
       magicItemPoisonImmunity:
           magicItemPoisonImmunity ?? this.magicItemPoisonImmunity,
@@ -1295,7 +1300,10 @@ class Character {
         divineBonus;
     final minimum = skillModifierMinimums[skill.id];
     return (minimum != null && minimum > modifier ? minimum : modifier) +
-        magicItemAbilityCheckBonus;
+        magicItemAbilityCheckBonus +
+        (skill.id == 'sleight_of_hand' && skill.ability == Ability.dexterity
+            ? magicItemSleightOfHandBonus
+            : 0);
   }
 
   SkillCheck checkFor(Skill skill) {

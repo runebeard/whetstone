@@ -339,7 +339,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
           originFlight || potionFlight ? walking : 0,
           math.max(wingsSpeed ?? 0, broomSpeed),
         ),
-      if (usesRovingSpeeds || usesSecondStoryWork || spellClimb)
+      if (usesRovingSpeeds ||
+          usesSecondStoryWork ||
+          spellClimb ||
+          magicItemClimbMatchesWalking)
         'Climbing': walking,
       if (usesRovingSpeeds ||
           hasGiftOfTheDepths ||
@@ -1764,6 +1767,42 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || primal == null) return;
     final search = await chooseHuntersMarkSearch(check, primal: primal);
     if (!mounted || search == null) return;
+    var itemSightAdvantage = false;
+    if (!primal &&
+        ((check.skill.id == 'perception' &&
+                hasActiveMagicItem('eyes of the eagle')) ||
+            (check.skill.id == 'investigation' &&
+                hasActiveMagicItem('eyes of minute seeing')))) {
+      final perception = check.skill.id == 'perception';
+      final choice = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text(
+            perception ? 'Eyes of the Eagle' : 'Eyes of Minute Seeing',
+          ),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                perception
+                    ? 'Sight-based check · Advantage'
+                    : 'Examine within 1 ft. · Advantage',
+              ),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Ordinary check'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || choice == null) return;
+      itemSightAdvantage = choice;
+    }
     var climbing = false;
     if (check.skill.id == 'athletics' &&
         check.skill.ability == Ability.strength &&
@@ -1800,7 +1839,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     tacticalMindCheck = rollSkillCheck(
       check,
       usePrimalKnowledge: primal,
-      hasAdvantage: climbing || search.$1 != null,
+      hasAdvantage: itemSightAdvantage || climbing || search.$1 != null,
       describe: search.$1 == null
           ? null
           : (_) => 'Hunter’s Mark · Finding ${search.$1}',
@@ -23697,6 +23736,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     hasAdvantage =
         hasAdvantage ||
+        (skillName?.toLowerCase() == 'stealth' &&
+            checkAbility == Ability.dexterity &&
+            magicItemStealthAdvantage) ||
         (skillName?.toLowerCase() == 'perception' &&
             checkAbility == Ability.wisdom &&
             magicItemPerceptionAdvantage) ||
@@ -32692,6 +32734,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (sum, item) => sum + item.spellSaveDcBonus,
       ),
       magicItemAbilityCheckBonus: magicItemAbilityCheckBonus,
+      magicItemSleightOfHandBonus: magicItemSleightOfHandBonus,
       magicItemResistances: magicItemResistanceNames,
       magicItemPoisonImmunity: hasActiveMagicItem(
         'periapt of proof against poison',
@@ -33004,7 +33047,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       itemSwimSpeed: magicItemSwimSpeed > 0
           ? alternateMovementSpeeds['Swimming']
           : null,
-      matchingClimb: usesSecondStoryWork,
+      matchingClimb: usesSecondStoryWork || magicItemClimbMatchesWalking,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
       onCharacterStateChanged: updateCharacterState,
@@ -34188,7 +34231,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       itemSwimSpeed: magicItemSwimSpeed > 0
           ? alternateMovementSpeeds['Swimming']
           : null,
-      matchingClimb: usesSecondStoryWork,
+      matchingClimb: usesSecondStoryWork || magicItemClimbMatchesWalking,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
       formFixedDamage: activeFormFixedDamage,

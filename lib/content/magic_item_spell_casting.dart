@@ -74,6 +74,14 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
       guidance: 'Confirm the applicable spell save DC.',
     ),
   ],
+  'cloak of arachnida': [
+    MagicItemSpellOption(
+      'Web',
+      0,
+      13,
+      guidance: 'The Web fills twice its normal area. Confirm its placement.',
+    ),
+  ],
   'staff of swarming insects': [
     MagicItemSpellOption('Giant Insect', 4, 0, usesOwnerSaveDc: true),
     MagicItemSpellOption('Insect Plague', 5, 0, usesOwnerSaveDc: true),

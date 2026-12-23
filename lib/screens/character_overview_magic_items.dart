@@ -198,6 +198,18 @@ extension _MagicItemActions on _CharacterOverviewState {
   bool get magicItemPerceptionAdvantage => activeMagicItems.any(
     (item) => item.normalizedEquipmentName == 'sentinel shield',
   );
+  bool get magicItemClimbMatchesWalking =>
+      hasActiveMagicItem('slippers of spider climbing') ||
+      hasActiveMagicItem('cloak of arachnida');
+  bool get magicItemStealthAdvantage => activeMagicItems.any(
+    (item) => const {
+      'boots of elvenkind',
+      'cloak of elvenkind',
+      'cloak of the bat',
+    }.contains(item.normalizedEquipmentName),
+  );
+  int get magicItemSleightOfHandBonus =>
+      hasActiveMagicItem('gloves of thievery') ? 5 : 0;
 
   int get magicItemAbilityCheckBonus =>
       activeMagicItems.any(
@@ -602,6 +614,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
     final charming = item.normalizedEquipmentName == 'staff of charming';
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
+    final cloakWeb = item.normalizedEquipmentName == 'cloak of arachnida';
     final evasionRing = item.normalizedEquipmentName == 'ring of evasion';
     final ramRing = item.normalizedEquipmentName == 'ring of the ram';
     final starRing = item.normalizedEquipmentName == 'ring of shooting stars';
@@ -651,7 +664,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
         (!details.requiresAttunement || details.attuned) &&
-        (!periaptHealth || !details.dailyPropertyUsed) &&
+        (!(periaptHealth || cloakWeb) || !details.dailyPropertyUsed) &&
         (!item.hasMetalShell ||
             (item.equipped &&
                 !details.dailyPropertyUsed &&
@@ -716,8 +729,23 @@ extension _MagicItemActions on _CharacterOverviewState {
                   'Safe descent 60 ft. per round without falling damage.',
                 'ring of free action' =>
                   'Ignore extra Difficult Terrain movement costs. Confirm whether magical speed restrictions and conditions apply at the table.',
+                'slippers of spider climbing' =>
+                  'Climb Speed equal to your Speed, including ceilings. Confirm slippery surfaces at the table.',
+                'cloak of arachnida' =>
+                  'Climb Speed equal to your Speed, including ceilings. Confirm web immunity and Difficult Terrain from webs at the table.',
                 _ =>
                   'Walking Speed at least 30 ft.; ignore Heavy Armor Speed penalty; jump up to 30 ft. for 10 ft. of movement once per turn.',
+              }),
+            if (item.hasMagicSkillEffect)
+              Text(switch (item.normalizedEquipmentName) {
+                'gloves of thievery' => 'Dexterity (Sleight of Hand) +5.',
+                'eyes of the eagle' =>
+                  'Advantage on confirmed sight-based Perception checks.',
+                'eyes of minute seeing' =>
+                  'Advantage on Investigation checks within 1 ft.; Darkvision within 1 ft.',
+                'cloak of elvenkind' =>
+                  'Advantage on Dexterity (Stealth); creatures have Disadvantage on Perception checks to perceive you.',
+                _ => 'Advantage on Dexterity (Stealth).',
               }),
             if (item.hasMagicDefenseEffect)
               Text(switch (item.normalizedEquipmentName) {
@@ -755,6 +783,12 @@ extension _MagicItemActions on _CharacterOverviewState {
                 details.dailyPropertyUsed
                     ? 'Healing · Used until dawn'
                     : 'Healing · Ready once per dawn',
+              ),
+            if (cloakWeb)
+              Text(
+                details.dailyPropertyUsed
+                    ? 'Web · Used until dawn'
+                    : 'Web · Ready once per dawn',
               ),
             if (broom)
               Text(
@@ -881,6 +915,7 @@ extension _MagicItemActions on _CharacterOverviewState {
                   item.hasMagicResistance ||
                   item.hasAbilityScoreEffect ||
                   item.hasMagicMovementEffect ||
+                  item.hasMagicSkillEffect ||
                   item.hasMagicDefenseEffect ||
                   item.hasReadinessEffect ||
                   (item.canLinkMagicWeapon && item.linkedWeaponId != null)))
@@ -913,7 +948,7 @@ extension _MagicItemActions on _CharacterOverviewState {
             ),
           ],
           if (singleItem &&
-              (item.hasMetalShell || periaptHealth) &&
+              (item.hasMetalShell || periaptHealth || cloakWeb) &&
               details.dailyPropertyUsed)
             TextButton(
               onPressed: () => Navigator.pop(context, 'metal-dawn'),
@@ -1339,7 +1374,11 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
       recordSessionEvent(
         SessionEventType.inventory,
-        '${item.name} · ${periaptHealth ? 'Healing' : 'Metal Shell'} recharged',
+        '${item.name} · ${periaptHealth
+            ? 'Healing'
+            : cloakWeb
+            ? 'Web'
+            : 'Metal Shell'} recharged',
       );
     } else if (choice == 'remove-worn-effect') {
       final confirmed = await showDialog<bool>(
@@ -1504,6 +1543,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final wonder = item.normalizedEquipmentName == 'wand of wonder';
     final metalShell = item.hasMetalShell;
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
+    final cloakWeb = item.normalizedEquipmentName == 'cloak of arachnida';
     final enemyDetection =
         item.normalizedEquipmentName == 'wand of enemy detection';
     final secrets = item.normalizedEquipmentName == 'wand of secrets';
@@ -1521,7 +1561,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         (!castsSpell || !characterState.isRaging) &&
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
-        (!periaptHealth ||
+        (!(periaptHealth || cloakWeb) ||
             (!details.dailyPropertyUsed && activeWildShape == null)) &&
         (!metalShell ||
             (item.equipped &&
@@ -1576,7 +1616,11 @@ extension _MagicItemActions on _CharacterOverviewState {
                     ? () => Navigator.pop(context, option)
                     : null,
                 child: Text(
-                  '${option.name}${option.castLevel == null ? '' : ' · Level ${option.castLevel}'} · ${option.charges == 0 ? 'At will' : '${option.charges} ${option.charges == 1 ? 'charge' : 'charges'}'}${option.usesOwnerSaveDc
+                  '${option.name}${option.castLevel == null ? '' : ' · Level ${option.castLevel}'} · ${cloakWeb
+                      ? 'Once per dawn'
+                      : option.charges == 0
+                      ? 'At will'
+                      : '${option.charges} ${option.charges == 1 ? 'charge' : 'charges'}'}${option.usesOwnerSaveDc
                       ? ' · Your spell save DC'
                       : option.saveDc > 0
                       ? ' · DC ${option.saveDc}'
@@ -1855,7 +1899,8 @@ extension _MagicItemActions on _CharacterOverviewState {
                   ? 'Confirm you are wearing the periapt. Restore 2d4 + 2 Hit Points once per dawn.'
                   : item.normalizedEquipmentName == 'ring of animal influence'
                   ? 'Confirm you are wearing the ring. ${spellOption?.guidance ?? 'Cast the selected spell.'}'
-                  : 'Confirm the property, charge cost and target or reaction trigger at the table.',
+                  : spellOption?.guidance ??
+                        'Confirm the property, charge cost and target or reaction trigger at the table.',
             ),
           ),
           for (final option in availableActions)
@@ -1912,11 +1957,14 @@ extension _MagicItemActions on _CharacterOverviewState {
             : item.quantity,
         magicItemDetails: details.copyWith(
           currentCharges: details.currentCharges - spent,
-          dailyPropertyUsed: (metalShell || periaptHealth) ? true : null,
+          dailyPropertyUsed: (metalShell || periaptHealth || cloakWeb)
+              ? true
+              : null,
         ),
         equipped:
             enemyDetection ||
                 periaptHealth ||
+                cloakWeb ||
                 wingedBoots ||
                 (spellOption != null &&
                     item.normalizedEquipmentName.startsWith('ring of '))

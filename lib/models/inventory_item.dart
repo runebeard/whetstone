@@ -133,6 +133,7 @@ class InventoryItem {
       hasReadinessEffect ||
       hasMagicResistance ||
       hasMagicMovementEffect ||
+      hasMagicSkillEffect ||
       hasMagicDefenseEffect ||
       (category == ItemCategory.equipment &&
           magicItemDetails?.hasWeaponBonuses == true &&
@@ -183,6 +184,8 @@ class InventoryItem {
         'ring of feather falling',
         'ring of free action',
         'boots of striding and springing',
+        'slippers of spider climbing',
+        'cloak of arachnida',
       }.contains(normalizedEquipmentName);
 
   bool get hasMagicDefenseEffect =>
@@ -197,6 +200,17 @@ class InventoryItem {
         'spellguard shield',
         'periapt of health',
         'periapt of wound closure',
+      }.contains(normalizedEquipmentName);
+
+  bool get hasMagicSkillEffect =>
+      magicItemDetails != null &&
+      const {
+        'boots of elvenkind',
+        'cloak of elvenkind',
+        'cloak of the bat',
+        'gloves of thievery',
+        'eyes of the eagle',
+        'eyes of minute seeing',
       }.contains(normalizedEquipmentName);
 
   bool get choosesGiantStrength =>
