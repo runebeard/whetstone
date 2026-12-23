@@ -7658,6 +7658,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!scroll) {
       if (item.magicItemDetails == null &&
           (name.startsWith('potion of healing') ||
+              name == 'potion of poison' ||
+              name == 'potion of animal friendship' ||
               name == 'potion of heroism' ||
               name == 'potion of resistance' ||
               utilityPotionConditions.any(

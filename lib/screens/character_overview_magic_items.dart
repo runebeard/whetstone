@@ -458,6 +458,8 @@ extension _MagicItemActions on _CharacterOverviewState {
             const {
               'potion of heroism',
               'potion of resistance',
+              'potion of poison',
+              'potion of animal friendship',
             }.contains(item.normalizedEquipmentName) ||
             utilityPotionConditions.any(
               (effect) => effect.toLowerCase() == item.normalizedEquipmentName,
@@ -1839,6 +1841,9 @@ extension _MagicItemActions on _CharacterOverviewState {
     final heroism = item.name.trim().toLowerCase() == 'potion of heroism';
     final resistancePotion =
         item.normalizedEquipmentName == 'potion of resistance';
+    final poison = item.normalizedEquipmentName == 'potion of poison';
+    final friendship =
+        item.normalizedEquipmentName == 'potion of animal friendship';
     final utilityPotion = utilityPotionConditions
         .where((effect) => effect.toLowerCase() == item.normalizedEquipmentName)
         .firstOrNull;
@@ -1869,6 +1874,8 @@ extension _MagicItemActions on _CharacterOverviewState {
     final healing = DiceExpression.tryParse(details.healingFormula ?? '');
     if (!heroism &&
         !resistancePotion &&
+        !poison &&
+        !friendship &&
         utilityPotion == null &&
         healing == null) {
       return;
@@ -1881,6 +1888,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         currentMode == mode &&
         !item.isDepleted &&
         characterState.canConcentrate &&
+        (!friendship || !characterState.isRaging) &&
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
         (mode != CharacterMode.combat ||
@@ -1922,6 +1930,10 @@ extension _MagicItemActions on _CharacterOverviewState {
                   ? 'Gain Resistance to $resistanceType damage for 1 hour.'
                   : heroism
                   ? 'Gain 10 Temporary HP and the effects of Bless for 1 hour without Concentration.'
+                  : poison
+                  ? 'Take 4d6 Poison damage, then make a DC 13 Constitution save or become Poisoned for one hour.'
+                  : friendship
+                  ? 'Cast level-3 Animal Friendship. Up to three visible Beasts within 30 feet make DC 13 Wisdom saves or become Charmed for 24 hours.'
                   : utilityGuidance ?? 'Recover ${healing!.notation} HP.',
             ),
             const SizedBox(height: 8),
@@ -1973,6 +1985,18 @@ extension _MagicItemActions on _CharacterOverviewState {
         'Potion of Resistance used',
         detail:
             'Resistance to $resistanceType for one hour · ${recipient ? 'Self' : 'confirmed recipient'}.',
+      );
+    } else if (poison) {
+      await resolvePoisonPotion(recipient);
+    } else if (friendship) {
+      if (recipient) {
+        endSelfOffensiveEffects('You cast Animal Friendship from a potion.');
+      }
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Potion of Animal Friendship · Level 3',
+        detail:
+            '${recipient ? 'You' : 'Confirmed recipient'} cast the spell. Confirm up to three visible Beasts within 30 feet. DC 13 Wisdom save per target; Charmed on a failure for 24 hours or until the caster or an ally damages the Beast. No spell slot expended.',
       );
     } else if (utilityPotion != null) {
       final duration = switch (utilityPotion) {
@@ -2074,6 +2098,109 @@ extension _MagicItemActions on _CharacterOverviewState {
             : 'Apply $total HP to the confirmed recipient; one potion consumed.',
       );
     }
+  }
+
+  Future<void> resolvePoisonPotion(bool self) async {
+    final damage = const DiceExpression(
+      diceCount: 4,
+      dieSides: 6,
+    ).roll('Potion of Poison', diceRoller);
+    addRollNotice(
+      title: 'Potion of Poison · Damage',
+      calculation: '4d6 · ${damage.dice.join(' + ')}',
+      total: damage.total,
+      tone: RollNoticeTone.damage,
+      detail: self
+          ? 'Apply Poison damage to you.'
+          : 'Apply Poison damage to the confirmed recipient; DC 13 Constitution save or Poisoned for one hour.',
+    );
+    if (!self) return;
+    await applyDirectSelfDamage(damage.total, IncomingDamageType.poison);
+    if (!mounted) return;
+    const dc = 13;
+    final save = characterForPhysicalChecks.savingThrowFor(
+      Ability.constitution,
+    );
+    final advantage =
+        characterState.hasPoisonProtection ||
+        selfGaseous ||
+        speciesSaveBenefit(character.origin?.speciesId)?.$2 == 'Poisoned';
+    final mode = prospectiveD20Mode(hasAdvantage: advantage);
+    var roll = rollCheck(
+      'Potion of Poison · Constitution save',
+      save.modifier,
+      savingThrow: true,
+      checkAbility: Ability.constitution,
+      hasAdvantage: advantage,
+      describe: (roll) => 'DC $dc · ${roll.total >= dc ? 'Passed' : 'Failed'}',
+    );
+    if (roll.total < dc) {
+      roll = await rerollWithDisciplinedSurvivor(
+        roll,
+        mode,
+        knownFailure: true,
+      );
+      if (!mounted) return;
+      final indomitable = resourceWithId(indomitableResourceId);
+      final fighterLevel = character.levelInClass('Fighter');
+      if (roll.total < dc &&
+          fighterLevel >= 9 &&
+          indomitable != null &&
+          remainingUses(indomitable) > 0) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Indomitable'),
+            content: Text(
+              'Failed save against DC $dc. Spend one use to reroll with +$fighterLevel?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep Result'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Reroll Failed Save'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (confirmed == true && spendCastResource(indomitable.id)) {
+          roll = rollCheck(
+            'Potion of Poison · Indomitable',
+            save.modifier + fighterLevel,
+            savingThrow: true,
+            checkAbility: Ability.constitution,
+            modeOverride: mode,
+            allowLucky: false,
+          );
+        }
+      }
+      roll = await boostFailedSaveWithDarkLuck(roll, dc: dc);
+    }
+    if (!mounted || roll.total >= dc) return;
+    final alreadyPoisoned = characterState.activeConditions.contains(
+      'Poisoned',
+    );
+    final existingDuration = characterState.conditionTurns['Poisoned'];
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {...characterState.activeConditions, 'Poisoned'},
+        conditionTurns: {
+          ...characterState.conditionTurns,
+          if (!alreadyPoisoned || existingDuration != null)
+            'Poisoned': math.max(600, existingDuration ?? 0),
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.health,
+      'Potion of Poison · Failed save',
+      detail:
+          'Poisoned for one hour unless an applicable protection prevents the condition.',
+    );
   }
 
   Future<void> managePotionHeroism() async {
