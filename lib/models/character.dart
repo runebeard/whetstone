@@ -122,6 +122,9 @@ class Character {
   final int magicItemSpellSaveDcBonus;
   final int magicItemAbilityCheckBonus;
   final Set<String> magicItemResistances;
+  final bool magicItemPoisonImmunity;
+  final bool magicItemColdReduction;
+  final bool magicItemDoubleHitDiceHealing;
   // Keep recovered class rules intact until their format can be decoded.
   final Object? savedClassRules;
   final int level;
@@ -238,6 +241,9 @@ class Character {
     this.magicItemSpellSaveDcBonus = 0,
     this.magicItemAbilityCheckBonus = 0,
     this.magicItemResistances = const {},
+    this.magicItemPoisonImmunity = false,
+    this.magicItemColdReduction = false,
+    this.magicItemDoubleHitDiceHealing = false,
     this.savedClassRules,
     required this.level,
     required this.currentHp,
@@ -311,6 +317,9 @@ class Character {
     int? magicItemSpellSaveDcBonus,
     int? magicItemAbilityCheckBonus,
     Set<String>? magicItemResistances,
+    bool? magicItemPoisonImmunity,
+    bool? magicItemColdReduction,
+    bool? magicItemDoubleHitDiceHealing,
     int? level,
     int? currentHp,
     int? maxHp,
@@ -391,6 +400,12 @@ class Character {
       magicItemAbilityCheckBonus:
           magicItemAbilityCheckBonus ?? this.magicItemAbilityCheckBonus,
       magicItemResistances: magicItemResistances ?? this.magicItemResistances,
+      magicItemPoisonImmunity:
+          magicItemPoisonImmunity ?? this.magicItemPoisonImmunity,
+      magicItemColdReduction:
+          magicItemColdReduction ?? this.magicItemColdReduction,
+      magicItemDoubleHitDiceHealing:
+          magicItemDoubleHitDiceHealing ?? this.magicItemDoubleHitDiceHealing,
       savedClassRules: savedClassRules,
       level: level ?? this.level,
       currentHp: currentHp ?? this.currentHp,

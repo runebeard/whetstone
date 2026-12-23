@@ -206,6 +206,8 @@ class ExplorationModeView extends StatelessWidget {
             matchingClimb: matchingClimb,
             itemSwimSpeed: itemSwimSpeed,
             needsTypedDamage:
+                character.magicItemPoisonImmunity ||
+                character.magicItemColdReduction ||
                 characterState.resistanceCantripTypeFor(character) != null,
             additionalResistances: characterState.classResistancesFor(
               character,

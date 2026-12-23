@@ -121,6 +121,7 @@ class InventoryItem {
       hasReadinessEffect ||
       hasMagicResistance ||
       hasMagicMovementEffect ||
+      hasMagicDefenseEffect ||
       (category == ItemCategory.equipment &&
           magicItemDetails?.hasWeaponBonuses == true &&
           !normalizedEquipmentName.startsWith('ammunition '));
@@ -170,6 +171,19 @@ class InventoryItem {
         'ring of feather falling',
         'ring of free action',
         'boots of striding and springing',
+      }.contains(normalizedEquipmentName);
+
+  bool get hasMagicDefenseEffect =>
+      magicItemDetails != null &&
+      const {
+        'ring of warmth',
+        'ring of evasion',
+        'periapt of proof against poison',
+        'mantle of spell resistance',
+        'ring of spell turning',
+        'spellguard shield',
+        'periapt of health',
+        'periapt of wound closure',
       }.contains(normalizedEquipmentName);
 
   bool get choosesGiantStrength =>

@@ -1140,6 +1140,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     characterState = clearInvalidMetalShell(characterState);
     characterState = clearInvalidEnemyDetection(characterState);
     characterState = clearInvalidMovementItemEffects(characterState);
+    characterState = clearPeriaptPoisoned(characterState);
     archivedInventory = [...widget.initialSession.archivedInventory];
     timeline = [...widget.initialSession.timeline];
     currentMode = widget.initialSession.isInCombat
@@ -1258,6 +1259,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     characterState = clearInvalidMetalShell(characterState);
     characterState = clearInvalidEnemyDetection(characterState);
     characterState = clearInvalidMovementItemEffects(characterState);
+    characterState = clearPeriaptPoisoned(characterState);
     if (formCardStats != null &&
         (!characterState.canConcentrate ||
             activeWildShape?.name != formCardStats!.formName)) {
@@ -1430,7 +1432,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     }
     final preventedConditions = updatedState
-        .conditionProtectionsFor(character)
+        .conditionProtectionsFor(characterForPhysicalChecks)
         .keys
         .where(
           (condition) =>
@@ -2921,6 +2923,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     int damage,
     IncomingDamageType type,
   ) async {
+    if (type == IncomingDamageType.poison &&
+        hasActiveMagicItem('periapt of proof against poison')) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Periapt of Proof against Poison · Damage prevented',
+      );
+      return;
+    }
+    damage = reduceRingWarmthDamage(damage, type);
     final applied = characterState.damageAfterResistance(
       damage,
       type,
@@ -6843,6 +6854,48 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return 0;
       }
     }
+    if (type == IncomingDamageType.poison &&
+        hasActiveMagicItem('periapt of proof against poison')) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Periapt of Proof against Poison · Damage prevented',
+      );
+      return 0;
+    }
+    if (type == IncomingDamageType.force &&
+        hasActiveMagicItem('brooch of shielding')) {
+      final magicMissile = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Brooch of Shielding · Force damage'),
+          content: const Text(
+            'Did the damage come from the Magic Missile spell?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Other Force damage'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Magic Missile'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || magicMissile == null) return null;
+      if (magicMissile && hasActiveMagicItem('brooch of shielding')) {
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Brooch of Shielding · Magic Missile prevented',
+        );
+        return 0;
+      }
+    }
     if (characterState.immuneToDamage(type)) {
       recordSessionEvent(
         SessionEventType.combat,
@@ -6853,10 +6906,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return 0;
     }
-    final adjusted = await adjustIncomingDamageBeforeResistance(
+    final beforeRing = await adjustIncomingDamageBeforeResistance(
       damage,
       falling: falling,
     );
+    final adjusted = !mounted || beforeRing == null
+        ? beforeRing
+        : reduceRingWarmthDamage(beforeRing, type);
     if (!mounted ||
         adjusted == null ||
         adjusted <= 0 ||
@@ -8658,6 +8714,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (characterState.hasPoisonProtection) {
       (conditionBenefits['Poisoned'] ??= []).add(poisonProtectionCondition);
     }
+    if (hasActiveMagicItem('periapt of health')) {
+      (conditionBenefits['Poisoned'] ??= []).add('Periapt of Health');
+    }
     String? chosenBenefit;
     if (conditionBenefits.isNotEmpty) {
       final title = conditionBenefits.values
@@ -8692,6 +8751,53 @@ class _CharacterOverviewState extends State<CharacterOverview>
       chosenBenefit = choice.isEmpty ? null : choice;
     }
     final conditionSources = conditionBenefits[chosenBenefit];
+    final spellDefenses = activeMagicItems
+        .where(
+          (item) => const {
+            'mantle of spell resistance',
+            'ring of spell turning',
+            'spellguard shield',
+          }.contains(item.normalizedEquipmentName),
+        )
+        .toList();
+    String? spellDefense;
+    if (spellDefenses.isNotEmpty) {
+      final shield = spellDefenses.any(
+        (item) => item.normalizedEquipmentName == 'spellguard shield',
+      );
+      final source = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Magical defense · Save source'),
+          children: [
+            for (final option in [
+              'Ordinary source',
+              'Spell',
+              if (shield) 'Other magical effect',
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, option),
+                child: Text(option),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || source == null) return;
+      if (source != 'Ordinary source') {
+        spellDefense = spellDefenses
+            .where(
+              (item) =>
+                  source == 'Spell' ||
+                  item.normalizedEquipmentName == 'spellguard shield',
+            )
+            .map((item) => item.name)
+            .join(' and ');
+      }
+    }
     var nearConjuredPack = false;
     if (check.ability == Ability.strength &&
         characterState.canConcentrate &&
@@ -8730,6 +8836,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     useHolyWard = useHolyWard && holyNimbusBenefitsActive;
     final hasAdvantage =
         useHolyWard ||
+        spellDefense != null ||
         useCreatureWard ||
         nearConjuredPack ||
         conditionSources != null ||
@@ -8766,11 +8873,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       darkLuckEligible: true,
       describe:
           useHolyWard ||
+              spellDefense != null ||
               useCreatureWard ||
               nearConjuredPack ||
               conditionSources != null
           ? (_) => [
               if (useHolyWard) 'Holy Ward · Fiend or Undead',
+              ?spellDefense,
               if (useCreatureWard)
                 'Protection from Evil and Good · Existing effect',
               if (nearConjuredPack)
@@ -8780,6 +8889,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ].join(' · ')
           : null,
     );
+    if (check.ability == Ability.dexterity) {
+      final ring = activeMagicItems
+          .where((item) => item.normalizedEquipmentName == 'ring of evasion')
+          .firstOrNull;
+      if (ring != null && await useRingEvasion(ring, saveTotal: roll.total)) {
+        return;
+      }
+      if (!mounted) return;
+    }
     if (character.levelInClass('Monk') >= 14) {
       await rerollWithDisciplinedSurvivor(
         roll,
@@ -9103,10 +9221,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? sides
         : diceRoller.rollDie(sides);
     final constitution = character.abilityModifierFor(Ability.constitution);
-    final healing = (die + constitution).clamp(
-      1,
-      characterState.maxHp - characterState.currentHp,
-    );
+    final healing =
+        ((die + constitution) *
+                (hasActiveMagicItem('periapt of wound closure') ? 2 : 1))
+            .clamp(1, characterState.maxHp - characterState.currentHp);
     updateCharacterState(
       characterState.copyWith(
         currentHp: characterState.currentHp + healing,
@@ -13326,7 +13444,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ))
         ? sides
         : rollHealerHealingDie(sides);
-    final healing = stabilize ? 0 : die + character.proficiencyBonus;
+    final healing = stabilize
+        ? 0
+        : (die + character.proficiencyBonus) *
+              (self && hasActiveMagicItem('periapt of wound closure') ? 2 : 1);
     final gain = self
         ? healing.clamp(0, characterState.maxHp - characterState.currentHp)
         : 0;
@@ -23101,13 +23222,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!characterState.canRollDeathSave) return;
     final defyDeath = character.championLevel >= 18;
     final survivor = character.levelInClass('Monk') >= 14;
-    int result(CheckRoll roll) => defyDeath && roll.naturalRoll >= 18
+    int normalResult(CheckRoll roll) => defyDeath && roll.naturalRoll >= 18
         ? 20
         : roll.naturalRoll == 1 || roll.naturalRoll == 20
         ? roll.naturalRoll
         : roll.total >= 10
         ? 10
         : 2;
+    int result(CheckRoll roll) =>
+        hasActiveMagicItem('periapt of wound closure') &&
+            normalResult(roll) < 10
+        ? 10
+        : normalResult(roll);
     final originalMode = prospectiveD20Mode(
       hasAdvantage: defyDeath,
       useSelectedMode: false,
@@ -23121,6 +23247,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       criticalThreshold: defyDeath ? 18 : 20,
       describe: (roll) {
         final updated = characterState.applyDeathSave(result(roll));
+        if (normalResult(roll) < 10 && result(roll) >= 10) {
+          return 'Periapt of Wound Closure · ${updated.deathSaveSuccesses == 3 ? 'Stable' : 'Success · ${updated.deathSaveSuccesses} of 3'}';
+        }
         return switch (result(roll)) {
           20 => 'Natural ${roll.naturalRoll} · Recovered 1 HP',
           1 when updated.deathSaveFailures == 3 => 'Natural 1 · Dead',
@@ -27966,7 +28095,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           currentState: characterState,
           durationTurns: prayerHealing == null ? null : 100,
         ).spendHitDice(
-          character: character,
+          character: characterForPhysicalChecks,
           countsBySize: counts ?? const {},
           roller: diceRoller,
         );
@@ -32538,6 +32667,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
       magicItemAbilityCheckBonus: magicItemAbilityCheckBonus,
       magicItemResistances: magicItemResistanceNames,
+      magicItemPoisonImmunity: hasActiveMagicItem(
+        'periapt of proof against poison',
+      ),
+      magicItemColdReduction: hasActiveMagicItem('ring of warmth'),
+      magicItemDoubleHitDiceHealing: hasActiveMagicItem(
+        'periapt of wound closure',
+      ),
     );
     if (form == null) return base;
     return base.copyWith(

@@ -130,6 +130,38 @@ extension _MagicItemActions on _CharacterOverviewState {
   bool hasActiveMagicItem(String name) =>
       activeMagicItems.any((item) => item.normalizedEquipmentName == name);
 
+  int reduceRingWarmthDamage(int damage, IncomingDamageType type) {
+    if (damage <= 0 ||
+        type != IncomingDamageType.cold ||
+        !hasActiveMagicItem('ring of warmth')) {
+      return damage;
+    }
+    final roll = const DiceExpression(
+      diceCount: 2,
+      dieSides: 8,
+    ).roll('Ring of Warmth', diceRoller);
+    final reduced = math.max(0, damage - roll.total);
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Ring of Warmth · Cold reduction',
+      detail:
+          '2d8 (${roll.dice.join(' + ')}) = ${roll.total}. $damage → $reduced Cold damage before Resistance.',
+    );
+    return reduced;
+  }
+
+  CharacterState clearPeriaptPoisoned(CharacterState state) {
+    if (!state.antimagicFieldActive &&
+        state.activeConditions.contains('Poisoned') &&
+        hasActiveMagicItem('periapt of proof against poison')) {
+      return state.copyWith(
+        activeConditions: {...state.activeConditions}..remove('Poisoned'),
+        conditionTurns: {...state.conditionTurns}..remove('Poisoned'),
+      );
+    }
+    return state;
+  }
+
   int get magicItemSwimSpeed => hasActiveMagicItem('cloak of the manta ray')
       ? 60
       : hasActiveMagicItem('ring of swimming')
@@ -548,6 +580,10 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
     final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
     final charming = item.normalizedEquipmentName == 'staff of charming';
+    final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
+    final evasionRing = item.normalizedEquipmentName == 'ring of evasion';
+    final spellTurningRing =
+        item.normalizedEquipmentName == 'ring of spell turning';
     final staffOfPower = item.normalizedEquipmentName == 'staff of power';
     final ringOfInvisibility =
         item.normalizedEquipmentName == 'ring of invisibility';
@@ -578,6 +614,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
         (!details.requiresAttunement || details.attuned) &&
+        (!periaptHealth || !details.dailyPropertyUsed) &&
         (!item.hasMetalShell ||
             (item.equipped &&
                 !details.dailyPropertyUsed &&
@@ -645,6 +682,19 @@ extension _MagicItemActions on _CharacterOverviewState {
                 _ =>
                   'Walking Speed at least 30 ft.; ignore Heavy Armor Speed penalty; jump up to 30 ft. for 10 ft. of movement once per turn.',
               }),
+            if (item.hasMagicDefenseEffect)
+              Text(switch (item.normalizedEquipmentName) {
+                'ring of warmth' => 'Reduces incoming Cold damage by 2d8.',
+                'ring of evasion' =>
+                  'On a confirmed failed Dexterity save, spend a Reaction and 1 charge to succeed instead.',
+                'periapt of proof against poison' =>
+                  'Immunity to Poison damage and Poisoned.',
+                'periapt of health' =>
+                  'Advantage on saves to avoid or end Poisoned. Healing property once per dawn.',
+                'periapt of wound closure' =>
+                  'Failed Death Saving Throws can become successes; double healing from spent Hit Dice.',
+                _ => 'Advantage on saves against eligible magical effects.',
+              }),
             if (item.hasAbilityScoreEffect)
               Text(switch (item.normalizedEquipmentName) {
                 'belt of giant strength' =>
@@ -662,6 +712,12 @@ extension _MagicItemActions on _CharacterOverviewState {
                 details.dailyPropertyUsed
                     ? 'Metal Shell · Used until dawn'
                     : 'Metal Shell · Ready once per dawn',
+              ),
+            if (periaptHealth)
+              Text(
+                details.dailyPropertyUsed
+                    ? 'Healing · Used until dawn'
+                    : 'Healing · Ready once per dawn',
               ),
             if (charming)
               Text(
@@ -760,6 +816,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               item.hasMagicResistance ||
               item.hasAbilityScoreEffect ||
               item.hasMagicMovementEffect ||
+              item.hasMagicDefenseEffect ||
               item.hasReadinessEffect ||
               (item.canLinkMagicWeapon && item.linkedWeaponId != null))
             TextButton(
@@ -790,7 +847,9 @@ extension _MagicItemActions on _CharacterOverviewState {
               child: const Text('Adjust charges'),
             ),
           ],
-          if (singleItem && item.hasMetalShell && details.dailyPropertyUsed)
+          if (singleItem &&
+              (item.hasMetalShell || periaptHealth) &&
+              details.dailyPropertyUsed)
             TextButton(
               onPressed: () => Navigator.pop(context, 'metal-dawn'),
               child: const Text('Record dawn recharge'),
@@ -862,7 +921,20 @@ extension _MagicItemActions on _CharacterOverviewState {
               onPressed: () => Navigator.pop(context, 'stop-holding-wand'),
               child: const Text('Stop holding wand'),
             ),
-          if (!item.hasOnHitMagicStaff &&
+          if (spellTurningRing)
+            FilledButton(
+              onPressed:
+                  singleItem &&
+                      details.attuned &&
+                      !characterState.antimagicFieldActive &&
+                      !cloudMovementOnly &&
+                      activeWildShape == null
+                  ? () => Navigator.pop(context, 'spell-turning')
+                  : null,
+              child: const Text('Spell Turning'),
+            ),
+          if (!spellTurningRing &&
+              !item.hasOnHitMagicStaff &&
               toggledCondition == null &&
               (details.maximumCharges > 0 ||
                   castsSpell ||
@@ -1060,7 +1132,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         builder: (context) => AlertDialog(
           title: const Text('Dawn recharge'),
           content: const Text(
-            'Confirm that a new dawn has occurred and Metal Shell is ready again.',
+            'Confirm that a new dawn has occurred and this daily property is ready again.',
           ),
           actions: [
             TextButton(
@@ -1082,7 +1154,7 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
       recordSessionEvent(
         SessionEventType.inventory,
-        '${item.name} · Metal Shell recharged',
+        '${item.name} · ${periaptHealth ? 'Healing' : 'Metal Shell'} recharged',
       );
     } else if (choice == 'remove-worn-effect') {
       final confirmed = await showDialog<bool>(
@@ -1186,8 +1258,14 @@ extension _MagicItemActions on _CharacterOverviewState {
         detail:
             '${details.currentCharges} → $amount ($recovered rolled or granted)',
       );
+    } else if (choice == 'spell-turning') {
+      await useRingSpellTurning(item);
     } else if (choice == 'use' && canActivate()) {
-      await activateMagicItem(item);
+      if (evasionRing) {
+        await useRingEvasion(item);
+      } else {
+        await activateMagicItem(item);
+      }
     }
   }
 
@@ -1198,6 +1276,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final paralysis = item.normalizedEquipmentName == 'wand of paralysis';
     final wonder = item.normalizedEquipmentName == 'wand of wonder';
     final metalShell = item.hasMetalShell;
+    final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
     final enemyDetection =
         item.normalizedEquipmentName == 'wand of enemy detection';
     final secrets = item.normalizedEquipmentName == 'wand of secrets';
@@ -1214,6 +1293,8 @@ extension _MagicItemActions on _CharacterOverviewState {
         (!castsSpell || !characterState.isRaging) &&
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
+        (!periaptHealth ||
+            (!details.dailyPropertyUsed && activeWildShape == null)) &&
         (!metalShell ||
             (item.equipped &&
                 details.attuned &&
@@ -1461,6 +1542,8 @@ extension _MagicItemActions on _CharacterOverviewState {
             child: Text(
               metalShell
                   ? 'Gain immunity to Bludgeoning, Piercing and Slashing damage for 10 minutes while wearing the armor. Use once per dawn.'
+                  : periaptHealth
+                  ? 'Confirm you are wearing the periapt. Restore 2d4 + 2 Hit Points once per dawn.'
                   : 'Confirm the property, charge cost and target or reaction trigger at the table.',
             ),
           ),
@@ -1518,10 +1601,11 @@ extension _MagicItemActions on _CharacterOverviewState {
             : item.quantity,
         magicItemDetails: details.copyWith(
           currentCharges: details.currentCharges - spent,
-          dailyPropertyUsed: metalShell ? true : null,
+          dailyPropertyUsed: (metalShell || periaptHealth) ? true : null,
         ),
         equipped:
             enemyDetection ||
+                periaptHealth ||
                 wingedBoots ||
                 (spellOption != null &&
                     item.normalizedEquipmentName.startsWith('ring of '))
@@ -1541,6 +1625,27 @@ extension _MagicItemActions on _CharacterOverviewState {
             metalShellCondition: 100,
           },
         ),
+      );
+    }
+    if (periaptHealth) {
+      final amount = selfBeaconOfHope
+          ? 10
+          : const DiceExpression(
+              diceCount: 2,
+              dieSides: 4,
+              modifier: 2,
+            ).roll('Periapt of Health', diceRoller).total;
+      final before = characterState.currentHp;
+      updateCharacterState(
+        characterState.copyWith(
+          currentHp: math.min(characterState.maxHp, before + amount),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.health,
+        'Periapt of Health · Healing',
+        detail:
+            '2d4 + 2 · $amount HP rolled · ${characterState.currentHp - before} HP restored.',
       );
     }
     recordSessionEvent(
@@ -1764,6 +1869,134 @@ extension _MagicItemActions on _CharacterOverviewState {
     recordSessionEvent(
       SessionEventType.combat,
       '${item.name} · ${ending ? 'Ended' : 'Activated'}',
+    );
+  }
+
+  Future<bool> useRingEvasion(InventoryItem item, {int? saveTotal}) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat ||
+            (round == combatRound &&
+                !usedCombatActions.contains(CombatActionCost.reaction))) &&
+        details.attuned &&
+        details.currentCharges > 0 &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null;
+    if (!available()) return false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ring of Evasion'),
+        content: Text(
+          '${saveTotal == null ? '' : 'Dexterity save total $saveTotal. '}Confirm you are wearing the ring and this Dexterity save failed. Spend one charge and a Reaction to succeed instead.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep result'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm failed save'),
+          ),
+        ],
+      ),
+    );
+    if (!available() || confirmed != true) return false;
+    final thiefRoll = hasUseMagicDevice ? diceRoller.rollDie(6) : null;
+    final spent = thiefRoll == 6 ? 0 : 1;
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.reaction, true);
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        equipped: true,
+        magicItemDetails: details.copyWith(
+          currentCharges: details.currentCharges - spent,
+          applyPassiveBonuses: true,
+        ),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Ring of Evasion · Save succeeded',
+      detail:
+          'Reaction · $spent charges spent${thiefRoll == null ? '' : ' · Use Magic Device d6: $thiefRoll'}.',
+    );
+    return true;
+  }
+
+  Future<void> useRingSpellTurning(InventoryItem item) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        details.attuned &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat || round == combatRound) &&
+        !characterState.antimagicFieldActive &&
+        !cloudMovementOnly &&
+        activeWildShape == null;
+    bool canReflect() =>
+        available() &&
+        characterState.canConcentrate &&
+        (mode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.reaction));
+    if (!available()) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ring of Spell Turning'),
+        content: const Text(
+          'Confirm you are wearing the ring and succeeded on a saving throw against a spell of level 7 or lower. It has no effect on you. If it targeted only you and had no area of effect, reflect it with a Reaction.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'immune'),
+            child: const Text('Record no effect'),
+          ),
+          FilledButton(
+            onPressed: canReflect()
+                ? () => Navigator.pop(context, 'reflect')
+                : null,
+            child: const Text('Reflect single-target spell'),
+          ),
+        ],
+      ),
+    );
+    if (!available() ||
+        choice == null ||
+        (choice == 'reflect' && !canReflect())) {
+      return;
+    }
+    if (choice == 'reflect' && mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.reaction, true);
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        equipped: true,
+        magicItemDetails: details.copyWith(applyPassiveBonuses: true),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Ring of Spell Turning · No effect',
+      detail: choice == 'reflect'
+          ? 'Reaction · The caster saves against their own DC; resolve the spell at the table.'
+          : 'Successful save against a spell of level 7 or lower.',
     );
   }
 
@@ -2885,6 +3118,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
     final advantage =
         characterState.hasPoisonProtection ||
+        hasActiveMagicItem('periapt of health') ||
         selfGaseous ||
         speciesSaveBenefit(character.origin?.speciesId)?.$2 == 'Poisoned';
     final mode = prospectiveD20Mode(hasAdvantage: advantage);

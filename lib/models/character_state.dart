@@ -1511,6 +1511,8 @@ class CharacterState {
       activeConcentrationSpellFor(character)?.isHeroism == true;
 
   Map<String, String> conditionProtectionsFor(Character character) => {
+    if (!antimagicFieldActive && character.magicItemPoisonImmunity)
+      'Poisoned': 'Periapt of Proof against Poison',
     if (hasSelfHeroismFor(character)) 'Frightened': 'Heroism',
     ...paladinConditionAurasFor(character),
     if (hasEffectiveTimedSpellCondition(mindBlankCondition))

@@ -140,7 +140,10 @@ class RestPlan {
             ? sides
             : roller.rollDie(sides);
         rolls.add(roll);
-        hp += (roll + constitution).clamp(0, updatedState.maxHp - hp);
+        hp +=
+            ((roll + constitution) *
+                    (character.magicItemDoubleHitDiceHealing ? 2 : 1))
+                .clamp(0, updatedState.maxHp - hp);
       }
       if (rolls.isEmpty) continue;
       spent.update(
