@@ -51,6 +51,7 @@ const potionGiantStrengthCondition = 'Potion of Giant Strength';
 const potionClairvoyanceCondition = 'Potion of Clairvoyance';
 const potionMindReadingCondition = 'Potion of Mind Reading';
 const potionThoughtsReadThisTurn = 'Potion of Mind Reading · Read this turn';
+const poisonPotionCondition = 'Potion of Poison · Poisoned';
 const utilityPotionConditions = {
   potionFlyingCondition,
   potionClimbingCondition,
@@ -1889,6 +1890,15 @@ class CharacterState {
     Set<String>? pinnedActionKeys,
     Map<String, int>? resourceValues,
   }) {
+    final currentConditions = activeConditions ?? this.activeConditions;
+    final currentTimers = conditionTurns ?? this.conditionTurns;
+    if (currentConditions.contains(poisonPotionCondition) &&
+        (!currentConditions.contains('Poisoned') ||
+            currentTimers[poisonPotionCondition] !=
+                currentTimers['Poisoned'])) {
+      activeConditions = {...currentConditions}..remove(poisonPotionCondition);
+      conditionTurns = {...currentTimers}..remove(poisonPotionCondition);
+    }
     if (hasTimedCondition(potionHeroismTemporaryHpCondition)) {
       final conditions = {...activeConditions ?? this.activeConditions};
       final timers = {...conditionTurns ?? this.conditionTurns};

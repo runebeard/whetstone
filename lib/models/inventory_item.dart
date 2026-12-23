@@ -113,7 +113,7 @@ class InventoryItem {
   bool get canLinkMagicWeapon =>
       quantity == 1 &&
       category == ItemCategory.equipment &&
-      magicItemDetails?.hasWeaponBonuses == true &&
+      (magicItemDetails?.hasWeaponBonuses == true || hasOnHitMagicStaff) &&
       !normalizedEquipmentName.startsWith('ammunition ');
 
   bool get requiresSeparateMagicItem =>
@@ -176,6 +176,13 @@ class InventoryItem {
   bool get hasMetalShell =>
       magicItemDetails != null &&
       normalizedEquipmentName == 'armor of invulnerability';
+
+  bool get hasOnHitMagicStaff =>
+      magicItemDetails != null &&
+      const {
+        'staff of striking',
+        'staff of withering',
+      }.contains(normalizedEquipmentName);
 
   static const knownArmourNames = {
     'padded armor',

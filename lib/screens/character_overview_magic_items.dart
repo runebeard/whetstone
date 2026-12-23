@@ -571,6 +571,10 @@ extension _MagicItemActions on _CharacterOverviewState {
               Text(
                 'Weapon bonuses · Attack ${details.attackBonus}, damage ${details.damageBonus} · ${character.weapons.where((weapon) => weapon.id == item.linkedWeaponId).firstOrNull?.name ?? 'No weapon linked'}',
               ),
+            if (item.hasOnHitMagicStaff)
+              const Text(
+                'Link the staff to its Quarterstaff attack. The charge property is offered on a confirmed hit.',
+              ),
             if (details.maximumCharges > 0)
               Text(
                 '${details.currentCharges}/${details.maximumCharges} charges',
@@ -708,9 +712,10 @@ extension _MagicItemActions on _CharacterOverviewState {
                   : null,
               child: const Text('Retributive Strike'),
             ),
-          if (details.maximumCharges > 0 ||
-              details.useReminder != null ||
-              details.useActionCost != null)
+          if (!item.hasOnHitMagicStaff &&
+              (details.maximumCharges > 0 ||
+                  details.useReminder != null ||
+                  details.useActionCost != null))
             FilledButton(
               onPressed: canActivate()
                   ? () => Navigator.pop(context, 'use')
@@ -1557,6 +1562,116 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
     if (!escaped && selfDamage > 0) {
       await applyDirectSelfDamage(selfDamage, IncomingDamageType.force);
+    }
+  }
+
+  Future<void> offerMagicStaffHit(
+    Weapon weapon, {
+    required bool critical,
+  }) async {
+    if (!mounted ||
+        activeWildShape != null ||
+        characterState.antimagicFieldActive ||
+        cloudMovementOnly) {
+      return;
+    }
+    final item = inventory
+        .where(
+          (item) =>
+              item.hasOnHitMagicStaff &&
+              item.quantity == 1 &&
+              item.equipped &&
+              item.linkedWeaponId == weapon.id &&
+              item.magicItemDetails!.attuned &&
+              item.magicItemDetails!.applyPassiveBonuses &&
+              item.magicItemDetails!.currentCharges > 0,
+        )
+        .firstOrNull;
+    if (item == null) return;
+    final details = item.magicItemDetails!;
+    final striking = item.normalizedEquipmentName == 'staff of striking';
+    final maximum = math.min(details.currentCharges, striking ? 3 : 1);
+    final mode = currentMode;
+    final round = combatRound;
+    final cost = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('${item.name} · Confirmed hit'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              striking
+                  ? 'Confirm a melee hit with the staff. Expend up to $maximum charges for 1d6 additional Force damage per charge.'
+                  : 'Confirm a hit with the staff. Expend one charge for 2d10 extra Necrotic damage and a DC 15 Constitution save.',
+            ),
+          ),
+          for (var count = 1; count <= maximum; count++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, count),
+              child: Text('Spend $count ${count == 1 ? 'charge' : 'charges'}'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Skip'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        cost == null ||
+        !inventory.contains(item) ||
+        mode != currentMode ||
+        round != combatRound ||
+        characterState.antimagicFieldActive ||
+        cloudMovementOnly) {
+      return;
+    }
+    final thief = hasUseMagicDevice ? diceRoller.rollDie(6) : null;
+    final spent = thief == 6 ? 0 : cost;
+    final index = inventory.indexOf(item);
+    updateInventory(
+      () => inventory[index] = item.copyWith(
+        magicItemDetails: details.copyWith(
+          currentCharges: details.currentCharges - spent,
+        ),
+      ),
+    );
+    final expression = DiceExpression(
+      diceCount: (striking ? cost : 2) * (critical ? 2 : 1),
+      dieSides: striking ? 6 : 10,
+    );
+    final damage = expression.roll(item.name, diceRoller);
+    addRollNotice(
+      title: '${item.name} · ${striking ? 'Force' : 'Necrotic'} damage',
+      calculation: '${expression.notation} · ${damage.dice.join(' + ')}',
+      total: damage.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          '$spent charges spent${thief == null ? '' : ' · Use Magic Device d6: $thief'}. ${striking ? 'Apply Force damage to the struck creature.' : 'Apply Necrotic damage and resolve DC 15 Constitution save; failure gives Disadvantage on Strength and Constitution checks and saves for one hour.'}',
+    );
+    if (striking && spent > 0 && spent == details.currentCharges) {
+      final depletion = diceRoller.rollDie(20);
+      if (depletion == 1) {
+        updateInventory(
+          () => inventory[index] = InventoryItem(
+            id: item.id,
+            name: 'Quarterstaff',
+            quantity: 1,
+            weightPerItem: item.weightPerItem,
+            category: item.category,
+            equipped: item.equipped,
+            description:
+                'Nonmagical Quarterstaff, exhausted Staff of Striking.',
+          ),
+        );
+      }
+      recordSessionEvent(
+        SessionEventType.inventory,
+        'Staff of Striking · Final charge',
+        detail:
+            'd20: $depletion · ${depletion == 1 ? 'Staff becomes a nonmagical Quarterstaff.' : 'Staff survives with no charges.'}',
+      );
     }
   }
 
@@ -2479,13 +2594,22 @@ extension _MagicItemActions on _CharacterOverviewState {
       'Poisoned',
     );
     final existingDuration = characterState.conditionTurns['Poisoned'];
+    final potionOwnsDuration =
+        !alreadyPoisoned ||
+        (existingDuration != null && existingDuration <= 600);
     updateCharacterState(
       characterState.copyWith(
-        activeConditions: {...characterState.activeConditions, 'Poisoned'},
+        activeConditions: {
+          ...characterState.activeConditions,
+          'Poisoned',
+          if (potionOwnsDuration) poisonPotionCondition,
+        },
         conditionTurns: {
           ...characterState.conditionTurns,
-          if (!alreadyPoisoned || existingDuration != null)
-            'Poisoned': math.max(600, existingDuration ?? 0),
+          if (potionOwnsDuration) ...{
+            'Poisoned': 600,
+            poisonPotionCondition: 600,
+          },
         },
       ),
     );

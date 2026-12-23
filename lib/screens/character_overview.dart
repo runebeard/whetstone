@@ -22093,6 +22093,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       rollRadiantStrikes(
         critical: attack.naturalRoll >= character.weaponCriticalThreshold,
       );
+      await offerMagicStaffHit(
+        weapon,
+        critical: attack.naturalRoll >= character.weaponCriticalThreshold,
+      );
     }
     await resolveSneakAttack(
       weapon,
@@ -22979,6 +22983,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action is Weapon && action.isMelee) {
       rollRadiantStrikes(critical: critical);
+      await offerMagicStaffHit(action, critical: critical);
     }
     if (action is Weapon) {
       await resolveSneakAttack(action, critical: critical);

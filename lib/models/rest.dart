@@ -324,7 +324,11 @@ class RestPlan {
         potionHeroismTemporaryHpCondition,
         ...utilityPotionConditions,
         potionThoughtsReadThisTurn,
-        if (currentState.conditionTurns.containsKey('Poisoned')) 'Poisoned',
+        poisonPotionCondition,
+        if (currentState.hasTimedCondition(poisonPotionCondition) &&
+            currentState.conditionTurns[poisonPotionCondition] ==
+                currentState.conditionTurns['Poisoned'])
+          'Poisoned',
         metalShellCondition,
         ...currentState.activeConditions.where(
           (condition) => condition.startsWith(potionResistancePrefix),
