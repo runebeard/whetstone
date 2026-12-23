@@ -133,6 +133,7 @@ extension _MagicItemActions on _CharacterOverviewState {
       if (item.quantity != 1 ||
           !item.equipped ||
           details == null ||
+          details.staffTreeForm ||
           !details.applyPassiveBonuses ||
           (details.requiresAttunement && !details.attuned) ||
           !seen.add(
@@ -613,6 +614,10 @@ extension _MagicItemActions on _CharacterOverviewState {
             characterState.activeConditions.contains(broomHeavyLoadCondition));
     final staffOfPower = item.normalizedEquipmentName == 'staff of power';
     final staffOfMagi = item.normalizedEquipmentName == 'staff of the magi';
+    final insectStaff =
+        item.normalizedEquipmentName == 'staff of swarming insects';
+    final woodlandStaff =
+        item.normalizedEquipmentName == 'staff of the woodlands';
     final thunderStaff =
         item.normalizedEquipmentName == 'staff of thunder and lightning';
     final ringOfInvisibility =
@@ -639,6 +644,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         magicItemSpellOptions.containsKey(item.normalizedEquipmentName);
     bool canActivate() =>
         singleItem &&
+        !details.staffTreeForm &&
         characterState.canConcentrate &&
         (!castsSpell || !characterState.isRaging) &&
         !cloudMovementOnly &&
@@ -784,6 +790,15 @@ extension _MagicItemActions on _CharacterOverviewState {
                 Text(
                   '$property · ${details.usedDailyProperties.contains(property) ? 'Used until dawn' : 'Ready'}',
                 ),
+            if (woodlandStaff)
+              Text(
+                details.staffTreeForm
+                    ? 'Tree form · Return while touching the tree'
+                    : 'Staff form',
+              ),
+            if (insectStaff &&
+                characterState.hasTimedCondition(insectStaffCloudCondition))
+              const Text('Insect Cloud active · Disperse with strong wind'),
             if (bootsOfSpeed)
               Text(
                 'Speed duration available: ${characterState.bootsSpeedRemaining} turns · ${toggledActive ? 'Active' : 'Inactive'}',
@@ -860,13 +875,14 @@ extension _MagicItemActions on _CharacterOverviewState {
               onPressed: () => Navigator.pop(context, 'unlink'),
               child: const Text('Unlink weapon'),
             ),
-          if (details.hasPassiveBonuses ||
-              item.hasMagicResistance ||
-              item.hasAbilityScoreEffect ||
-              item.hasMagicMovementEffect ||
-              item.hasMagicDefenseEffect ||
-              item.hasReadinessEffect ||
-              (item.canLinkMagicWeapon && item.linkedWeaponId != null))
+          if (!details.staffTreeForm &&
+              (details.hasPassiveBonuses ||
+                  item.hasMagicResistance ||
+                  item.hasAbilityScoreEffect ||
+                  item.hasMagicMovementEffect ||
+                  item.hasMagicDefenseEffect ||
+                  item.hasReadinessEffect ||
+                  (item.canLinkMagicWeapon && item.linkedWeaponId != null)))
             TextButton(
               onPressed:
                   details.applyPassiveBonuses ||
@@ -972,6 +988,36 @@ extension _MagicItemActions on _CharacterOverviewState {
                 child: const Text('Record dawn recharge'),
               ),
           ],
+          if (woodlandStaff && singleItem)
+            FilledButton(
+              onPressed:
+                  details.attuned &&
+                      characterState.canConcentrate &&
+                      !cloudMovementOnly &&
+                      !characterState.antimagicFieldActive &&
+                      activeWildShape == null &&
+                      (details.staffTreeForm || details.currentCharges > 0)
+                  ? () => Navigator.pop(context, 'woodland-tree')
+                  : null,
+              child: Text(
+                details.staffTreeForm
+                    ? 'Return staff to normal'
+                    : 'Transform into tree',
+              ),
+            ),
+          if (insectStaff && singleItem)
+            FilledButton(
+              onPressed:
+                  details.attuned &&
+                      details.currentCharges > 0 &&
+                      characterState.canConcentrate &&
+                      !cloudMovementOnly &&
+                      !characterState.antimagicFieldActive &&
+                      activeWildShape == null
+                  ? () => Navigator.pop(context, 'insect-cloud')
+                  : null,
+              child: const Text('Insect Cloud'),
+            ),
           if (toggledCondition != null)
             FilledButton(
               onPressed:
@@ -1047,7 +1093,8 @@ extension _MagicItemActions on _CharacterOverviewState {
                 child: const Text('Recall broom'),
               ),
           ],
-          if (!broom &&
+          if (!details.staffTreeForm &&
+              !broom &&
               !spellTurningRing &&
               !item.hasOnHitMagicStaff &&
               toggledCondition == null &&
@@ -1312,6 +1359,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       await useStaffRetributiveStrike(item);
     } else if (choice == 'spell-absorption') {
       await absorbStaffSpell(item);
+    } else if (choice == 'woodland-tree' || choice == 'insect-cloud') {
+      await useStaffFormProperty(item, tree: choice == 'woodland-tree');
     } else if (thunderStaff && _thunderStaffAreaProperties.contains(choice)) {
       await useThunderStaffProperty(item, choice);
     } else if (choice == 'thunder-staff-dawn') {
@@ -1440,6 +1489,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     bool canUse() =>
         mounted &&
         inventory.contains(item) &&
+        !details.staffTreeForm &&
         currentMode == mode &&
         (mode != CharacterMode.combat || combatRound == round) &&
         characterState.canConcentrate &&
@@ -1562,7 +1612,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
       if (!mounted || spellTarget == null || !canUse()) return;
     } else if (spellOption?.name == 'Invisibility' ||
-        spellOption?.name == 'Protection from Evil and Good') {
+        spellOption?.name == 'Protection from Evil and Good' ||
+        spellOption?.name == 'Barkskin') {
       final self = await chooseSpellSelfTarget(
         '${spellOption!.name} · Target',
         'Confirm a willing creature you touch.',
@@ -1584,6 +1635,30 @@ extension _MagicItemActions on _CharacterOverviewState {
     if (spellOption?.name == 'Dispel Magic') {
       itemDispelLevels = await chooseDispelLevels();
       if (!mounted || itemDispelLevels == null || !canUse()) return;
+    }
+    final lengthyCast = spellOption?.name == 'Awaken';
+    if (lengthyCast) {
+      if (mode == CharacterMode.combat) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Awaken · 8-hour casting'),
+          content: const Text(
+            'Confirm the full casting time has elapsed, the staff was held, and the touched Beast or plant meets the spell requirements. Resolve its transformation and relationship at the table.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirm casting'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || confirmed != true || !canUse()) return;
     }
     (bool, int)? healingTargets;
     (bool, String)? restorationTarget;
@@ -1695,8 +1770,12 @@ extension _MagicItemActions on _CharacterOverviewState {
         cost > details.currentCharges) {
       return;
     }
-    final printedAction =
-        spellOption?.name == 'Lesser Restoration' || spellOption?.name == 'Jump'
+    final printedAction = lengthyCast
+        ? null
+        : spellOption?.spell.castingTime?.toLowerCase().contains(
+                'bonus action',
+              ) ==
+              true
         ? CombatActionCost.bonusAction
         : castsSpell ||
               paralysis ||
@@ -1708,7 +1787,9 @@ extension _MagicItemActions on _CharacterOverviewState {
         : CombatActionCost.values
               .where((action) => action.name == details.useActionCost)
               .firstOrNull;
-    final availableActions = printedAction == null
+    final availableActions = lengthyCast
+        ? const <CombatActionCost>[]
+        : printedAction == null
         ? CombatActionCost.values
         : [
             printedAction,
@@ -2584,6 +2665,152 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
   }
 
+  Future<void> useStaffFormProperty(
+    InventoryItem item, {
+    required bool tree,
+  }) async {
+    final details = item.magicItemDetails!;
+    final returning = tree && details.staffTreeForm;
+    final mode = currentMode;
+    final round = combatRound;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat || combatRound == round) &&
+        details.attuned &&
+        (returning || details.currentCharges > 0) &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null;
+    if (!available()) return;
+    final title = returning
+        ? 'Return staff to normal'
+        : tree
+        ? 'Transform into tree'
+        : 'Insect Cloud';
+    final action = await showDialog<CombatActionCost>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('${item.name} · $title'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              returning
+                  ? 'Confirm you are touching the tree. It returns to staff form. Any creature in the tree falls; resolve the fall at the table.'
+                  : tree
+                  ? 'Confirm unoccupied earth and one charge. Plant the staff to form a 60-ft. tree with a 5-ft.-diameter trunk and branches spreading 20 ft. at the top.'
+                  : 'Confirm you hold the staff and expend one charge. A harmless insect cloud fills a 30-ft. Emanation for 10 minutes, Heavily Obscured for other creatures. Strong wind disperses it.',
+            ),
+          ),
+          for (final cost in [
+            CombatActionCost.action,
+            if (hasFastHands) CombatActionCost.bonusAction,
+          ])
+            SimpleDialogOption(
+              onPressed:
+                  mode != CharacterMode.combat ||
+                      !usedCombatActions.contains(cost)
+                  ? () => Navigator.pop(context, cost)
+                  : null,
+              child: Text(cost.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!available() ||
+        action == null ||
+        (mode == CharacterMode.combat && usedCombatActions.contains(action))) {
+      return;
+    }
+    final thiefRoll = !returning && hasUseMagicDevice
+        ? diceRoller.rollDie(6)
+        : null;
+    final spent = returning || thiefRoll == 6 ? 0 : 1;
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(action, true);
+      if (action == CombatActionCost.action) armBoonBlinkSteps();
+    } else {
+      clearNightSpiritInvisibility();
+    }
+    final index = inventory.indexOf(item);
+    updateInventory(
+      () => inventory[index] = item.copyWith(
+        equipped: !tree,
+        magicItemDetails: details.copyWith(
+          currentCharges: details.currentCharges - spent,
+          staffTreeForm: tree && !returning,
+          applyPassiveBonuses: tree ? false : null,
+        ),
+      ),
+    );
+    if (!tree) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {
+            ...characterState.activeConditions,
+            insectStaffCloudCondition,
+          },
+          conditionTurns: {
+            ...characterState.conditionTurns,
+            insectStaffCloudCondition: 100,
+          },
+        ),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.inventory,
+      '${item.name} · $title',
+      detail:
+          '$spent charges spent${thiefRoll == null ? '' : ' · Use Magic Device d6: $thiefRoll'}',
+    );
+    if (spent > 0 && details.currentCharges == spent) {
+      rollFinalWandCharge(item, index);
+    }
+  }
+
+  Future<void> disperseInsectStaffCloud() async {
+    if (!characterState.hasTimedCondition(insectStaffCloudCondition)) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Insect Cloud'),
+        content: const Text(
+          'Confirm strong wind dispersed the insects or the cloud has ended.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('End cloud'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    updateCharacterState(
+      characterState.copyWith(
+        activeConditions: {...characterState.activeConditions}
+          ..remove(insectStaffCloudCondition),
+        conditionTurns: {...characterState.conditionTurns}
+          ..remove(insectStaffCloudCondition),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Staff of Swarming Insects · Insect Cloud ended',
+    );
+  }
+
   Future<void> absorbStaffSpell(InventoryItem item) async {
     final details = item.magicItemDetails!;
     final mode = currentMode;
@@ -3144,6 +3371,8 @@ extension _MagicItemActions on _CharacterOverviewState {
         ('4d6', 'Cold', 'Dexterity'),
       ],
       'Wall of Ice' => [('10d6', 'Cold', 'Dexterity')],
+      'Wall of Thorns' => [('7d8', 'Piercing', 'Dexterity')],
+      'Insect Plague' => [('4d10', 'Piercing', 'Constitution')],
       _ => const <(String, String, String)>[],
     };
     for (final (formula, type, save) in damage) {
@@ -3369,7 +3598,49 @@ extension _MagicItemActions on _CharacterOverviewState {
   }
 
   void rollFinalWandCharge(InventoryItem item, int index) {
+    if (item.normalizedEquipmentName == 'ring of three wishes') {
+      updateInventory(
+        () => inventory[index] = InventoryItem(
+          id: item.id,
+          name: 'Nonmagical Ring',
+          quantity: 1,
+          weightPerItem: item.weightPerItem,
+          category: item.category,
+          description: 'All three wishes have been expended.',
+          equipped: item.equipped,
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        'Ring of Three Wishes · Final wish',
+        detail: 'The ring becomes nonmagical.',
+      );
+      return;
+    }
     final depletion = diceRoller.rollDie(20);
+    if (item.normalizedEquipmentName == 'staff of the woodlands') {
+      if (depletion == 1) {
+        updateInventory(
+          () => inventory[index] = InventoryItem(
+            id: item.id,
+            name: 'Quarterstaff',
+            quantity: 1,
+            weightPerItem: item.weightPerItem,
+            category: item.category,
+            description:
+                'The Staff of the Woodlands lost its magical properties.',
+            equipped: item.equipped,
+          ),
+        );
+      }
+      recordSessionEvent(
+        SessionEventType.inventory,
+        'Staff of the Woodlands · Final charge',
+        detail:
+            'd20: $depletion · ${depletion == 1 ? 'The staff becomes a nonmagical Quarterstaff.' : 'The staff survives with no charges.'}',
+      );
+      return;
+    }
     if (item.normalizedEquipmentName == 'staff of the magi') {
       final current = inventory[index];
       final recovered = depletion == 20 ? diceRoller.rollDie(12) + 1 : 0;
@@ -3489,6 +3760,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       'Jump' => (jumpSpellCondition, 10),
       'Water Walk' => (waterWalkCondition, 600),
       'Speak with Animals' => (speakWithAnimalsCondition, 100),
+      'Speak with Plants' => (speakWithPlantsCondition, 100),
+      'Barkskin' when selfTarget == 'Self' => (barkskinCondition, 600),
       _ => null,
     };
     if (timedEffect != null) {

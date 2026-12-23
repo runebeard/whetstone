@@ -36149,6 +36149,22 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   const [enemyDetectionWandCondition],
                 ),
               ),
+            if (characterState.hasTimedCondition(
+              insectStaffCloudCondition,
+            )) ...[
+              IconButton(
+                tooltip: 'Insect Cloud · Elapsed time',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: () => advancePotionTimers('Insect Cloud', const [
+                  insectStaffCloudCondition,
+                ]),
+              ),
+              IconButton(
+                tooltip: 'Disperse Insect Cloud',
+                icon: const Icon(Icons.air),
+                onPressed: disperseInsectStaffCloud,
+              ),
+            ],
             if (characterState.hasTimedCondition(bootsSpeedCondition))
               IconButton(
                 tooltip: 'Boots of Speed · Elapsed time',

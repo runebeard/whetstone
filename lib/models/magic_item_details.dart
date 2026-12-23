@@ -23,6 +23,7 @@ class MagicItemDetails {
   final int? giantStrengthScore;
   final String? broomDestination;
   final Set<String> usedDailyProperties;
+  final bool staffTreeForm;
 
   const MagicItemDetails({
     required this.rarity,
@@ -49,6 +50,7 @@ class MagicItemDetails {
     this.giantStrengthScore,
     this.broomDestination,
     this.usedDailyProperties = const {},
+    this.staffTreeForm = false,
   });
 
   bool get requiresIndividualTracking =>
@@ -72,6 +74,7 @@ class MagicItemDetails {
     String? broomDestination,
     bool clearBroomDestination = false,
     Set<String>? usedDailyProperties,
+    bool? staffTreeForm,
   }) => MagicItemDetails(
     rarity: rarity,
     requiresAttunement: requiresAttunement,
@@ -102,6 +105,7 @@ class MagicItemDetails {
         ? null
         : broomDestination ?? this.broomDestination,
     usedDailyProperties: usedDailyProperties ?? this.usedDailyProperties,
+    staffTreeForm: staffTreeForm ?? this.staffTreeForm,
   );
 
   factory MagicItemDetails.fromJson(Map<String, Object?> json) {
@@ -144,6 +148,7 @@ class MagicItemDetails {
       usedDailyProperties: (json['usedDailyProperties'] is List
           ? (json['usedDailyProperties'] as List).whereType<String>().toSet()
           : const {}),
+      staffTreeForm: json['staffTreeForm'] == true,
     );
   }
 
@@ -173,5 +178,6 @@ class MagicItemDetails {
     'broomDestination': ?broomDestination,
     if (usedDailyProperties.isNotEmpty)
       'usedDailyProperties': usedDailyProperties.toList(),
+    if (staffTreeForm) 'staffTreeForm': true,
   };
 }

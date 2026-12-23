@@ -333,6 +333,7 @@ class RestPlan {
         enemyDetectionWandCondition,
         bootsSpeedCondition,
         wingedBootsCondition,
+        insectStaffCloudCondition,
         if (currentState.hasTimedCondition(poisonPotionCondition) &&
             currentState.conditionTurns[poisonPotionCondition] ==
                 currentState.conditionTurns['Poisoned'])

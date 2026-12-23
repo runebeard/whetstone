@@ -80,6 +80,21 @@ class InventoryItem {
   }
 
   factory InventoryItem.fromJson(Map<String, Object?> json) {
+    var magic = json['magicItemDetails'] is Map<String, Object?>
+        ? MagicItemDetails.fromJson(
+            json['magicItemDetails'] as Map<String, Object?>,
+          )
+        : null;
+    if ((json['name'] as String).trim().toLowerCase() ==
+            'ring of three wishes' &&
+        magic != null &&
+        magic.maximumCharges == 0) {
+      magic = MagicItemDetails(
+        rarity: magic.rarity,
+        maximumCharges: 3,
+        currentCharges: 3,
+      );
+    }
     return InventoryItem(
       id: json['id'] as String?,
       name: json['name'] as String,
@@ -94,11 +109,7 @@ class InventoryItem {
       description: json['description'] as String?,
       equipped: json['equipped'] as bool? ?? false,
       linkedWeaponId: json['linkedWeaponId'] as String?,
-      magicItemDetails: json['magicItemDetails'] is Map<String, Object?>
-          ? MagicItemDetails.fromJson(
-              json['magicItemDetails'] as Map<String, Object?>,
-            )
-          : null,
+      magicItemDetails: magic,
       armourDetails: json['armourDetails'] is Map<String, Object?>
           ? ArmourDetails.fromJson(
               json['armourDetails'] as Map<String, Object?>,
@@ -113,6 +124,7 @@ class InventoryItem {
   bool get canLinkMagicWeapon =>
       quantity == 1 &&
       category == ItemCategory.equipment &&
+      magicItemDetails?.staffTreeForm != true &&
       (magicItemDetails?.hasWeaponBonuses == true || hasOnHitMagicStaff) &&
       !normalizedEquipmentName.startsWith('ammunition ');
 

@@ -56,6 +56,33 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
     ),
     MagicItemSpellOption('Speak with Animals', 1, 0),
   ],
+  'ring of three wishes': [
+    MagicItemSpellOption(
+      'Wish',
+      1,
+      0,
+      guidance: 'Confirm the chosen Wish and any consequences at the table.',
+    ),
+  ],
+  'staff of swarming insects': [
+    MagicItemSpellOption('Giant Insect', 4, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Insect Plague', 5, 0, usesOwnerSaveDc: true),
+  ],
+  'staff of the woodlands': [
+    MagicItemSpellOption('Animal Friendship', 1, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption(
+      'Awaken',
+      5,
+      0,
+      guidance: 'Confirm the eight-hour casting and eligible target.',
+    ),
+    MagicItemSpellOption('Barkskin', 2, 0),
+    MagicItemSpellOption('Locate Animals or Plants', 2, 0),
+    MagicItemSpellOption('Pass without Trace', 2, 0),
+    MagicItemSpellOption('Speak with Animals', 1, 0),
+    MagicItemSpellOption('Speak with Plants', 3, 0),
+    MagicItemSpellOption('Wall of Thorns', 6, 0, usesOwnerSaveDc: true),
+  ],
   'staff of fire': [
     MagicItemSpellOption('Burning Hands', 1, 0, usesOwnerSaveDc: true),
     MagicItemSpellOption('Fireball', 3, 0, usesOwnerSaveDc: true),
