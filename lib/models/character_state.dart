@@ -52,6 +52,7 @@ const potionClairvoyanceCondition = 'Potion of Clairvoyance';
 const potionMindReadingCondition = 'Potion of Mind Reading';
 const potionThoughtsReadThisTurn = 'Potion of Mind Reading · Read this turn';
 const poisonPotionCondition = 'Potion of Poison · Poisoned';
+const enemyDetectionWandCondition = 'Wand of Enemy Detection';
 const utilityPotionConditions = {
   potionFlyingCondition,
   potionClimbingCondition,
@@ -1232,6 +1233,8 @@ class CharacterState {
       'Potion of Clairvoyance · $potionClairvoyanceSense at $potionClairvoyanceLocation.',
     if (hasTimedCondition(potionMindReadingCondition))
       'Potion of Mind Reading · ${potionThoughtsTarget ?? 'Sense Thoughts'} · DC 13.',
+    if (hasTimedCondition(enemyDetectionWandCondition))
+      'Wand of Enemy Detection · Direction of the nearest Hostile creature within 60 feet while holding the wand.',
     if (hasTimedCondition(metalShellCondition))
       'Metal Shell · Immune to Bludgeoning, Piercing and Slashing damage while wearing the armor.',
     for (final condition in activeConditions.where(

@@ -1097,6 +1097,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         widget.initialSession.hasteActionSpent;
     inventory = [...widget.initialSession.inventory];
     characterState = clearInvalidMetalShell(characterState);
+    characterState = clearInvalidEnemyDetection(characterState);
     archivedInventory = [...widget.initialSession.archivedInventory];
     timeline = [...widget.initialSession.timeline];
     currentMode = widget.initialSession.isInCombat
@@ -1213,6 +1214,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void publishSession() {
     characterState = clearInvalidMetalShell(characterState);
+    characterState = clearInvalidEnemyDetection(characterState);
     if (formCardStats != null &&
         (!characterState.canConcentrate ||
             activeWildShape?.name != formCardStats!.formName)) {
@@ -35935,6 +35937,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 onPressed: () => advancePotionTimers('Metal Shell', const [
                   metalShellCondition,
                 ]),
+              ),
+            if (characterState.hasTimedCondition(enemyDetectionWandCondition))
+              IconButton(
+                tooltip: 'Wand of Enemy Detection · Elapsed time',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: () => advancePotionTimers(
+                  'Wand of Enemy Detection',
+                  const [enemyDetectionWandCondition],
+                ),
               ),
             if (characterState.hasTimedCondition(wandWonderShrinkCondition))
               IconButton(

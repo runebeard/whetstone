@@ -325,6 +325,7 @@ class RestPlan {
         ...utilityPotionConditions,
         potionThoughtsReadThisTurn,
         poisonPotionCondition,
+        enemyDetectionWandCondition,
         if (currentState.hasTimedCondition(poisonPotionCondition) &&
             currentState.conditionTurns[poisonPotionCondition] ==
                 currentState.conditionTurns['Poisoned'])

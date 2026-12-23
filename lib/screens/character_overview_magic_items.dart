@@ -14,6 +14,28 @@ const _magicResistanceTypes = [
 ];
 
 extension _MagicItemActions on _CharacterOverviewState {
+  CharacterState clearInvalidEnemyDetection(CharacterState state) {
+    if (!state.hasTimedCondition(enemyDetectionWandCondition)) return state;
+    if (state.wildShapeForm == null &&
+        !state.windWalkCloud &&
+        !state.hasSelfGaseousFormFor(character) &&
+        inventory.any(
+          (item) =>
+              item.normalizedEquipmentName == 'wand of enemy detection' &&
+              item.quantity == 1 &&
+              item.equipped &&
+              item.magicItemDetails?.attuned == true,
+        )) {
+      return state;
+    }
+    return state.copyWith(
+      activeConditions: {...state.activeConditions}
+        ..remove(enemyDetectionWandCondition),
+      conditionTurns: {...state.conditionTurns}
+        ..remove(enemyDetectionWandCondition),
+    );
+  }
+
   CharacterState clearInvalidMetalShell(CharacterState state) {
     if (!state.hasTimedCondition(metalShellCondition)) return state;
     if (state.wildShapeForm == null &&
@@ -712,6 +734,13 @@ extension _MagicItemActions on _CharacterOverviewState {
                   : null,
               child: const Text('Retributive Strike'),
             ),
+          if (item.normalizedEquipmentName == 'wand of enemy detection' &&
+              item.equipped &&
+              characterState.hasTimedCondition(enemyDetectionWandCondition))
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'stop-holding-wand'),
+              child: const Text('Stop holding wand'),
+            ),
           if (!item.hasOnHitMagicStaff &&
               (details.maximumCharges > 0 ||
                   details.useReminder != null ||
@@ -932,6 +961,15 @@ extension _MagicItemActions on _CharacterOverviewState {
         SessionEventType.inventory,
         '${item.name} · Metal Shell recharged',
       );
+    } else if (choice == 'stop-holding-wand') {
+      updateInventory(
+        () =>
+            inventory[inventory.indexOf(item)] = item.copyWith(equipped: false),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        'Wand of Enemy Detection · Effect ended',
+      );
     } else if (choice == 'retributive-strike') {
       await useStaffRetributiveStrike(item);
     } else if (choice == 'resist-enchantment' ||
@@ -1009,6 +1047,9 @@ extension _MagicItemActions on _CharacterOverviewState {
     final paralysis = item.normalizedEquipmentName == 'wand of paralysis';
     final wonder = item.normalizedEquipmentName == 'wand of wonder';
     final metalShell = item.hasMetalShell;
+    final enemyDetection =
+        item.normalizedEquipmentName == 'wand of enemy detection';
+    final secrets = item.normalizedEquipmentName == 'wand of secrets';
     final castsSpell = wand != null || spellOptions != null;
     final mode = currentMode;
     final round = combatRound;
@@ -1188,7 +1229,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     int? cost;
     if (spellOption != null) {
       cost = spellOption.charges;
-    } else if (paralysis || wonder) {
+    } else if (paralysis || wonder || enemyDetection || secrets) {
       cost = 1;
     } else if (wand != null) {
       if (!mounted) return;
@@ -1236,7 +1277,12 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
     final printedAction = spellOption?.name == 'Lesser Restoration'
         ? CombatActionCost.bonusAction
-        : castsSpell || paralysis || wonder || metalShell
+        : castsSpell ||
+              paralysis ||
+              wonder ||
+              metalShell ||
+              enemyDetection ||
+              secrets
         ? CombatActionCost.action
         : CombatActionCost.values
               .where((action) => action.name == details.useActionCost)
@@ -1317,6 +1363,7 @@ extension _MagicItemActions on _CharacterOverviewState {
           currentCharges: details.currentCharges - spent,
           dailyPropertyUsed: metalShell ? true : null,
         ),
+        equipped: enemyDetection ? true : item.equipped,
       ),
     );
     if (metalShell) {
@@ -1346,7 +1393,7 @@ extension _MagicItemActions on _CharacterOverviewState {
       endSelfOffensiveEffects('You cast ${wand.spellName} from ${item.name}.');
       recordWandDamage(wand, cost);
     }
-    if ((castsSpell || paralysis) &&
+    if ((castsSpell || paralysis || enemyDetection) &&
         item.normalizedEquipmentName != 'wand of magic detection' &&
         spent > 0 &&
         spent == details.currentCharges) {
@@ -1399,6 +1446,34 @@ extension _MagicItemActions on _CharacterOverviewState {
         command: command,
         selfTarget: spellTarget,
       );
+    } else if (secrets) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Wand of Secrets · Detect',
+        detail:
+            'Confirm the nearest secret door or trap within 60 feet. If there is one, the wand pulses and points toward it.',
+      );
+    } else if (enemyDetection) {
+      if (!inventory[index].isDepleted) {
+        updateCharacterState(
+          characterState.copyWith(
+            activeConditions: {
+              ...characterState.activeConditions,
+              enemyDetectionWandCondition,
+            },
+            conditionTurns: {
+              ...characterState.conditionTurns,
+              enemyDetectionWandCondition: 10,
+            },
+          ),
+        );
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Wand of Enemy Detection activated',
+          detail:
+              'For one minute while holding the wand, detect the direction of the nearest Hostile creature within 60 feet, including Invisible, ethereal, disguised or hidden creatures. Its distance and identity are determined at the table.',
+        );
+      }
     } else if (paralysis) {
       recordSessionEvent(
         SessionEventType.combat,
