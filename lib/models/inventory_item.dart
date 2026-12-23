@@ -180,6 +180,7 @@ class InventoryItem {
         'ring of evasion',
         'periapt of proof against poison',
         'mantle of spell resistance',
+        'staff of the magi',
         'ring of spell turning',
         'spellguard shield',
         'periapt of health',

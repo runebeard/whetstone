@@ -8758,6 +8758,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .where(
           (item) => const {
             'mantle of spell resistance',
+            'staff of the magi',
             'ring of spell turning',
             'spellguard shield',
           }.contains(item.normalizedEquipmentName),

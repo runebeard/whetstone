@@ -97,6 +97,38 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
     MagicItemSpellOption('Ray of Enfeeblement', 1, 0, usesOwnerSaveDc: true),
     MagicItemSpellOption('Wall of Force', 5, 0),
   ],
+  'staff of the magi': [
+    MagicItemSpellOption('Arcane Lock', 0, 0),
+    MagicItemSpellOption(
+      'Conjure Elemental',
+      7,
+      0,
+      usesOwnerSaveDc: true,
+      castLevel: 7,
+    ),
+    MagicItemSpellOption('Detect Magic', 0, 0),
+    MagicItemSpellOption('Dispel Magic', 3, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Enlarge/Reduce', 0, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Fireball', 7, 0, usesOwnerSaveDc: true, castLevel: 7),
+    MagicItemSpellOption('Flaming Sphere', 2, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Ice Storm', 4, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Invisibility', 2, 0),
+    MagicItemSpellOption('Knock', 2, 0),
+    MagicItemSpellOption('Light', 0, 0),
+    MagicItemSpellOption(
+      'Lightning Bolt',
+      7,
+      0,
+      usesOwnerSaveDc: true,
+      castLevel: 7,
+    ),
+    MagicItemSpellOption('Passwall', 5, 0),
+    MagicItemSpellOption('Plane Shift', 7, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Protection from Evil and Good', 0, 0),
+    MagicItemSpellOption('Telekinesis', 5, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Wall of Fire', 4, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Web', 2, 0, usesOwnerSaveDc: true),
+  ],
 };
 
 Spell magicItemReferenceSpell(String name, int saveDc) => beta5ReferenceSpell(

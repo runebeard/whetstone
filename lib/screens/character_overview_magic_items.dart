@@ -605,6 +605,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         (characterState.activeConditions.contains(broomLightLoadCondition) ||
             characterState.activeConditions.contains(broomHeavyLoadCondition));
     final staffOfPower = item.normalizedEquipmentName == 'staff of power';
+    final staffOfMagi = item.normalizedEquipmentName == 'staff of the magi';
     final ringOfInvisibility =
         item.normalizedEquipmentName == 'ring of invisibility';
     final bootsOfSpeed = item.normalizedEquipmentName == 'boots of speed';
@@ -902,7 +903,24 @@ extension _MagicItemActions on _CharacterOverviewState {
               child: const Text('Reflect Enchantment'),
             ),
           ],
-          if (staffOfPower)
+          if (staffOfMagi)
+            TextButton(
+              onPressed:
+                  singleItem &&
+                      details.attuned &&
+                      characterState.canConcentrate &&
+                      !cloudMovementOnly &&
+                      !characterState.antimagicFieldActive &&
+                      activeWildShape == null &&
+                      (currentMode != CharacterMode.combat ||
+                          !usedCombatActions.contains(
+                            CombatActionCost.reaction,
+                          ))
+                  ? () => Navigator.pop(context, 'spell-absorption')
+                  : null,
+              child: const Text('Spell Absorption'),
+            ),
+          if (staffOfPower || staffOfMagi)
             TextButton(
               onPressed:
                   singleItem &&
@@ -1253,6 +1271,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
     } else if (choice == 'retributive-strike') {
       await useStaffRetributiveStrike(item);
+    } else if (choice == 'spell-absorption') {
+      await absorbStaffSpell(item);
     } else if (choice == 'resist-enchantment' ||
         choice == 'reflect-enchantment') {
       if (canUseCharmingProperty()) {
@@ -1463,6 +1483,36 @@ extension _MagicItemActions on _CharacterOverviewState {
         ),
       );
       if (!mounted || spellTarget == null || !canUse()) return;
+    }
+    if (spellOption?.name == 'Enlarge/Reduce') {
+      spellTarget = await chooseSizeTarget(
+        spellOption!.spell,
+        fromScroll: false,
+      );
+      if (!mounted || spellTarget == null || !canUse()) return;
+    } else if (spellOption?.name == 'Invisibility' ||
+        spellOption?.name == 'Protection from Evil and Good') {
+      final self = await chooseSpellSelfTarget(
+        '${spellOption!.name} · Target',
+        'Confirm a willing creature you touch.',
+      );
+      if (!mounted || self == null || !canUse()) return;
+      spellTarget = self ? 'Self' : 'Other creature';
+    }
+    IncomingDamageType? itemDamageType;
+    if (spellOption?.name == 'Conjure Elemental') {
+      itemDamageType = await chooseConjuredElement();
+      if (!mounted || itemDamageType == null || !canUse()) return;
+    }
+    SpellLight? itemLight;
+    if (spellOption?.name == 'Light') {
+      itemLight = await chooseSpellLight(spellOption!.spell);
+      if (!mounted || itemLight == null || !canUse()) return;
+    }
+    List<int>? itemDispelLevels;
+    if (spellOption?.name == 'Dispel Magic') {
+      itemDispelLevels = await chooseDispelLevels();
+      if (!mounted || itemDispelLevels == null || !canUse()) return;
     }
     (bool, int)? healingTargets;
     (bool, String)? restorationTarget;
@@ -1778,7 +1828,24 @@ extension _MagicItemActions on _CharacterOverviewState {
         unanchoredWeb: unanchoredWeb,
         command: command,
         selfTarget: spellTarget,
+        damageType: itemDamageType,
       );
+      if (!mounted) return;
+      if (itemLight != null) {
+        updateCharacterState(characterState.castSpellLight(itemLight));
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Light · Magic item source',
+          detail: '${itemLight.label} · ${itemLight.illumination}',
+        );
+      }
+      if (itemDispelLevels != null) {
+        await resolveDispelMagic(
+          spellOption.spell,
+          spellOption.castLevel ?? spellOption.spell.level,
+          itemDispelLevels,
+        );
+      }
     } else if (wingedBoots) {
       updateCharacterState(
         characterState.copyWith(
@@ -2446,6 +2513,74 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
   }
 
+  Future<void> absorbStaffSpell(InventoryItem item) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat ||
+            (round == combatRound &&
+                !usedCombatActions.contains(CombatActionCost.reaction))) &&
+        details.attuned &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null;
+    if (!available()) return;
+    final level = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Staff of the Magi · Spell Absorption'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Confirm you are holding the staff and another creature has cast a spell targeting only you. Spend a Reaction to cancel its effect and absorb its spell level. Current charges: ${details.currentCharges}/50. Exceeding 50 destroys the staff in an explosion.',
+            ),
+          ),
+          for (var level = 0; level <= 9; level++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, level),
+              child: Text(
+                '${level == 0 ? 'Cantrip' : 'Level $level'} · ${details.currentCharges + level} charges${details.currentCharges + level > 50 ? ' · Explodes' : ''}',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!available() || level == null) return;
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.reaction, true);
+    }
+    final total = details.currentCharges + level;
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Staff of the Magi · Spell Absorption',
+      detail:
+          'Level $level spell canceled · Reaction · ${details.currentCharges} → $total charges.',
+    );
+    if (total > 50) {
+      await resolveStaffExplosion(item, total);
+      return;
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        equipped: true,
+        magicItemDetails: details.copyWith(
+          currentCharges: total,
+          applyPassiveBonuses: true,
+        ),
+      ),
+    );
+  }
+
   Future<void> useStaffRetributiveStrike(InventoryItem item) async {
     final details = item.magicItemDetails!;
     final mode = currentMode;
@@ -2461,15 +2596,17 @@ extension _MagicItemActions on _CharacterOverviewState {
         !characterState.antimagicFieldActive &&
         activeWildShape == null;
     if (!available()) return;
+    final otherDamageFactor =
+        item.normalizedEquipmentName == 'staff of the magi' ? 6 : 4;
     final action = await showDialog<CombatActionCost>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Staff of Power · Retributive Strike'),
+        title: Text('${item.name} · Retributive Strike'),
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Break the staff permanently and unleash its ${details.currentCharges} charges in a 30-foot Emanation. You have a 50% chance to escape to another plane; otherwise take ${16 * details.currentCharges} Force damage. Other creatures make a DC 17 Dexterity save against ${4 * details.currentCharges} Force damage, half on success.',
+              'Break the staff permanently and unleash its ${details.currentCharges} charges in a 30-foot Emanation. You have a 50% chance to escape to another plane; otherwise take ${16 * details.currentCharges} Force damage. Other creatures make a DC 17 Dexterity save against ${otherDamageFactor * details.currentCharges} Force damage, half on success.',
             ),
           ),
           for (final cost in [
@@ -2501,6 +2638,12 @@ extension _MagicItemActions on _CharacterOverviewState {
       return;
     }
     if (mode == CharacterMode.combat) setCombatActionUsed(action, true);
+    await resolveStaffExplosion(item, details.currentCharges);
+  }
+
+  Future<void> resolveStaffExplosion(InventoryItem item, int charges) async {
+    final otherDamageFactor =
+        item.normalizedEquipmentName == 'staff of the magi' ? 6 : 4;
     final index = inventory.indexOf(item);
     updateInventory(
       () => inventory[index] = item.copyWith(
@@ -2511,11 +2654,11 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
     final roll = diceRoller.rollDie(100);
     final escaped = roll <= 50;
-    final selfDamage = 16 * details.currentCharges;
-    final otherDamage = 4 * details.currentCharges;
+    final selfDamage = 16 * charges;
+    final otherDamage = otherDamageFactor * charges;
     recordSessionEvent(
       SessionEventType.combat,
-      'Staff of Power · Retributive Strike',
+      '${item.name} · Retributive Strike',
       detail:
           'Staff destroyed · d100 $roll · ${escaped ? 'Escape to a random plane at the table.' : '$selfDamage Force damage to you.'} Other creatures: DC 17 Dexterity save, $otherDamage Force damage or ${otherDamage ~/ 2} on success.',
     );
@@ -2953,6 +3096,26 @@ extension _MagicItemActions on _CharacterOverviewState {
 
   void rollFinalWandCharge(InventoryItem item, int index) {
     final depletion = diceRoller.rollDie(20);
+    if (item.normalizedEquipmentName == 'staff of the magi') {
+      final current = inventory[index];
+      final recovered = depletion == 20 ? diceRoller.rollDie(12) + 1 : 0;
+      if (recovered > 0) {
+        updateInventory(
+          () => inventory[index] = current.copyWith(
+            magicItemDetails: current.magicItemDetails!.copyWith(
+              currentCharges: recovered,
+            ),
+          ),
+        );
+      }
+      recordSessionEvent(
+        SessionEventType.inventory,
+        'Staff of the Magi · Final charge',
+        detail:
+            'd20: $depletion · ${recovered > 0 ? '$recovered charges recovered.' : 'Staff survives with no charges.'}',
+      );
+      return;
+    }
     if (item.normalizedEquipmentName == 'staff of power') {
       final current = inventory[index];
       if (depletion == 1) {
@@ -3043,6 +3206,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     bool unanchoredWeb = false,
     String? command,
     String? selfTarget,
+    IncomingDamageType? damageType,
   }) async {
     final spell = option.spell;
     endSelfOffensiveEffects('You cast ${spell.name} from a magic item.');
@@ -3067,12 +3231,26 @@ extension _MagicItemActions on _CharacterOverviewState {
         spell,
         slotLevel: option.castLevel ?? spell.level,
         unanchoredWeb: unanchoredWeb,
+        damageType: damageType,
       );
       if (characterState.concentrationSpellId == spell.id &&
           selfTarget != null) {
         updateCharacterState(
           characterState.copyWith(concentrationTarget: selfTarget),
         );
+        if (selfTarget == 'Successful save') {
+          updateCharacterState(
+            characterState.copyWith(clearConcentration: true),
+          );
+        } else if (spell.isEnlargeReduce && selfSizeChange != 0) {
+          updateCharacterState(
+            characterState.copyWith(
+              concentrationAffectedTargets: {
+                for (final weapon in character.weapons) weapon.id,
+              },
+            ),
+          );
+        }
       }
     }
     recordSessionEvent(
