@@ -330,11 +330,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : characterState.hasEffectiveTimedSpellCondition(wingedBootsCondition)
         ? adjustedMovementSpeed(30)
         : null;
+    final broomSpeed = broomFlightSpeed > 0
+        ? adjustedMovementSpeed(broomFlightSpeed)
+        : 0;
     return {
-      if (originFlight || potionFlight || wingsSpeed != null)
+      if (originFlight || potionFlight || wingsSpeed != null || broomSpeed > 0)
         'Flying': math.max(
           originFlight || potionFlight ? walking : 0,
-          wingsSpeed ?? 0,
+          math.max(wingsSpeed ?? 0, broomSpeed),
         ),
       if (usesRovingSpeeds || usesSecondStoryWork || spellClimb)
         'Climbing': walking,

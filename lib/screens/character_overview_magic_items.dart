@@ -30,6 +30,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       ringInvisibilityCondition: 'ring of invisibility',
       bootsSpeedCondition: 'boots of speed',
       wingedBootsCondition: 'winged boots',
+      broomLightLoadCondition: 'broom of flying',
+      broomHeavyLoadCondition: 'broom of flying',
     };
     final invalid = {
       for (final entry in effects.entries)
@@ -38,6 +40,7 @@ extension _MagicItemActions on _CharacterOverviewState {
                 !inventory.any(
                   (item) =>
                       item.normalizedEquipmentName == entry.value &&
+                      item.magicItemDetails?.broomDestination == null &&
                       itemEffectWorn(item),
                 )))
           entry.key,
@@ -58,6 +61,16 @@ extension _MagicItemActions on _CharacterOverviewState {
       characterState.activeConditions.contains(ringInvisibilityCondition);
   bool get speedBootsActive =>
       characterState.hasEffectiveTimedSpellCondition(bootsSpeedCondition);
+  int get broomFlightSpeed {
+    if (characterState.antimagicFieldActive) return 0;
+    if (characterState.activeConditions.contains(broomHeavyLoadCondition)) {
+      return 30;
+    }
+    return characterState.activeConditions.contains(broomLightLoadCondition)
+        ? 50
+        : 0;
+  }
+
   CharacterState clearInvalidEnemyDetection(CharacterState state) {
     if (!state.hasTimedCondition(enemyDetectionWandCondition)) return state;
     if (state.wildShapeForm == null &&
@@ -582,8 +595,15 @@ extension _MagicItemActions on _CharacterOverviewState {
     final charming = item.normalizedEquipmentName == 'staff of charming';
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
     final evasionRing = item.normalizedEquipmentName == 'ring of evasion';
+    final ramRing = item.normalizedEquipmentName == 'ring of the ram';
     final spellTurningRing =
         item.normalizedEquipmentName == 'ring of spell turning';
+    final broom = item.normalizedEquipmentName == 'broom of flying';
+    final ridingBroom =
+        broom &&
+        item.equipped &&
+        (characterState.activeConditions.contains(broomLightLoadCondition) ||
+            characterState.activeConditions.contains(broomHeavyLoadCondition));
     final staffOfPower = item.normalizedEquipmentName == 'staff of power';
     final ringOfInvisibility =
         item.normalizedEquipmentName == 'ring of invisibility';
@@ -718,6 +738,14 @@ extension _MagicItemActions on _CharacterOverviewState {
                 details.dailyPropertyUsed
                     ? 'Healing · Used until dawn'
                     : 'Healing · Ready once per dawn',
+              ),
+            if (broom)
+              Text(
+                details.broomDestination != null
+                    ? 'Away · ${details.broomDestination}'
+                    : ridingBroom
+                    ? 'Riding · $broomFlightSpeed-ft. flight'
+                    : 'Ready to ride',
               ),
             if (charming)
               Text(
@@ -933,7 +961,37 @@ extension _MagicItemActions on _CharacterOverviewState {
                   : null,
               child: const Text('Spell Turning'),
             ),
-          if (!spellTurningRing &&
+          if (broom && singleItem) ...[
+            if (ridingBroom)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'broom-land'),
+                child: const Text('Land or dismount'),
+              ),
+            if (details.broomDestination == null) ...[
+              FilledButton(
+                onPressed: canActivate()
+                    ? () => Navigator.pop(context, 'broom-ride')
+                    : null,
+                child: Text(
+                  ridingBroom ? 'Adjust carried load' : 'Mount and hover',
+                ),
+              ),
+              TextButton(
+                onPressed: canActivate()
+                    ? () => Navigator.pop(context, 'broom-send')
+                    : null,
+                child: const Text('Send broom'),
+              ),
+            ] else
+              FilledButton(
+                onPressed: canActivate()
+                    ? () => Navigator.pop(context, 'broom-recall')
+                    : null,
+                child: const Text('Recall broom'),
+              ),
+          ],
+          if (!broom &&
+              !spellTurningRing &&
               !item.hasOnHitMagicStaff &&
               toggledCondition == null &&
               (details.maximumCharges > 0 ||
@@ -1260,9 +1318,13 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
     } else if (choice == 'spell-turning') {
       await useRingSpellTurning(item);
+    } else if (broom && choice.startsWith('broom-')) {
+      await manageFlyingBroom(item, choice, riding: ridingBroom);
     } else if (choice == 'use' && canActivate()) {
       if (evasionRing) {
         await useRingEvasion(item);
+      } else if (ramRing) {
+        await useRingOfTheRam(item);
       } else {
         await activateMagicItem(item);
       }
@@ -1544,6 +1606,8 @@ extension _MagicItemActions on _CharacterOverviewState {
                   ? 'Gain immunity to Bludgeoning, Piercing and Slashing damage for 10 minutes while wearing the armor. Use once per dawn.'
                   : periaptHealth
                   ? 'Confirm you are wearing the periapt. Restore 2d4 + 2 Hit Points once per dawn.'
+                  : item.normalizedEquipmentName == 'ring of animal influence'
+                  ? 'Confirm you are wearing the ring. ${spellOption?.guidance ?? 'Cast the selected spell.'}'
                   : 'Confirm the property, charge cost and target or reaction trigger at the table.',
             ),
           ),
@@ -1663,6 +1727,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
     if ((castsSpell || paralysis || enemyDetection) &&
         item.normalizedEquipmentName != 'wand of magic detection' &&
+        item.normalizedEquipmentName != 'ring of animal influence' &&
         spent > 0 &&
         spent == details.currentCharges) {
       rollFinalWandCharge(item, index);
@@ -1869,6 +1934,315 @@ extension _MagicItemActions on _CharacterOverviewState {
     recordSessionEvent(
       SessionEventType.combat,
       '${item.name} · ${ending ? 'Ended' : 'Activated'}',
+    );
+  }
+
+  Future<void> useRingOfTheRam(InventoryItem item) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat ||
+            (round == combatRound &&
+                !usedCombatActions.contains(CombatActionCost.action))) &&
+        details.attuned &&
+        details.currentCharges > 0 &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null;
+    if (!available()) return;
+    final target = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Ring of the Ram'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm you are wearing the ring and can see the target within 60 ft.',
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'creature'),
+            child: const Text('Attack a creature'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, 'object'),
+            child: const Text('Break an unattended nonmagical object'),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !available() || target == null) return;
+    final charges = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Ring of the Ram · Charges'),
+        children: [
+          for (
+            var count = 1;
+            count <= math.min(3, details.currentCharges);
+            count++
+          )
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, count),
+              child: Text(
+                '$count ${count == 1 ? 'charge' : 'charges'} · ${target == 'object' ? '+${5 * count} Strength check' : '${2 * count}d10 Force · Push ${5 * count} ft.'}',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!available() || charges == null) return;
+    final thiefRoll = hasUseMagicDevice ? diceRoller.rollDie(6) : null;
+    final spent = thiefRoll == 6 ? 0 : charges;
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+      armBoonBlinkSteps();
+    } else {
+      clearNightSpiritInvisibility();
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        equipped: true,
+        magicItemDetails: details.copyWith(
+          currentCharges: details.currentCharges - spent,
+        ),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.inventory,
+      'Ring of the Ram · Activated',
+      detail:
+          '$spent charges spent${thiefRoll == null ? '' : ' · Use Magic Device d6: $thiefRoll'}.',
+    );
+    if (target == 'object') {
+      rollCheck(
+        'Ring of the Ram · Strength check',
+        5 * charges,
+        applyExhaustion: false,
+        allowLucky: false,
+        describe: (_) => 'Compare with the object’s break DC at the table.',
+      );
+      return;
+    }
+    endSelfOffensiveEffects('You attack using the Ring of the Ram.');
+    final attack = rollCheck(
+      'Ring of the Ram · Attack',
+      7,
+      applyExhaustion: false,
+      allowLucky: false,
+    );
+    if (!mounted || attack.naturalRoll == 1) return;
+    final hit =
+        attack.naturalRoll == 20 ||
+        (await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: const Text('Ring of the Ram · Hit?'),
+                content: Text(
+                  'Attack total ${attack.total}. Confirm it hits the target before rolling damage.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: const Text('Miss'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: const Text('Confirm hit'),
+                  ),
+                ],
+              ),
+            )) ==
+            true;
+    if (!mounted || !hit) return;
+    final dice = charges * (attack.naturalRoll == 20 ? 4 : 2);
+    final damage = DiceExpression(
+      diceCount: dice,
+      dieSides: 10,
+    ).roll('Ring of the Ram', diceRoller);
+    addRollNotice(
+      title: 'Ring of the Ram · Force damage',
+      calculation: '${dice}d10 · ${damage.dice.join(' + ')}',
+      total: damage.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'Push target ${5 * charges} ft. away. Confirm target HP and defenses at the table.',
+    );
+  }
+
+  Future<void> manageFlyingBroom(
+    InventoryItem item,
+    String choice, {
+    required bool riding,
+  }) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    final needsAction =
+        choice != 'broom-land' && !(choice == 'broom-ride' && riding);
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat ||
+            (round == combatRound &&
+                (!needsAction ||
+                    !usedCombatActions.contains(CombatActionCost.action)))) &&
+        (!needsAction ||
+            (details.attuned &&
+                characterState.canConcentrate &&
+                !cloudMovementOnly &&
+                !characterState.antimagicFieldActive &&
+                activeWildShape == null));
+    if (!available()) return;
+    String? destination;
+    int? flightSpeed;
+    if (choice == 'broom-ride') {
+      flightSpeed = await showDialog<int>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Broom of Flying · Carried weight'),
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Confirm total weight of riders and equipment. The broom cannot carry over 400 lb.',
+              ),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 50),
+              child: const Text('200 lb. or less · Fly 50 ft.'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 30),
+              child: const Text('Over 200, up to 400 lb. · Fly 30 ft.'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!available() || flightSpeed == null) return;
+    } else if (choice == 'broom-send') {
+      var location = '';
+      destination = await showDialog<String>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: const Text('Send Broom of Flying'),
+            content: TextField(
+              autofocus: true,
+              maxLength: 80,
+              decoration: const InputDecoration(
+                labelText: 'Familiar destination within 1 mile',
+                helperText: 'Confirm you have dismounted before sending.',
+              ),
+              onChanged: (value) => refresh(() => location = value.trim()),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: location.isEmpty
+                    ? null
+                    : () => Navigator.pop(context, location),
+                child: const Text('Send broom'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!available() || destination == null) return;
+    } else {
+      final recall = choice == 'broom-recall';
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(recall ? 'Recall Broom of Flying' : 'Land or dismount'),
+          content: Text(
+            recall
+                ? 'Confirm the broom is within 1 mile and you speak its command word. Record its return when it reaches you.'
+                : 'Confirm you land or stop riding the broom. Its flight ends.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(recall ? 'Record return' : 'End flight'),
+            ),
+          ],
+        ),
+      );
+      if (!available() || confirmed != true) return;
+    }
+    if (needsAction && mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+      armBoonBlinkSteps();
+    } else if (needsAction) {
+      clearNightSpiritInvisibility();
+    }
+    final index = inventory.indexOf(item);
+    updateInventory(() {
+      if (flightSpeed != null) {
+        for (var other = 0; other < inventory.length; other++) {
+          if (other != index &&
+              inventory[other].normalizedEquipmentName == 'broom of flying' &&
+              inventory[other].equipped) {
+            inventory[other] = inventory[other].copyWith(equipped: false);
+          }
+        }
+      }
+      inventory[index] = item.copyWith(
+        equipped: flightSpeed != null,
+        magicItemDetails: details.copyWith(
+          broomDestination: destination,
+          clearBroomDestination: choice == 'broom-recall',
+        ),
+      );
+    });
+    if (riding || flightSpeed != null) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {
+            ...characterState.activeConditions.difference({
+              broomLightLoadCondition,
+              broomHeavyLoadCondition,
+            }),
+            if (flightSpeed == 30) broomHeavyLoadCondition,
+            if (flightSpeed == 50) broomLightLoadCondition,
+          },
+        ),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.inventory,
+      'Broom of Flying · ${switch (choice) {
+        'broom-ride' => 'Fly $flightSpeed ft.',
+        'broom-send' => 'Sent to $destination',
+        'broom-recall' => 'Returned',
+        _ => 'Flight ended',
+      }}',
     );
   }
 
@@ -2676,6 +3050,7 @@ extension _MagicItemActions on _CharacterOverviewState {
       'Comprehend Languages' => (comprehendLanguagesCondition, 600),
       'Jump' => (jumpSpellCondition, 10),
       'Water Walk' => (waterWalkCondition, 600),
+      'Speak with Animals' => (speakWithAnimalsCondition, 100),
       _ => null,
     };
     if (timedEffect != null) {

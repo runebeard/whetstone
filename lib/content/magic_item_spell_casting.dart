@@ -41,6 +41,21 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
   'ring of telekinesis': [
     MagicItemSpellOption('Telekinesis', 0, 0, usesOwnerSaveDc: true),
   ],
+  'ring of animal influence': [
+    MagicItemSpellOption(
+      'Animal Friendship',
+      1,
+      13,
+      guidance: 'Choose one eligible Beast within range.',
+    ),
+    MagicItemSpellOption(
+      'Fear',
+      1,
+      13,
+      guidance: 'Affects Beasts only. Confirm only Beast targets.',
+    ),
+    MagicItemSpellOption('Speak with Animals', 1, 0),
+  ],
   'staff of fire': [
     MagicItemSpellOption('Burning Hands', 1, 0, usesOwnerSaveDc: true),
     MagicItemSpellOption('Fireball', 3, 0, usesOwnerSaveDc: true),

@@ -21,6 +21,7 @@ class MagicItemDetails {
   final String? resistanceType;
   final bool dailyPropertyUsed;
   final int? giantStrengthScore;
+  final String? broomDestination;
 
   const MagicItemDetails({
     required this.rarity,
@@ -45,6 +46,7 @@ class MagicItemDetails {
     this.resistanceType,
     this.dailyPropertyUsed = false,
     this.giantStrengthScore,
+    this.broomDestination,
   });
 
   bool get requiresIndividualTracking =>
@@ -65,6 +67,8 @@ class MagicItemDetails {
     String? resistanceType,
     bool? dailyPropertyUsed,
     int? giantStrengthScore,
+    String? broomDestination,
+    bool clearBroomDestination = false,
   }) => MagicItemDetails(
     rarity: rarity,
     requiresAttunement: requiresAttunement,
@@ -91,6 +95,9 @@ class MagicItemDetails {
     resistanceType: resistanceType ?? this.resistanceType,
     dailyPropertyUsed: dailyPropertyUsed ?? this.dailyPropertyUsed,
     giantStrengthScore: giantStrengthScore ?? this.giantStrengthScore,
+    broomDestination: clearBroomDestination
+        ? null
+        : broomDestination ?? this.broomDestination,
   );
 
   factory MagicItemDetails.fromJson(Map<String, Object?> json) {
@@ -125,6 +132,11 @@ class MagicItemDetails {
           const {21, 23, 25, 27, 29}.contains(json['giantStrengthScore'])
           ? json['giantStrengthScore'] as int
           : null,
+      broomDestination:
+          json['broomDestination'] is String &&
+              (json['broomDestination'] as String).trim().isNotEmpty
+          ? (json['broomDestination'] as String).trim()
+          : null,
     );
   }
 
@@ -151,5 +163,6 @@ class MagicItemDetails {
     'resistanceType': ?resistanceType,
     if (dailyPropertyUsed) 'dailyPropertyUsed': true,
     'giantStrengthScore': ?giantStrengthScore,
+    'broomDestination': ?broomDestination,
   };
 }

@@ -252,6 +252,8 @@ class RestPlan {
         draconicFlightCondition,
         largeFormCondition,
         naturesVeilCondition,
+        broomLightLoadCondition,
+        broomHeavyLoadCondition,
       });
     restConditions.removeWhere(
       (c) =>

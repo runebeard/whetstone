@@ -56,6 +56,8 @@ const enemyDetectionWandCondition = 'Wand of Enemy Detection';
 const ringInvisibilityCondition = 'Ring of Invisibility · Invisible';
 const bootsSpeedCondition = 'Boots of Speed · Active';
 const wingedBootsCondition = 'Winged Boots · Flying';
+const broomLightLoadCondition = 'Broom of Flying · 50-ft. flight';
+const broomHeavyLoadCondition = 'Broom of Flying · 30-ft. flight';
 const utilityPotionConditions = {
   potionFlyingCondition,
   potionClimbingCondition,
@@ -1250,6 +1252,10 @@ class CharacterState {
       'Boots of Speed · Speed doubled. Opportunity Attacks against you have Disadvantage.',
     if (hasTimedCondition(wingedBootsCondition))
       'Winged Boots · Fly Speed 30 ft. If duration expires while airborne, descend 30 ft. per round until landing.',
+    if (activeConditions.contains(broomLightLoadCondition))
+      'Broom of Flying · Fly Speed 50 ft. while carrying 200 lb. or less.',
+    if (activeConditions.contains(broomHeavyLoadCondition))
+      'Broom of Flying · Fly Speed 30 ft. while carrying over 200 lb., up to 400 lb.',
     if (hasTimedCondition(metalShellCondition))
       'Metal Shell · Immune to Bludgeoning, Piercing and Slashing damage while wearing the armor.',
     for (final condition in activeConditions.where(
