@@ -56,6 +56,23 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
     MagicItemSpellOption('Command', 1, 0, usesOwnerSaveDc: true),
     MagicItemSpellOption('Comprehend Languages', 1, 0),
   ],
+  'staff of power': [
+    MagicItemSpellOption('Cone of Cold', 5, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Fireball', 5, 0, usesOwnerSaveDc: true, castLevel: 5),
+    MagicItemSpellOption('Globe of Invulnerability', 6, 0),
+    MagicItemSpellOption('Hold Monster', 5, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Levitate', 2, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption(
+      'Lightning Bolt',
+      5,
+      0,
+      usesOwnerSaveDc: true,
+      castLevel: 5,
+    ),
+    MagicItemSpellOption('Magic Missile', 1, 0),
+    MagicItemSpellOption('Ray of Enfeeblement', 1, 0, usesOwnerSaveDc: true),
+    MagicItemSpellOption('Wall of Force', 5, 0),
+  ],
 };
 
 Spell magicItemReferenceSpell(String name, int saveDc) => beta5ReferenceSpell(

@@ -470,6 +470,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
     final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
     final charming = item.normalizedEquipmentName == 'staff of charming';
+    final staffOfPower = item.normalizedEquipmentName == 'staff of power';
     bool canUseCharmingProperty() =>
         charming &&
         singleItem &&
@@ -694,6 +695,19 @@ extension _MagicItemActions on _CharacterOverviewState {
               child: const Text('Reflect Enchantment'),
             ),
           ],
+          if (staffOfPower)
+            TextButton(
+              onPressed:
+                  singleItem &&
+                      details.attuned &&
+                      characterState.canConcentrate &&
+                      !cloudMovementOnly &&
+                      !characterState.antimagicFieldActive &&
+                      activeWildShape == null
+                  ? () => Navigator.pop(context, 'retributive-strike')
+                  : null,
+              child: const Text('Retributive Strike'),
+            ),
           if (details.maximumCharges > 0 ||
               details.useReminder != null ||
               details.useActionCost != null)
@@ -913,6 +927,8 @@ extension _MagicItemActions on _CharacterOverviewState {
         SessionEventType.inventory,
         '${item.name} · Metal Shell recharged',
       );
+    } else if (choice == 'retributive-strike') {
+      await useStaffRetributiveStrike(item);
     } else if (choice == 'resist-enchantment' ||
         choice == 'reflect-enchantment') {
       if (canUseCharmingProperty()) {
@@ -1076,10 +1092,37 @@ extension _MagicItemActions on _CharacterOverviewState {
           spellOption.charges,
           dc,
           guidance: spellOption.guidance,
+          castLevel: spellOption.castLevel,
         );
       }
     }
     var unanchoredWeb = false;
+    String? spellTarget;
+    if (spellOption?.name == 'Levitate') {
+      spellTarget = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Levitate · Target within range'),
+          children: [
+            for (final target in [
+              'Self',
+              'Willing creature',
+              'Unwilling creature',
+              'Loose object up to 500 lb.',
+            ])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, target),
+                child: Text(target),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || spellTarget == null || !canUse()) return;
+    }
     (bool, int)? healingTargets;
     (bool, String)? restorationTarget;
     Ability? healingAbility;
@@ -1349,6 +1392,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         spellOption,
         unanchoredWeb: unanchoredWeb,
         command: command,
+        selfTarget: spellTarget,
       );
     } else if (paralysis) {
       recordSessionEvent(
@@ -1438,6 +1482,84 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
   }
 
+  Future<void> useStaffRetributiveStrike(InventoryItem item) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        combatRound == round &&
+        details.attuned &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null;
+    if (!available()) return;
+    final action = await showDialog<CombatActionCost>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Staff of Power · Retributive Strike'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              'Break the staff permanently and unleash its ${details.currentCharges} charges in a 30-foot Emanation. You have a 50% chance to escape to another plane; otherwise take ${16 * details.currentCharges} Force damage. Other creatures make a DC 17 Dexterity save against ${4 * details.currentCharges} Force damage, half on success.',
+            ),
+          ),
+          for (final cost in [
+            CombatActionCost.action,
+            if (hasFastHands) CombatActionCost.bonusAction,
+          ])
+            SimpleDialogOption(
+              onPressed:
+                  mode != CharacterMode.combat ||
+                      !usedCombatActions.contains(cost)
+                  ? () => Navigator.pop(context, cost)
+                  : null,
+              child: Text(
+                cost == CombatActionCost.action
+                    ? 'Break staff · Magic action'
+                    : 'Break staff · Fast Hands',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!available() ||
+        action == null ||
+        (mode == CharacterMode.combat && usedCombatActions.contains(action))) {
+      return;
+    }
+    if (mode == CharacterMode.combat) setCombatActionUsed(action, true);
+    final index = inventory.indexOf(item);
+    updateInventory(
+      () => inventory[index] = item.copyWith(
+        quantity: 0,
+        equipped: false,
+        clearLinkedWeaponId: true,
+      ),
+    );
+    final roll = diceRoller.rollDie(100);
+    final escaped = roll <= 50;
+    final selfDamage = 16 * details.currentCharges;
+    final otherDamage = 4 * details.currentCharges;
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Staff of Power · Retributive Strike',
+      detail:
+          'Staff destroyed · d100 $roll · ${escaped ? 'Escape to a random plane at the table.' : '$selfDamage Force damage to you.'} Other creatures: DC 17 Dexterity save, $otherDamage Force damage or ${otherDamage ~/ 2} on success.',
+    );
+    if (!escaped && selfDamage > 0) {
+      await applyDirectSelfDamage(selfDamage, IncomingDamageType.force);
+    }
+  }
+
   Set<Ability> get itemSpellcastingAbilities => <Ability>{
     if (character.levelInClass('Druid') > 0 ||
         character.levelInClass('Cleric') > 0 ||
@@ -1503,9 +1625,27 @@ extension _MagicItemActions on _CharacterOverviewState {
   }
 
   void recordStaffSpellDamage(MagicItemSpellOption option) {
+    if (option.name == 'Magic Missile') {
+      final roll = const DiceExpression(
+        diceCount: 3,
+        dieSides: 4,
+        modifier: 3,
+      ).roll(option.name, diceRoller);
+      addRollNotice(
+        title: 'Magic Missile · Force damage',
+        calculation: '3d4 + 3 · ${roll.dice.join(' + ')}',
+        total: roll.total,
+        tone: RollNoticeTone.damage,
+        detail:
+            'Force damage by dart: ${roll.dice.map((die) => die + 1).join(', ')}. Confirm each target and Shield at the table.',
+      );
+      return;
+    }
+    final fireballDice = 8 + ((option.castLevel ?? 3) - 3);
     final damage = switch (option.name) {
       'Burning Hands' => [('3d6', 'Fire', 'Dexterity')],
-      'Fireball' => [('8d6', 'Fire', 'Dexterity')],
+      'Fireball' => [('${fireballDice}d6', 'Fire', 'Dexterity')],
+      'Lightning Bolt' => [('${fireballDice}d6', 'Lightning', 'Dexterity')],
       'Wall of Fire' => [('5d8', 'Fire', 'Dexterity')],
       'Cone of Cold' => [('8d8', 'Cold', 'Constitution')],
       'Ice Storm' => [
@@ -1739,6 +1879,51 @@ extension _MagicItemActions on _CharacterOverviewState {
 
   void rollFinalWandCharge(InventoryItem item, int index) {
     final depletion = diceRoller.rollDie(20);
+    if (item.normalizedEquipmentName == 'staff of power') {
+      final current = inventory[index];
+      if (depletion == 1) {
+        updateInventory(
+          () => inventory[index] = InventoryItem(
+            id: current.id,
+            name: 'Quarterstaff +2',
+            quantity: 1,
+            weightPerItem: current.weightPerItem,
+            category: current.category,
+            description:
+                'The Staff of Power lost its other properties. This remains a +2 magic Quarterstaff.',
+            equipped: current.equipped,
+            linkedWeaponId: current.linkedWeaponId,
+            magicItemDetails: MagicItemDetails(
+              rarity: 'rare',
+              attackBonus: 2,
+              damageBonus: 2,
+              applyPassiveBonuses:
+                  current.magicItemDetails!.applyPassiveBonuses,
+            ),
+          ),
+        );
+      } else if (depletion == 20) {
+        final recovered = diceRoller.rollDie(8) + 2;
+        updateInventory(
+          () => inventory[index] = current.copyWith(
+            magicItemDetails: current.magicItemDetails!.copyWith(
+              currentCharges: recovered,
+            ),
+          ),
+        );
+      }
+      recordSessionEvent(
+        SessionEventType.inventory,
+        'Staff of Power · Final charge',
+        detail:
+            'd20: $depletion · ${depletion == 1
+                ? 'Only the +2 weapon remains.'
+                : depletion == 20
+                ? '${inventory[index].magicItemDetails!.currentCharges} charges recovered.'
+                : 'Staff survives with no charges.'}',
+      );
+      return;
+    }
     if (depletion == 1) {
       updateInventory(
         () => inventory[index] = inventory[index].copyWith(
@@ -1804,7 +1989,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     if (spell.concentration) {
       startSpellConcentration(
         spell,
-        slotLevel: spell.level,
+        slotLevel: option.castLevel ?? spell.level,
         unanchoredWeb: unanchoredWeb,
       );
       if (characterState.concentrationSpellId == spell.id &&
@@ -1829,6 +2014,8 @@ extension _MagicItemActions on _CharacterOverviewState {
     );
     if (spell.isPolymorph) {
       await managePolymorph(spell);
+    } else if (spell.isLevitate && selfTarget == 'Unwilling creature') {
+      await resolveLevitateSave(spell);
     } else if (spell.tracksConcentrationTargets) {
       await resolveInitialControlSaves(spell);
     }
