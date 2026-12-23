@@ -13,6 +13,13 @@ const _magicResistanceTypes = [
   IncomingDamageType.thunder,
 ];
 
+const _thunderStaffHitProperties = [
+  'Lightning',
+  'Thunder',
+  'Thunder and Lightning',
+];
+const _thunderStaffAreaProperties = ['Lightning Strike', 'Thunderclap'];
+
 extension _MagicItemActions on _CharacterOverviewState {
   bool itemEffectWorn(InventoryItem item) =>
       item.quantity == 1 &&
@@ -606,6 +613,8 @@ extension _MagicItemActions on _CharacterOverviewState {
             characterState.activeConditions.contains(broomHeavyLoadCondition));
     final staffOfPower = item.normalizedEquipmentName == 'staff of power';
     final staffOfMagi = item.normalizedEquipmentName == 'staff of the magi';
+    final thunderStaff =
+        item.normalizedEquipmentName == 'staff of thunder and lightning';
     final ringOfInvisibility =
         item.normalizedEquipmentName == 'ring of invisibility';
     final bootsOfSpeed = item.normalizedEquipmentName == 'boots of speed';
@@ -762,9 +771,19 @@ extension _MagicItemActions on _CharacterOverviewState {
                 'Weapon bonuses · Attack ${details.attackBonus}, damage ${details.damageBonus} · ${character.weapons.where((weapon) => weapon.id == item.linkedWeaponId).firstOrNull?.name ?? 'No weapon linked'}',
               ),
             if (item.hasOnHitMagicStaff)
-              const Text(
-                'Link the staff to its Quarterstaff attack. The charge property is offered on a confirmed hit.',
+              Text(
+                thunderStaff
+                    ? 'Link the Quarterstaff to use its daily hit properties.'
+                    : 'Link the staff to its Quarterstaff attack. The charge property is offered on a confirmed hit.',
               ),
+            if (thunderStaff)
+              for (final property in [
+                ..._thunderStaffHitProperties,
+                ..._thunderStaffAreaProperties,
+              ])
+                Text(
+                  '$property · ${details.usedDailyProperties.contains(property) ? 'Used until dawn' : 'Ready'}',
+                ),
             if (bootsOfSpeed)
               Text(
                 'Speed duration available: ${characterState.bootsSpeedRemaining} turns · ${toggledActive ? 'Active' : 'Inactive'}',
@@ -933,6 +952,26 @@ extension _MagicItemActions on _CharacterOverviewState {
                   : null,
               child: const Text('Retributive Strike'),
             ),
+          if (thunderStaff && singleItem) ...[
+            for (final property in _thunderStaffAreaProperties)
+              FilledButton(
+                onPressed:
+                    details.attuned &&
+                        characterState.canConcentrate &&
+                        !cloudMovementOnly &&
+                        !characterState.antimagicFieldActive &&
+                        activeWildShape == null &&
+                        !details.usedDailyProperties.contains(property)
+                    ? () => Navigator.pop(context, property)
+                    : null,
+                child: Text(property),
+              ),
+            if (details.usedDailyProperties.isNotEmpty)
+              TextButton(
+                onPressed: () => Navigator.pop(context, 'thunder-staff-dawn'),
+                child: const Text('Record dawn recharge'),
+              ),
+          ],
           if (toggledCondition != null)
             FilledButton(
               onPressed:
@@ -1273,6 +1312,38 @@ extension _MagicItemActions on _CharacterOverviewState {
       await useStaffRetributiveStrike(item);
     } else if (choice == 'spell-absorption') {
       await absorbStaffSpell(item);
+    } else if (thunderStaff && _thunderStaffAreaProperties.contains(choice)) {
+      await useThunderStaffProperty(item, choice);
+    } else if (choice == 'thunder-staff-dawn') {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Dawn recharge'),
+          content: const Text(
+            'Confirm a new dawn occurred. All five daily properties become ready.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Record dawn'),
+            ),
+          ],
+        ),
+      );
+      if (!stillCarried() || confirmed != true) return;
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.copyWith(
+          magicItemDetails: details.copyWith(usedDailyProperties: {}),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · Daily properties recharged',
+      );
     } else if (choice == 'resist-enchantment' ||
         choice == 'reflect-enchantment') {
       if (canUseCharmingProperty()) {
@@ -2667,6 +2738,197 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
   }
 
+  Future<void> chooseThunderStaffHit(
+    InventoryItem item, {
+    required bool critical,
+  }) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool ready(String property) =>
+        !details.usedDailyProperties.contains(property);
+    bool bonusAvailable() =>
+        mode != CharacterMode.combat ||
+        !usedCombatActions.contains(CombatActionCost.bonusAction);
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text(
+          'Staff of Thunder and Lightning · Confirmed melee hit',
+        ),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Confirm that the staff hit with a melee attack. Choose ready daily properties to apply to its target.',
+            ),
+          ),
+          if (ready('Lightning'))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'Lightning'),
+              child: const Text('Lightning · 2d6 extra Lightning damage'),
+            ),
+          if (ready('Thunder'))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'Thunder'),
+              child: const Text('Thunder · Constitution DC 17 or Stunned'),
+            ),
+          if (ready('Lightning') && ready('Thunder'))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'separate'),
+              child: const Text('Use Lightning and Thunder separately'),
+            ),
+          if (ready('Thunder and Lightning'))
+            SimpleDialogOption(
+              onPressed: bonusAvailable()
+                  ? () => Navigator.pop(context, 'Thunder and Lightning')
+                  : null,
+              child: const Text('Thunder and Lightning · Bonus Action'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Skip'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        !inventory.contains(item) ||
+        currentMode != mode ||
+        round != combatRound ||
+        characterState.antimagicFieldActive ||
+        cloudMovementOnly ||
+        activeWildShape != null ||
+        (choice == 'Thunder and Lightning' && !bonusAvailable())) {
+      return;
+    }
+    final combined = choice == 'Thunder and Lightning';
+    final spent = choice == 'separate' ? {'Lightning', 'Thunder'} : {choice};
+    if (combined && mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        magicItemDetails: details.copyWith(
+          usedDailyProperties: {...details.usedDailyProperties, ...spent},
+        ),
+      ),
+    );
+    if (combined || spent.contains('Lightning')) {
+      final damage = DiceExpression(
+        diceCount: critical ? 4 : 2,
+        dieSides: 6,
+      ).roll('Staff of Thunder and Lightning', diceRoller);
+      addRollNotice(
+        title: 'Staff of Thunder and Lightning · Lightning damage',
+        calculation: '${critical ? '4d6' : '2d6'} · ${damage.dice.join(' + ')}',
+        total: damage.total,
+        tone: RollNoticeTone.damage,
+        detail: 'Extra Lightning damage to the confirmed hit target.',
+      );
+    }
+    if (combined || spent.contains('Thunder')) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Staff of Thunder and Lightning · Thunder',
+        detail:
+            'Target makes a DC 17 Constitution saving throw or becomes Stunned until the end of your next turn. Audible within 300 ft.',
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.inventory,
+      '${item.name} · ${spent.join(' and ')} used until dawn',
+    );
+  }
+
+  Future<void> useThunderStaffProperty(
+    InventoryItem item,
+    String property,
+  ) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat || round == combatRound) &&
+        details.attuned &&
+        !details.usedDailyProperties.contains(property) &&
+        characterState.canConcentrate &&
+        !characterState.antimagicFieldActive &&
+        !cloudMovementOnly &&
+        activeWildShape == null;
+    if (!available()) return;
+    final lightning = property == 'Lightning Strike';
+    final action = await showDialog<CombatActionCost>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text('${item.name} · $property'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              lightning
+                  ? 'Confirm you are holding the staff. Creatures in a 5-ft.-wide, 120-ft. Line make a DC 17 Dexterity save against 9d6 Lightning damage, half on success.'
+                  : 'Confirm you are holding the staff. Creatures within a 60-ft. Emanation make a DC 17 Constitution save against 2d6 Thunder damage and Deafened for 1 minute, half damage only on success. Audible within 600 ft.',
+            ),
+          ),
+          for (final cost in [
+            CombatActionCost.action,
+            if (hasFastHands) CombatActionCost.bonusAction,
+          ])
+            SimpleDialogOption(
+              onPressed:
+                  mode != CharacterMode.combat ||
+                      !usedCombatActions.contains(cost)
+                  ? () => Navigator.pop(context, cost)
+                  : null,
+              child: Text(cost.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!available() ||
+        action == null ||
+        (mode == CharacterMode.combat && usedCombatActions.contains(action))) {
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(action, true);
+      if (action == CombatActionCost.action) armBoonBlinkSteps();
+    } else {
+      clearNightSpiritInvisibility();
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        equipped: true,
+        magicItemDetails: details.copyWith(
+          usedDailyProperties: {...details.usedDailyProperties, property},
+        ),
+      ),
+    );
+    final expression = DiceExpression(
+      diceCount: lightning ? 9 : 2,
+      dieSides: 6,
+    );
+    final roll = expression.roll(property, diceRoller);
+    endSelfOffensiveEffects('You activate $property.');
+    addRollNotice(
+      title: '$property · ${lightning ? 'Lightning' : 'Thunder'} damage',
+      calculation: '${expression.notation} · ${roll.dice.join(' + ')}',
+      total: roll.total,
+      tone: RollNoticeTone.damage,
+      detail:
+          'DC 17 ${lightning ? 'Dexterity' : 'Constitution'} save · Failed ${roll.total}; successful ${roll.total ~/ 2}.${lightning ? '' : ' Failed save also Deafens for 1 minute.'} Confirm targets at the table.',
+    );
+  }
+
   Future<void> offerMagicStaffHit(
     Weapon weapon, {
     required bool critical,
@@ -2686,11 +2948,23 @@ extension _MagicItemActions on _CharacterOverviewState {
               item.linkedWeaponId == weapon.id &&
               item.magicItemDetails!.attuned &&
               item.magicItemDetails!.applyPassiveBonuses &&
-              item.magicItemDetails!.currentCharges > 0,
+              (item.magicItemDetails!.currentCharges > 0 ||
+                  (item.normalizedEquipmentName ==
+                          'staff of thunder and lightning' &&
+                      _thunderStaffHitProperties.any(
+                        (property) => !item
+                            .magicItemDetails!
+                            .usedDailyProperties
+                            .contains(property),
+                      ))),
         )
         .firstOrNull;
     if (item == null) return;
     final details = item.magicItemDetails!;
+    if (item.normalizedEquipmentName == 'staff of thunder and lightning') {
+      await chooseThunderStaffHit(item, critical: critical);
+      return;
+    }
     final striking = item.normalizedEquipmentName == 'staff of striking';
     final maximum = math.min(details.currentCharges, striking ? 3 : 1);
     final mode = currentMode;

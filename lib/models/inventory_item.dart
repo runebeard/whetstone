@@ -208,6 +208,7 @@ class InventoryItem {
       const {
         'staff of striking',
         'staff of withering',
+        'staff of thunder and lightning',
       }.contains(normalizedEquipmentName);
 
   static const knownArmourNames = {

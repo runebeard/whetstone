@@ -22,6 +22,7 @@ class MagicItemDetails {
   final bool dailyPropertyUsed;
   final int? giantStrengthScore;
   final String? broomDestination;
+  final Set<String> usedDailyProperties;
 
   const MagicItemDetails({
     required this.rarity,
@@ -47,6 +48,7 @@ class MagicItemDetails {
     this.dailyPropertyUsed = false,
     this.giantStrengthScore,
     this.broomDestination,
+    this.usedDailyProperties = const {},
   });
 
   bool get requiresIndividualTracking =>
@@ -69,6 +71,7 @@ class MagicItemDetails {
     int? giantStrengthScore,
     String? broomDestination,
     bool clearBroomDestination = false,
+    Set<String>? usedDailyProperties,
   }) => MagicItemDetails(
     rarity: rarity,
     requiresAttunement: requiresAttunement,
@@ -98,6 +101,7 @@ class MagicItemDetails {
     broomDestination: clearBroomDestination
         ? null
         : broomDestination ?? this.broomDestination,
+    usedDailyProperties: usedDailyProperties ?? this.usedDailyProperties,
   );
 
   factory MagicItemDetails.fromJson(Map<String, Object?> json) {
@@ -137,6 +141,9 @@ class MagicItemDetails {
               (json['broomDestination'] as String).trim().isNotEmpty
           ? (json['broomDestination'] as String).trim()
           : null,
+      usedDailyProperties: (json['usedDailyProperties'] is List
+          ? (json['usedDailyProperties'] as List).whereType<String>().toSet()
+          : const {}),
     );
   }
 
@@ -164,5 +171,7 @@ class MagicItemDetails {
     if (dailyPropertyUsed) 'dailyPropertyUsed': true,
     'giantStrengthScore': ?giantStrengthScore,
     'broomDestination': ?broomDestination,
+    if (usedDailyProperties.isNotEmpty)
+      'usedDailyProperties': usedDailyProperties.toList(),
   };
 }
