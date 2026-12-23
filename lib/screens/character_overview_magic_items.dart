@@ -604,6 +604,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
     final evasionRing = item.normalizedEquipmentName == 'ring of evasion';
     final ramRing = item.normalizedEquipmentName == 'ring of the ram';
+    final starRing = item.normalizedEquipmentName == 'ring of shooting stars';
     final spellTurningRing =
         item.normalizedEquipmentName == 'ring of spell turning';
     final broom = item.normalizedEquipmentName == 'broom of flying';
@@ -1064,6 +1065,26 @@ extension _MagicItemActions on _CharacterOverviewState {
                   : null,
               child: const Text('Spell Turning'),
             ),
+          if (starRing && singleItem) ...[
+            FilledButton(
+              onPressed: canActivate() && details.currentCharges >= 2
+                  ? () => Navigator.pop(context, 'lightning-spheres')
+                  : null,
+              child: const Text('Lightning Spheres'),
+            ),
+            FilledButton(
+              onPressed:
+                  details.attuned &&
+                      characterState.canConcentrate &&
+                      !cloudMovementOnly &&
+                      !characterState.antimagicFieldActive &&
+                      activeWildShape == null &&
+                      details.currentCharges > 0
+                  ? () => Navigator.pop(context, 'shooting-stars')
+                  : null,
+              child: const Text('Shooting Stars'),
+            ),
+          ],
           if (broom && singleItem) ...[
             if (ridingBroom)
               TextButton(
@@ -1109,6 +1130,8 @@ extension _MagicItemActions on _CharacterOverviewState {
               child: Text(
                 item.hasMetalShell
                     ? 'Activate Metal Shell'
+                    : starRing
+                    ? 'Cast spell'
                     : details.maximumCharges > 0
                     ? 'Use charges'
                     : 'Use property',
@@ -1361,6 +1384,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       await absorbStaffSpell(item);
     } else if (choice == 'woodland-tree' || choice == 'insect-cloud') {
       await useStaffFormProperty(item, tree: choice == 'woodland-tree');
+    } else if (choice == 'lightning-spheres' || choice == 'shooting-stars') {
+      await useShootingStarsRing(item, spheres: choice == 'lightning-spheres');
     } else if (thunderStaff && _thunderStaffAreaProperties.contains(choice)) {
       await useThunderStaffProperty(item, choice);
     } else if (choice == 'thunder-staff-dawn') {
@@ -1576,10 +1601,30 @@ extension _MagicItemActions on _CharacterOverviewState {
           guidance: spellOption.guidance,
           castLevel: spellOption.castLevel,
         );
+      } else if (item.normalizedEquipmentName == 'ring of shooting stars' &&
+          spellOption.name == 'Faerie Fire') {
+        final dc = await showDialog<int>(
+          context: context,
+          builder: (_) => const StatEditDialog(
+            title: 'Confirm Faerie Fire save DC',
+            initialValue: 15,
+          ),
+        );
+        if (!mounted || dc == null || dc < 1 || dc > 30 || !canUse()) return;
+        spellOption = MagicItemSpellOption(
+          spellOption.name,
+          spellOption.charges,
+          dc,
+          guidance: spellOption.guidance,
+        );
       }
     }
     var unanchoredWeb = false;
     String? spellTarget;
+    if (spellOption?.name == 'Dancing Lights') {
+      spellTarget = await chooseDancingLights();
+      if (!mounted || spellTarget == null || !canUse()) return;
+    }
     if (spellOption?.name == 'Levitate') {
       spellTarget = await showDialog<String>(
         context: context,
@@ -1930,6 +1975,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     if ((castsSpell || paralysis || enemyDetection) &&
         item.normalizedEquipmentName != 'wand of magic detection' &&
         item.normalizedEquipmentName != 'ring of animal influence' &&
+        item.normalizedEquipmentName != 'ring of shooting stars' &&
         spent > 0 &&
         spent == details.currentCharges) {
       rollFinalWandCharge(item, index);
@@ -2663,6 +2709,255 @@ extension _MagicItemActions on _CharacterOverviewState {
           ? 'Reaction · $spent charges spent. Resolve the reflected spell against its original caster at the table.'
           : 'Failed save changed to a success. Used until dawn.',
     );
+  }
+
+  Future<void> useShootingStarsRing(
+    InventoryItem item, {
+    required bool spheres,
+  }) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat || combatRound == round) &&
+        details.attuned &&
+        details.currentCharges >= (spheres ? 2 : 1) &&
+        characterState.canConcentrate &&
+        (!spheres || !characterState.isRaging) &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        activeWildShape == null;
+    if (!available()) return;
+    final number = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(spheres ? 'Lightning Spheres' : 'Shooting Stars'),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              spheres
+                  ? 'Confirm you are wearing the ring. Expend 2 charges to create up to four spheres in visible unoccupied spaces within 120 ft. They shed Dim Light in a 30-ft. radius and require concentration up to one minute.'
+                  : 'Confirm you are wearing the ring and name a visible point within 60 ft. for each star. Each creature in a 15-ft. Cube makes a DC 15 Dexterity save against 5d4 Radiant damage, half on success.',
+            ),
+          ),
+          for (
+            var count = 1;
+            count <= (spheres ? 4 : math.min(3, details.currentCharges));
+            count++
+          )
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, count),
+              child: Text(
+                spheres
+                    ? '$count ${count == 1 ? 'sphere' : 'spheres'}'
+                    : '$count ${count == 1 ? 'star · 1 charge' : 'stars · $count charges'}',
+              ),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || !available() || number == null) return;
+    final action = await showDialog<CombatActionCost>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(
+          spheres ? 'Create Lightning Spheres' : 'Launch Shooting Stars',
+        ),
+        children: [
+          for (final cost in [
+            CombatActionCost.action,
+            if (hasFastHands) CombatActionCost.bonusAction,
+          ])
+            SimpleDialogOption(
+              onPressed:
+                  mode != CharacterMode.combat ||
+                      !usedCombatActions.contains(cost)
+                  ? () => Navigator.pop(context, cost)
+                  : null,
+              child: Text(cost.label),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!available() ||
+        action == null ||
+        (mode == CharacterMode.combat && usedCombatActions.contains(action))) {
+      return;
+    }
+    final thiefRoll = hasUseMagicDevice ? diceRoller.rollDie(6) : null;
+    final spent = thiefRoll == 6 ? 0 : (spheres ? 2 : number);
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(action, true);
+      if (action == CombatActionCost.action) armBoonBlinkSteps();
+    } else {
+      clearNightSpiritInvisibility();
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        equipped: true,
+        magicItemDetails: details.copyWith(
+          currentCharges: details.currentCharges - spent,
+        ),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.inventory,
+      '${item.name} · ${spheres ? 'Lightning Spheres' : 'Shooting Stars'}',
+      detail:
+          '$number created · $spent charges spent${thiefRoll == null ? '' : ' · Use Magic Device d6: $thiefRoll'}',
+    );
+    if (spheres) {
+      startSpellConcentration(shootingStarsSpheresSpell);
+      updateCharacterState(
+        characterState.copyWith(
+          concentrationTarget: '$number spheres created',
+          concentrationTurnsRemaining: 10,
+          concentrationAffectedTargets: {
+            for (var i = 1; i <= number; i++) 'Sphere $i',
+          },
+        ),
+      );
+      return;
+    }
+    endSelfOffensiveEffects('You launch Shooting Stars.');
+    for (var i = 1; i <= number; i++) {
+      final roll = const DiceExpression(
+        diceCount: 5,
+        dieSides: 4,
+      ).roll('Shooting Stars', diceRoller);
+      addRollNotice(
+        title: 'Shooting Star $i · Radiant damage',
+        calculation: '5d4 · ${roll.dice.join(' + ')}',
+        total: roll.total,
+        tone: RollNoticeTone.damage,
+        detail:
+            '15-ft. Cube · DC 15 Dexterity save · Failed ${roll.total}; successful ${roll.total ~/ 2}.',
+      );
+    }
+  }
+
+  Future<void> manageLightningSpheres({required bool move}) async {
+    final mode = currentMode;
+    final round = combatRound;
+    final state = characterState;
+    bool available() =>
+        mounted &&
+        currentMode == mode &&
+        (mode != CharacterMode.combat ||
+            (round == combatRound &&
+                (!move ||
+                    !usedCombatActions.contains(
+                      CombatActionCost.bonusAction,
+                    )))) &&
+        characterState.concentrationSpellId == shootingStarsSpheresSpell.id &&
+        characterState.canConcentrate &&
+        !characterState.antimagicFieldActive &&
+        !characterState.isRaging &&
+        !cloudMovementOnly;
+    if (!available()) return;
+    final remaining = state.concentrationAffectedTargets;
+    final initial =
+        int.tryParse(state.concentrationTarget?.split(' ').first ?? '') ??
+        remaining.length;
+    if (remaining.isEmpty || initial < 1 || initial > 4) return;
+    final selected = <String>{};
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text(
+            move
+                ? 'Move Lightning Spheres · Bonus Action'
+                : 'Lightning Spheres · Contact',
+          ),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                move
+                    ? 'Move each sphere up to 30 ft. while remaining within 120 ft. of you. Choose every sphere that came within 5 ft. of another creature not behind Total Cover.'
+                    : 'Choose each sphere that came within 5 ft. of another creature not behind Total Cover since creation or movement. Each selected sphere discharges and disappears.',
+              ),
+              for (final sphere in remaining)
+                CheckboxListTile(
+                  title: Text(sphere),
+                  value: selected.contains(sphere),
+                  onChanged: (value) => refresh(() {
+                    if (value == true) {
+                      selected.add(sphere);
+                    } else {
+                      selected.remove(sphere);
+                    }
+                  }),
+                ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: move || selected.isNotEmpty
+                  ? () => Navigator.pop(context, true)
+                  : null,
+              child: Text(move ? 'Record movement' : 'Record discharges'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!available() ||
+        confirmed != true ||
+        !characterState.concentrationAffectedTargets.containsAll(selected)) {
+      return;
+    }
+    if (move && mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+    }
+    final expression = DiceExpression.tryParse(switch (initial) {
+      1 => '4d12',
+      2 => '5d4',
+      3 => '2d6',
+      _ => '2d4',
+    })!;
+    final left = characterState.concentrationAffectedTargets.difference(
+      selected,
+    );
+    updateCharacterState(
+      left.isEmpty
+          ? characterState.copyWith(clearConcentration: true)
+          : characterState.copyWith(concentrationAffectedTargets: left),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Lightning Spheres · ${move ? 'Moved' : 'Discharged'}',
+      detail: '${left.length} spheres remain.${move ? ' Bonus Action.' : ''}',
+    );
+    for (final sphere in selected) {
+      final roll = expression.roll(sphere, diceRoller);
+      addRollNotice(
+        title: '$sphere · Lightning damage',
+        calculation: '${expression.notation} · ${roll.dice.join(' + ')}',
+        total: roll.total,
+        tone: RollNoticeTone.damage,
+        detail:
+            'DC 15 Dexterity save · Failed ${roll.total}; successful ${roll.total ~/ 2}. The sphere disappears.',
+      );
+    }
   }
 
   Future<void> useStaffFormProperty(

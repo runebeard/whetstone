@@ -64,6 +64,16 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
       guidance: 'Confirm the chosen Wish and any consequences at the table.',
     ),
   ],
+  'ring of shooting stars': [
+    MagicItemSpellOption('Dancing Lights', 0, 0),
+    MagicItemSpellOption('Light', 0, 0),
+    MagicItemSpellOption(
+      'Faerie Fire',
+      1,
+      0,
+      guidance: 'Confirm the applicable spell save DC.',
+    ),
+  ],
   'staff of swarming insects': [
     MagicItemSpellOption('Giant Insect', 4, 0, usesOwnerSaveDc: true),
     MagicItemSpellOption('Insect Plague', 5, 0, usesOwnerSaveDc: true),
@@ -158,6 +168,18 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
   ],
 };
 
+const shootingStarsSpheresSpell = Spell(
+  id: '${Spell.magicItemReferencePrefix}15:Lightning Spheres',
+  name: 'Lightning Spheres',
+  level: 0,
+  prepared: true,
+  concentration: true,
+  duration: 'up to 1 minute',
+  castingTime: 'Action',
+  summary:
+      'Ring of Shooting Stars · Four or fewer spheres last while concentrating.',
+);
+
 Spell magicItemReferenceSpell(String name, int saveDc) => beta5ReferenceSpell(
   name,
   id: '${Spell.magicItemReferencePrefix}$saveDc:$name',
@@ -166,6 +188,7 @@ Spell magicItemReferenceSpell(String name, int saveDc) => beta5ReferenceSpell(
 );
 
 Spell? magicItemReferenceSpellById(String? id) {
+  if (id == shootingStarsSpheresSpell.id) return shootingStarsSpheresSpell;
   if (id == null || !id.startsWith(Spell.magicItemReferencePrefix)) return null;
   final suffix = id.substring(Spell.magicItemReferencePrefix.length);
   final separator = suffix.indexOf(':');

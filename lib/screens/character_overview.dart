@@ -3699,6 +3699,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
               'Slot level $level',
             if (characterState.concentrationTurnsRemaining case final turns?)
               'Turns remaining: $turns',
+            if (spell.id == shootingStarsSpheresSpell.id)
+              '${characterState.concentrationAffectedTargets.length} spheres remain. Move the spheres or record a confirmed contact to resolve their discharges.',
             ?detectionNotes,
             if (spell.isAntimagicField)
               'A 10-ft. aura surrounds you. Spells and ordinary magic cannot enter or function within it. Neither teleportation nor planar travel is possible there. Dispel Magic cannot end it; Artifact and deity exceptions are table-confirmed.',
@@ -4185,6 +4187,21 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 child: const Text('Disengage · Bonus Action'),
               ),
           ],
+          if (spell.id == shootingStarsSpheresSpell.id) ...[
+            TextButton(
+              onPressed:
+                  currentMode != CharacterMode.combat ||
+                      !usedCombatActions.contains(CombatActionCost.bonusAction)
+                  ? () => Navigator.pop(context, 'move-lightning-spheres')
+                  : null,
+              child: const Text('Move Lightning Spheres'),
+            ),
+            TextButton(
+              onPressed: () =>
+                  Navigator.pop(context, 'contact-lightning-spheres'),
+              child: const Text('Record sphere contact'),
+            ),
+          ],
           if (spell.isSpiritGuardians)
             TextButton(
               onPressed: () => Navigator.pop(context, 'guardians-damage'),
@@ -4427,6 +4444,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (action == 'target') {
       await setConcentrationTarget(spell);
+      return;
+    }
+    if (action == 'move-lightning-spheres' ||
+        action == 'contact-lightning-spheres') {
+      await manageLightningSpheres(move: action == 'move-lightning-spheres');
       return;
     }
     if (action == 'flesh-to-stone-save') {
