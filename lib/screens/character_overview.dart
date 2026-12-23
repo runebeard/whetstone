@@ -7660,6 +7660,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           (name.startsWith('potion of healing') ||
               name == 'potion of poison' ||
               name == 'potion of animal friendship' ||
+              name == 'potion of longevity' ||
               name == 'potion of heroism' ||
               name == 'potion of resistance' ||
               utilityPotionConditions.any(
@@ -35375,7 +35376,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         mapEquals(result.values, character.biography.values)) {
       return;
     }
-    final updated = character.copyWith(biography: result);
+    saveCharacterBiography(result);
+  }
+
+  void saveCharacterBiography(CharacterBiography biography) {
+    final updated = character.copyWith(biography: biography);
     setState(() => character = updated);
     widget.onCharacterChanged(updated);
   }
@@ -35895,6 +35900,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 tooltip: 'End gaseous potion',
                 icon: const Icon(Icons.air),
                 onPressed: endGaseousPotion,
+              ),
+            if (characterState.hasTimedCondition(potionClairvoyanceCondition))
+              IconButton(
+                tooltip: 'Potion of Clairvoyance',
+                icon: const Icon(Icons.visibility),
+                onPressed: switchPotionClairvoyanceSense,
+              ),
+            if (characterState.hasTimedCondition(potionMindReadingCondition))
+              IconButton(
+                tooltip: 'Potion of Mind Reading',
+                icon: const Icon(Icons.psychology),
+                onPressed: managePotionThoughts,
               ),
             if (characterState.potionSizeWeaponIds.isNotEmpty &&
                 (characterState.hasTimedCondition(potionGrowthCondition) ||

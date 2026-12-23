@@ -48,6 +48,9 @@ const potionGrowthCondition = 'Potion of Growth';
 const potionDiminutionCondition = 'Potion of Diminution';
 const potionGaseousCondition = 'Potion of Gaseous Form';
 const potionGiantStrengthCondition = 'Potion of Giant Strength';
+const potionClairvoyanceCondition = 'Potion of Clairvoyance';
+const potionMindReadingCondition = 'Potion of Mind Reading';
+const potionThoughtsReadThisTurn = 'Potion of Mind Reading · Read this turn';
 const utilityPotionConditions = {
   potionFlyingCondition,
   potionClimbingCondition,
@@ -60,6 +63,8 @@ const utilityPotionConditions = {
   potionDiminutionCondition,
   potionGaseousCondition,
   potionGiantStrengthCondition,
+  potionClairvoyanceCondition,
+  potionMindReadingCondition,
 };
 const wandWonderShrinkCondition = 'Wand of Wonder · Reduced';
 const corpseCooldownPrefix = 'Speak with Dead cooldown · ';
@@ -281,6 +286,10 @@ class CharacterState {
   final Set<String> concentrationAffectedTargets;
   final Set<String> potionSizeWeaponIds;
   final int? giantStrengthPotionScore;
+  final String? potionClairvoyanceLocation;
+  final String? potionClairvoyanceSense;
+  final String? potionThoughtsTarget;
+  final int longevityPotionUses;
   final Set<String> sleepingTargets;
   final int? concentrationTurnsRemaining;
   final bool extendedConcentration;
@@ -353,6 +362,10 @@ class CharacterState {
     this.concentrationAffectedTargets = const {},
     this.potionSizeWeaponIds = const {},
     this.giantStrengthPotionScore,
+    this.potionClairvoyanceLocation,
+    this.potionClairvoyanceSense,
+    this.potionThoughtsTarget,
+    this.longevityPotionUses = 0,
     this.sleepingTargets = const {},
     this.concentrationTurnsRemaining,
     this.extendedConcentration = false,
@@ -503,6 +516,10 @@ class CharacterState {
       if (potionSizeWeaponIds.isNotEmpty)
         'potionSizeWeaponIds': potionSizeWeaponIds.toList(),
       'giantStrengthPotionScore': ?giantStrengthPotionScore,
+      'potionClairvoyanceLocation': ?potionClairvoyanceLocation,
+      'potionClairvoyanceSense': ?potionClairvoyanceSense,
+      'potionThoughtsTarget': ?potionThoughtsTarget,
+      if (longevityPotionUses > 0) 'longevityPotionUses': longevityPotionUses,
       if (sleepingTargets.isNotEmpty)
         'sleepingTargets': sleepingTargets.toList(),
       'concentrationTurnsRemaining': ?concentrationTurnsRemaining,
@@ -743,6 +760,13 @@ class CharacterState {
           const {21, 23, 25, 27, 29}.contains(json['giantStrengthPotionScore'])
           ? json['giantStrengthPotionScore'] as int
           : null,
+      potionClairvoyanceLocation: json['potionClairvoyanceLocation'] as String?,
+      potionClairvoyanceSense: json['potionClairvoyanceSense'] as String?,
+      potionThoughtsTarget: json['potionThoughtsTarget'] as String?,
+      longevityPotionUses: (json['longevityPotionUses'] as int? ?? 0).clamp(
+        0,
+        999999,
+      ),
       sleepingTargets: Set.unmodifiable(
         readConcentrationTargets(
           json['sleepingTargets'],
@@ -1203,6 +1227,10 @@ class CharacterState {
       'Potion of Gaseous Form · Hover and fly 10 ft.; resist physical damage. End as a Bonus Action.',
     if (hasTimedCondition(potionGiantStrengthCondition))
       'Potion of Giant Strength · Strength at least $giantStrengthPotionScore.',
+    if (hasTimedCondition(potionClairvoyanceCondition))
+      'Potion of Clairvoyance · $potionClairvoyanceSense at $potionClairvoyanceLocation.',
+    if (hasTimedCondition(potionMindReadingCondition))
+      'Potion of Mind Reading · ${potionThoughtsTarget ?? 'Sense Thoughts'} · DC 13.',
     if (hasTimedCondition(metalShellCondition))
       'Metal Shell · Immune to Bludgeoning, Piercing and Slashing damage while wearing the armor.',
     for (final condition in activeConditions.where(
@@ -1842,6 +1870,10 @@ class CharacterState {
     Set<String>? concentrationAffectedTargets,
     Set<String>? potionSizeWeaponIds,
     int? giantStrengthPotionScore,
+    String? potionClairvoyanceLocation,
+    String? potionClairvoyanceSense,
+    String? potionThoughtsTarget,
+    int? longevityPotionUses,
     Set<String>? sleepingTargets,
     int? concentrationTurnsRemaining,
     bool? extendedConcentration,
@@ -2085,6 +2117,25 @@ class CharacterState {
           )
           ? giantStrengthPotionScore ?? this.giantStrengthPotionScore
           : null,
+      potionClairvoyanceLocation:
+          (activeConditions ?? this.activeConditions).contains(
+            potionClairvoyanceCondition,
+          )
+          ? potionClairvoyanceLocation ?? this.potionClairvoyanceLocation
+          : null,
+      potionClairvoyanceSense:
+          (activeConditions ?? this.activeConditions).contains(
+            potionClairvoyanceCondition,
+          )
+          ? potionClairvoyanceSense ?? this.potionClairvoyanceSense
+          : null,
+      potionThoughtsTarget:
+          (activeConditions ?? this.activeConditions).contains(
+            potionMindReadingCondition,
+          )
+          ? potionThoughtsTarget ?? this.potionThoughtsTarget
+          : null,
+      longevityPotionUses: longevityPotionUses ?? this.longevityPotionUses,
       sleepingTargets:
           clearConcentration ||
               (concentrationSpellId != null &&

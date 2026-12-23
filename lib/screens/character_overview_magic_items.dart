@@ -460,6 +460,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               'potion of resistance',
               'potion of poison',
               'potion of animal friendship',
+              'potion of longevity',
             }.contains(item.normalizedEquipmentName) ||
             utilityPotionConditions.any(
               (effect) => effect.toLowerCase() == item.normalizedEquipmentName,
@@ -1844,6 +1845,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final poison = item.normalizedEquipmentName == 'potion of poison';
     final friendship =
         item.normalizedEquipmentName == 'potion of animal friendship';
+    final longevity = item.normalizedEquipmentName == 'potion of longevity';
     final utilityPotion = utilityPotionConditions
         .where((effect) => effect.toLowerCase() == item.normalizedEquipmentName)
         .firstOrNull;
@@ -1869,6 +1871,10 @@ extension _MagicItemActions on _CharacterOverviewState {
         'Gain Gaseous Form for one hour without Concentration. End early as a Bonus Action.',
       potionGiantStrengthCondition =>
         'Set Strength to the chosen giant type for one hour if that score is higher than your normal Strength.',
+      potionClairvoyanceCondition =>
+        'Create a sensor at a confirmed location within one mile for ten minutes without Concentration. Switch its sense as a Bonus Action.',
+      potionMindReadingCondition =>
+        'Gain Detect Thoughts for ten minutes without Concentration (DC 13).',
       _ => null,
     };
     final healing = DiceExpression.tryParse(details.healingFormula ?? '');
@@ -1876,6 +1882,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         !resistancePotion &&
         !poison &&
         !friendship &&
+        !longevity &&
         utilityPotion == null &&
         healing == null) {
       return;
@@ -1934,6 +1941,8 @@ extension _MagicItemActions on _CharacterOverviewState {
                   ? 'Take 4d6 Poison damage, then make a DC 13 Constitution save or become Poisoned for one hour.'
                   : friendship
                   ? 'Cast level-3 Animal Friendship. Up to three visible Beasts within 30 feet make DC 13 Wisdom saves or become Charmed for 24 hours.'
+                  : longevity
+                  ? 'Reduce your physical age by 1d6 + 6 years, to a minimum of 13. Each previous dose adds a cumulative 10% chance to age instead.'
                   : utilityGuidance ?? 'Recover ${healing!.notation} HP.',
             ),
             const SizedBox(height: 8),
@@ -1959,6 +1968,59 @@ extension _MagicItemActions on _CharacterOverviewState {
       ),
     );
     if (!mounted || recipient == null || !canUse()) return;
+    String? location;
+    String? sense;
+    String? thoughts;
+    int? age;
+    int? previousDoses;
+    if (recipient && utilityPotion == potionClairvoyanceCondition) {
+      location = await enterAttackTarget(
+        'Clairvoyance sensor',
+        description: 'Confirm a familiar or obvious location within one mile.',
+      );
+      if (!mounted || location == null || location.isEmpty || !canUse()) return;
+      sense = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Clairvoyance · Sense'),
+          children: [
+            for (final choice in ['Seeing', 'Hearing'])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, choice),
+                child: Text(choice),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || sense == null || !canUse()) return;
+    } else if (recipient && utilityPotion == potionMindReadingCondition) {
+      thoughts = await chooseThoughtsEffect();
+      if (!mounted || thoughts == null || !canUse()) return;
+    } else if (recipient && longevity) {
+      age = await showDialog<int>(
+        context: context,
+        builder: (context) => StatEditDialog(
+          initialValue:
+              int.tryParse(character.biography.valueOf(BiographyField.age)) ??
+              18,
+          title: 'Confirm current physical age (years)',
+        ),
+      );
+      if (!mounted || age == null || !canUse()) return;
+      previousDoses = await showDialog<int>(
+        context: context,
+        builder: (context) => StatEditDialog(
+          initialValue: characterState.longevityPotionUses,
+          title: 'Confirm previous Longevity potions consumed',
+          allowZero: true,
+        ),
+      );
+      if (!mounted || previousDoses == null || !canUse()) return;
+    }
     if (mode == CharacterMode.combat) {
       setCombatActionUsed(CombatActionCost.bonusAction, true);
     } else {
@@ -1998,11 +2060,44 @@ extension _MagicItemActions on _CharacterOverviewState {
         detail:
             '${recipient ? 'You' : 'Confirmed recipient'} cast the spell. Confirm up to three visible Beasts within 30 feet. DC 13 Wisdom save per target; Charmed on a failure for 24 hours or until the caster or an ally damages the Beast. No spell slot expended.',
       );
+    } else if (longevity) {
+      if (age != null) {
+        final uses = previousDoses!;
+        final risk = math.min(100, uses * 10);
+        final percentile = risk == 0 ? null : diceRoller.rollDie(100);
+        final change = diceRoller.rollDie(6) + 6;
+        final older = percentile != null && percentile <= risk;
+        final nextAge = older ? age + change : math.max(13, age - change);
+        saveCharacterBiography(
+          CharacterBiography({
+            ...character.biography.values,
+            BiographyField.age: '$nextAge',
+          }),
+        );
+        updateCharacterState(
+          characterState.copyWith(longevityPotionUses: uses + 1),
+        );
+        recordSessionEvent(
+          SessionEventType.inventory,
+          'Potion of Longevity · Age $nextAge',
+          detail:
+              '$age → $nextAge years. Change rolled: $change years. Reversal chance: $risk%${percentile == null ? '' : ' · d100 $percentile'}.',
+        );
+      } else {
+        recordSessionEvent(
+          SessionEventType.inventory,
+          'Potion of Longevity administered',
+          detail:
+              'Confirm the recipient’s prior doses and current physical age, then resolve 1d6 + 6 years with cumulative reversal chance at the table.',
+        );
+      }
     } else if (utilityPotion != null) {
       final duration = switch (utilityPotion) {
         potionSpeedCondition || potionInvulnerabilityCondition => 10,
         potionVitalityCondition || potionWaterBreathingCondition => 14400,
-        potionGrowthCondition => 100,
+        potionGrowthCondition ||
+        potionClairvoyanceCondition ||
+        potionMindReadingCondition => 100,
         potionDiminutionCondition => 600 * diceRoller.rollDie(4),
         _ => 600,
       };
@@ -2012,6 +2107,15 @@ extension _MagicItemActions on _CharacterOverviewState {
           ...characterState.conditionTurns,
           utilityPotion: duration,
         };
+        if (utilityPotion == potionMindReadingCondition) {
+          conditions.remove(potionThoughtsReadThisTurn);
+          timers.remove(potionThoughtsReadThisTurn);
+          if (thoughts?.startsWith('Read · ') == true &&
+              mode == CharacterMode.combat) {
+            conditions.add(potionThoughtsReadThisTurn);
+            timers[potionThoughtsReadThisTurn] = 1;
+          }
+        }
         if (utilityPotion == potionVitalityCondition) {
           conditions.remove('Poisoned');
           timers.remove('Poisoned');
@@ -2033,6 +2137,9 @@ extension _MagicItemActions on _CharacterOverviewState {
                 ? {for (final weapon in character.weapons) weapon.id}
                 : null,
             giantStrengthPotionScore: giantStrengthScore,
+            potionClairvoyanceLocation: location,
+            potionClairvoyanceSense: sense,
+            potionThoughtsTarget: thoughts,
             activeConditions: conditions,
             conditionTurns: timers,
           ),
@@ -2220,8 +2327,201 @@ extension _MagicItemActions on _CharacterOverviewState {
 
   Future<void> manageUtilityPotions() => advancePotionTimers(
     'Timed potions',
-    utilityPotionConditions.where(characterState.hasTimedCondition).toList(),
+    [
+      ...utilityPotionConditions,
+      potionThoughtsReadThisTurn,
+    ].where(characterState.hasTimedCondition).toList(),
   );
+
+  Future<void> switchPotionClairvoyanceSense() async {
+    final state = characterState;
+    final mode = currentMode;
+    final round = combatRound;
+    final next = state.potionClairvoyanceSense == 'Seeing'
+        ? 'Hearing'
+        : 'Seeing';
+    bool canSwitch() =>
+        state.hasEffectiveTimedSpellCondition(potionClairvoyanceCondition) &&
+        state.canConcentrate &&
+        identical(state, characterState) &&
+        mode == currentMode &&
+        round == combatRound &&
+        (mode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.bonusAction));
+    if (!canSwitch()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Potion of Clairvoyance'),
+        content: Text(
+          '${state.potionClairvoyanceSense} at ${state.potionClairvoyanceLocation}. Switch to $next using a Bonus Action?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('Switch to $next'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !canSwitch()) return;
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+    }
+    updateCharacterState(
+      characterState.copyWith(potionClairvoyanceSense: next),
+    );
+    recordSessionEvent(SessionEventType.combat, 'Clairvoyance potion · $next');
+  }
+
+  Future<void> managePotionThoughts() async {
+    final state = characterState;
+    final target = state.potionThoughtsTarget;
+    final mode = currentMode;
+    final round = combatRound;
+    bool valid() =>
+        mounted &&
+        identical(state, characterState) &&
+        state.hasEffectiveTimedSpellCondition(potionMindReadingCondition) &&
+        mode == currentMode &&
+        round == combatRound;
+    bool canAct() =>
+        valid() &&
+        state.canConcentrate &&
+        (mode != CharacterMode.combat ||
+            !usedCombatActions.contains(CombatActionCost.action));
+    if (!valid()) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Potion of Mind Reading · DC 13'),
+        children: [
+          if (target != null)
+            Padding(padding: const EdgeInsets.all(16), child: Text(target)),
+          SimpleDialogOption(
+            onPressed: canAct()
+                ? () => Navigator.pop(context, 'thoughts')
+                : null,
+            child: const Text('Sense or read thoughts · Magic action'),
+          ),
+          if (target?.startsWith('Read · ') == true)
+            SimpleDialogOption(
+              onPressed:
+                  canAct() &&
+                      !state.hasTimedCondition(potionThoughtsReadThisTurn)
+                  ? () => Navigator.pop(context, 'probe')
+                  : null,
+              child: const Text('Probe deeper · Magic action'),
+            ),
+          if (target?.startsWith('Probed · ') == true)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, 'escape'),
+              child: const Text('Target attempts Arcana check'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!valid() || choice == null) return;
+    if (choice == 'thoughts') {
+      final effect = await chooseThoughtsEffect();
+      if (!canAct() || effect == null) return;
+      if (mode == CharacterMode.combat) {
+        setCombatActionUsed(CombatActionCost.action, true);
+      }
+      final conditions = {...characterState.activeConditions}
+        ..remove(potionThoughtsReadThisTurn);
+      final timers = {...characterState.conditionTurns}
+        ..remove(potionThoughtsReadThisTurn);
+      if (effect.startsWith('Read · ') && mode == CharacterMode.combat) {
+        conditions.add(potionThoughtsReadThisTurn);
+        timers[potionThoughtsReadThisTurn] = 1;
+      }
+      updateCharacterState(
+        characterState.copyWith(
+          potionThoughtsTarget: effect,
+          activeConditions: conditions,
+          conditionTurns: timers,
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Mind Reading potion · $effect',
+      );
+      return;
+    }
+    final escape = choice == 'escape';
+    final name = target!.substring((escape ? 'Probed · ' : 'Read · ').length);
+    if (!mounted) return;
+    final success = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          escape
+              ? 'Mind Reading · Arcana check'
+              : 'Mind Reading · Probe deeper',
+        ),
+        content: Text(
+          escape
+              ? 'Confirm $name spends an action on a DC 13 Intelligence (Arcana) check. A success ends the potion effect.'
+              : 'Confirm this is your next turn after reading $name. It makes a DC 13 Wisdom saving throw and knows you are probing. A success ends the potion effect.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Failed'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Succeeded'),
+          ),
+        ],
+      ),
+    );
+    if (!valid() || success == null || (!escape && !canAct())) return;
+    if (!escape && mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.action, true);
+    }
+    if (success) {
+      updateCharacterState(
+        characterState.copyWith(
+          activeConditions: {...characterState.activeConditions}
+            ..removeAll({
+              potionMindReadingCondition,
+              potionThoughtsReadThisTurn,
+            }),
+          conditionTurns: {...characterState.conditionTurns}
+            ..remove(potionMindReadingCondition)
+            ..remove(potionThoughtsReadThisTurn),
+        ),
+      );
+    } else if (!escape) {
+      updateCharacterState(
+        characterState.copyWith(potionThoughtsTarget: 'Probed · $name'),
+      );
+    }
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Mind Reading potion · ${escape ? 'Arcana check' : 'Wisdom save'}',
+      detail:
+          '$name · ${success
+              ? 'Succeeded; potion effect ended.'
+              : escape
+              ? 'Failed; probing continues.'
+              : 'Failed; confirm the target’s reasoning and emotions at the table.'}',
+    );
+  }
 
   Future<void> endGaseousPotion() async {
     bool canEnd() =>
