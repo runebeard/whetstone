@@ -43,6 +43,7 @@ class TurnMovement {
   final int dashes;
   final int spentFeet;
   final bool spellJumpUsed;
+  final bool bootJumpUsed;
   final bool treeStrideUsed;
   final int levitateFeet;
   final Map<String, int> walkingSpeeds;
@@ -50,6 +51,7 @@ class TurnMovement {
     this.dashes = 0,
     this.spentFeet = 0,
     this.spellJumpUsed = false,
+    this.bootJumpUsed = false,
     this.treeStrideUsed = false,
     this.levitateFeet = 0,
     this.walkingSpeeds = const {},
@@ -59,6 +61,7 @@ class TurnMovement {
       dashes == 0 &&
       spentFeet == 0 &&
       !spellJumpUsed &&
+      !bootJumpUsed &&
       !treeStrideUsed &&
       levitateFeet == 0 &&
       walkingSpeeds.isEmpty;
@@ -74,6 +77,7 @@ class TurnMovement {
     dashes: (dashes + 1).clamp(0, limit),
     spentFeet: spentFeet,
     spellJumpUsed: spellJumpUsed,
+    bootJumpUsed: bootJumpUsed,
     treeStrideUsed: treeStrideUsed,
     levitateFeet: levitateFeet,
     walkingSpeeds: walkingSpeeds,
@@ -97,6 +101,14 @@ class TurnMovement {
           'spellJumpUsed': true,
         });
 
+  TurnMovement useBootJump() => bootJumpUsed
+      ? this
+      : TurnMovement.fromJson({
+          ...toJson(),
+          'spentFeet': spentFeet + 10,
+          'bootJumpUsed': true,
+        });
+
   TurnMovement useTreeStride({required bool spendToExit}) => treeStrideUsed
       ? this
       : TurnMovement.fromJson({
@@ -115,6 +127,7 @@ class TurnMovement {
     'dashes': dashes,
     if (spentFeet != 0) 'spentFeet': spentFeet,
     if (spellJumpUsed) 'spellJumpUsed': true,
+    if (bootJumpUsed) 'bootJumpUsed': true,
     if (treeStrideUsed) 'treeStrideUsed': true,
     if (levitateFeet != 0) 'levitateFeet': levitateFeet,
     if (walkingSpeeds.isNotEmpty) 'walkingSpeeds': walkingSpeeds,
@@ -136,6 +149,10 @@ class TurnMovement {
         : false;
     if (spellJumpUsed is! bool) {
       throw const FormatException('Invalid Jump spell use');
+    }
+    final bootJumpUsed = raw['bootJumpUsed'] ?? false;
+    if (bootJumpUsed is! bool) {
+      throw const FormatException('Invalid boots jump use');
     }
     final treeStrideUsed = raw.containsKey('treeStrideUsed')
         ? raw['treeStrideUsed']
@@ -177,6 +194,7 @@ class TurnMovement {
       dashes: raw['dashes'] as int,
       spentFeet: spentFeet,
       spellJumpUsed: spellJumpUsed,
+      bootJumpUsed: bootJumpUsed,
       treeStrideUsed: treeStrideUsed,
       levitateFeet: levitateFeet,
       walkingSpeeds: Map.unmodifiable(parsed),

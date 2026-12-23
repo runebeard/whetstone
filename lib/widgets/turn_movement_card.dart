@@ -19,6 +19,8 @@ class TurnMovementCard extends StatelessWidget {
   final bool spellDashAvailable;
   final VoidCallback? onSpellJump;
   final bool jumpActive;
+  final bool bootJumpActive;
+  final VoidCallback? onBootJump;
   final bool treeStrideActive;
   final VoidCallback? onTreeStride;
   final bool waterWalkActive;
@@ -42,6 +44,8 @@ class TurnMovementCard extends StatelessWidget {
     this.spellDashAvailable = false,
     this.onSpellJump,
     this.jumpActive = false,
+    this.bootJumpActive = false,
+    this.onBootJump,
     this.treeStrideActive = false,
     this.onTreeStride,
     this.waterWalkActive = false,
@@ -115,6 +119,15 @@ class TurnMovementCard extends StatelessWidget {
                     movement.spellJumpUsed
                         ? 'Jump used this turn'
                         : 'Jump · Spend 10 ft.',
+                  ),
+                ),
+              if (bootJumpActive)
+                OutlinedButton(
+                  onPressed: onBootJump,
+                  child: Text(
+                    movement.bootJumpUsed
+                        ? 'Boots jump used this turn'
+                        : 'Striding and Springing · Spend 10 ft.',
                   ),
                 ),
               if (treeStrideActive)
@@ -232,12 +245,14 @@ class RecordTurnMovementDialog extends StatefulWidget {
     super.key,
     required this.modes,
     required this.ignoresDifficultTerrain,
+    this.difficultTerrainSource = 'Freedom of Movement',
     required this.jumpLimitFor,
     this.beastForm = false,
   });
 
   final Map<MovementMode, MovementAllowance> modes;
   final bool ignoresDifficultTerrain;
+  final String difficultTerrainSource;
   final int Function(MovementMode, bool) jumpLimitFor;
   final bool beastForm;
 
@@ -316,10 +331,10 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
               'Record the approach separately. Resolve obstacles, landing and feature bonuses at the table.',
             ),
           ] else if (widget.ignoresDifficultTerrain)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                'Freedom of Movement waives the Difficult Terrain cost.',
+                '${widget.difficultTerrainSource} waives the Difficult Terrain cost.',
               ),
             )
           else

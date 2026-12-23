@@ -83,6 +83,18 @@ extension _MagicItemActions on _CharacterOverviewState {
   Iterable<MagicItemDetails> get activeMagicItemPassives =>
       activeMagicItems.map((item) => item.magicItemDetails!);
 
+  bool hasActiveMagicItem(String name) =>
+      activeMagicItems.any((item) => item.normalizedEquipmentName == name);
+
+  int get magicItemSwimSpeed => hasActiveMagicItem('cloak of the manta ray')
+      ? 60
+      : hasActiveMagicItem('ring of swimming')
+      ? 40
+      : 0;
+  bool get magicItemFreeAction => hasActiveMagicItem('ring of free action');
+  bool get magicItemStridingBoots =>
+      hasActiveMagicItem('boots of striding and springing');
+
   bool get magicItemInitiativeAdvantage =>
       activeMagicItems.any((item) => item.hasReadinessEffect);
 
@@ -515,9 +527,13 @@ extension _MagicItemActions on _CharacterOverviewState {
             (item.equipped &&
                 !details.dailyPropertyUsed &&
                 activeWildShape == null)) &&
-        (details.maximumCharges == 0
-            ? details.useReminder != null || details.useActionCost != null
-            : details.currentCharges > 0);
+        (magicItemSpellOptions[item.normalizedEquipmentName]?.any(
+                  (option) => option.charges == 0,
+                ) ==
+                true ||
+            (details.maximumCharges == 0
+                ? details.useReminder != null || details.useActionCost != null
+                : details.currentCharges > 0));
     bool stillCarried() => mounted && inventory.contains(item);
     final choice = await showDialog<String>(
       context: context,
@@ -562,6 +578,18 @@ extension _MagicItemActions on _CharacterOverviewState {
               Text(
                 'Resistance · ${item.choosesMagicResistance ? details.resistanceType ?? 'Choose type' : item.fixedMagicResistanceNames.join(', ')}',
               ),
+            if (item.hasMagicMovementEffect)
+              Text(switch (item.normalizedEquipmentName) {
+                'ring of swimming' => 'Swim Speed 40 ft.',
+                'cloak of the manta ray' =>
+                  'Swim Speed 60 ft. and underwater breathing.',
+                'ring of feather falling' =>
+                  'Safe descent 60 ft. per round without falling damage.',
+                'ring of free action' =>
+                  'Ignore extra Difficult Terrain movement costs. Confirm whether magical speed restrictions and conditions apply at the table.',
+                _ =>
+                  'Walking Speed at least 30 ft.; ignore Heavy Armor Speed penalty; jump up to 30 ft. for 10 ft. of movement once per turn.',
+              }),
             if (item.hasAbilityScoreEffect)
               Text(switch (item.normalizedEquipmentName) {
                 'belt of giant strength' =>
@@ -666,6 +694,7 @@ extension _MagicItemActions on _CharacterOverviewState {
           if (details.hasPassiveBonuses ||
               item.hasMagicResistance ||
               item.hasAbilityScoreEffect ||
+              item.hasMagicMovementEffect ||
               item.hasReadinessEffect ||
               (item.canLinkMagicWeapon && item.linkedWeaponId != null))
             TextButton(
@@ -743,6 +772,7 @@ extension _MagicItemActions on _CharacterOverviewState {
             ),
           if (!item.hasOnHitMagicStaff &&
               (details.maximumCharges > 0 ||
+                  castsSpell ||
                   details.useReminder != null ||
                   details.useActionCost != null))
             FilledButton(
@@ -1115,7 +1145,7 @@ extension _MagicItemActions on _CharacterOverviewState {
                     ? () => Navigator.pop(context, option)
                     : null,
                 child: Text(
-                  '${option.name}${option.castLevel == null ? '' : ' · Level ${option.castLevel}'} · ${option.charges} ${option.charges == 1 ? 'charge' : 'charges'}${option.usesOwnerSaveDc
+                  '${option.name}${option.castLevel == null ? '' : ' · Level ${option.castLevel}'} · ${option.charges == 0 ? 'At will' : '${option.charges} ${option.charges == 1 ? 'charge' : 'charges'}'}${option.usesOwnerSaveDc
                       ? ' · Your spell save DC'
                       : option.saveDc > 0
                       ? ' · DC ${option.saveDc}'
@@ -1275,7 +1305,8 @@ extension _MagicItemActions on _CharacterOverviewState {
         cost > details.currentCharges) {
       return;
     }
-    final printedAction = spellOption?.name == 'Lesser Restoration'
+    final printedAction =
+        spellOption?.name == 'Lesser Restoration' || spellOption?.name == 'Jump'
         ? CombatActionCost.bonusAction
         : castsSpell ||
               paralysis ||
@@ -1363,7 +1394,12 @@ extension _MagicItemActions on _CharacterOverviewState {
           currentCharges: details.currentCharges - spent,
           dailyPropertyUsed: metalShell ? true : null,
         ),
-        equipped: enemyDetection ? true : item.equipped,
+        equipped:
+            enemyDetection ||
+                (spellOption != null &&
+                    item.normalizedEquipmentName.startsWith('ring of '))
+            ? true
+            : item.equipped,
       ),
     );
     if (metalShell) {
@@ -2162,17 +2198,18 @@ extension _MagicItemActions on _CharacterOverviewState {
   }) async {
     final spell = option.spell;
     endSelfOffensiveEffects('You cast ${spell.name} from a magic item.');
-    if (spell.name == 'Comprehend Languages') {
+    final timedEffect = switch (spell.name) {
+      'Comprehend Languages' => (comprehendLanguagesCondition, 600),
+      'Jump' => (jumpSpellCondition, 10),
+      'Water Walk' => (waterWalkCondition, 600),
+      _ => null,
+    };
+    if (timedEffect != null) {
+      final (condition, turns) = timedEffect;
       updateCharacterState(
         characterState.copyWith(
-          activeConditions: {
-            ...characterState.activeConditions,
-            comprehendLanguagesCondition,
-          },
-          conditionTurns: {
-            ...characterState.conditionTurns,
-            comprehendLanguagesCondition: 600,
-          },
+          activeConditions: {...characterState.activeConditions, condition},
+          conditionTurns: {...characterState.conditionTurns, condition: turns},
         ),
       );
     }

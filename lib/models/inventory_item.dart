@@ -120,6 +120,7 @@ class InventoryItem {
       magicItemDetails?.requiresIndividualTracking == true ||
       hasReadinessEffect ||
       hasMagicResistance ||
+      hasMagicMovementEffect ||
       (category == ItemCategory.equipment &&
           magicItemDetails?.hasWeaponBonuses == true &&
           !normalizedEquipmentName.startsWith('ammunition '));
@@ -160,6 +161,16 @@ class InventoryItem {
 
   bool get hasMagicResistance =>
       choosesMagicResistance || fixedMagicResistanceNames.isNotEmpty;
+
+  bool get hasMagicMovementEffect =>
+      magicItemDetails != null &&
+      const {
+        'ring of swimming',
+        'cloak of the manta ray',
+        'ring of feather falling',
+        'ring of free action',
+        'boots of striding and springing',
+      }.contains(normalizedEquipmentName);
 
   bool get choosesGiantStrength =>
       magicItemDetails != null &&

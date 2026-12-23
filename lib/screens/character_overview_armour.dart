@@ -3,6 +3,7 @@ part of 'character_overview.dart';
 extension _ArmourActions on _CharacterOverviewState {
   int get armourStrengthSpeedPenalty =>
       activeWildShape == null &&
+          !magicItemStridingBoots &&
           inventory.any(
             (item) =>
                 !item.isDepleted &&

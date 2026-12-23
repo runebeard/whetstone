@@ -263,7 +263,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             .clamp(0, FormCardStats.limit);
 
   int get movementReferenceSpeed => adjustedMovementSpeed(
-    movementFormStats?.walkingSpeed ?? character.baseWalkingSpeed,
+    movementFormStats?.walkingSpeed ??
+        (magicItemStridingBoots
+            ? math.max(30, character.baseWalkingSpeed)
+            : character.baseWalkingSpeed),
   );
 
   int get recordedWalkingSpeed =>
@@ -332,8 +335,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ),
       if (usesRovingSpeeds || usesSecondStoryWork || spellClimb)
         'Climbing': walking,
-      if (usesRovingSpeeds || hasGiftOfTheDepths || swimmingMatchesWalking)
-        'Swimming': walking,
+      if (usesRovingSpeeds ||
+          hasGiftOfTheDepths ||
+          swimmingMatchesWalking ||
+          magicItemSwimSpeed > 0)
+        'Swimming': math.max(
+          usesRovingSpeeds || hasGiftOfTheDepths || swimmingMatchesWalking
+              ? walking
+              : 0,
+          magicItemSwimSpeed > 0
+              ? adjustedMovementSpeed(magicItemSwimSpeed)
+              : 0,
+        ),
     };
   }
 
@@ -479,9 +492,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         modes: modes,
         jumpLimitFor: movementJumpLimit,
         beastForm: activeWildShape != null,
-        ignoresDifficultTerrain: characterState.hasEffectiveTimedSpellCondition(
-          freedomOfMovementCondition,
-        ),
+        difficultTerrainSource: magicItemFreeAction
+            ? 'Ring of Free Action'
+            : 'Freedom of Movement',
+        ignoresDifficultTerrain:
+            magicItemFreeAction ||
+            characterState.hasEffectiveTimedSpellCondition(
+              freedomOfMovementCondition,
+            ),
       ),
     );
     if (!mounted ||
@@ -500,6 +518,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (allowance == null) return;
     final terrainCost =
         difficult &&
+        !magicItemFreeAction &&
         !characterState.hasEffectiveTimedSpellCondition(
           freedomOfMovementCondition,
         );
@@ -576,6 +595,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
       'Jump · Up to 30 ft.',
       detail:
           'Spent 10 ft. of movement. Confirm distance and landing at the table.',
+    );
+  }
+
+  bool get canUseBootJump =>
+      !selfResilientSphere &&
+      currentMode == CharacterMode.combat &&
+      !cloudMovementOnly &&
+      magicItemStridingBoots &&
+      !turnMovement.bootJumpUsed &&
+      maximumRemainingMovement >= 10;
+
+  void useBootJump() {
+    if (!canUseBootJump) return;
+    setState(() => turnMovement = turnMovement.useBootJump());
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Striding and Springing · Up to 30 ft.',
+      detail:
+          'Spent 10 ft. of movement. Confirm the jump distance and landing at the table.',
     );
   }
 
@@ -6567,6 +6605,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final windWalkDescent = characterState.hasTimedCondition(
       windWalkDescentCondition,
     );
+    if (hasActiveMagicItem('ring of feather falling')) {
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Fall · $feet ft.',
+        detail:
+            'Ring of Feather Falling prevented damage. Descend 60 ft. per round and confirm the landing.',
+      );
+      return;
+    }
     if (characterState.hasEffectiveTimedSpellCondition(featherFallCondition) ||
         windWalkDescent) {
       updateCharacterState(
@@ -32786,6 +32833,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ),
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
+      itemSwimSpeed: magicItemSwimSpeed > 0
+          ? alternateMovementSpeeds['Swimming']
+          : null,
       matchingClimb: usesSecondStoryWork,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
@@ -33966,6 +34016,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ),
       walkingSpeed: recordedWalkingSpeed,
       matchingClimbAndSwim: usesRovingSpeeds,
+      itemSwimSpeed: magicItemSwimSpeed > 0
+          ? alternateMovementSpeeds['Swimming']
+          : null,
       matchingClimb: usesSecondStoryWork,
       formReferenceCard: buildWildShapeReferenceCard(),
       companionCards: buildCompanionCards(),
@@ -34141,6 +34194,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           jumpSpellCondition,
         ),
         onSpellJump: canUseSpellJump ? useSpellJump : null,
+        bootJumpActive: magicItemStridingBoots,
+        onBootJump: canUseBootJump ? useBootJump : null,
         treeStrideActive: treeStrideActive,
         onTreeStride: canUseTreeStride ? useTreeStride : null,
         waterWalkActive: characterState.hasEffectiveTimedSpellCondition(

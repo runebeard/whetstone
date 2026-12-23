@@ -32,6 +32,15 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
   'wand of polymorph': [MagicItemSpellOption('Polymorph', 1, 15)],
   'wand of web': [MagicItemSpellOption('Web', 1, 13)],
   'wand of magic detection': [MagicItemSpellOption('Detect Magic', 1, 0)],
+  'ring of jumping': [
+    MagicItemSpellOption('Jump', 0, 0, guidance: 'Self only.'),
+  ],
+  'ring of water walking': [
+    MagicItemSpellOption('Water Walk', 0, 0, guidance: 'Self only.'),
+  ],
+  'ring of telekinesis': [
+    MagicItemSpellOption('Telekinesis', 0, 0, usesOwnerSaveDc: true),
+  ],
   'staff of fire': [
     MagicItemSpellOption('Burning Hands', 1, 0, usesOwnerSaveDc: true),
     MagicItemSpellOption('Fireball', 3, 0, usesOwnerSaveDc: true),
