@@ -7,12 +7,14 @@ class MagicItemSpellOption {
   final int saveDc;
   final String? guidance;
   final bool usesOwnerSaveDc;
+  final int? castLevel;
   const MagicItemSpellOption(
     this.name,
     this.charges,
     this.saveDc, {
     this.guidance,
     this.usesOwnerSaveDc = false,
+    this.castLevel,
   });
 
   Spell get spell => magicItemReferenceSpell(name, saveDc);
@@ -40,6 +42,14 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
     MagicItemSpellOption('Ice Storm', 4, 0, usesOwnerSaveDc: true),
     MagicItemSpellOption('Fog Cloud', 1, 0),
     MagicItemSpellOption('Wall of Ice', 4, 0, usesOwnerSaveDc: true),
+  ],
+  'staff of healing': [
+    MagicItemSpellOption('Cure Wounds', 1, 0, castLevel: 1),
+    MagicItemSpellOption('Cure Wounds', 2, 0, castLevel: 2),
+    MagicItemSpellOption('Cure Wounds', 3, 0, castLevel: 3),
+    MagicItemSpellOption('Cure Wounds', 4, 0, castLevel: 4),
+    MagicItemSpellOption('Lesser Restoration', 2, 0),
+    MagicItemSpellOption('Mass Cure Wounds', 5, 0),
   ],
 };
 

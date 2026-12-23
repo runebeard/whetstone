@@ -13326,9 +13326,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     Spell spell,
     (bool, int) targets,
     Ability? ability,
-    int? slotLevel,
-  ) {
-    final level = slotLevel ?? spell.level;
+    int? slotLevel, {
+    int? itemCastLevel,
+  }) {
+    final level = itemCastLevel ?? slotLevel ?? spell.level;
     final clericLevel = character.subclasses['Cleric'] == 'Life Domain'
         ? character.levelInClass('Cleric')
         : 0;
@@ -13358,7 +13359,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : (rolls.fold(0, (sum, die) => sum + die) + modifier).clamp(0, 999999);
     final calculation = fixedHealing
         ? '$baseHealing base healing'
-        : '${count}d$sides (${rolls.join(' + ')}) + ${ability!.label} $modifier';
+        : '${count}d$sides (${rolls.join(' + ')}) + ${ability?.label ?? 'Casting'} $modifier';
     final disciple = life && slotLevel != null && baseHealing > 0
         ? 2 + slotLevel
         : 0;

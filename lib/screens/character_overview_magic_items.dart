@@ -886,7 +886,7 @@ extension _MagicItemActions on _CharacterOverviewState {
                     ? () => Navigator.pop(context, option)
                     : null,
                 child: Text(
-                  '${option.name} · ${option.charges} ${option.charges == 1 ? 'charge' : 'charges'}${option.usesOwnerSaveDc
+                  '${option.name}${option.castLevel == null ? '' : ' · Level ${option.castLevel}'} · ${option.charges} ${option.charges == 1 ? 'charge' : 'charges'}${option.usesOwnerSaveDc
                       ? ' · Your spell save DC'
                       : option.saveDc > 0
                       ? ' · DC ${option.saveDc}'
@@ -913,6 +913,30 @@ extension _MagicItemActions on _CharacterOverviewState {
       }
     }
     var unanchoredWeb = false;
+    (bool, int)? healingTargets;
+    (bool, String)? restorationTarget;
+    Ability? healingAbility;
+    if (spellOption?.name == 'Cure Wounds' ||
+        spellOption?.name == 'Mass Cure Wounds') {
+      healingTargets = await chooseHealingTargets(spellOption!.spell);
+      if (!mounted || healingTargets == null || !canUse()) return;
+      final abilities = itemSpellcastingAbilities;
+      healingAbility = abilities.length <= 1
+          ? abilities.firstOrNull
+          : await chooseItemCastingAbility(abilities);
+      if (!mounted ||
+          !canUse() ||
+          (abilities.length > 1 && healingAbility == null)) {
+        return;
+      }
+    } else if (spellOption?.name == 'Lesser Restoration') {
+      restorationTarget = await chooseRestorationTarget(
+        spellOption!.spell,
+        greater: false,
+        fromScroll: false,
+      );
+      if (!mounted || restorationTarget == null || !canUse()) return;
+    }
     if (spellOption?.name == 'Web') {
       final supported = await chooseWebSupport();
       if (!mounted || supported == null || !canUse()) return;
@@ -989,7 +1013,9 @@ extension _MagicItemActions on _CharacterOverviewState {
         cost > details.currentCharges) {
       return;
     }
-    final printedAction = castsSpell || paralysis || wonder || metalShell
+    final printedAction = spellOption?.name == 'Lesser Restoration'
+        ? CombatActionCost.bonusAction
+        : castsSpell || paralysis || wonder || metalShell
         ? CombatActionCost.action
         : CombatActionCost.values
               .where((action) => action.name == details.useActionCost)
@@ -1106,6 +1132,43 @@ extension _MagicItemActions on _CharacterOverviewState {
       rollFinalWandCharge(item, index);
     }
     if (spellOption != null) {
+      if (healingTargets != null) {
+        endSelfOffensiveEffects(
+          'You cast ${spellOption.name} from a magic item.',
+        );
+        applySpellHealing(
+          spellOption.spell,
+          healingTargets,
+          healingAbility,
+          null,
+          itemCastLevel: spellOption.castLevel,
+        );
+        return;
+      }
+      if (restorationTarget != null) {
+        endSelfOffensiveEffects(
+          'You cast Lesser Restoration from a magic item.',
+        );
+        final (self, condition) = restorationTarget;
+        if (self) {
+          updateCharacterState(
+            characterState.copyWith(
+              activeConditions: {...characterState.activeConditions}
+                ..remove(condition),
+              conditionTurns: {...characterState.conditionTurns}
+                ..remove(condition),
+            ),
+          );
+        }
+        recordSessionEvent(
+          SessionEventType.combat,
+          'Lesser Restoration · $condition',
+          detail: self
+              ? 'Ended $condition on you.'
+              : 'End $condition on the confirmed recipient at the table.',
+        );
+        return;
+      }
       if (item.normalizedEquipmentName.startsWith('staff of ')) {
         recordStaffSpellDamage(spellOption);
       }
@@ -1130,23 +1193,44 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
   }
 
+  Set<Ability> get itemSpellcastingAbilities => <Ability>{
+    if (character.levelInClass('Druid') > 0 ||
+        character.levelInClass('Cleric') > 0 ||
+        character.levelInClass('Ranger') > 0)
+      Ability.wisdom,
+    if (character.levelInClass('Wizard') > 0 ||
+        character.levelInClass('Artificer') > 0 ||
+        character.subclasses['Fighter'] == 'Eldritch Knight' ||
+        character.subclasses['Rogue'] == 'Arcane Trickster')
+      Ability.intelligence,
+    if (character.levelInClass('Sorcerer') > 0 ||
+        character.levelInClass('Warlock') > 0 ||
+        character.levelInClass('Bard') > 0 ||
+        character.levelInClass('Paladin') > 0)
+      Ability.charisma,
+  };
+
+  Future<Ability?> chooseItemCastingAbility(Set<Ability> abilities) =>
+      showDialog<Ability>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Choose spellcasting ability'),
+          children: [
+            for (final ability in abilities)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, ability),
+                child: Text(ability.label),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+
   Future<int?> chooseItemSpellSaveDc() async {
-    final abilities = <Ability>{
-      if (character.levelInClass('Druid') > 0 ||
-          character.levelInClass('Cleric') > 0 ||
-          character.levelInClass('Ranger') > 0)
-        Ability.wisdom,
-      if (character.levelInClass('Wizard') > 0 ||
-          character.levelInClass('Artificer') > 0 ||
-          character.subclasses['Fighter'] == 'Eldritch Knight' ||
-          character.subclasses['Rogue'] == 'Arcane Trickster')
-        Ability.intelligence,
-      if (character.levelInClass('Sorcerer') > 0 ||
-          character.levelInClass('Warlock') > 0 ||
-          character.levelInClass('Bard') > 0 ||
-          character.levelInClass('Paladin') > 0)
-        Ability.charisma,
-    };
+    final abilities = itemSpellcastingAbilities;
     final effective = characterForPhysicalChecks;
     int dc(Ability? ability) =>
         8 +
