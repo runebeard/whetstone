@@ -151,6 +151,7 @@ void main() {
       final dice = RecordedDice([20, 1, 2, 3, 3, 4]);
       await lucky.show(t, c, s, dice, (v) => s = v);
       await helpers.tap(t, find.text('Trigger'));
+      await helpers.tap(t, find.text('Another creature’s turn'));
       expect(s.actionSurge, ActionSurgeState.available);
       await helpers.tap(t, constrict);
       await helpers.tap(t, find.text('Eligible target · Save failed'));
