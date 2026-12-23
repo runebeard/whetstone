@@ -245,6 +245,7 @@ class RecordTurnMovementDialog extends StatefulWidget {
     super.key,
     required this.modes,
     required this.ignoresDifficultTerrain,
+    this.ignoresIceSnowTerrain = false,
     this.difficultTerrainSource = 'Freedom of Movement',
     required this.jumpLimitFor,
     this.beastForm = false,
@@ -252,6 +253,7 @@ class RecordTurnMovementDialog extends StatefulWidget {
 
   final Map<MovementMode, MovementAllowance> modes;
   final bool ignoresDifficultTerrain;
+  final bool ignoresIceSnowTerrain;
   final String difficultTerrainSource;
   final int Function(MovementMode, bool) jumpLimitFor;
   final bool beastForm;
@@ -265,6 +267,7 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
   late MovementMode mode = widget.modes.keys.first;
   int feet = 0;
   bool difficult = false;
+  bool iceSnowOnly = false;
   bool runningStart = false;
 
   @override
@@ -272,7 +275,11 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
     final allowance = widget.modes[mode]!;
     final multiplier = mode.costPerFoot(
       hasMatchingSpeed: allowance.hasMatchingSpeed,
-      difficult: !mode.isJump && difficult,
+      difficult:
+          !mode.isJump &&
+          difficult &&
+          !widget.ignoresDifficultTerrain &&
+          !(iceSnowOnly && widget.ignoresIceSnowTerrain),
     );
     final cost = feet * multiplier;
     final jumpLimit = mode.isJump
@@ -337,13 +344,25 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
                 '${widget.difficultTerrainSource} waives the Difficult Terrain cost.',
               ),
             )
-          else
+          else ...[
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: difficult,
               title: const Text('Difficult Terrain'),
               onChanged: (value) => setState(() => difficult = value ?? false),
             ),
+            if (difficult && widget.ignoresIceSnowTerrain)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ice or snow only'),
+                subtitle: const Text(
+                  'Boots of the Winterlands waive this terrain cost.',
+                ),
+                value: iceSnowOnly,
+                onChanged: (value) =>
+                    setState(() => iceSnowOnly = value ?? false),
+              ),
+          ],
           Text(
             'Costs $multiplier ft. per foot · ${allowance.remaining} ft. available',
           ),
@@ -369,6 +388,7 @@ class _RecordTurnMovementDialogState extends State<RecordTurnMovementDialog> {
                   feet,
                   !mode.isJump && difficult,
                   runningStart,
+                  iceSnowOnly && !mode.isJump && difficult,
                 ))
               : null,
           child: const Text('Save movement'),

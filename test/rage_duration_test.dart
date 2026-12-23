@@ -2,12 +2,127 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/sample_characters.dart';
 import 'package:whetstone/models/built_in_class.dart';
+import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/screens/character_overview.dart';
+import 'package:whetstone/widgets/hp_box.dart';
+import 'draconic_spell_grants_test.dart' as helpers;
+import 'lucky_feat_test.dart' as lucky;
+import 'support/sequence_dice_roller.dart';
 
 void main() {
+  test('restored Rage normalizes old timers, conditions and concentration', () {
+    final barbarian = seedCharacters.first.copyWith(
+      characterClass: 'Barbarian',
+      level: 15,
+      subclasses: {'Barbarian': 'Path of the Berserker'},
+    );
+    final state = CharacterState.fromCharacter(barbarian).copyWith(
+      activeConditions: {ragingCondition, 'Incapacitated', 'Frightened'},
+      conditionTurns: {'Frightened': 4},
+      rageTurnsElapsed: 20,
+      concentrationSpellId: 'old-spell',
+    );
+    final persistent = state.normalizeRageFor(barbarian);
+    expect(persistent.activeConditions, {ragingCondition, 'Incapacitated'});
+    expect(persistent.conditionTurns, {ragingCondition: 80});
+    expect(persistent.concentrationSpellId, isNull);
+    expect(
+      persistent
+          .copyWith(conditionTurns: {ragingCondition: 5})
+          .normalizeRageFor(barbarian)
+          .conditionTurns[ragingCondition],
+      5,
+    );
+    expect(
+      state.normalizeRageFor(barbarian.copyWith(level: 14)).isRaging,
+      isFalse,
+    );
+    expect(
+      persistent.copyWith(currentHp: 0).normalizeRageFor(barbarian).isRaging,
+      isFalse,
+    );
+    expect(
+      persistent
+          .copyWith(activeConditions: {ragingCondition, 'Unconscious'})
+          .normalizeRageFor(barbarian)
+          .isRaging,
+      isFalse,
+    );
+  });
+
+  testWidgets(
+    'declining optional Relentless Rage preserves the DC and rolls no dice',
+    (tester) async {
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Barbarian',
+        level: 11,
+      );
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(c).copyWith(
+          currentHp: 5,
+          activeConditions: {ragingCondition},
+          conditionTurns: {ragingCondition: 2},
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([]);
+      await lucky.show(tester, c, s, dice, (value) => s = value);
+      await helpers.tap(tester, find.byType(HpBox));
+      await tester.enterText(find.byType(TextField), '5');
+      await helpers.tap(tester, find.text('🗡 Damage'));
+      expect(s.characterState.currentHp, 5);
+      await helpers.tap(tester, find.text('Decline'));
+      expect(s.characterState.currentHp, 0);
+      expect(s.characterState.isRaging, isFalse);
+      expect(s.characterState.relentlessRageAttempts, 0);
+      expect(dice.index, 0);
+    },
+  );
+
+  testWidgets(
+    'Relentless Rage can use Indomitable on a failed Constitution save',
+    (tester) async {
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Barbarian',
+        level: 20,
+        additionalClassLevels: {'Fighter': 9},
+        abilityScores: {
+          ...seedCharacters.first.abilityScores,
+          Ability.constitution: 10,
+        },
+        savingThrowProficiencies: {},
+        resources: BuiltInClass.fighter.classResources(9, charismaModifier: 0),
+        maxHp: 80,
+        currentHp: 5,
+      );
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(c).copyWith(
+          activeConditions: {ragingCondition},
+          conditionTurns: {ragingCondition: 2},
+        ),
+        inventory: [],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([2, 4]);
+      await lucky.show(tester, c, s, dice, (value) => s = value);
+      await helpers.tap(tester, find.byType(HpBox));
+      await tester.enterText(find.byType(TextField), '5');
+      await helpers.tap(tester, find.text('🗡 Damage'));
+      await helpers.tap(tester, find.text('Roll Relentless Rage save'));
+      await helpers.tap(tester, find.text('Reroll Failed Save'));
+      expect(s.characterState.currentHp, 22);
+      expect(s.characterState.relentlessRageAttempts, 1);
+      expect(s.characterState.resourceValues[indomitableResourceId], 0);
+      expect(s.characterState.isRaging, isTrue);
+      expect(dice.index, 2);
+    },
+  );
   for (final level in [5, 15]) {
     testWidgets('Heavy armor ends and prevents Rage at level $level', (
       tester,

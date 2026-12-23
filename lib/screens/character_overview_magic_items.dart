@@ -39,6 +39,7 @@ extension _MagicItemActions on _CharacterOverviewState {
       wingedBootsCondition: 'winged boots',
       broomLightLoadCondition: 'broom of flying',
       broomHeavyLoadCondition: 'broom of flying',
+      batCloakFlightCondition: 'cloak of the bat',
     };
     final invalid = {
       for (final entry in effects.entries)
@@ -189,6 +190,11 @@ extension _MagicItemActions on _CharacterOverviewState {
       ? 40
       : 0;
   bool get magicItemFreeAction => hasActiveMagicItem('ring of free action');
+  bool get magicItemWinterStrider =>
+      hasActiveMagicItem('boots of the winterlands');
+  bool get batCloakFlightActive =>
+      !characterState.antimagicFieldActive &&
+      characterState.activeConditions.contains(batCloakFlightCondition);
   bool get magicItemStridingBoots =>
       hasActiveMagicItem('boots of striding and springing');
 
@@ -596,6 +602,10 @@ extension _MagicItemActions on _CharacterOverviewState {
     final item = inventory[index];
     final details = item.magicItemDetails;
     if (details == null || item.isDepleted) return;
+    if (isInventoryScrollName(item.name)) {
+      await useInventoryConsumable(index);
+      return;
+    }
     if (item.category == ItemCategory.consumable &&
         (details.healingFormula != null ||
             const {
@@ -615,6 +625,11 @@ extension _MagicItemActions on _CharacterOverviewState {
     final charming = item.normalizedEquipmentName == 'staff of charming';
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
     final cloakWeb = item.normalizedEquipmentName == 'cloak of arachnida';
+    final batCloak = item.normalizedEquipmentName == 'cloak of the bat';
+    final batFlying =
+        batCloak &&
+        item.equipped &&
+        characterState.activeConditions.contains(batCloakFlightCondition);
     final evasionRing = item.normalizedEquipmentName == 'ring of evasion';
     final ramRing = item.normalizedEquipmentName == 'ring of the ram';
     final starRing = item.normalizedEquipmentName == 'ring of shooting stars';
@@ -747,6 +762,12 @@ extension _MagicItemActions on _CharacterOverviewState {
                   'Advantage on Dexterity (Stealth); creatures have Disadvantage on Perception checks to perceive you.',
                 _ => 'Advantage on Dexterity (Stealth).',
               }),
+            if (batCloak)
+              Text(
+                batFlying
+                    ? 'Cloak flight active · Confirm dim light or darkness and grip.'
+                    : 'Fly 40 ft. while holding cloak edges in dim light or darkness.',
+              ),
             if (item.hasMagicDefenseEffect)
               Text(switch (item.normalizedEquipmentName) {
                 'ring of warmth' => 'Reduces incoming Cold damage by 2d8.',
@@ -1149,6 +1170,21 @@ extension _MagicItemActions on _CharacterOverviewState {
                 child: const Text('Recall broom'),
               ),
           ],
+          if (batCloak && singleItem)
+            FilledButton(
+              onPressed:
+                  batFlying ||
+                      (details.attuned &&
+                          characterState.canConcentrate &&
+                          !characterState.antimagicFieldActive &&
+                          !cloudMovementOnly &&
+                          activeWildShape == null)
+                  ? () => Navigator.pop(context, 'bat-cloak-flight')
+                  : null,
+              child: Text(
+                batFlying ? 'End cloak flight' : 'Start cloak flight',
+              ),
+            ),
           if (!details.staffTreeForm &&
               !broom &&
               !spellTurningRing &&
@@ -1522,6 +1558,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       );
     } else if (choice == 'spell-turning') {
       await useRingSpellTurning(item);
+    } else if (choice == 'bat-cloak-flight') {
+      await toggleBatCloakFlight(item, ending: batFlying);
     } else if (broom && choice.startsWith('broom-')) {
       await manageFlyingBroom(item, choice, riding: ridingBroom);
     } else if (choice == 'use' && canActivate()) {
@@ -2756,6 +2794,62 @@ extension _MagicItemActions on _CharacterOverviewState {
       detail: reflect
           ? 'Reaction · $spent charges spent. Resolve the reflected spell against its original caster at the table.'
           : 'Failed save changed to a success. Used until dawn.',
+    );
+  }
+
+  Future<void> toggleBatCloakFlight(
+    InventoryItem item, {
+    required bool ending,
+  }) async {
+    final details = item.magicItemDetails!;
+    bool available() =>
+        mounted &&
+        inventory.contains(item) &&
+        (ending ||
+            (details.attuned &&
+                characterState.canConcentrate &&
+                !characterState.antimagicFieldActive &&
+                !cloudMovementOnly &&
+                activeWildShape == null));
+    if (!available()) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(ending ? 'End cloak flight' : 'Cloak of the Bat · Flight'),
+        content: Text(
+          ending
+              ? 'Confirm you have released the cloak or are no longer in Dim Light or Darkness. If airborne, resolve the fall at the table.'
+              : 'Confirm you are wearing the cloak, gripping its edges, and in Dim Light or Darkness. Gain a Fly Speed of 40 ft. with no action cost while those requirements continue.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(ending ? 'End flight' : 'Confirm flight'),
+          ),
+        ],
+      ),
+    );
+    if (!available() || confirmed != true) return;
+    if (!ending && !item.equipped) {
+      updateInventory(
+        () =>
+            inventory[inventory.indexOf(item)] = item.copyWith(equipped: true),
+      );
+    }
+    final conditions = {...characterState.activeConditions};
+    if (ending) {
+      conditions.remove(batCloakFlightCondition);
+    } else {
+      conditions.add(batCloakFlightCondition);
+    }
+    updateCharacterState(characterState.copyWith(activeConditions: conditions));
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Cloak of the Bat · ${ending ? 'Flight ended' : 'Flight active'}',
     );
   }
 

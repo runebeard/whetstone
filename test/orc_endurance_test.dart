@@ -45,6 +45,7 @@ void main() {
       final dice = SequenceDiceRoller([roll]);
       await lucky.show(tester, c, s, dice, (value) => s = value);
       await damage(tester, 5);
+      await helpers.tap(tester, find.text('Roll Relentless Rage save'));
       if (roll == 3) {
         await helpers.tap(tester, find.text('Use Endurance · Remain at 1 HP'));
         expect(s.characterState.currentHp, 1);

@@ -333,11 +333,16 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final broomSpeed = broomFlightSpeed > 0
         ? adjustedMovementSpeed(broomFlightSpeed)
         : 0;
+    final cloakSpeed = batCloakFlightActive ? adjustedMovementSpeed(40) : 0;
     return {
-      if (originFlight || potionFlight || wingsSpeed != null || broomSpeed > 0)
+      if (originFlight ||
+          potionFlight ||
+          wingsSpeed != null ||
+          broomSpeed > 0 ||
+          cloakSpeed > 0)
         'Flying': math.max(
           originFlight || potionFlight ? walking : 0,
-          math.max(wingsSpeed ?? 0, broomSpeed),
+          math.max(wingsSpeed ?? 0, math.max(broomSpeed, cloakSpeed)),
         ),
       if (usesRovingSpeeds ||
           usesSecondStoryWork ||
@@ -495,11 +500,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final epoch = movementEpoch;
     final before = turnMovement;
     final actor = movementActorKey;
-    final selection = await showDialog<(MovementMode, int, bool, bool)>(
+    final selection = await showDialog<(MovementMode, int, bool, bool, bool)>(
       context: context,
       builder: (_) => RecordTurnMovementDialog(
         modes: modes,
         jumpLimitFor: movementJumpLimit,
+        ignoresIceSnowTerrain: magicItemWinterStrider,
         beastForm: activeWildShape != null,
         difficultTerrainSource: magicItemFreeAction
             ? 'Ring of Free Action'
@@ -519,7 +525,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         turnMovement != before) {
       return;
     }
-    final (mode, feet, difficult, running) = selection;
+    final (mode, feet, difficult, running, iceSnowOnly) = selection;
     if (mode.isJump && feet > movementJumpLimit(mode, running)) {
       return;
     }
@@ -528,6 +534,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final terrainCost =
         difficult &&
         !magicItemFreeAction &&
+        !(iceSnowOnly && magicItemWinterStrider) &&
         !characterState.hasEffectiveTimedSpellCondition(
           freedomOfMovementCondition,
         );
@@ -555,7 +562,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       SessionEventType.combat,
       '${mode.label} · $feet ft.',
       detail:
-          '$cost ft. of movement spent${terrainCost ? ' through Difficult Terrain' : ''}.',
+          '$cost ft. of movement spent${terrainCost
+              ? ' through Difficult Terrain'
+              : iceSnowOnly && magicItemWinterStrider
+              ? ' through ice or snow (Boots of the Winterlands)'
+              : ''}.',
     );
   }
 
@@ -970,9 +981,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         antimagicFieldConcentration: true,
       );
     }
-    if (character.heavyArmourConfirmed) {
-      characterState = characterState.endRage();
-    }
+    characterState = characterState.normalizeRageFor(character);
     if (characterState.currentHp == 0 &&
         characterState.activeWardingBond != null) {
       characterState = characterState.endWardingBond();
@@ -1542,17 +1551,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ..remove('Poisoned'),
       );
     }
-    if (updatedState.isRaging &&
-        character.subclasses['Barbarian'] == 'Path of the Berserker' &&
-        character.levelInClass('Barbarian') >= 6 &&
-        updatedState.activeConditions.any(
-          const {'Charmed', 'Frightened'}.contains,
-        )) {
-      updatedState = updatedState.copyWith(
-        activeConditions: {...updatedState.activeConditions}
-          ..removeAll(const {'Charmed', 'Frightened'}),
-      );
-    }
+    updatedState = updatedState.normalizeRageFor(character);
     if ((!updatedState.canConcentrate ||
             updatedState.activeConditions.contains('Grappled') ||
             updatedState.activeConditions.contains('Restrained')) &&
@@ -1561,18 +1560,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
         activeConditions: {...updatedState.activeConditions}
           ..remove(dodgingCondition),
       );
-    }
-    final rageEnds =
-        character.heavyArmourConfirmed ||
-        (hasPersistentRage
-            ? updatedState.currentHp <= 0 ||
-                  updatedState.activeConditions.contains('Unconscious')
-            : !updatedState.canConcentrate);
-    if (rageEnds) {
-      updatedState = updatedState.endRage();
-    }
-    if (updatedState.isRaging) {
-      updatedState = updatedState.copyWith(clearConcentration: true);
     }
     if (updatedState.concentrationSpellId != null &&
         !updatedState.canConcentrate) {
@@ -7807,12 +7794,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool scrollMatchesSpell(String itemName, Spell spell) {
-    final name = itemName.trim().toLowerCase();
-    final spellName = spell.name.trim().toLowerCase();
-    return name == 'spell scroll: $spellName' ||
-        name == 'spell scroll ($spellName)' ||
-        name == '$spellName spell scroll' ||
-        name == 'spell scroll (${spell.levelLabel.toLowerCase()})';
+    if (isUntypedScroll(itemName)) return true;
+    final tier = genericScrollTier(itemName);
+    if (tier != null) return tier == spell.level;
+    final name = namedScrollSpell(itemName);
+    return name != null &&
+        Spell.normalizedName(name) == Spell.normalizedName(spell.name);
   }
 
   Future<void> useInventoryConsumable(int index) async {
@@ -7862,23 +7849,39 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     final spells = character.spells
-        .where((spell) => scrollMatchesSpell(item.name, spell))
+        .where(
+          (spell) =>
+              scrollMatchesSpell(item.name, spell) &&
+              canReadScroll(character, spell),
+        )
         .toList();
     if (spells.isEmpty) {
       final reference = spellFromNamedScroll(character, item.name);
       if (reference != null) spells.add(reference);
     }
     final tier = genericScrollTier(item.name);
-    final extraNames = tier == null
-        ? const <String>{}
-        : scrollReferenceNamesForTier(
-            character,
-            tier,
-          ).difference(spells.map((spell) => spell.name).toSet());
+    final extraNames = {
+      for (final level in [
+        ?tier,
+        if (isUntypedScroll(item.name))
+          ...List<int>.generate(10, (index) => index),
+      ])
+        ...scrollReferenceNamesForTier(character, level),
+    }.difference(spells.map((spell) => spell.name).toSet());
     if (spells.isEmpty && extraNames.isEmpty) {
+      final named = namedScrollSpell(item.name);
+      final knownReference =
+          named != null &&
+          beta5SpellReferenceData.keys.any(
+            (name) => Spell.normalizedName(name) == Spell.normalizedName(named),
+          );
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Add the spell on this scroll to the Spellbook first.'),
+        SnackBar(
+          content: Text(
+            knownReference || isUntypedScroll(item.name) || tier != null
+                ? 'The scroll is unintelligible: no eligible spell on your class list.'
+                : 'Add the spell on this scroll to the Spellbook first.',
+          ),
         ),
       );
       return;
@@ -7926,13 +7929,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   Future<void> castFromScroll(Spell spell, String scrollName) async {
+    if (!canReadScroll(character, spell) ||
+        !scrollMatchesSpell(scrollName, spell)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'The scroll is unintelligible: this spell is not on your class list.',
+          ),
+        ),
+      );
+      return;
+    }
     final canCastNow = canSpendSpellAction(spell, fromScroll: true);
     final copyName = wizardScrollCopyName(spell);
     if (!canCastNow && copyName == null) return;
     final candidates = scrollCastingClasses(character, spell);
-    final withinTier = candidates
+    final withinTierOptions = candidates
         .where((entry) => !entry.requiresCheck)
-        .firstOrNull;
+        .toList();
+    final withinTier = withinTierOptions.firstOrNull;
     final requiresCheck = candidates.isEmpty ? null : withinTier == null;
     final castingClass =
         withinTier?.type ??
@@ -7964,7 +7979,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     ? 'Use Magic Device lets you cast this scroll reliably using Intelligence.'
                     : '${spell.name} is on the ${castingClass!.label} list and within your casting level.'
               : 'Confirm the spell is on your spell list. If it is above the level you can normally cast, make a DC $checkDc spellcasting ability check.'} '
-          'Scroll save DC ${spell.scrollSaveDc}, attack bonus +${spell.scrollAttackBonus}.',
+          'Scroll save DC ${spell.scrollSaveDc}, attack bonus +${spell.scrollAttackBonus}. '
+          '${spell.castingTime == null ? '' : 'Normal casting time: ${spell.castingTime}. Confirm the required casting time; if interrupted, cancel to retain the scroll.'}',
         ),
         actions: [
           TextButton(
@@ -8075,11 +8091,41 @@ class _CharacterOverviewState extends State<CharacterOverview>
             )
           : rollCheck(
               label,
-              character.abilityModifierFor(ability),
+              characterForPhysicalChecks.abilityModifierFor(ability),
               checkAbility: ability,
               describe: describe,
             );
       canCast = roll.total >= checkDc;
+    }
+    if (canCast &&
+        withinTierOptions
+                .map((entry) => scrollCastingAbilityFor(entry.type))
+                .toSet()
+                .length >
+            1) {
+      resolvedScrollAbility = await showDialog<Ability>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Scroll casting ability'),
+          children: [
+            for (final candidate in withinTierOptions)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(
+                  context,
+                  scrollCastingAbilityFor(candidate.type),
+                ),
+                child: Text(
+                  '${candidate.type.label} · ${scrollCastingAbilityFor(candidate.type).label}',
+                ),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || resolvedScrollAbility == null) return;
     }
     if (canCast) {
       await castSpell(
@@ -10648,7 +10694,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             spell.isPatronContact ||
             spell.isMysticArcanum ||
             spell.isPactTomeSpell ||
-            spell.isInventoryScrollReference) &&
+            spell.isInventoryScrollReference ||
+            fromScroll && spell.castingTime != null) &&
         currentMode == CharacterMode.combat &&
         !{
           'action',
@@ -20040,21 +20087,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<bool> confirmWeaponReactionTurn(String attackDescription) async {
-    if (!characterState.activeConditions.contains(steadyAimCondition) &&
-        pendingBeastMultiattack.isEmpty) {
+  Future<bool> confirmWeaponReactionTurn(
+    String attackDescription, {
+    bool askForRage = false,
+    void Function(bool)? onTurnConfirmed,
+  }) async {
+    final steadyAim = characterState.activeConditions.contains(
+      steadyAimCondition,
+    );
+    final hasPendingMultiattack = pendingBeastMultiattack.isNotEmpty;
+    final checkRage =
+        askForRage && characterState.isRaging && !hasPersistentRage;
+    if (!steadyAim && !hasPendingMultiattack && !checkRage) {
       return true;
     }
     final sameTurn = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          characterState.activeConditions.contains(steadyAimCondition)
+          steadyAim
               ? 'Steady Aim · Reaction turn'
-              : 'Multiattack · Reaction turn',
+              : hasPendingMultiattack
+              ? 'Multiattack · Reaction turn'
+              : 'Rage · Reaction turn',
         ),
         content: Text(
-          'Is this $attackDescription on your own current turn? Steady Aim and any remaining Beast Multiattack attacks expire when that turn ends.',
+          'Is this $attackDescription on your own current turn? '
+          '${steadyAim || hasPendingMultiattack ? 'Steady Aim and any remaining Beast Multiattack attacks expire when that turn ends. ' : ''}'
+          '${checkRage ? 'An attack against an enemy on your own turn extends Rage.' : ''}',
         ),
         actions: [
           TextButton(
@@ -20067,7 +20127,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Same turn'),
+            child: Text(checkRage ? 'Enemy on my own turn' : 'Same turn'),
           ),
         ],
       ),
@@ -20078,12 +20138,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
         usedCombatActions.contains(CombatActionCost.reaction)) {
       return false;
     }
-    if (!sameTurn && !await beginAnotherCreatureTurn()) return false;
+    if (!sameTurn &&
+        (steadyAim || hasPendingMultiattack) &&
+        !await beginAnotherCreatureTurn()) {
+      return false;
+    }
+    onTurnConfirmed?.call(sameTurn);
     return true;
   }
 
   Future<void> useRetaliation() async {
     if (!canRetaliate) return;
+    var ownTurnEnemy = false;
     final form = activeWildShape;
     final weapons = characterInCombat.weapons
         .where(
@@ -20094,39 +20160,49 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .toList();
     final choice = await showDialog<(String, bool)>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Retaliation · Confirm triggering damage'),
-        children: [
-          Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Confirm you just took damage from the creature within 5 feet that you will attack. Enter the incoming damage separately. Spend your Reaction for one melee response against that creature. No Rage use, Action or Bonus Action is spent. '
-              '${form == null ? 'Choose a melee weapon or Unarmed Strike.' : 'Confirm your form is physically capable of this response. Only its current melee attack is available.'}',
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => SimpleDialog(
+          title: const Text('Retaliation · Confirm triggering damage'),
+          children: [
+            Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Confirm you just took damage from the creature within 5 feet that you will attack. Enter the incoming damage separately. Spend your Reaction for one melee response against that creature. No Rage use, Action or Bonus Action is spent. '
+                '${form == null ? 'Choose a melee weapon or Unarmed Strike.' : 'Confirm your form is physically capable of this response. Only its current melee attack is available.'}',
+              ),
             ),
-          ),
-          for (final weapon in weapons) ...[
-            SimpleDialogOption(
-              onPressed: () =>
-                  Navigator.pop(context, (weapon.actionKey, false)),
-              child: Text('Retaliate with ${weapon.name}'),
-            ),
-            if (hasTacticalMaster && weapon.mastery != null)
+            if (characterState.isRaging && !hasPersistentRage)
+              CheckboxListTile(
+                title: const Text('Enemy on my own turn'),
+                subtitle: const Text('This response can extend Rage.'),
+                value: ownTurnEnemy,
+                onChanged: (value) =>
+                    refresh(() => ownTurnEnemy = value ?? false),
+              ),
+            for (final weapon in weapons) ...[
               SimpleDialogOption(
                 onPressed: () =>
-                    Navigator.pop(context, (weapon.actionKey, true)),
-                child: Text('Tactical Master · ${weapon.name}'),
+                    Navigator.pop(context, (weapon.actionKey, false)),
+                child: Text('Retaliate with ${weapon.name}'),
               ),
-          ],
-          if (form == null)
+              if (hasTacticalMaster && weapon.mastery != null)
+                SimpleDialogOption(
+                  onPressed: () =>
+                      Navigator.pop(context, (weapon.actionKey, true)),
+                  child: Text('Tactical Master · ${weapon.name}'),
+                ),
+            ],
+            if (form == null)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, ('unarmed', false)),
+                child: const Text('Retaliate with Unarmed Strike'),
+              ),
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, ('unarmed', false)),
-              child: const Text('Retaliate with Unarmed Strike'),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
             ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
     if (!mounted || choice == null || !canRetaliate) return;
@@ -20141,13 +20217,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
         return;
       }
     }
-    if (!await confirmWeaponReactionTurn('Retaliation attack') ||
+    if (!await confirmWeaponReactionTurn(
+          'Retaliation attack',
+          onTurnConfirmed: (sameTurn) => ownTurnEnemy = sameTurn,
+        ) ||
         !mounted ||
         !canRetaliate) {
       return;
     }
     if (key == 'unarmed') {
-      await useUnarmedStrike(asReaction: true);
+      await useUnarmedStrike(
+        asReaction: true,
+        rageReactionOnOwnTurn: ownTurnEnemy,
+      );
     } else {
       final liveWeapon = characterInCombat.weapons
           .where((entry) => entry.actionKey == key)
@@ -20157,6 +20239,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         liveWeapon,
         asReaction: true,
         retaliation: true,
+        rageReactionOnOwnTurn: ownTurnEnemy,
         tacticalMastery: mastery,
       );
     }
@@ -20205,6 +20288,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool asBonusAction = false,
     bool asFlurry = false,
     bool asReaction = false,
+    bool rageReactionOnOwnTurn = false,
     bool asHasteAction = false,
   }) async {
     if (cloudMovementOnly) return;
@@ -20310,7 +20394,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     } else {
       spendAttackActionAttack();
     }
-    if (characterState.isRaging && !asReaction) extendRage();
+    if (characterState.isRaging && (!asReaction || rageReactionOnOwnTurn)) {
+      extendRage();
+    }
     final effective = characterForPhysicalChecks;
     final strength = effective.abilityModifierFor(Ability.strength);
     final dexterity = effective.abilityModifierFor(Ability.dexterity);
@@ -20582,6 +20668,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? scrollName,
     bool asReaction = false,
     bool retaliation = false,
+    bool rageReactionOnOwnTurn = false,
     bool? beastTargetAdvantageChoice,
     bool imbueWithSacredWeapon = false,
     bool asHasteAction = false,
@@ -20741,7 +20828,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       setState(() => expendedBeastAttacks.add(action.id));
       publishSession();
     }
-    if (action is Weapon && characterState.isRaging && !asReaction) {
+    if (action is Weapon &&
+        characterState.isRaging &&
+        (!asReaction || rageReactionOnOwnTurn)) {
       extendRage();
     }
     if (ownWeaponAttack && action.isLight) {
@@ -27439,14 +27528,84 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final attempts = characterState.relentlessRageAttempts;
     final dc = 10 + 5 * attempts;
     final hp = (2 * barbarianLevel).clamp(1, damaged.maxHp);
+    final before = characterState;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: const Text('Relentless Rage?'),
+        content: Text(
+          'This damage would reduce you to 0 Hit Points. You can attempt a DC $dc Constitution saving throw to remain standing at $hp HP. Each attempt increases the DC by 5 until you finish a Short or Long Rest.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Decline'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Roll Relentless Rage save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true || !identical(before, characterState)) {
+      return damaged;
+    }
+    final save = characterForPhysicalChecks.savingThrowFor(
+      Ability.constitution,
+    );
+    final mode = prospectiveD20Mode();
     var roll = rollCheck(
       'Relentless Rage',
-      characterForPhysicalChecks.savingThrowFor(Ability.constitution).modifier,
+      save.modifier,
+      savingThrow: true,
+      checkAbility: Ability.constitution,
       describe: (roll) => roll.total >= dc
           ? 'DC $dc · Remain conscious at $hp HP'
           : 'DC $dc · Failed save',
     );
     roll = await boostFailedSaveWithDarkLuck(roll, dc: dc);
+    if (!mounted) return damaged;
+    final indomitable = resourceWithId(indomitableResourceId);
+    final fighterLevel = character.levelInClass('Fighter');
+    if (roll.total < dc &&
+        fighterLevel >= 9 &&
+        indomitable != null &&
+        remainingUses(indomitable) > 0) {
+      final reroll = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Indomitable'),
+          content: Text(
+            'Relentless Rage failed against DC $dc. Spend one Indomitable use to reroll with +$fighterLevel? You must accept the new result.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Keep Result'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Reroll Failed Save'),
+            ),
+          ],
+        ),
+      );
+      if (mounted && reroll == true && spendCastResource(indomitable.id)) {
+        roll = rollCheck(
+          'Relentless Rage · Indomitable',
+          save.modifier + fighterLevel,
+          savingThrow: true,
+          checkAbility: Ability.constitution,
+          modeOverride: mode,
+          allowLucky: false,
+          describe: (roll) => roll.total >= dc
+              ? 'DC $dc · Remain conscious at $hp HP'
+              : 'DC $dc · Failed save',
+        );
+      }
+    }
     return damaged.copyWith(
       relentlessRageAttempts: attempts + 1,
       currentHp: roll.total >= dc ? hp : 0,
@@ -32124,7 +32283,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (weapon != null && !requireBeastAttackReady(weapon)) return;
-    if (weapon != null && !await confirmWeaponReactionTurn('readied attack')) {
+    var rageReactionOnOwnTurn = false;
+    if (weapon != null &&
+        !await confirmWeaponReactionTurn(
+          'readied attack',
+          askForRage: true,
+          onTurnConfirmed: (sameTurn) => rageReactionOnOwnTurn = sameTurn,
+        )) {
       return;
     }
     if (!mounted) return;
@@ -32166,6 +32331,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       await rollAttack(
         weapon,
         asReaction: true,
+        rageReactionOnOwnTurn: rageReactionOnOwnTurn,
         beastTargetAdvantageChoice: beastTargetAdvantage,
         tacticalMastery: mastery,
       );
@@ -32735,6 +32901,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
       magicItemAbilityCheckBonus: magicItemAbilityCheckBonus,
       magicItemSleightOfHandBonus: magicItemSleightOfHandBonus,
+      magicItemFreeAction: magicItemFreeAction,
+      magicItemWebImmunity: hasActiveMagicItem('cloak of arachnida'),
       magicItemResistances: magicItemResistanceNames,
       magicItemPoisonImmunity: hasActiveMagicItem(
         'periapt of proof against poison',

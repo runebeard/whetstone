@@ -4894,6 +4894,8 @@ void main() {
     }
 
     await takeDamage(34);
+    await tester.tap(find.text('Roll Relentless Rage save'));
+    await tester.pumpAndSettle();
     expect(latest.characterState.currentHp, 22);
     expect(latest.characterState.isRaging, isTrue);
     expect(
@@ -4903,6 +4905,8 @@ void main() {
       1,
     );
     await takeDamage(22);
+    await tester.tap(find.text('Roll Relentless Rage save'));
+    await tester.pumpAndSettle();
     expect(latest.characterState.currentHp, 0);
     expect(latest.characterState.isRaging, isFalse);
     expect(latest.characterState.relentlessRageAttempts, 2);

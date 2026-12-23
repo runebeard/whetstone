@@ -201,6 +201,14 @@ class ExplorationModeView extends StatelessWidget {
                 characterState.concentrationArmourBonusFor(character),
             conditionProtections: (state) =>
                 state.conditionProtectionsFor(character),
+            magicMovementWard: character.magicItemFreeAction
+                ? 'Ring of Free Action'
+                : characterState.hasEffectiveTimedSpellCondition(
+                    freedomOfMovementCondition,
+                  )
+                ? 'Freedom of Movement'
+                : null,
+            magicItemWebImmunity: character.magicItemWebImmunity,
             walkingSpeed: walkingSpeed,
             matchingClimbAndSwim: matchingClimbAndSwim,
             matchingClimb: matchingClimb,

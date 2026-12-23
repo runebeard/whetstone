@@ -87,6 +87,10 @@ void main() {
       await tester.enterText(find.byType(TextField), '$damage');
       await tester.tap(find.text('🗡 Damage'));
       await tester.pumpAndSettle();
+      if (scenario != 'massive' && scenario != 'nonfatal') {
+        await tester.tap(find.text('Roll Relentless Rage save'));
+        await tester.pumpAndSettle();
+      }
       final offered = [
         'boost',
         'failed-boost',

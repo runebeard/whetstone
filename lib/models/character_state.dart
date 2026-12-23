@@ -58,6 +58,7 @@ const bootsSpeedCondition = 'Boots of Speed · Active';
 const wingedBootsCondition = 'Winged Boots · Flying';
 const broomLightLoadCondition = 'Broom of Flying · 50-ft. flight';
 const broomHeavyLoadCondition = 'Broom of Flying · 30-ft. flight';
+const batCloakFlightCondition = 'Cloak of the Bat · Flying';
 const insectStaffCloudCondition = 'Staff of Swarming Insects · Insect Cloud';
 const utilityPotionConditions = {
   potionFlyingCondition,
@@ -1257,6 +1258,8 @@ class CharacterState {
       'Broom of Flying · Fly Speed 50 ft. while carrying 200 lb. or less.',
     if (activeConditions.contains(broomHeavyLoadCondition))
       'Broom of Flying · Fly Speed 30 ft. while carrying over 200 lb., up to 400 lb.',
+    if (activeConditions.contains(batCloakFlightCondition))
+      'Cloak of the Bat · Fly Speed 40 ft. while holding the edges in Dim Light or Darkness. End flight if either requirement ceases.',
     if (hasTimedCondition(insectStaffCloudCondition))
       'Insect Cloud · The 30-ft. Emanation is Heavily Obscured for other creatures. Strong wind disperses the cloud.',
     if (hasTimedCondition(metalShellCondition))
@@ -1488,6 +1491,43 @@ class CharacterState {
       : copyWith(
           activeConditions: {...activeConditions}..remove(ragingCondition),
         );
+
+  CharacterState normalizeRageFor(Character character) {
+    if (!isRaging) return this;
+    final barbarianLevel = character.levelInClass('Barbarian');
+    final persistent = barbarianLevel >= 15;
+    if (character.heavyArmourConfirmed ||
+        currentHp <= 0 ||
+        exhaustionLevel >= 6 ||
+        activeConditions.contains('Unconscious') ||
+        (!persistent && !canConcentrate) ||
+        rageTurnsElapsed >= 100) {
+      return endRage();
+    }
+    final immune =
+        barbarianLevel >= 6 &&
+            character.subclasses['Barbarian'] == 'Path of the Berserker'
+        ? const {'Charmed', 'Frightened'}
+        : const <String>{};
+    final remaining = 100 - rageTurnsElapsed;
+    final rounds = persistent
+        ? (conditionTurns[ragingCondition] ?? remaining).clamp(1, remaining)
+        : (conditionTurns[ragingCondition] ?? 2).clamp(
+            1,
+            remaining < 2 ? remaining : 2,
+          );
+    if (conditionTurns[ragingCondition] == rounds &&
+        !activeConditions.any(immune.contains) &&
+        concentrationSpellId == null) {
+      return this;
+    }
+    return copyWith(
+      activeConditions: activeConditions.difference(immune),
+      conditionTurns: {...conditionTurns, ragingCondition: rounds}
+        ..removeWhere((condition, _) => immune.contains(condition)),
+      clearConcentration: concentrationSpellId != null,
+    );
+  }
 
   bool get canConcentrate =>
       currentHp > 0 &&

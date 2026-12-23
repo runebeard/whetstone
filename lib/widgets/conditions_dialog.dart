@@ -24,6 +24,8 @@ class ConditionsDialog extends StatefulWidget {
   final String title;
   final String? guidance;
   final Map<String, String> Function(Set<String>)? protectedConditions;
+  final String? magicMovementWard;
+  final bool webWard;
   final ValueChanged<Set<String>> onChanged;
   final Map<String, int> conditionTurns;
   final ValueChanged<Map<String, int>>? onTimersChanged;
@@ -36,6 +38,8 @@ class ConditionsDialog extends StatefulWidget {
     this.title = 'Conditions',
     this.guidance,
     this.protectedConditions,
+    this.magicMovementWard,
+    this.webWard = false,
     required this.onChanged,
     this.conditionTurns = const {},
     this.onTimersChanged,
@@ -60,7 +64,44 @@ class _ConditionsDialogState extends State<ConditionsDialog> {
     exhaustion = widget.exhaustionLevel;
   }
 
-  void toggleCondition(String condition, bool isSelected) {
+  Future<void> toggleCondition(String condition, bool isSelected) async {
+    final magicWard =
+        isSelected && const {'Paralyzed', 'Restrained'}.contains(condition)
+        ? widget.magicMovementWard
+        : null;
+    final webWard =
+        isSelected &&
+        widget.webWard &&
+        const {'Restrained', 'Grappled'}.contains(condition);
+    if (magicWard != null || webWard) {
+      final apply = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text('$condition · Source'),
+          children: [
+            if (magicWard != null)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text('Magical effect · Prevented by $magicWard'),
+              ),
+            if (webWard)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Web · Prevented by Cloak of Arachnida'),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Other source · Record condition'),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || apply != true) return;
+    }
     setState(() {
       if (isSelected) {
         selectedConditions.add(condition);
@@ -139,7 +180,7 @@ class _ConditionsDialogState extends State<ConditionsDialog> {
                 Text(
                   exhaustion == 6
                       ? 'Six levels cause death. Resolve revival at the table; a rest cannot remove this.'
-                      : 'D20 Tests: −${2 * exhaustion}. Reduce Speed by ${5 * exhaustion} feet at the table. A Long Rest removes one level.',
+                      : 'D20 Tests: −${2 * exhaustion}. Speed is reduced by ${5 * exhaustion} feet. A Long Rest removes one level.',
                 ),
                 const Divider(),
               ],

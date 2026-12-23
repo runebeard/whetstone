@@ -119,9 +119,12 @@ void main() {
       },
     );
   }
-  for (final unarmed in [false, true]) {
+  for (final (unarmed, ownTurn) in [
+    for (final unarmed in [false, true])
+      for (final ownTurn in [false, true]) (unarmed, ownTurn),
+  ]) {
     testWidgets(
-      'Retaliation unarmed=$unarmed spends shared Reaction and preserves Attack budget and Rage',
+      'Retaliation unarmed=$unarmed ownTurn=$ownTurn spends shared Reaction and tracks Rage extension',
       (tester) async {
         final character = seedCharacters.first.copyWith(
           characterClass: 'Barbarian',
@@ -195,6 +198,10 @@ void main() {
             false,
           );
           await open();
+          if (ownTurn) {
+            await tester.tap(find.text('Enemy on my own turn'));
+            await tester.pumpAndSettle();
+          }
           await tester.tap(find.text('Retaliate with Unarmed Strike'));
           await tester.pumpAndSettle();
           await tester.tap(find.text('Damage').last);
@@ -203,6 +210,10 @@ void main() {
           await tester.pumpAndSettle();
           expect(session.timeline.first.title, 'Unarmed Strike Damage: 8');
         } else {
+          if (ownTurn) {
+            await tester.tap(find.text('Enemy on my own turn'));
+            await tester.pumpAndSettle();
+          }
           await tester.tap(find.text('Retaliate with Test blade'));
           await tester.pumpAndSettle();
           expect(session.timeline.first.title, 'Test blade Attack: 10');
@@ -211,7 +222,10 @@ void main() {
         expect(session.attackActionAttacksRemaining, 1);
         expect(session.characterState.currentHp, 22);
         expect(session.characterState.resourceValues[rageResourceId], 1);
-        expect(session.characterState.conditionTurns[ragingCondition], 1);
+        expect(
+          session.characterState.conditionTurns[ragingCondition],
+          ownTurn ? 2 : 1,
+        );
         expect(dice.index, 1);
         session = CharacterSession.fromJson(session.toJson());
         await tester.pumpWidget(app());

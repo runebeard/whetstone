@@ -23,6 +23,8 @@ class CombatSummary extends StatefulWidget {
   final int? magicArmourClass;
   final int armourClassBonus;
   final Map<String, String> Function(CharacterState)? conditionProtections;
+  final String? magicMovementWard;
+  final bool magicItemWebImmunity;
   final int? walkingSpeed;
   final bool matchingClimbAndSwim;
   final bool matchingClimb;
@@ -53,6 +55,8 @@ class CombatSummary extends StatefulWidget {
     this.magicArmourClass,
     this.armourClassBonus = 0,
     this.conditionProtections,
+    this.magicMovementWard,
+    this.magicItemWebImmunity = false,
     this.walkingSpeed,
     this.matchingClimbAndSwim = false,
     this.matchingClimb = false,
@@ -302,6 +306,8 @@ class _CombatSummaryState extends State<CombatSummary> {
       context: context,
       builder: (context) => ConditionsDialog(
         activeConditions: characterState.activeConditions,
+        magicMovementWard: widget.magicMovementWard,
+        webWard: widget.magicItemWebImmunity,
         protectedConditions: (conditions) =>
             widget.conditionProtections?.call(
               characterState.copyWith(activeConditions: conditions),

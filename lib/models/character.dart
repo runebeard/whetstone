@@ -122,6 +122,8 @@ class Character {
   final int magicItemSpellSaveDcBonus;
   final int magicItemAbilityCheckBonus;
   final int magicItemSleightOfHandBonus;
+  final bool magicItemFreeAction;
+  final bool magicItemWebImmunity;
   final Set<String> magicItemResistances;
   final bool magicItemPoisonImmunity;
   final bool magicItemColdReduction;
@@ -242,6 +244,8 @@ class Character {
     this.magicItemSpellSaveDcBonus = 0,
     this.magicItemAbilityCheckBonus = 0,
     this.magicItemSleightOfHandBonus = 0,
+    this.magicItemFreeAction = false,
+    this.magicItemWebImmunity = false,
     this.magicItemResistances = const {},
     this.magicItemPoisonImmunity = false,
     this.magicItemColdReduction = false,
@@ -319,6 +323,8 @@ class Character {
     int? magicItemSpellSaveDcBonus,
     int? magicItemAbilityCheckBonus,
     int? magicItemSleightOfHandBonus,
+    bool? magicItemFreeAction,
+    bool? magicItemWebImmunity,
     Set<String>? magicItemResistances,
     bool? magicItemPoisonImmunity,
     bool? magicItemColdReduction,
@@ -404,6 +410,8 @@ class Character {
           magicItemAbilityCheckBonus ?? this.magicItemAbilityCheckBonus,
       magicItemSleightOfHandBonus:
           magicItemSleightOfHandBonus ?? this.magicItemSleightOfHandBonus,
+      magicItemFreeAction: magicItemFreeAction ?? this.magicItemFreeAction,
+      magicItemWebImmunity: magicItemWebImmunity ?? this.magicItemWebImmunity,
       magicItemResistances: magicItemResistances ?? this.magicItemResistances,
       magicItemPoisonImmunity:
           magicItemPoisonImmunity ?? this.magicItemPoisonImmunity,
