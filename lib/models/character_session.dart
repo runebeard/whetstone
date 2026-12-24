@@ -71,6 +71,7 @@ class CharacterSession {
   final bool sneakAttackUsedThisTurn;
   final bool savageAttackerUsedThisTurn;
   final bool tavernBrawlerPushUsedThisTurn;
+  final bool punchAndGrabUsedThisTurn;
   final bool steadyAimAttackPending;
   final bool selfRestorationUsedThisTurn;
   final bool stunningStrikeUsedThisTurn;
@@ -150,6 +151,7 @@ class CharacterSession {
     this.sneakAttackUsedThisTurn = false,
     this.savageAttackerUsedThisTurn = false,
     this.tavernBrawlerPushUsedThisTurn = false,
+    this.punchAndGrabUsedThisTurn = false,
     this.steadyAimAttackPending = false,
     this.selfRestorationUsedThisTurn = false,
     this.stunningStrikeUsedThisTurn = false,
@@ -408,6 +410,8 @@ class CharacterSession {
         'savageAttackerUsedThisTurn': true,
       if (isInCombat && tavernBrawlerPushUsedThisTurn)
         'tavernBrawlerPushUsedThisTurn': true,
+      if (isInCombat && punchAndGrabUsedThisTurn)
+        'punchAndGrabUsedThisTurn': true,
       if (isInCombat && fleetStepUsedThisTurn) 'fleetStepUsedThisTurn': true,
       if (isInCombat && stepOfWindUsedThisTurn) 'stepOfWindUsedThisTurn': true,
       if (isInCombat && attackRollMadeThisTurn) 'attackRollMadeThisTurn': true,
@@ -655,6 +659,9 @@ class CharacterSession {
           json['savageAttackerUsedThisTurn'] as bool? ?? false,
       tavernBrawlerPushUsedThisTurn:
           json['tavernBrawlerPushUsedThisTurn'] as bool? ?? false,
+      punchAndGrabUsedThisTurn:
+          json['isInCombat'] == true &&
+          json['punchAndGrabUsedThisTurn'] == true,
       steadyAimAttackPending: json['steadyAimAttackPending'] as bool? ?? false,
       fleetStepUsedThisTurn: json['fleetStepUsedThisTurn'] as bool? ?? false,
       stepOfWindUsedThisTurn: json['stepOfWindUsedThisTurn'] as bool? ?? false,

@@ -804,6 +804,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool sneakAttackUsedThisTurn = false;
   bool savageAttackerUsedThisTurn = false;
   bool tavernBrawlerPushUsedThisTurn = false;
+  bool punchAndGrabUsedThisTurn = false;
+  bool grapplerAttackArmed = false;
   bool steadyAimAttackPending = false;
   bool selfRestorationUsedThisTurn = false;
   bool stunningStrikeUsedThisTurn = false;
@@ -1118,6 +1120,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           widget.initialSession.savageAttackerUsedThisTurn;
       tavernBrawlerPushUsedThisTurn =
           widget.initialSession.tavernBrawlerPushUsedThisTurn;
+      punchAndGrabUsedThisTurn = widget.initialSession.punchAndGrabUsedThisTurn;
       stunningStrikeUsedThisTurn =
           widget.initialSession.stunningStrikeUsedThisTurn;
       selfRestorationUsedThisTurn =
@@ -1366,6 +1369,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
         savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,
         tavernBrawlerPushUsedThisTurn: tavernBrawlerPushUsedThisTurn,
+        punchAndGrabUsedThisTurn: punchAndGrabUsedThisTurn,
         steadyAimAttackPending: steadyAimAttackPending,
         selfRestorationUsedThisTurn: selfRestorationUsedThisTurn,
         stunningStrikeUsedThisTurn: stunningStrikeUsedThisTurn,
@@ -18983,6 +18987,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     lifedrinkerUsedThisTurn = false;
     savageAttackerUsedThisTurn = false;
     tavernBrawlerPushUsedThisTurn = character.hasOriginFeat('tavernBrawler');
+    punchAndGrabUsedThisTurn = character.hasGrappler;
+    grapplerAttackArmed = false;
     stunningStrikeUsedThisTurn = false;
     flurryAttacksRemaining = 0;
     steadyAimAttackPending = false;
@@ -20345,6 +20351,40 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> offerPunchAndGrab(int dc) async {
+    bool eligible() =>
+        mounted &&
+        currentMode == CharacterMode.combat &&
+        character.hasGrappler &&
+        characterState.canConcentrate &&
+        !punchAndGrabUsedThisTurn;
+    if (!eligible()) return;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Grappler · Punch and Grab'),
+        scrollable: true,
+        content: Text(
+          'You hit with an Unarmed Strike on your Attack action. Confirm a free hand, reach and a creature no more than one size larger. Attempt a grapple against DC $dc without spending another attack. The attempt uses this turn’s benefit even if the target saves.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Skip'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Apply Punch and Grab'),
+          ),
+        ],
+      ),
+    );
+    if (apply != true || !eligible()) return;
+    punchAndGrabUsedThisTurn = true;
+    publishSession();
+    await resolveUnarmedSave('Grapple', dc, source: 'Punch and Grab');
+  }
+
   Future<void> useUnarmedStrike({
     bool asBonusAction = false,
     bool asFlurry = false,
@@ -20599,12 +20639,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
         damageType: hit,
       );
       if (asFlurry) await resolveOpenHandTechnique();
+      if (!asFlurry && !asBonusAction && !asReaction) {
+        await offerPunchAndGrab(8 + modifier + character.proficiencyBonus);
+      }
       if (!asFlurry && !asBonusAction && !asReaction && damage > 0) {
         await offerTavernBrawlerPush();
       }
       return;
     }
-    final dc = 8 + modifier + character.proficiencyBonus;
+    await resolveUnarmedSave(choice, 8 + modifier + character.proficiencyBonus);
+  }
+
+  Future<void> resolveUnarmedSave(
+    String choice,
+    int dc, {
+    String? source,
+  }) async {
+    final label = source ?? choice;
     final effect = choice == 'Grapple'
         ? 'Target Grappled (escape DC $dc).'
         : choice == 'Shove · Prone'
@@ -20612,14 +20663,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : 'Push the target 5 feet away.';
     recordSessionEvent(
       SessionEventType.combat,
-      '$choice attempt',
+      '$label attempt',
       detail:
           'Target chooses a DC $dc Strength or Dexterity save. On failure: $effect',
     );
     final failed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('$choice saving throw'),
+        title: Text('$label saving throw'),
         content: Text(
           'The target chooses a DC $dc Strength or Dexterity save. '
           'On failure: $effect Resolve target rolls, immunities and conditions at the table.',
@@ -20643,7 +20694,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!mounted || failed == null) return;
     recordSessionEvent(
       SessionEventType.combat,
-      '$choice · ${failed ? 'failed save' : 'successful save'}',
+      '$label · ${failed ? 'failed save' : 'successful save'}',
       detail: failed ? effect : 'The target avoids the effect.',
     );
   }
@@ -23910,6 +23961,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     peerlessSkillRoll = null;
     darkLuckRoll = null;
     if (attackRoll) {
+      if (grapplerAttackArmed) {
+        grapplerAttackArmed = false;
+        if (character.hasGrappler && currentMode == CharacterMode.combat) {
+          hasAdvantage = true;
+        }
+      }
       recordAttackForReckless(asReaction: reactionAttack);
       hasAdvantage =
           hasAdvantage ||
@@ -28435,6 +28492,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingPreciseHunterTarget = null;
     luckyAdvantageArmed = false;
     levelledSpellCastThisTurn = false;
+    punchAndGrabUsedThisTurn = false;
+    grapplerAttackArmed = false;
     castingSlotSpentThisTurn = false;
     concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
@@ -30666,6 +30725,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       sneakAttackUsedThisTurn = false;
       savageAttackerUsedThisTurn = false;
       tavernBrawlerPushUsedThisTurn = false;
+      punchAndGrabUsedThisTurn = false;
+      grapplerAttackArmed = false;
       stunningStrikeUsedThisTurn = false;
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
@@ -32543,6 +32604,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       sneakAttackUsedThisTurn = false;
       savageAttackerUsedThisTurn = false;
       tavernBrawlerPushUsedThisTurn = false;
+      punchAndGrabUsedThisTurn = false;
+      grapplerAttackArmed = false;
       stunningStrikeUsedThisTurn = false;
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
@@ -32768,6 +32831,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       sneakAttackUsedThisTurn = false;
       savageAttackerUsedThisTurn = false;
       tavernBrawlerPushUsedThisTurn = false;
+      punchAndGrabUsedThisTurn = false;
+      grapplerAttackArmed = false;
       stunningStrikeUsedThisTurn = false;
       flurryAttacksRemaining = 0;
       steadyAimAttackPending = false;
@@ -34733,6 +34798,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       sneakAttackUsedThisTurn: sneakAttackUsedThisTurn,
       savageAttackerUsedThisTurn: savageAttackerUsedThisTurn,
       tavernBrawlerPushUsedThisTurn: tavernBrawlerPushUsedThisTurn,
+      punchAndGrabUsedThisTurn: punchAndGrabUsedThisTurn,
+      grapplerAttackArmed: grapplerAttackArmed,
+      onGrapplerAttack: character.hasGrappler && characterState.canConcentrate
+          ? () => setState(() => grapplerAttackArmed = !grapplerAttackArmed)
+          : null,
       onNewSneakAttackTurn: confirmNewSneakAttackTurn,
       onSteadyAim: character.levelInClass('Rogue') >= 3 ? useSteadyAim : null,
       onSelfRestoration:

@@ -167,6 +167,9 @@ class CombatModeView extends StatelessWidget {
   final bool sneakAttackUsedThisTurn;
   final bool savageAttackerUsedThisTurn;
   final bool tavernBrawlerPushUsedThisTurn;
+  final bool punchAndGrabUsedThisTurn;
+  final bool grapplerAttackArmed;
+  final VoidCallback? onGrapplerAttack;
   final VoidCallback? onNewSneakAttackTurn;
   final VoidCallback? onTriggerReadiedAction;
   final VoidCallback? onTriggerReadiedTacticalAttack;
@@ -327,6 +330,9 @@ class CombatModeView extends StatelessWidget {
     this.sneakAttackUsedThisTurn = false,
     this.savageAttackerUsedThisTurn = false,
     this.tavernBrawlerPushUsedThisTurn = false,
+    this.punchAndGrabUsedThisTurn = false,
+    this.grapplerAttackArmed = false,
+    this.onGrapplerAttack,
     this.onNewSneakAttackTurn,
     this.onTriggerReadiedAction,
     this.onTriggerReadiedTacticalAttack,
@@ -362,6 +368,23 @@ class CombatModeView extends StatelessWidget {
             onPressed: onUnarmedStrike,
             child: const Text('Unarmed Strike'),
           ),
+        if (title == 'Attacks' && onGrapplerAttack != null) ...[
+          FilterChip(
+            label: const Text(
+              'Grappler · Next attack against a creature I grapple',
+            ),
+            selected: grapplerAttackArmed,
+            onSelected: (_) => onGrapplerAttack!(),
+          ),
+          Text(
+            punchAndGrabUsedThisTurn
+                ? 'Punch and Grab used this turn'
+                : 'Punch and Grab available on an Attack-action hit',
+          ),
+          const Text(
+            'Fast Wrestler · No extra movement cost to move a grappled creature your size or smaller.',
+          ),
+        ],
         if (title == 'Attacks' && onFleetStep != null)
           OutlinedButton(
             onPressed: canUseFleetStep ? onFleetStep : null,

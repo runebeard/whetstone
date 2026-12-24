@@ -479,6 +479,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       sneakAttackUsedThisTurn: session.sneakAttackUsedThisTurn,
       savageAttackerUsedThisTurn: session.savageAttackerUsedThisTurn,
       tavernBrawlerPushUsedThisTurn: session.tavernBrawlerPushUsedThisTurn,
+      punchAndGrabUsedThisTurn: session.punchAndGrabUsedThisTurn,
       steadyAimAttackPending: session.steadyAimAttackPending,
       selfRestorationUsedThisTurn: session.selfRestorationUsedThisTurn,
       stunningStrikeUsedThisTurn: session.stunningStrikeUsedThisTurn,

@@ -967,6 +967,11 @@ class Character {
     _ => 0,
   };
 
+  static const grapplerFeatureId = 'dnd-2024-feat-grappler';
+
+  bool get hasGrappler =>
+      level >= 4 && features.any((feature) => feature.id == grapplerFeatureId);
+
   int get attacksPerAction {
     final fighter = levelInClass('Fighter');
     if (fighter >= 20) return 4;

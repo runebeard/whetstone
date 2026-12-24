@@ -69,6 +69,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   late final List<Feature> features;
   late final Set<String> pinnedActionKeys;
   final abilityIncreases = <Ability, int>{};
+  Ability? grapplerIncrease;
   final multiclassSkillChoices = <BuiltInClass, String>{};
   String? bardInstrument;
   final originSpellReplacements = <String, String>{};
@@ -497,7 +498,70 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   }
 
   int get assignedAbilityPoints =>
-      abilityIncreases.values.fold<int>(0, (sum, value) => sum + value);
+      abilityIncreases.values.fold<int>(0, (sum, value) => sum + value) +
+      (grapplerIncrease == null ? 0 : 1);
+
+  bool get hasGrapplerGrant => widget.character.features.any(
+    (feature) => feature.id == Character.grapplerFeatureId,
+  );
+
+  Future<void> chooseGrappler() async {
+    final level = int.tryParse(levelController.text) ?? 0;
+    if (hasGrapplerGrant || grapplerIncrease != null) return;
+    if (level < 4 ||
+        assignedAbilityPoints >=
+            2 * abilityImprovementCount(level, classAllocation)) {
+      showProgressionMessage(
+        'Grappler requires an available improvement at level 4 or higher.',
+      );
+      return;
+    }
+    const scores = [Ability.strength, Ability.dexterity];
+    if (!scores.any((ability) => improvedScore(ability) >= 13)) {
+      showProgressionMessage(
+        'Grappler requires Strength or Dexterity 13 before taking the feat.',
+      );
+      return;
+    }
+    if (scores.every((ability) => improvedScore(ability) >= 20)) {
+      showProgressionMessage(
+        'Strength and Dexterity have both reached the limit of 20.',
+      );
+      return;
+    }
+    final choice = await showDialog<Ability>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Grappler'),
+        children: [
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'Use one improvement to gain Punch and Grab, Attack Advantage and Fast Wrestler. Choose one increase, up to 20.',
+            ),
+          ),
+          for (final ability in scores)
+            if (improvedScore(ability) < 20)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, ability),
+                child: Text(
+                  '${ability.label} +1 · ${improvedScore(ability)} → ${improvedScore(ability) + 1}',
+                ),
+              ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && choice != null) {
+      setState(() {
+        grapplerIncrease = choice;
+        abilityIncreases[choice] = (abilityIncreases[choice] ?? 0) + 1;
+      });
+    }
+  }
 
   int improvedScore(Ability ability) =>
       widget.character.scoreFor(ability) + (abilityIncreases[ability] ?? 0);
@@ -1074,6 +1138,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   feature,
               if (grantsBodyAndMind) bodyAndMindFeature,
               if (grantsPrimalChampion) primalChampionFeature,
+              if (grapplerIncrease case final score?)
+                Feature(
+                  id: Character.grapplerFeatureId,
+                  name: 'Grappler',
+                  summary:
+                      '${score.label} +1 applied. Once on your turn, a successful Unarmed Strike as part of the Attack action can also attempt a grapple. Attacks against a creature you grapple have Advantage. Fast Wrestler removes the extra movement cost when moving a grappled creature of your size or smaller.',
+                ),
               ...equipmentGrants,
               if (needsInstrument)
                 Feature(
@@ -1417,6 +1488,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         onPressed: chooseAbilityImprovement,
                         child: const Text('Choose Ability Score Improvement'),
                       ),
+                    if (primary != null &&
+                        !hasGrapplerGrant &&
+                        grapplerIncrease == null)
+                      TextButton(
+                        key: const ValueKey('advancement-grappler'),
+                        onPressed: chooseGrappler,
+                        child: const Text('Choose Grappler instead'),
+                      ),
                     if (druidLevelAt(
                           int.tryParse(levelController.text) ?? 0,
                           classAllocation,
@@ -1474,6 +1553,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         'Primal Champion · +4 Strength and Constitution, to a maximum of 25. Applied once when reaching Barbarian level 20. Constitution adjusts maximum HP across all levels; current HP is preserved. Recalculate equipment-dependent AC afterward.',
                       ),
                     if (abilityIncreases.isNotEmpty) ...[
+                      if (grapplerIncrease != null)
+                        const Text('Grappler · One improvement used'),
                       Text(
                         abilityIncreases.entries
                             .map(
@@ -1486,7 +1567,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                           'Constitution adds 1 maximum HP per level for each modifier increase.',
                         ),
                       TextButton(
-                        onPressed: () => setState(abilityIncreases.clear),
+                        onPressed: () => setState(() {
+                          abilityIncreases.clear();
+                          grapplerIncrease = null;
+                        }),
                         child: const Text('Clear ability increases'),
                       ),
                     ],
