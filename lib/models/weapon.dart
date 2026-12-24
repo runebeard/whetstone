@@ -103,6 +103,23 @@ class Weapon extends CharacterAction {
   final WeaponCategory? category;
   final WeaponMastery? mastery;
   final List<String> properties;
+
+  bool get needsTwoHandsForDamage =>
+      isMelee &&
+      (properties.any(
+            (value) =>
+                value.toLowerCase().replaceAll(RegExp('[^a-z]'), '') ==
+                'twohanded',
+          ) ||
+          const {
+            'greatclub',
+            'glaive',
+            'greataxe',
+            'greatsword',
+            'halberd',
+            'maul',
+            'pike',
+          }.contains(WeaponMastery.weaponType(name)));
   bool get isLight =>
       properties.any((value) => value.trim().toLowerCase() == 'light') ||
       const {

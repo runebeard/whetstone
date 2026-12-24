@@ -43,6 +43,8 @@ class ProfileModeView extends StatelessWidget {
   final VoidCallback? onDruidicWarrior;
   final VoidCallback? onBlessedWarrior;
   final VoidCallback? onRangerArchery;
+  final VoidCallback? onDefenseStyle;
+  final VoidCallback? onGreatWeaponStyle;
   final VoidCallback? onTwoWeaponFighting;
   final VoidCallback? onMetamagic;
   final VoidCallback? onEditWalkingSpeed;
@@ -84,6 +86,8 @@ class ProfileModeView extends StatelessWidget {
     this.onDruidicWarrior,
     this.onBlessedWarrior,
     this.onRangerArchery,
+    this.onDefenseStyle,
+    this.onGreatWeaponStyle,
     this.onTwoWeaponFighting,
     this.onMetamagic,
     this.onEditWalkingSpeed,
@@ -372,7 +376,7 @@ class ProfileModeView extends StatelessWidget {
               key: const ValueKey('ranger-archery'),
               onPressed: onRangerArchery,
               child: Text(
-                character.hasRangerArchery
+                character.hasArchery
                     ? 'Archery · Fighting Style active'
                     : 'Archery · Choose Fighting Style',
               ),
@@ -383,6 +387,22 @@ class ProfileModeView extends StatelessWidget {
             OutlinedButton(
               onPressed: onTwoWeaponFighting,
               child: const Text('Choose Two-Weapon Fighting'),
+            ),
+          if (character.hasDefenseStyle)
+            Text(
+              'Defense · ${character.defenseStyleClass} · +1 AC while wearing armor',
+            )
+          else if (onDefenseStyle != null)
+            OutlinedButton(
+              onPressed: onDefenseStyle,
+              child: const Text('Choose Defense'),
+            ),
+          if (character.hasGreatWeaponStyle)
+            Text('Great Weapon Fighting · ${character.greatWeaponStyleClass}')
+          else if (onGreatWeaponStyle != null)
+            OutlinedButton(
+              onPressed: onGreatWeaponStyle,
+              child: const Text('Choose Great Weapon Fighting'),
             ),
           if (onHunterPrey != null)
             OutlinedButton(

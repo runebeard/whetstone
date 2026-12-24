@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/class_spells.dart';
 import 'package:whetstone/content/druidic_warrior.dart';
+import 'package:whetstone/content/paladin_spells.dart';
 import 'package:whetstone/content/ranger_fighting_style.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
@@ -11,6 +12,7 @@ import 'package:whetstone/models/spell.dart';
 import 'package:whetstone/models/weapon.dart';
 import 'package:whetstone/persistence/portable_character_document.dart';
 import 'package:whetstone/screens/character_editor.dart';
+import 'package:whetstone/screens/character_overview.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'druidic_warrior_test.dart' as warrior;
 import 'horde_breaker_test.dart' as horde;
@@ -46,6 +48,118 @@ Future<void> confirm(WidgetTester t) async {
 }
 
 void main() {
+  for (final (source, level) in [('Fighter', 1), ('Paladin', 2)]) {
+    testWidgets(
+      '$source grants Archery once and keeps attacks and damage separate',
+      (tester) async {
+        var c = marks
+            .ranger(2)
+            .copyWith(
+              characterClass: source,
+              level: level,
+              weapons: [bow],
+              subclasses: {},
+            );
+        var session = lucky.sessionFor(c);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CharacterOverview(
+              character: c,
+              initialSession: session,
+              onCharacterChanged: (value) => c = value,
+              onSessionChanged: (value) => session = value,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await helpers.tap(tester, find.text('Profile'));
+        await open(tester);
+        expect(find.text('$source Fighting Style · Archery'), findsOneWidget);
+        await confirm(tester);
+        expect(c.archerySource, source);
+        expect(c.hasRangerArchery, isFalse);
+        expect(c.twoWeaponFightingOptions, isNot(contains(source)));
+        expect(c.archeryOptions, isEmpty);
+        final saved = PortableCharacterDocument.decode(
+          PortableCharacterDocument(character: c, session: session).encode(),
+        ).character;
+        expect(saved.attackModifierFor(bow), 7);
+        expect(saved.weapons.single.attackModifier, 5);
+        expect(saved.weapons.single.damageFormula, bow.damageFormula);
+        expect(
+          saved.copyWith(characterClass: 'Wizard').attackModifierFor(bow),
+          5,
+        );
+        expect(
+          chooseArchery(saved, source, confirmedBaseModifiers: true),
+          same(saved),
+        );
+        if (source == 'Paladin') {
+          expect(
+            () => chooseBlessedWarrior(saved, {'Guidance', 'Light'}),
+            throwsArgumentError,
+          );
+        }
+      },
+    );
+  }
+  test(
+    'Champion can take a second distinct style at Fighter ten and retains the first',
+    () {
+      final fighter = marks
+          .ranger(2)
+          .copyWith(
+            characterClass: 'Fighter',
+            level: 9,
+            subclasses: {'Fighter': 'Champion'},
+            twoWeaponFightingClass: 'Fighter',
+          );
+      expect(fighter.archeryOptions, isEmpty);
+      final champion = chooseArchery(
+        fighter.copyWith(level: 10),
+        'Champion',
+        confirmedBaseModifiers: true,
+      );
+      expect(champion.hasArchery, isTrue);
+      expect(champion.hasTwoWeaponFighting, isTrue);
+      final restored = Character.fromJson(champion.toJson());
+      expect(restored.hasTwoWeaponFighting, isTrue);
+      expect(restored.copyWith(level: 9).hasTwoWeaponFighting, isTrue);
+      expect(restored.copyWith(level: 9).hasArchery, isFalse);
+      expect(
+        fighter.copyWith(level: 10, subclasses: {}).archeryOptions,
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'Archery uses the selected class and leaves the other class grant intact',
+    () {
+      final both = marks
+          .ranger(2)
+          .copyWith(level: 3, additionalClassLevels: {'Fighter': 1});
+      expect(both.archeryOptions, ['Fighter', 'Ranger']);
+      final archer = chooseArchery(
+        both,
+        'Fighter',
+        confirmedBaseModifiers: true,
+      );
+      expect(archer.twoWeaponFightingOptions, ['Ranger']);
+      expect(
+        archer.copyWith(twoWeaponFightingClass: 'Ranger').hasTwoWeaponFighting,
+        isTrue,
+      );
+      expect(
+        archer.copyWith(twoWeaponFightingClass: 'Fighter').hasTwoWeaponFighting,
+        isFalse,
+      );
+      expect(
+        () => chooseRangerArchery(archer, confirmedBaseModifiers: true),
+        throwsArgumentError,
+      );
+    },
+  );
   test(
     'choice requires Ranger two, explicit base review and no Druidic Warrior alternative',
     () {

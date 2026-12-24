@@ -148,19 +148,72 @@ class Character {
   final HunterPrey? hunterPrey;
   final HunterDefense? hunterDefense;
   final bool rangerArchery;
-  bool get hasRangerArchery => rangerArchery && levelInClass('Ranger') >= 2;
+  // Older saves only recorded the Ranger grant.
+  final String? archeryClass;
   final String? twoWeaponFightingClass;
-  List<String> get twoWeaponFightingOptions => [
-    if (levelInClass('Fighter') >= 1) 'Fighter',
-    if (levelInClass('Ranger') >= 2 &&
-        !rangerArchery &&
-        druidicWarriorCantrips.isEmpty)
-      'Ranger',
-    if (levelInClass('Paladin') >= 2 && blessedWarriorCantrips.isEmpty)
-      'Paladin',
-  ];
+  final String? defenseStyleClass;
+  final String? greatWeaponStyleClass;
+  String? get archerySource => rangerArchery ? 'Ranger' : archeryClass;
+
+  bool hasStyleGrant(String? source) => switch (source) {
+    'Fighter' => levelInClass('Fighter') >= 1,
+    'Champion' => championLevel >= 10,
+    'Ranger' => levelInClass('Ranger') >= 2 && druidicWarriorCantrips.isEmpty,
+    'Paladin' => levelInClass('Paladin') >= 2 && blessedWarriorCantrips.isEmpty,
+    _ => false,
+  };
+
+  List<String> get unspentStyleGrants {
+    final used = {
+      archerySource,
+      twoWeaponFightingClass,
+      defenseStyleClass,
+      greatWeaponStyleClass,
+    };
+    // Grant the normal Fighter choice first so later level edits suppress
+    // only the additional Champion style.
+    return [
+      if (hasStyleGrant('Fighter') && !used.contains('Fighter'))
+        'Fighter'
+      else if (hasStyleGrant('Champion') && !used.contains('Champion'))
+        'Champion',
+      for (final grant in ['Ranger', 'Paladin'])
+        if (hasStyleGrant(grant) && !used.contains(grant)) grant,
+    ];
+  }
+
+  bool get hasRangerArchery => archerySource == 'Ranger' && hasArchery;
+  bool get hasArchery => hasStyleGrant(archerySource);
+  List<String> get archeryOptions =>
+      archerySource == null ? unspentStyleGrants : [];
   bool get hasTwoWeaponFighting =>
-      twoWeaponFightingOptions.contains(twoWeaponFightingClass);
+      hasStyleGrant(twoWeaponFightingClass) &&
+      twoWeaponFightingClass != archerySource;
+  List<String> get twoWeaponFightingOptions =>
+      twoWeaponFightingClass == null ? unspentStyleGrants : [];
+  bool get hasDefenseStyle =>
+      hasStyleGrant(defenseStyleClass) &&
+      defenseStyleClass != archerySource &&
+      defenseStyleClass != twoWeaponFightingClass;
+  bool get hasGreatWeaponStyle =>
+      hasStyleGrant(greatWeaponStyleClass) &&
+      greatWeaponStyleClass != archerySource &&
+      greatWeaponStyleClass != twoWeaponFightingClass &&
+      greatWeaponStyleClass != defenseStyleClass;
+
+  int defenseBonusFor(Iterable<InventoryItem> equipment) =>
+      hasDefenseStyle &&
+          equipment.any(
+            (item) =>
+                item.equipped &&
+                !item.isDepleted &&
+                (item.armourDetails != null
+                    ? !item.armourDetails!.isShield
+                    : item.armourReferenceName != null &&
+                          item.armourReferenceName != 'shield'),
+          )
+      ? 1
+      : 0;
   // This existing saved confirmation also applies to Fast Movement.
   final bool rovingWithoutHeavyArmour;
   final bool heavyArmourConfirmed;
@@ -268,6 +321,9 @@ class Character {
     this.hunterPrey,
     this.hunterDefense,
     this.rangerArchery = false,
+    this.archeryClass,
+    this.defenseStyleClass,
+    this.greatWeaponStyleClass,
     this.twoWeaponFightingClass,
     this.rovingWithoutHeavyArmour = false,
     this.heavyArmourConfirmed = false,
@@ -346,6 +402,9 @@ class Character {
     HunterPrey? hunterPrey,
     HunterDefense? hunterDefense,
     bool? rangerArchery,
+    String? archeryClass,
+    String? defenseStyleClass,
+    String? greatWeaponStyleClass,
     String? twoWeaponFightingClass,
     bool? rovingWithoutHeavyArmour,
     bool? heavyArmourConfirmed,
@@ -439,6 +498,10 @@ class Character {
       hunterPrey: hunterPrey ?? this.hunterPrey,
       hunterDefense: hunterDefense ?? this.hunterDefense,
       rangerArchery: rangerArchery ?? this.rangerArchery,
+      archeryClass: archeryClass ?? this.archeryClass,
+      defenseStyleClass: defenseStyleClass ?? this.defenseStyleClass,
+      greatWeaponStyleClass:
+          greatWeaponStyleClass ?? this.greatWeaponStyleClass,
       twoWeaponFightingClass:
           twoWeaponFightingClass ?? this.twoWeaponFightingClass,
       rovingWithoutHeavyArmour:
@@ -474,6 +537,9 @@ class Character {
       'hunterPrey': ?hunterPrey?.name,
       'hunterDefense': ?hunterDefense?.name,
       if (rangerArchery) 'rangerArchery': true,
+      if (!rangerArchery) 'archeryClass': ?archeryClass,
+      'defenseStyleClass': ?defenseStyleClass,
+      'greatWeaponStyleClass': ?greatWeaponStyleClass,
       'twoWeaponFightingClass': ?twoWeaponFightingClass,
       if (rovingWithoutHeavyArmour) 'rovingWithoutHeavyArmour': true,
       if (heavyArmourConfirmed) 'heavyArmourConfirmed': true,
@@ -642,6 +708,9 @@ class Character {
       id: json['id'] as String,
       name: json['name'] as String,
       rangerArchery: json['rangerArchery'] as bool? ?? false,
+      archeryClass: json['archeryClass'] as String?,
+      defenseStyleClass: json['defenseStyleClass'] as String?,
+      greatWeaponStyleClass: json['greatWeaponStyleClass'] as String?,
       twoWeaponFightingClass: json['twoWeaponFightingClass'] as String?,
       rovingWithoutHeavyArmour:
           json['rovingWithoutHeavyArmour'] as bool? ?? false,
@@ -882,7 +951,7 @@ class Character {
       name == null ? null : Ability.values.byName(name as String);
 
   int? attackModifierFor(CharacterAction action) {
-    if (action is Weapon && hasRangerArchery && action.isRanged) {
+    if (action is Weapon && hasArchery && action.isRanged) {
       return action.attackModifier + 2;
     }
     if (action case Spell(

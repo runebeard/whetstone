@@ -1,6 +1,9 @@
 part of 'character_overview.dart';
 
 extension _ArmourActions on _CharacterOverviewState {
+  int get defenseStyleBonus =>
+      activeWildShape == null ? character.defenseBonusFor(inventory) : 0;
+
   int get armourStrengthSpeedPenalty =>
       activeWildShape == null &&
           !magicItemStridingBoots &&
@@ -174,6 +177,10 @@ extension _ArmourActions on _CharacterOverviewState {
                 ),
                 const SizedBox(height: 12),
                 Text('Armor Class $total'),
+                if (character.hasDefenseStyle && armor != null)
+                  Text(
+                    'Defense adds +1 separately · Effective AC ${total + 1} before magic items and spells.',
+                  ),
                 if (armor?.stealthDisadvantage == true)
                   const Text('Disadvantage on Stealth checks.'),
                 if (strengthPenalty)

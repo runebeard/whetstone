@@ -3,15 +3,27 @@ import '../models/character.dart';
 Character chooseRangerArchery(
   Character character, {
   required bool confirmedBaseModifiers,
+}) => chooseArchery(
+  character,
+  'Ranger',
+  confirmedBaseModifiers: confirmedBaseModifiers,
+);
+
+Character chooseArchery(
+  Character character,
+  String source, {
+  required bool confirmedBaseModifiers,
 }) {
-  if (character.levelInClass('Ranger') < 2 ||
-      character.druidicWarriorCantrips.isNotEmpty ||
-      (character.hasTwoWeaponFighting &&
-          character.twoWeaponFightingClass == 'Ranger') ||
-      !confirmedBaseModifiers) {
+  if (confirmedBaseModifiers &&
+      character.hasArchery &&
+      character.archerySource == source) {
+    return character;
+  }
+  if (!confirmedBaseModifiers || !character.archeryOptions.contains(source)) {
     throw ArgumentError(
-      'Confirm this Ranger Fighting Style choice and review base weapon modifiers.',
+      'Choose an available Fighting Style grant and review base weapon modifiers.',
     );
   }
-  return character.copyWith(rangerArchery: true);
+  if (source == 'Ranger') return character.copyWith(rangerArchery: true);
+  return character.copyWith(archeryClass: source);
 }

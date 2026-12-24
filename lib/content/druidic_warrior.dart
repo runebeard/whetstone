@@ -46,7 +46,7 @@ Character chooseDruidicWarrior(
   required bool confirmedStyle,
   required bool replacementAvailable,
 }) {
-  if (c.rangerArchery ||
+  if ((!hasDruidicWarrior(c) && !c.unspentStyleGrants.contains('Ranger')) ||
       (c.hasTwoWeaponFighting && c.twoWeaponFightingClass == 'Ranger') ||
       c.levelInClass('Ranger') < 2 ||
       names.length != 2 ||

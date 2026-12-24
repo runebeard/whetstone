@@ -22518,7 +22518,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (attack.naturalRoll >= character.weaponCriticalThreshold) {
       expression = expression.withCriticalHitDice();
     }
-    final damage = expression.roll(mastery, diceRoller);
+    final damage = rollWeaponDice(
+      weapon,
+      expression,
+      mastery,
+      usingTwoHands: false,
+    );
     final (total, sizeDetails) = sizeAdjustedDamage(
       damage.total,
       critical: attack.naturalRoll >= character.weaponCriticalThreshold,
@@ -22527,7 +22532,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     addRollNotice(
       title: '${weapon.name} $mastery Damage',
       calculation:
-          '${expression.notation} · ${damage.dice.join(' + ')} = ${damage.total}$sizeDetails',
+          '${expression.notation} · ${damage.dice.join(' + ')} = ${damage.total}$sizeDetails'
+          '${greatWeaponApplies(weapon, usingTwoHands: false) ? ' · Great Weapon Fighting' : ''}',
       total: total,
       tone: RollNoticeTone.damage,
       detail: damageType,
@@ -22777,10 +22783,43 @@ class _CharacterOverviewState extends State<CharacterOverview>
     await beginAnotherCreatureTurn();
   }
 
-  Future<(DamageRoll, String)?> rollSavageAttackerDamage(
+  bool greatWeaponApplies(Weapon weapon, {required bool usingTwoHands}) =>
+      activeWildShape == null &&
+      character.hasGreatWeaponStyle &&
+      weapon.isMelee &&
+      (weapon.needsTwoHandsForDamage || usingTwoHands);
+
+  DamageRoll rollWeaponDice(
     Weapon weapon,
     DiceExpression expression,
-  ) async {
+    String label, {
+    required bool usingTwoHands,
+  }) {
+    final original = expression.roll(label, diceRoller);
+    if (!greatWeaponApplies(weapon, usingTwoHands: usingTwoHands)) {
+      return original;
+    }
+    return DamageRoll(
+      label: original.label,
+      expression: original.expression,
+      dice: [for (final die in original.dice) die < 3 ? 3 : die],
+    );
+  }
+
+  Future<(DamageRoll, String)?> rollSavageAttackerDamage(
+    Weapon weapon,
+    DiceExpression expression, {
+    required bool usingTwoHands,
+  }) async {
+    DamageRoll rollWeapon() => rollWeaponDice(
+      weapon,
+      expression,
+      weapon.name,
+      usingTwoHands: usingTwoHands,
+    );
+    final styleDetail = greatWeaponApplies(weapon, usingTwoHands: usingTwoHands)
+        ? ' · Great Weapon Fighting: minimum 3 per weapon die'
+        : '';
     bool eligible() =>
         mounted &&
         currentMode == CharacterMode.combat &&
@@ -22788,7 +22827,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         characterState.canConcentrate &&
         character.hasOriginFeat('savageAttacker') &&
         !savageAttackerUsedThisTurn;
-    if (!eligible()) return (expression.roll(weapon.name, diceRoller), '');
+    if (!eligible()) return (rollWeapon(), styleDetail);
     final use = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -22813,12 +22852,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       ),
     );
     if (!mounted || use == null) return null;
-    if (!use) return (expression.roll(weapon.name, diceRoller), '');
+    if (!use) return (rollWeapon(), styleDetail);
     if (!eligible()) return null;
     savageAttackerUsedThisTurn = true;
     publishSession();
-    final first = expression.roll(weapon.name, diceRoller);
-    final second = expression.roll(weapon.name, diceRoller);
+    final first = rollWeapon();
+    final second = rollWeapon();
     final chosen = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -22840,7 +22879,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     return (
       chosen == true ? second : first,
-      ' · Savage Attacker: first [${first.dice.join(', ')}], second [${second.dice.join(', ')}]; ${chosen == true ? 'second' : 'first'} chosen',
+      '$styleDetail · Savage Attacker: first [${first.dice.join(', ')}], second [${second.dice.join(', ')}]; ${chosen == true ? 'second' : 'first'} chosen',
     );
   }
 
@@ -23229,24 +23268,27 @@ class _CharacterOverviewState extends State<CharacterOverview>
             twoHanded: true,
           )
         : null;
+    var usingTwoHands = false;
     if (twoHanded != null && formula != null) {
-      formula = await showDialog<String>(
+      final grip = await showDialog<bool>(
         context: context,
         builder: (context) => SimpleDialog(
           title: Text('${action.name} damage'),
           children: [
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, formula),
+              onPressed: () => Navigator.pop(context, false),
               child: Text('One-handed · $formula'),
             ),
             SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, twoHanded),
+              onPressed: () => Navigator.pop(context, true),
               child: Text('Two-handed · $twoHanded'),
             ),
           ],
         ),
       );
-      if (!mounted || formula == null) return;
+      if (!mounted || grip == null) return;
+      usingTwoHands = grip;
+      if (grip) formula = twoHanded;
     }
     final baseExpression = DiceExpression.tryParse(formula ?? '');
     if (baseExpression == null) return;
@@ -23342,7 +23384,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String savageDetails = '';
     DamageRoll roll;
     if (action is Weapon) {
-      final result = await rollSavageAttackerDamage(action, expression);
+      final result = await rollSavageAttackerDamage(
+        action,
+        expression,
+        usingTwoHands: usingTwoHands,
+      );
       if (!mounted || result == null) {
         if (critical) pendingCriticalActionKey = action.actionKey;
         return;
@@ -33347,6 +33393,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       character: characterForPhysicalChecks,
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
+      defenseStyleBonus: defenseStyleBonus,
       magicItemArmourClassBonus: magicItemArmourClassBonus,
       magicItemInitiativeAdvantage:
           magicItemInitiativeAdvantage ||
@@ -34530,7 +34577,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${pactWeaponAttacksRemaining == 0 ? '' : ' · $pactWeaponAttacksRemaining pact-only remaining'}',
       characterState: characterState,
       formArmourClass: activeWildShape?.armourClass,
-      armourClassBonus: hasSmiteOfProtectionCover ? 2 : 0,
+      armourClassBonus: defenseStyleBonus + (hasSmiteOfProtectionCover ? 2 : 0),
       magicItemArmourClassBonus: magicItemArmourClassBonus,
       magicItemInitiativeAdvantage:
           magicItemInitiativeAdvantage ||
@@ -34971,17 +35018,67 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  Future<void> chooseArcheryStyle() async {
-    if (character.levelInClass('Ranger') < 2 ||
-        character.druidicWarriorCantrips.isNotEmpty) {
+  Future<void> chooseEquipmentStyle({required bool defense}) async {
+    final style = defense ? 'Defense' : 'Great Weapon Fighting';
+    bool available() =>
+        (defense
+            ? character.defenseStyleClass
+            : character.greatWeaponStyleClass) ==
+        null;
+    final grants = character.unspentStyleGrants;
+    if (grants.isEmpty || !available()) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(style),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              defense
+                  ? 'Gain +1 AC while wearing Light, Medium or Heavy armor. A Shield alone does not count. Confirm your base AC excludes this bonus before choosing the grant.'
+                  : 'While wielding a qualifying Melee weapon with two hands, treat each 1 or 2 on its damage dice as a 3. Select two-handed damage for a Versatile weapon. Check separate damage sources at the table.',
+            ),
+          ),
+          for (final grant in grants)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, grant),
+              child: Text('Choose $style · $grant'),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        choice == null ||
+        !available() ||
+        !character.unspentStyleGrants.contains(choice)) {
       return;
     }
-    if (character.hasRangerArchery) {
+    final updated = character.copyWith(
+      defenseStyleClass: defense ? choice : null,
+      greatWeaponStyleClass: defense ? null : choice,
+    );
+    setState(() => character = updated);
+    widget.onCharacterChanged(updated);
+    recordSessionEvent(
+      SessionEventType.condition,
+      'Fighting Style · $style',
+      detail: choice,
+    );
+  }
+
+  Future<void> chooseArcheryStyle() async {
+    if (character.hasArchery) {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('Archery · Fighting Style active'),
-          content: const Text(
+          content: Text(
+            'Granted by ${character.archerySource}. '
             'Ranged weapon attack rolls gain +2 once. Base weapon '
             'numbers are unchanged; keep this bonus out of their editor values. '
             'Damage, Melee weapons and spell attacks are unchanged. Other '
@@ -34997,25 +35094,50 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
+    final options = character.archeryOptions;
+    if (options.isEmpty) return;
+    final source = options.length == 1
+        ? options.single
+        : await showDialog<String>(
+            context: context,
+            builder: (context) => SimpleDialog(
+              title: const Text('Which class grants Archery?'),
+              children: [
+                for (final option in options)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, option),
+                    child: Text(option),
+                  ),
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          );
+    if (!mounted ||
+        source == null ||
+        !character.archeryOptions.contains(source)) {
+      return;
+    }
     final selected = await showDialog<bool>(
       context: context,
-      builder: (_) => const RangerArcheryDialog(),
+      builder: (_) => RangerArcheryDialog(source: source),
     );
     if (!mounted ||
         selected != true ||
-        character.levelInClass('Ranger') < 2 ||
-        character.druidicWarriorCantrips.isNotEmpty) {
+        !character.archeryOptions.contains(source)) {
       return;
     }
     final updated = withBuiltInSpellGrants(
-      chooseRangerArchery(character, confirmedBaseModifiers: true),
+      chooseArchery(character, source, confirmedBaseModifiers: true),
     );
     setState(() => character = updated);
     widget.onCharacterChanged(updated);
     publishSession();
     recordSessionEvent(
       SessionEventType.condition,
-      'Ranger Fighting Style · Archery',
+      '$source Fighting Style · Archery',
       detail:
           'Confirmed base modifiers exclude Archery. +2 applies once to Ranged weapon attack rolls; no action or resource cost.',
     );
@@ -35991,8 +36113,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : chooseTwoWeaponFighting,
       onBlessedWarrior:
           character.levelInClass('Paladin') >= 2 &&
-              !(character.hasTwoWeaponFighting &&
-                  character.twoWeaponFightingClass == 'Paladin')
+              (hasBlessedWarrior(character) ||
+                  character.unspentStyleGrants.contains('Paladin'))
           ? chooseBlessedWarriorCantrips
           : null,
       onHunterPrey: character.hasHunterSubclass ? chooseHunterPrey : null,
@@ -36001,17 +36123,23 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : null,
       onDruidicWarrior:
           character.levelInClass('Ranger') >= 2 &&
-              !character.rangerArchery &&
-              !(character.hasTwoWeaponFighting &&
-                  character.twoWeaponFightingClass == 'Ranger')
+              (hasDruidicWarrior(character) ||
+                  character.unspentStyleGrants.contains('Ranger'))
           ? chooseDruidicWarriorCantrips
           : null,
       onRangerArchery:
-          character.levelInClass('Ranger') >= 2 &&
-              character.druidicWarriorCantrips.isEmpty &&
-              !(character.hasTwoWeaponFighting &&
-                  character.twoWeaponFightingClass == 'Ranger')
+          character.hasArchery || character.archeryOptions.isNotEmpty
           ? chooseArcheryStyle
+          : null,
+      onDefenseStyle:
+          character.unspentStyleGrants.isNotEmpty &&
+              character.defenseStyleClass == null
+          ? () => chooseEquipmentStyle(defense: true)
+          : null,
+      onGreatWeaponStyle:
+          character.unspentStyleGrants.isNotEmpty &&
+              character.greatWeaponStyleClass == null
+          ? () => chooseEquipmentStyle(defense: false)
           : null,
       onWeaponMastery: hasOpenWeaponMastery ? chooseStartingMastery : null,
       onElementalFury: pendingElementalFury ? chooseElementalFury : null,
