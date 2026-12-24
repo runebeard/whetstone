@@ -129,6 +129,8 @@ part 'character_overview_inventory.dart';
 part 'character_overview_magic_items.dart';
 part 'character_overview_armour.dart';
 
+typedef _SlotChoice = (int, String, {bool otherTurn});
+
 class CharacterOverview extends StatefulWidget {
   final Character character;
   final CharacterSession initialSession;
@@ -817,6 +819,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   bool hurlThroughHellUsedThisTurn = false;
   bool pactFamiliarAttackUsedThisTurn = false;
   bool levelledSpellCastThisTurn = false;
+  bool castingSlotSpentThisTurn = false;
   bool concentrationStartedThisTurn = false;
   bool callLightningStorm = false;
   bool quickenedSpellUsedThisTurn = false;
@@ -1052,6 +1055,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           characterState.activeConditions.contains(innateSorceryCondition);
       levelledSpellCastThisTurn =
           widget.initialSession.levelledSpellCastThisTurn;
+      castingSlotSpentThisTurn = widget.initialSession.castingSlotSpentThisTurn;
       concentrationStartedThisTurn =
           widget.initialSession.concentrationStartedThisTurn;
       quickenedSpellUsedThisTurn =
@@ -1377,6 +1381,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         hurlThroughHellUsedThisTurn: hurlThroughHellUsedThisTurn,
         pactFamiliarAttackUsedThisTurn: pactFamiliarAttackUsedThisTurn,
         levelledSpellCastThisTurn: levelledSpellCastThisTurn,
+        castingSlotSpentThisTurn: castingSlotSpentThisTurn,
         concentrationStartedThisTurn: concentrationStartedThisTurn,
         callLightningStorm:
             activeConcentrationSpell?.isCallLightning == true &&
@@ -10784,7 +10789,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return false;
   }
 
-  void trackSpellAction(Spell spell, {bool newCast = true}) {
+  void trackSpellAction(
+    Spell spell, {
+    bool newCast = true,
+    bool otherTurn = false,
+  }) {
     if (newCast) {
       clearNightSpiritInvisibility();
       final verbal = RegExp(
@@ -10850,7 +10859,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
             : '$cost Sorcery Points spent. ${metamagicPreview(spell, appliedOption)}',
       );
     }
-    if (newCast && !spell.isCantrip && currentMode == CharacterMode.combat) {
+    if (newCast &&
+        !otherTurn &&
+        !spell.isCantrip &&
+        currentMode == CharacterMode.combat) {
       levelledSpellCastThisTurn = true;
     }
     if (cost != null) setCombatActionUsed(cost, true);
@@ -10987,17 +10999,34 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : characterState.resourceValues[resource.id] ?? resource.initialValue;
   }
 
-  Future<(int, String)?> chooseTrackedSlot(Spell spell) => chooseAvailableSlot(
-    spell.level,
-    '${spell.name} slot level',
-    maximumLevel: applyingMetamagic(spell, Metamagic.twinned) ? 8 : 9,
-  );
+  Future<_SlotChoice?> chooseTrackedSlot(Spell spell, {int? minimumLevel}) =>
+      chooseAvailableSlot(
+        minimumLevel ?? spell.level,
+        '${spell.name} slot level',
+        maximumLevel: applyingMetamagic(spell, Metamagic.twinned) ? 8 : 9,
+        casting: true,
+        reaction: spellActionCost(spell) == CombatActionCost.reaction,
+      );
 
-  Future<(int, String)?> chooseAvailableSlot(
+  Future<_SlotChoice?> chooseAvailableSlot(
     int minimumLevel,
     String title, {
     int maximumLevel = 9,
+    bool casting = false,
+    bool reaction = false,
   }) {
+    final alreadySpent =
+        casting &&
+        currentMode == CharacterMode.combat &&
+        castingSlotSpentThisTurn;
+    if (alreadySpent && !reaction) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You already spent a spell slot to cast this turn.'),
+        ),
+      );
+      return Future.value();
+    }
     final slots = [
       for (final resource in castingResources)
         if (spellSlotLevel(resource) case final level?
@@ -11012,32 +11041,52 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return Future.value();
     }
-    return showDialog<(int, String)>(
+    var otherTurn = false;
+    return showDialog<_SlotChoice>(
       context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(title),
-        children: [
-          for (final (level, resource) in slots)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, (level, resource.id)),
-              child: Text(
-                'Level $level${resource.id == wildResurgenceSlot.id
-                    ? ' Wild Resurgence'
-                    : natureMagicianSlots.contains(resource)
-                    ? ' Nature Magician'
-                    : resource.id.startsWith(fontOfMagicSlotPrefix)
-                    ? ' Font of Magic'
-                    : resource.rechargePeriod == RechargePeriod.shortRest
-                    ? ' Pact Magic'
-                    : ''}'
-                ' · ${remainingUses(resource)} remaining',
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => SimpleDialog(
+          title: Text(title),
+          children: [
+            if (reaction)
+              CheckboxListTile(
+                title: const Text('Another creature’s turn'),
+                subtitle: Text(
+                  alreadySpent
+                      ? 'You spent a casting slot on your turn. Confirm the trigger is on another turn.'
+                      : 'Keep your own turn’s slot available if reacting on a different turn.',
+                ),
+                value: otherTurn,
+                onChanged: (value) => refresh(() => otherTurn = value == true),
               ),
+            for (final (level, resource) in slots)
+              SimpleDialogOption(
+                onPressed: alreadySpent && !otherTurn
+                    ? null
+                    : () => Navigator.pop(context, (
+                        level,
+                        resource.id,
+                        otherTurn: otherTurn,
+                      )),
+                child: Text(
+                  'Level $level${resource.id == wildResurgenceSlot.id
+                      ? ' Wild Resurgence'
+                      : natureMagicianSlots.contains(resource)
+                      ? ' Nature Magician'
+                      : resource.id.startsWith(fontOfMagicSlotPrefix)
+                      ? ' Font of Magic'
+                      : resource.rechargePeriod == RechargePeriod.shortRest
+                      ? ' Pact Magic'
+                      : ''}'
+                  ' · ${remainingUses(resource)} remaining',
+                ),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
             ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -11060,7 +11109,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     return false;
   }
 
-  bool spendSpellSlot(String id) {
+  bool spendSpellSlot(_SlotChoice slot) {
+    final id = slot.$2;
+    final ownTurn = currentMode == CharacterMode.combat && !slot.otherTurn;
+    if (ownTurn && castingSlotSpentThisTurn) return false;
     final resource = castingResources
         .where((resource) => resource.id == id)
         .firstOrNull;
@@ -11084,7 +11136,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (recalled) return true;
     }
-    return spendCastResource(id);
+    if (ownTurn) castingSlotSpentThisTurn = true;
+    if (spendCastResource(id)) return true;
+    if (ownTurn) castingSlotSpentThisTurn = false;
+    return false;
   }
 
   Ability? healingCastingAbility(Spell spell) {
@@ -15497,27 +15552,25 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     } else {
       int? slotLevel;
+      var otherTurn = false;
       if (scrollName != null && !spendInventoryItem(scrollName)) return;
       if (useFreeCast && !spendFreeCast(spell)) return;
       if (scrollName == null &&
           !useFreeCast &&
           !asRitual &&
           tracksSlotsFor(spell)) {
-        final slot = etherealnessTarget == 'others'
-            ? await chooseAvailableSlot(8, 'Etherealness slot level')
-            : privateSanctum != null
-            ? await chooseAvailableSlot(
-                privateSanctum.$2,
-                'Private Sanctum slot level',
-              )
-            : await chooseTrackedSlot(spell);
+        final slot = await chooseTrackedSlot(
+          spell,
+          minimumLevel: etherealnessTarget == 'others' ? 8 : privateSanctum?.$2,
+        );
         slotLevel = slot?.$1;
         if (!mounted ||
             slot == null ||
             !canSpendSpellAction(spell, fromScroll: scrollName != null) ||
-            !spendSpellSlot(slot.$2)) {
+            !spendSpellSlot(slot)) {
           return;
         }
+        otherTurn = slot.otherTurn;
       }
       if (companionCast) {
         updateCharacterState(characterState.endDragonCompanion());
@@ -15587,7 +15640,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           );
         }
       }
-      trackSpellAction(spell);
+      trackSpellAction(spell, otherTurn: otherTurn);
       if (spell.isTimeStop) {
         startTimeStop();
         return;
@@ -16760,7 +16813,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted ||
           slot == null ||
           !canSpendSpellAction(spell) ||
-          !spendSpellSlot(slot.$2)) {
+          !spendSpellSlot(slot)) {
         return;
       }
       level = slot.$1;
@@ -16979,7 +17032,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (!mounted ||
           slot == null ||
           !canSpendSpellAction(spell) ||
-          !spendSpellSlot(slot.$2)) {
+          !spendSpellSlot(slot)) {
         return;
       }
       slotLevel = slot.$1;
@@ -17048,7 +17101,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    if (!(slot == null ? spendFreeCast(spell) : spendSpellSlot(slot.$2))) {
+    if (!(slot == null ? spendFreeCast(spell) : spendSpellSlot(slot))) {
       return;
     }
     setState(() {
@@ -20747,6 +20800,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     if (!canUseBeastAttack()) return;
     int? slotLevel;
+    var otherTurn = false;
     String? guidingTarget;
     if (action is Spell) {
       if (!canSpendSpellAction(action, fromScroll: scrollName != null)) return;
@@ -20779,9 +20833,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (!mounted ||
             slot == null ||
             !canSpendSpellAction(action, fromScroll: scrollName != null) ||
-            !spendSpellSlot(slot.$2)) {
+            !spendSpellSlot(slot)) {
           return;
         }
+        otherTurn = slot.otherTurn;
       }
       if (action.concentration) {
         startSpellConcentration(
@@ -20790,7 +20845,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           fromScroll: scrollName != null,
         );
       }
-      trackSpellAction(action);
+      trackSpellAction(action, otherTurn: otherTurn);
       if (action.isEldritchBlast || action.isScorchingRay) {
         await resolveSpellProjectiles(
           action,
@@ -22956,11 +23011,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         !useFreeCast &&
         action is Spell &&
         tracksSlotsFor(action);
-    String? chosenSlotId;
+    _SlotChoice? chosenSlot;
     if (spendSlot) {
       final slot = await chooseTrackedSlot(action);
       if (!mounted || slot == null) return;
-      (slotLevel, chosenSlotId) = slot;
+      slotLevel = slot.$1;
+      chosenSlot = slot;
     } else if (action
         case Spell(additionalDicePerSlotLevel: > 0, level: > 0 && < 9)
         when scrollName == null &&
@@ -23166,8 +23222,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (castingSpell && action is Spell) {
       if (scrollName != null && !spendInventoryItem(scrollName)) return;
       if (useFreeCast && !spendFreeCast(action)) return;
-      if (chosenSlotId != null && !spendSpellSlot(chosenSlotId)) return;
-      trackSpellAction(action);
+      if (chosenSlot != null && !spendSpellSlot(chosenSlot)) return;
+      trackSpellAction(action, otherTurn: chosenSlot?.otherTurn ?? false);
       pendingAttackSlot = null;
       pendingCriticalActionKey = null;
       if (action.concentration) {
@@ -26719,7 +26775,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final (familiar, useSlot) = selection;
     final slot = useSlot
-        ? await chooseAvailableSlot(1, 'Wild Companion spell slot')
+        ? await chooseAvailableSlot(
+            1,
+            'Wild Companion spell slot',
+            casting: true,
+          )
         : null;
     if (!mounted || !canSpendSpellAction(wildCompanionSpell)) return;
     final resource = useSlot
@@ -26727,6 +26787,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : wildShapePool;
     if (resource == null || remainingUses(resource) <= 0) return;
     if (currentMode == CharacterMode.combat) {
+      if (useSlot && castingSlotSpentThisTurn) return;
+      if (useSlot) castingSlotSpentThisTurn = true;
       markCombatActionSpent(CombatActionCost.action);
     }
     updateCharacterState(
@@ -28373,6 +28435,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     pendingPreciseHunterTarget = null;
     luckyAdvantageArmed = false;
     levelledSpellCastThisTurn = false;
+    castingSlotSpentThisTurn = false;
     concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
@@ -30570,6 +30633,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
+    castingSlotSpentThisTurn = false;
     concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
@@ -32425,6 +32489,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
+    castingSlotSpentThisTurn = false;
     concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
@@ -32648,6 +32713,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     hurlThroughHellUsedThisTurn = false;
     pactFamiliarAttackUsedThisTurn = false;
     levelledSpellCastThisTurn = false;
+    castingSlotSpentThisTurn = false;
     concentrationStartedThisTurn = false;
     quickenedSpellUsedThisTurn = false;
     apotheosisUsedThisTurn = false;
@@ -34561,6 +34627,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       timeStopPending: timeStopPending,
       onEndTimeStop: manageTimeStop,
       usedCombatActions: usedCombatActions,
+      castingSlotSpentThisTurn: castingSlotSpentThisTurn,
       movementCard: TurnMovementCard(
         speed: recordedWalkingSpeed,
         dashSpeed: cloudMovementOnly ? cloudFlySpeed : null,

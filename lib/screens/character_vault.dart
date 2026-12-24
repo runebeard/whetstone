@@ -494,6 +494,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       hurlThroughHellUsedThisTurn: session.hurlThroughHellUsedThisTurn,
       pactFamiliarAttackUsedThisTurn: session.pactFamiliarAttackUsedThisTurn,
       levelledSpellCastThisTurn: session.levelledSpellCastThisTurn,
+      castingSlotSpentThisTurn: session.castingSlotSpentThisTurn,
       concentrationStartedThisTurn: session.concentrationStartedThisTurn,
       callLightningStorm: session.callLightningStorm,
       quickenedSpellUsedThisTurn: session.quickenedSpellUsedThisTurn,

@@ -245,6 +245,7 @@ void main() {
         scrollable: find.byType(Scrollable).last,
       );
       await helpers.tap(tester, slot);
+      expect(session.castingSlotSpentThisTurn, remaining < available);
       expect(
         session.characterState.resourceValues[spellSlotId(tier)],
         remaining,

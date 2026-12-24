@@ -82,6 +82,7 @@ class CombatModeView extends StatelessWidget {
   final int Function()? rollD20;
   final VoidCallback? onInitiativeRollStarted;
   final Set<CombatActionCost> usedCombatActions;
+  final bool castingSlotSpentThisTurn;
   final ActionSurgeState? actionSurge;
   final VoidCallback? onActionSurgeSpent;
   final void Function(CombatActionCost, bool)? onCombatActionChanged;
@@ -232,6 +233,7 @@ class CombatModeView extends StatelessWidget {
     this.onDeathSaveRoll,
     this.combatRound = 1,
     this.thiefReflexesTurn = false,
+    this.castingSlotSpentThisTurn = false,
     this.timeStopTurnsRemaining = 0,
     this.timeStopPending = false,
     this.onEndTimeStop,
@@ -679,6 +681,10 @@ class CombatModeView extends StatelessWidget {
                   ),
               ],
             ),
+            if (castingSlotSpentThisTurn)
+              const Text(
+                'Spell slot spent this turn. Cantrips and free casts still follow their action costs.',
+              ),
             const SizedBox(height: 16),
           ],
           ?movementCard,
