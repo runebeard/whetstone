@@ -337,6 +337,9 @@ List<InventoryItem> startingInventory(CharacterOrigin origin) => [
     InventoryItem(
       name: item.key,
       quantity: item.value,
+      equipped:
+          origin.choices['equipArmour'] != 'no' &&
+          InventoryItem.knownArmourNames.contains(item.key.toLowerCase()),
       weightPerItem: startingItemWeight(item.key),
       category: origin.toolProficiencies.contains(item.key)
           ? ItemCategory.tool

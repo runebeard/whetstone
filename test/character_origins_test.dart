@@ -1067,6 +1067,28 @@ void main() {
     },
   );
 
+  test('starting armor and shield agree with the selected AC calculation', () {
+    for (final type in ['Fighter', 'Paladin', 'Cleric', 'Druid']) {
+      for (final wear in [true, false]) {
+        final origin = makeOrigin(
+          characterClass: type,
+          gear: 'A',
+          choices: {'equipArmour': wear ? 'yes' : 'no'},
+        );
+        final c = applyNewCharacterOrigin(baseline(origin));
+        final inventory = Character.fromJson(c.toJson()).initialInventory;
+        final worn = inventory.where((item) => item.equipped);
+        expect(worn.every((item) => item.isKnownArmour), isTrue);
+        expect(
+          worn.length,
+          wear ? (type == 'Fighter' ? 1 : 2) : 0,
+          reason: '$type equipped=$wear',
+        );
+        if (wear) expect(c.armourClass, startingArmourClass(c));
+      }
+    }
+  });
+
   test(
     'weapons derive finesse, ammunition and versatile damage from final scores',
     () {
