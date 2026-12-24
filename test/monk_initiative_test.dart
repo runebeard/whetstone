@@ -31,16 +31,19 @@ void main() {
       expect(rested.resourceValues[focusResourceId], 5);
     }
   });
-  for (final (level, accept, available, initial, expected) in [
-    (5, true, true, 1, 5),
-    (5, false, true, 1, 1),
-    (15, false, true, 1, 4),
-    (15, false, false, 1, 4),
-    (15, false, false, 8, 8),
-    (15, true, true, 1, 15),
+  for (final (level, accept, available, initial, hp, offered, expected) in [
+    (5, true, true, 1, 20, true, 5),
+    (5, false, true, 1, 20, true, 1),
+    (15, false, true, 1, 20, true, 4),
+    (15, false, false, 1, 20, false, 4),
+    (15, false, false, 8, 20, false, 8),
+    (15, true, true, 1, 20, true, 15),
+    (5, false, true, 5, 42, false, 5),
+    (5, true, true, 5, 20, true, 5),
+    (5, true, true, 1, 42, true, 5),
   ]) {
     testWidgets(
-      'Initiative Monk $level accept=$accept available=$available focus=$initial',
+      'Initiative Monk $level accept=$accept available=$available focus=$initial hp=$hp',
       (tester) async {
         var monk = seedCharacters.first.copyWith(
           characterClass: 'Monk',
@@ -52,7 +55,7 @@ void main() {
         );
         var session = CharacterSession(
           characterState: CharacterState.fromCharacter(monk).copyWith(
-            currentHp: 20,
+            currentHp: hp,
             resourceValues: {
               focusResourceId: initial,
               uncannyMetabolismResourceId: available ? 1 : 0,
@@ -84,7 +87,7 @@ void main() {
         }
 
         await initiative();
-        if (available) {
+        if (offered) {
           await tester.tap(find.text(accept ? 'Recover Focus and HP' : 'Skip'));
           await tester.pumpAndSettle();
         } else {
@@ -104,7 +107,7 @@ void main() {
         );
         expect(
           session.characterState.currentHp,
-          accept ? (24 + level).clamp(0, 42) : 20,
+          accept ? (hp + 4 + level).clamp(0, 42) : hp,
         );
         expect(session.usedCombatActions, isEmpty);
         session = CharacterSession.fromJson(session.toJson());
@@ -122,4 +125,3 @@ void main() {
     );
   }
 }
-

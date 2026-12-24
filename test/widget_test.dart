@@ -15,6 +15,7 @@ import 'package:whetstone/models/character_session.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/journal_entry.dart';
+import 'package:whetstone/models/rest.dart';
 import 'package:whetstone/models/spell.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/models/weapon.dart';
@@ -4235,9 +4236,14 @@ void main() {
     },
   );
 
-  testWidgets('free casting spends its own resource once', (tester) async {
+  testWidgets('tracked free casts survive export, rest and spell edits', (
+    tester,
+  ) async {
     final repository = InMemoryCharacterSessionRepository();
-    await tester.pumpWidget(WhetstoneApp(repository: repository));
+    final definitions = InMemoryCharacterDefinitionRepository();
+    await tester.pumpWidget(
+      WhetstoneApp(repository: repository, definitionRepository: definitions),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Eldrin'));
     await tester.pumpAndSettle();
@@ -4254,13 +4260,25 @@ void main() {
     await tester.tap(find.text('Use Free Cast'));
     await tester.pumpAndSettle();
 
+    const castId = 'whetstone:free-cast:magic_missile';
     final session = (await repository.loadSessions())['eldrin']!;
-    expect(
-      session
-          .characterState
-          .resourceValues['whetstone:free-cast:magic_missile'],
-      0,
+    final character = (await definitions.loadCatalog()).characters['eldrin']!;
+    expect(session.characterState.resourceValues[castId], 0);
+    final imported = PortableCharacterDocument.decode(
+      PortableCharacterDocument(
+        character: character,
+        session: session,
+      ).encode(),
     );
+    expect(imported.session.characterState.resourceValues[castId], 0);
+    for (final rest in RestType.values) {
+      final after = RestPlan.forCharacter(
+        type: rest,
+        character: imported.character,
+        currentState: imported.session.characterState,
+      ).updatedState;
+      expect(after.resourceValues[castId], rest == RestType.longRest ? 1 : 0);
+    }
     await tester.longPress(spell);
     await tester.pumpAndSettle();
     expect(
@@ -4269,6 +4287,31 @@ void main() {
           .onTap,
       isNull,
     );
+    await tester.tap(find.text('Edit Spell'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('spell-level')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cantrip').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('save-spell')));
+    await tester.pumpAndSettle();
+
+    final updated = (await definitions.loadCatalog()).characters['eldrin']!;
+    expect(
+      updated.spells.singleWhere((s) => s.id == 'magic_missile').isCantrip,
+      isTrue,
+    );
+    expect(updated.resources.any((resource) => resource.id == castId), isFalse);
+    expect(
+      (await repository.loadSessions())['eldrin']!
+          .characterState
+          .resourceValues,
+      isNot(contains(castId)),
+    );
+    await tester.longPress(spell);
+    await tester.pumpAndSettle();
+    expect(find.text('Use Free Cast'), findsNothing);
+    expect(find.text('Track One Free Cast per Long Rest'), findsNothing);
   });
 
   testWidgets('Detect Magic can be cast as a ritual from the spellbook', (
@@ -4855,6 +4898,53 @@ void main() {
     expect(latest.characterState.resourceValues[rageResourceId], 1);
     await recordInitiative();
     expect(find.text('Recover Rage'), findsNothing);
+  });
+
+  testWidgets('replacing initiative does not reopen Persistent Rage recovery', (
+    tester,
+  ) async {
+    final barbarian = seedCharacters.first.copyWith(
+      characterClass: 'Barbarian',
+      level: 15,
+      resources: BuiltInClass.barbarian.classResources(15, charismaModifier: 0),
+    );
+    var session = CharacterSession(
+      characterState: CharacterState.fromCharacter(
+        barbarian,
+      ).copyWith(resourceValues: {rageResourceId: 1}),
+      inventory: [],
+      archivedInventory: [],
+      isInCombat: true,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          character: barbarian,
+          initialSession: session,
+          onSessionChanged: (value) => session = value,
+          onCharacterChanged: (_) {},
+          diceRoller: SequenceDiceRoller([4, 15, 5, 16]),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> recordInitiative() async {
+      final initiative = find.text('⚡ Init');
+      await tester.ensureVisible(initiative);
+      await tester.tap(initiative);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Record Initiative'));
+      await tester.pumpAndSettle();
+    }
+
+    await recordInitiative();
+    expect(find.text('Recover Rage'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await recordInitiative();
+    expect(find.text('Recover Rage'), findsNothing);
+    expect(session.characterState.resourceValues[rageResourceId], 1);
+    expect(session.characterState.persistentRageRecoveryUsed, isFalse);
   });
 
   testWidgets('Relentless Rage raises the save DC after each roll', (

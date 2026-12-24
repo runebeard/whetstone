@@ -140,35 +140,157 @@ void main() {
     await scrollTap(tester, find.byKey(const ValueKey('quick-customize')));
     expect(find.byType(CharacterEditor), findsOneWidget);
   });
-  testWidgets('first-launch Quick Create saves and reloads through the vault', (
+  testWidgets(
+    'Quick Create choices survive validation, vault edit and export',
+    (tester) async {
+      final definitions = InMemoryCharacterDefinitionRepository();
+      final sessions = InMemoryCharacterSessionRepository();
+      final settings = InMemoryAppSettingsRepository();
+      Widget app() => WhetstoneApp(
+        key: UniqueKey(),
+        repository: sessions,
+        definitionRepository: definitions,
+        settingsRepository: settings,
+      );
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await helpers.tap(
+        tester,
+        find.byKey(const ValueKey('first-launch-quick-create')),
+      );
+      await scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+      expect(find.byType(QuickCharacterCreator), findsOneWidget);
+      expect((await definitions.loadCatalog()).characters, isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('quick-name')),
+        -350,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(find.byKey(const ValueKey('quick-name')), 'Nora');
+      await scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+      await scrollTap(tester, find.byKey(const ValueKey('quick-create')));
+      final saved = (await definitions.loadCatalog()).characters.values.single;
+      expect(saved.name, 'Nora');
+      final startingInventory =
+          (await sessions.loadSessions())[saved.id]!.inventory;
+      expect(startingInventory, isNotEmpty);
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      expect(find.text('Nora'), findsOneWidget);
+      expect(find.byTooltip('Quick Create'), findsOneWidget);
+      await tester.longPress(find.text('Nora'));
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Edit Character'));
+      for (var step = 0; step < 8; step++) {
+        await helpers.tap(
+          tester,
+          find.byKey(ValueKey('creator-continue-$step')),
+        );
+      }
+      await tester.enterText(
+        find.byKey(const ValueKey('character-name')),
+        'Nora Vale',
+      );
+      await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
+      final updated = (await definitions.loadCatalog()).characters[saved.id]!;
+      final updatedSession = (await sessions.loadSessions())[saved.id]!;
+      final imported = PortableCharacterDocument.decode(
+        PortableCharacterDocument(
+          character: updated,
+          session: updatedSession,
+        ).encode(),
+      );
+      expect(imported.character.name, 'Nora Vale');
+      expect(imported.character.origin!.toJson(), saved.origin!.toJson());
+      expect(imported.character.abilityScores, saved.abilityScores);
+      expect(imported.character.skillProficiencies, saved.skillProficiencies);
+      expect(
+        imported.session.inventory.map((item) => item.toJson()),
+        startingInventory.map((item) => item.toJson()),
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('switching a Lore Bard draft to manual clears its class grants', (
     tester,
   ) async {
-    final definitions = InMemoryCharacterDefinitionRepository();
-    final sessions = InMemoryCharacterSessionRepository();
-    final settings = InMemoryAppSettingsRepository();
-    Widget app() => WhetstoneApp(
-      key: UniqueKey(),
-      repository: sessions,
-      definitionRepository: definitions,
-      settingsRepository: settings,
+    const selected = BuiltInClass.bard;
+    const level = 6;
+    final origin = quickOrigin(selected);
+    final raw = buildQuickCharacter(
+      selected: selected,
+      origin: origin,
+      scores: quickScores(selected),
+      skills: quickClassSkills(selected, origin, startingLevel: level),
+      cantrips: quickDefaultSpells(selected, origin, 0, 3),
+      spells: quickDefaultSpells(
+        selected,
+        origin,
+        1,
+        quickSpellCount(selected, startingLevel: level),
+        startingLevel: level,
+      ),
+      discoveredSpells: ['Fire Bolt', 'Counterspell'],
+      subclass: selected.basicRulesSubclass,
+      startingLevel: level,
+      abilityIncreases: [Ability.charisma, Ability.charisma],
+      name: 'Manual hero',
+      id: 'manual-from-bard',
+      finalize: false,
     );
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
+    Character? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () async => result = await Navigator.push<Character>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CharacterEditor(
+                    initialDraft: raw,
+                    draftAbilityIncreases: const [
+                      Ability.charisma,
+                      Ability.charisma,
+                    ],
+                  ),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await helpers.tap(tester, find.text('Open'));
     await helpers.tap(
       tester,
-      find.byKey(const ValueKey('first-launch-quick-create')),
+      find.byKey(const ValueKey('built-in-class-picker')),
     );
-    await tester.enterText(find.byKey(const ValueKey('quick-name')), 'Nora');
-    await scrollTap(tester, find.byKey(const ValueKey('quick-review')));
-    await scrollTap(tester, find.byKey(const ValueKey('quick-create')));
-    final saved = (await definitions.loadCatalog()).characters.values.single;
-    expect(saved.name, 'Nora');
-    expect((await sessions.loadSessions())[saved.id]!.inventory, isNotEmpty);
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    expect(find.text('Nora'), findsOneWidget);
-    expect(find.byTooltip('Quick Create'), findsOneWidget);
-    expect(tester.takeException(), isNull);
+    await tester.scrollUntilVisible(
+      find.text('Manual'),
+      -150,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await helpers.tap(tester, find.text('Manual').last);
+    await helpers.tap(tester, find.byKey(const ValueKey('creator-continue-0')));
+    expect(tester.widget<Stepper>(find.byType(Stepper)).currentStep, 0);
+    await tester.enterText(
+      find.byKey(const ValueKey('character-class')),
+      'Warden',
+    );
+    for (var step = 0; step < 8; step++) {
+      await helpers.tap(tester, find.byKey(ValueKey('creator-continue-$step')));
+    }
+    await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
+    expect(result!.characterClass, 'Warden');
+    expect(result!.level, 1);
+    expect(result!.spells, isEmpty);
+    expect(result!.origin, isNull);
+    expect(result!.resources, isEmpty);
+    expect(result!.subclasses, isEmpty);
   });
   testWidgets(
     'Wizard review can hand off and return without saving a partial character',

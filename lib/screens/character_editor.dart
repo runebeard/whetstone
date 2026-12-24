@@ -745,16 +745,17 @@ class _CharacterEditorState extends State<CharacterEditor> {
               ],
               onChanged: (entry) => setState(() {
                 if (entry == builtInClass) return;
-                if (widget.initialDraft != null) {
+                if (widget.initialDraft case final draft?) {
                   levelController.text = '1';
                   proficiencyBonusController.text = '2';
-                  pinnedActionKeys.removeWhere(
-                    (key) => key.startsWith('spell:whetstone:quick:'),
-                  );
+                  final draftSpellKeys = {
+                    for (final spell in draft.spells) spell.actionKey,
+                  };
+                  pinnedActionKeys.removeWhere(draftSpellKeys.contains);
                   spells.removeWhere(
-                    (s) => s.id.startsWith('whetstone:quick:'),
+                    (spell) => draftSpellKeys.contains(spell.actionKey),
                   );
-                  final oldResourceIds = widget.initialDraft!.resources
+                  final oldResourceIds = draft.resources
                       .map((r) => r.id)
                       .toSet();
                   resources.removeWhere((r) => oldResourceIds.contains(r.id));
@@ -1456,6 +1457,9 @@ class _CharacterEditorState extends State<CharacterEditor> {
     setState(() {
       pinnedActionKeys.remove(previous.actionKey);
       spells[index] = result.spell;
+      if (result.spell.isCantrip) {
+        resources.removeWhere((r) => r.id == previous.freeCastResourceId);
+      }
       if (result.pinned) pinnedActionKeys.add(result.spell.actionKey);
     });
   }
@@ -1483,6 +1487,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
     setState(() {
       pinnedActionKeys.remove(spell.actionKey);
       spells.removeAt(index);
+      resources.removeWhere((r) => r.id == spell.freeCastResourceId);
     });
   }
 

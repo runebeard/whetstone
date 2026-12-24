@@ -8370,7 +8370,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final pinnedActionKeys = requestedPins.difference(removedKeys);
     final removedFreeCastIds = {
       for (final spell in character.spells)
-        if (!spells.any((remaining) => remaining.id == spell.id))
+        if (!spells.any(
+          (remaining) => remaining.id == spell.id && !remaining.isCantrip,
+        ))
           spell.freeCastResourceId,
     };
     final updatedCharacter = withWarlockInvocationResources(
@@ -10870,6 +10872,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (interveningSpellId == spell.id) {
       return resourceWithId(divineInterventionResourceId);
     }
+    if (spell.isCantrip) return null;
     if (character.isWizardSignatureSpell(spell)) {
       return resourceWithId(signatureSpellResourceId(spell));
     }
@@ -10896,7 +10899,6 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final eligible =
         landDruidLevel >= 6 &&
-        !spell.isCantrip &&
         spell.prepared &&
         (characterState.druidLand
                 ?.spellsAt(landDruidLevel)
@@ -10909,7 +10911,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void addFreeCast(Spell spell) {
-    if (freeCastResource(spell) != null) return;
+    if (spell.isCantrip ||
+        canCastAtWill(spell) ||
+        freeCastResource(spell) != null) {
+      return;
+    }
     final updated = character.copyWith(
       resources: [
         ...character.resources,
@@ -10951,7 +10957,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ));
 
   bool hasAvailableFreeCast(Spell spell) {
-    if (canCastAtWill(spell)) return true;
+    if (interveningSpellId != spell.id && canCastAtWill(spell)) return true;
     final free = freeCastResource(spell);
     return free != null && remainingUses(free) > 0;
   }
@@ -14049,6 +14055,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? scrollName,
     Ability? scrollCastingAbility,
   }) async {
+    if (scrollName != null || asRitual) useFreeCast = false;
     if ((spell.isMysticArcanum || spell.isInvocationSpell) &&
         scrollName == null) {
       if (asRitual) return;
@@ -14068,6 +14075,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       return;
     }
     if (!canSpendSpellAction(spell, fromScroll: scrollName != null)) return;
+    if (useFreeCast && !hasAvailableFreeCast(spell)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No free cast of ${spell.name} is available.')),
+      );
+      return;
+    }
     if (spell.isTrueStrike) {
       await castTrueStrike(
         spell,
@@ -14759,7 +14772,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     String? levitateTarget;
     if (spell.isLevitate &&
         characterForPhysicalChecks.attackModifierFor(spell) == null) {
-      levitateTarget = spell.id == WarlockInvocation.ascendantStep.spellId
+      levitateTarget =
+          useFreeCast && spell.id == WarlockInvocation.ascendantStep.spellId
           ? 'Self'
           : await showDialog<String>(
               context: context,
@@ -30749,7 +30763,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final rage = character.resources
         .where((resource) => resource.id == rageResourceId)
         .firstOrNull;
-    if (!hasPersistentRage ||
+    if (!firstInitiative ||
+        !hasPersistentRage ||
         characterState.persistentRageRecoveryUsed ||
         rage == null ||
         remainingUses(rage) >= rage.maximum) {
@@ -30866,6 +30881,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .where((resource) => resource.id == uncannyMetabolismResourceId)
         .firstOrNull;
     if (level < 2 || focus == null) return;
+    if (remainingUses(focus) >= focus.maximum &&
+        characterState.currentHp >= characterState.maxHp) {
+      return;
+    }
     if (metabolism != null && remainingUses(metabolism) > 0) {
       final recover = await showDialog<bool>(
         context: context,
