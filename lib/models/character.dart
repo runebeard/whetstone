@@ -1315,10 +1315,15 @@ class Character {
   }
 
   SkillCheck checkFor(Skill skill) {
+    final proficiency = proficiencyFor(skill);
     return SkillCheck(
       skill: skill,
       modifier: modifierFor(skill),
-      proficiency: proficiencyFor(skill),
+      proficiency:
+          proficiency == SkillProficiency.none &&
+              skillModifierMinimums.containsKey(skill.id)
+          ? SkillProficiency.proficient
+          : proficiency,
     );
   }
 

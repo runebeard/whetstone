@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart' show mapEquals, setEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../content/circle_spells.dart';
 import '../content/class_spells.dart';
 import '../content/beta5_spell_reference.dart';
 import '../content/inventory_scroll_spells.dart';
@@ -1862,10 +1863,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (concealingAura ? 10 : 0);
     final reliable =
         character.levelInClass('Rogue') >= 7 &&
-        (check.proficiency != SkillProficiency.none ||
-            characterForPhysicalChecks.skillModifierMinimums.containsKey(
-              check.skill.id,
-            ));
+        check.proficiency != SkillProficiency.none;
     final jackBonus = characterForPhysicalChecks.jackOfAllTradesBonusFor(
       check.skill,
     );
@@ -10897,16 +10895,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
       if (remainingUses(resource) > 0) return resource;
       personal = resource;
     }
+    final land = characterState.druidLand;
     final eligible =
         landDruidLevel >= 6 &&
         spell.prepared &&
-        (characterState.druidLand
-                ?.spellsAt(landDruidLevel)
-                .any(
-                  (name) =>
-                      name.toLowerCase() == spell.name.trim().toLowerCase(),
-                ) ??
-            false);
+        land != null &&
+        matchesCircleSpell(spell, land, landDruidLevel);
     return eligible ? circleFreeCast : personal ?? companion;
   }
 

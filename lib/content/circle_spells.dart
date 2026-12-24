@@ -13,33 +13,47 @@ List<Spell> withCircleSpells(Character character, DruidLand? land) {
   final availableNames = land.spellsAt(character.levelInClass('Druid'));
   final known = {
     for (final spell in owned.where((spell) => spell.isAvailableInCombat))
-      spell.name.trim().toLowerCase(),
+      (Spell.normalizedName(spell.name), spell.level),
   };
   return [
     ...owned,
     for (final name in availableNames)
-      if (!known.contains(name.toLowerCase())) _circleSpell(name),
+      if (!known.contains((
+        Spell.normalizedName(name),
+        _circleSpellProfile(name).$1,
+      )))
+        _circleSpell(name),
   ];
 }
 
+bool matchesCircleSpell(Spell spell, DruidLand land, int level) => land
+    .spellsAt(level)
+    .any(
+      (name) =>
+          Spell.normalizedName(name) == Spell.normalizedName(spell.name) &&
+          _circleSpellProfile(name).$1 == spell.level,
+    );
+
+(int, bool) _circleSpellProfile(String name) => switch (name) {
+  'Fire Bolt' ||
+  'Ray of Frost' ||
+  'Shocking Grasp' ||
+  'Acid Splash' => (0, false),
+  'Burning Hands' || 'Ray of Sickness' => (1, false),
+  'Fog Cloud' || 'Sleep' => (1, true),
+  'Misty Step' => (2, false),
+  'Blur' || 'Hold Person' || 'Web' => (2, true),
+  'Fireball' || 'Lightning Bolt' => (3, false),
+  'Sleet Storm' || 'Stinking Cloud' => (3, true),
+  'Blight' || 'Ice Storm' || 'Freedom of Movement' => (4, false),
+  'Polymorph' => (4, true),
+  'Cone of Cold' => (5, false),
+  'Wall of Stone' || 'Tree Stride' || 'Insect Plague' => (5, true),
+  _ => throw ArgumentError.value(name, 'name', 'Unknown Circle spell'),
+};
+
 Spell _circleSpell(String name) {
-  final (level, concentration) = switch (name) {
-    'Fire Bolt' ||
-    'Ray of Frost' ||
-    'Shocking Grasp' ||
-    'Acid Splash' => (0, false),
-    'Burning Hands' || 'Ray of Sickness' => (1, false),
-    'Fog Cloud' || 'Sleep' => (1, true),
-    'Misty Step' => (2, false),
-    'Blur' || 'Hold Person' || 'Web' => (2, true),
-    'Fireball' || 'Lightning Bolt' => (3, false),
-    'Sleet Storm' || 'Stinking Cloud' => (3, true),
-    'Blight' || 'Ice Storm' || 'Freedom of Movement' => (4, false),
-    'Polymorph' => (4, true),
-    'Cone of Cold' => (5, false),
-    'Wall of Stone' || 'Tree Stride' || 'Insect Plague' => (5, true),
-    _ => throw ArgumentError.value(name, 'name', 'Unknown Circle spell'),
-  };
+  final (level, concentration) = _circleSpellProfile(name);
   final (damage, damageType, range) = switch (name) {
     'Fire Bolt' => ('1d10', 'fire', '120 feet'),
     'Ray of Frost' => ('1d8', 'cold', '60 feet'),

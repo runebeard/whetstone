@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/wild_shape_forms.dart';
+import 'package:whetstone/models/ability.dart';
+import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/models/skill.dart';
+import 'package:whetstone/widgets/skill_tile.dart';
 import 'package:whetstone/widgets/wild_shape_reference_card.dart';
 import 'additional_beast_forms_test.dart' as beasts;
 import 'draconic_spell_grants_test.dart' as helpers;
@@ -18,6 +22,48 @@ String blockText(WidgetTester t) => t
     .data!;
 
 void main() {
+  testWidgets(
+    'active Hawk skills show gained proficiency and retained Expertise',
+    (tester) async {
+      final druid = tiger.druid().copyWith(
+        level: 15,
+        additionalClassLevels: {'Rogue': 7},
+        proficiencyBonus: 5,
+        abilityScores: {Ability.wisdom: 16, Ability.dexterity: 14},
+        skillProficiencies: {'stealth': SkillProficiency.expertise},
+      );
+      var session = CharacterSession(
+        characterState: beasts.formSession(druid, 'Hawk').characterState,
+        inventory: [],
+        archivedInventory: [],
+      );
+      final dice = RecordedDice([2]);
+      await lucky.show(
+        tester,
+        druid,
+        session,
+        dice,
+        (value) => session = value,
+      );
+
+      Finder skillTile(String id) => find.byWidgetPredicate(
+        (widget) => widget is SkillTile && widget.check.skill.id == id,
+      );
+      final perception = skillTile('perception');
+      final check = tester.widget<SkillTile>(perception).check;
+      expect(check.proficiency, SkillProficiency.proficient);
+      expect(check.modifier, 6);
+      expect(
+        tester.widget<SkillTile>(skillTile('stealth')).check.proficiency,
+        SkillProficiency.expertise,
+      );
+      await helpers.tap(tester, perception);
+      expect(session.timeline.first.title, 'Perception: 16');
+      expect(session.timeline.first.detail, contains('Reliable Talent'));
+      expect(druid.skillProficiencies, {'stealth': SkillProficiency.expertise});
+    },
+  );
+
   for (final (name, expected) in [
     (
       'Hawk',

@@ -142,6 +142,39 @@ void main() {
     },
   );
 
+  test(
+    'a same-name spell at the wrong level does not replace a Circle spell',
+    () {
+      const authored = Spell(
+        id: 'authored-blur',
+        name: 'Blur',
+        level: 1,
+        prepared: true,
+        summary: 'Authored spell.',
+      );
+      final druid = Character(
+        name: 'Druid',
+        characterClass: 'Druid',
+        level: 6,
+        currentHp: 8,
+        maxHp: 8,
+        armourClass: 12,
+        initiativeModifier: 0,
+        status: 'Exploring',
+        subclasses: const {'Druid': 'Circle of the Land'},
+        spells: const [authored],
+      );
+      final spells = withCircleSpells(druid, DruidLand.arid);
+      expect(spells, contains(same(authored)));
+      final grant = spells.singleWhere(
+        (spell) => spell.isCircleGrant && spell.name == 'Blur',
+      );
+      expect(grant.level, 2);
+      expect(matchesCircleSpell(grant, DruidLand.arid, 6), isTrue);
+      expect(matchesCircleSpell(authored, DruidLand.arid, 6), isFalse);
+    },
+  );
+
   test('Potent Spellcasting boosts only marked Druid cantrips', () {
     const spell = Spell(
       id: 'frost',

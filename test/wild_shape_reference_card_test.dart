@@ -204,6 +204,37 @@ void main() {
       expect(names, hasLength(64));
       expect(wildShapeReferences.keys.toSet(), names);
       expect(suggestedWildShapeForms.map((f) => f.name).toSet(), names);
+      for (final entry in originals) {
+        final name = entry['Name'] as String;
+        final form = wildShapeFormNamed(name)!;
+        final details = (entry['Details'] as String).split(' • ');
+        expect('AC ${form.armourClass}', details[1], reason: name);
+        final speeds = form.speed.toLowerCase().replaceAll('.', '').split(', ');
+        for (final speed in details.skip(2)) {
+          expect(
+            speeds,
+            contains(speed.replaceFirst('Speed ', '').toLowerCase()),
+            reason: name,
+          );
+        }
+        final firstLevel = details.any((part) => part.startsWith('Fly '))
+            ? 8
+            : switch (details.first) {
+                '1' => 8,
+                '1/2' => 4,
+                _ => 2,
+              };
+        expect(
+          wildShapeFormAvailableAt(form, firstLevel),
+          isTrue,
+          reason: name,
+        );
+        expect(
+          wildShapeFormAvailableAt(form, firstLevel - 1),
+          isFalse,
+          reason: name,
+        );
+      }
       for (final name in names) {
         final ref = wildShapeFormNamed(name)!.reference!;
         expect(ref.hitPoints, greaterThan(0), reason: name);
