@@ -207,6 +207,18 @@ enum BuiltInClass {
     _ => 0,
   };
 
+  String? get multiclassEquipmentTraining => switch (this) {
+    barbarian => 'Martial weapons and Shields',
+    bard || warlock => 'Light armour',
+    cleric => 'Light and Medium armour and Shields',
+    druid => 'Light armour and Shields',
+    fighter ||
+    paladin ||
+    ranger => 'Martial weapons, Light and Medium armour and Shields',
+    rogue => 'Light armour and Thieves’ Tools',
+    monk || sorcerer || wizard => null,
+  };
+
   int get skillCount => switch (this) {
     bard || ranger => 3,
     rogue => 4,

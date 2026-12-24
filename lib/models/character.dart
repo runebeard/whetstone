@@ -855,9 +855,19 @@ class Character {
 
   Set<String> get toolProficiencies => {
     ...?origin?.toolProficiencies,
+    if ((additionalClassLevels['Rogue'] ?? 0) > 0) 'Thieves’ Tools',
+    if ((additionalClassLevels['Bard'] ?? 0) > 0)
+      for (final instrument in musicalInstruments)
+        if (features.any(
+          (feature) => feature.id == multiclassInstrumentId(instrument),
+        ))
+          instrument,
     for (final choice in warlockLessonTraining(this))
       if (choice.startsWith('tool:')) choice.substring(5),
   };
+
+  static String multiclassInstrumentId(String instrument) =>
+      'whetstone:multiclass-instrument:$instrument';
 
   SkillProficiency proficiencyFor(Skill skill) {
     final saved = skillProficiencies[skill.id] ?? SkillProficiency.none;

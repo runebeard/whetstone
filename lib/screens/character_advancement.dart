@@ -24,11 +24,13 @@ import '../models/built_in_class.dart';
 import '../models/ability.dart';
 import '../models/character.dart';
 import '../models/character_action.dart';
+import '../models/character_origin.dart';
 import '../models/character_resource.dart';
 import '../models/content_pack.dart';
 import '../models/feature.dart';
 import '../models/inventory_item.dart';
 import '../models/library_content_copy.dart';
+import '../models/skill.dart';
 import '../models/spell.dart';
 import '../models/spell_slots.dart';
 import '../models/weapon.dart';
@@ -67,6 +69,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   late final List<Feature> features;
   late final Set<String> pinnedActionKeys;
   final abilityIncreases = <Ability, int>{};
+  final multiclassSkillChoices = <BuiltInClass, String>{};
+  String? bardInstrument;
   final originSpellReplacements = <String, String>{};
   final rangerSpellSelections = <String>{};
   final paladinSpellSelections = <String>{};
@@ -168,6 +172,52 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       if ((int.tryParse(entry.value.text) ?? 0) > 0)
         entry.key.label: int.parse(entry.value.text),
   };
+
+  String multiclassSkillId(BuiltInClass type) =>
+      'whetstone:multiclass-skill:${type.name}';
+
+  Set<BuiltInClass> newMulticlassSkillClasses(
+    int level,
+    Map<String, int> allocation,
+  ) {
+    final character = widget.character;
+    if (level <= character.level || level > 20) return {};
+    return {
+      for (final type in const [
+        BuiltInClass.bard,
+        BuiltInClass.ranger,
+        BuiltInClass.rogue,
+      ])
+        if (allocation.containsKey(type.label) &&
+            character.levelInClass(type.label) == 0 &&
+            !character.features.any(
+              (feature) => feature.id == multiclassSkillId(type),
+            ))
+          type,
+    };
+  }
+
+  List<Skill> multiclassSkillOptions(
+    BuiltInClass type,
+    Set<BuiltInClass> classes,
+  ) {
+    final otherChoices = {
+      for (final other in classes)
+        if (other != type) ?multiclassSkillChoices[other],
+    };
+    return [
+      for (final skill in standardSkills)
+        if (type.allowsSkill(skill.id) &&
+            widget.character.proficiencyFor(skill) == SkillProficiency.none &&
+            !otherChoices.contains(skill.id))
+          skill,
+    ];
+  }
+
+  List<String> get untrainedInstruments => [
+    for (final instrument in musicalInstruments)
+      if (!widget.character.toolProficiencies.contains(instrument)) instrument,
+  ];
 
   int druidLevelAt(int level, Map<String, int> allocation) =>
       BuiltInClass.named(widget.character.characterClass) == BuiltInClass.druid
@@ -741,6 +791,44 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         }
       }
     }
+    final trainingClasses = newMulticlassSkillClasses(level, allocation);
+    final multiclassTraining = <BuiltInClass, Skill>{};
+    for (final type in trainingClasses) {
+      final options = multiclassSkillOptions(type, trainingClasses);
+      if (options.isEmpty) continue;
+      final choice = options
+          .where((skill) => skill.id == multiclassSkillChoices[type])
+          .firstOrNull;
+      if (choice == null) {
+        showProgressionMessage(
+          'Choose a new proficiency for multiclassing into ${type.label}.',
+        );
+        return;
+      }
+      multiclassTraining[type] = choice;
+    }
+    final needsInstrument =
+        trainingClasses.contains(BuiltInClass.bard) &&
+        untrainedInstruments.isNotEmpty;
+    if (needsInstrument && !untrainedInstruments.contains(bardInstrument)) {
+      showProgressionMessage('Choose a new musical instrument for Bard.');
+      return;
+    }
+    final equipmentGrants = [
+      if (level > current.level)
+        for (final name in newClasses)
+          if (BuiltInClass.named(name) case final type?)
+            if (type.multiclassEquipmentTraining case final training?)
+              if (!features.any(
+                (entry) => entry.id == 'whetstone:multiclass-gear:${type.name}',
+              ))
+                Feature(
+                  id: 'whetstone:multiclass-gear:${type.name}',
+                  name: '${type.label} multiclass training',
+                  summary:
+                      'Training gained: $training. Confirm worn equipment and weapon modifiers at the table.',
+                ),
+    ];
     var updatedOrigin = current.origin;
     final previousLessonFeature = selectedLessonMagicFeature(current);
     var nextLessonFeature = previousLessonFeature;
@@ -910,6 +998,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             origin: updatedOrigin,
             level: level,
             additionalClassLevels: allocation,
+            skillProficiencies: {
+              ...current.skillProficiencies,
+              for (final skill in multiclassTraining.values)
+                skill.id: SkillProficiency.proficient,
+            },
             primalOrder: primalOrder,
             divineOrder: divineOrder,
             elementalFury: elementalFury,
@@ -981,6 +1074,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   feature,
               if (grantsBodyAndMind) bodyAndMindFeature,
               if (grantsPrimalChampion) primalChampionFeature,
+              ...equipmentGrants,
+              if (needsInstrument)
+                Feature(
+                  id: Character.multiclassInstrumentId(bardInstrument!),
+                  name: 'Bard instrument · $bardInstrument',
+                  summary:
+                      'Musical Instrument proficiency from multiclass training.',
+                ),
+              for (final entry in multiclassTraining.entries)
+                Feature(
+                  id: multiclassSkillId(entry.key),
+                  name: '${entry.key.label} multiclass proficiency',
+                  summary: 'Proficiency in ${entry.value.name}.',
+                ),
             ],
             initiallyPinnedActionKeys: pins,
           ),
@@ -1227,6 +1334,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                             ),
                         ],
                       ),
+                    ...multiclassSkillControls(),
                     if (primary != null)
                       TextButton(
                         onPressed: () => applyLevelUpDefaults(primary),
@@ -1641,6 +1749,61 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         ),
       ),
     );
+  }
+
+  Iterable<Widget> multiclassSkillControls() sync* {
+    final classes = newMulticlassSkillClasses(
+      int.tryParse(levelController.text) ?? 0,
+      classAllocation,
+    );
+    if (classes.contains(BuiltInClass.bard) &&
+        untrainedInstruments.isNotEmpty) {
+      yield InputDecorator(
+        decoration: const InputDecoration(labelText: 'Bard musical instrument'),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            key: const ValueKey('advancement-multiclass-instrument-bard'),
+            isExpanded: true,
+            value: bardInstrument,
+            hint: const Text('Choose an instrument'),
+            items: [
+              for (final instrument in untrainedInstruments)
+                DropdownMenuItem(value: instrument, child: Text(instrument)),
+            ],
+            onChanged: (value) => setState(() => bardInstrument = value),
+          ),
+        ),
+      );
+    }
+    for (final type in classes) {
+      final options = multiclassSkillOptions(type, classes);
+      if (options.isEmpty) continue;
+      final selected = multiclassSkillChoices[type];
+      yield InputDecorator(
+        decoration: InputDecoration(
+          labelText: '${type.label} multiclass proficiency',
+        ),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<String>(
+            key: ValueKey('advancement-multiclass-skill-${type.name}'),
+            isExpanded: true,
+            value: options.any((skill) => skill.id == selected)
+                ? selected
+                : null,
+            hint: const Text('Choose a skill'),
+            items: [
+              for (final skill in options)
+                DropdownMenuItem(value: skill.id, child: Text(skill.name)),
+            ],
+            onChanged: (skillId) {
+              if (skillId != null) {
+                setState(() => multiclassSkillChoices[type] = skillId);
+              }
+            },
+          ),
+        ),
+      );
+    }
   }
 
   Widget numberField({
