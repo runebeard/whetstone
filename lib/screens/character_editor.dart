@@ -380,6 +380,11 @@ class _CharacterEditorState extends State<CharacterEditor> {
         : 2;
     final className = authored?.name ?? classController.text.trim();
     final previousClass = BuiltInClass.named(previous?.characterClass ?? '');
+    final retainStyles =
+        widget.initialDraft == null ||
+        (previousClass != null &&
+            previousClass == builtInClass &&
+            builtInStartingLevel == previous?.level);
     final keepClassAllocation =
         previousClass != null &&
         previousClass == BuiltInClass.named(className) &&
@@ -427,11 +432,15 @@ class _CharacterEditorState extends State<CharacterEditor> {
       additionalLanguages: previous?.additionalLanguages ?? const {},
       hunterPrey: previous?.hunterPrey,
       hunterDefense: previous?.hunterDefense,
-      rangerArchery: previous?.rangerArchery ?? false,
-      archeryClass: previous?.archeryClass,
-      defenseStyleClass: previous?.defenseStyleClass,
-      greatWeaponStyleClass: previous?.greatWeaponStyleClass,
-      twoWeaponFightingClass: previous?.twoWeaponFightingClass,
+      rangerArchery: retainStyles && (previous?.rangerArchery ?? false),
+      archeryClass: retainStyles ? previous?.archeryClass : null,
+      defenseStyleClass: retainStyles ? previous?.defenseStyleClass : null,
+      greatWeaponStyleClass: retainStyles
+          ? previous?.greatWeaponStyleClass
+          : null,
+      twoWeaponFightingClass: retainStyles
+          ? previous?.twoWeaponFightingClass
+          : null,
       rovingWithoutHeavyArmour: previous?.rovingWithoutHeavyArmour ?? false,
       heavyArmourConfirmed: previous?.heavyArmourConfirmed ?? false,
       monkUnarmoredConfirmed: previous?.monkUnarmoredConfirmed ?? false,

@@ -14,6 +14,48 @@ import 'quick_create_level_two_test.dart' as two;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  testWidgets('Champion earns two different styles and can revise the first', (
+    tester,
+  ) async {
+    Character? saved;
+    await two.open(
+      tester,
+      const QuickCharacterCreator(),
+      (value) => saved = value,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-name')),
+      'Champion',
+    );
+    await three.level(tester, 10);
+    await three.chooseSubclass(tester, BuiltInClass.fighter);
+    for (var i = 0; i < 6; i++) {
+      await quick.scrollTap(tester, find.byKey(ValueKey('quick-increase-$i')));
+      await helpers.tap(tester, find.text(Ability.values[i].label).last);
+    }
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+    Future<void> pick(String source, String style) async {
+      final picker = find.byKey(ValueKey('quick-style-$source'));
+      await tester.scrollUntilVisible(
+        picker,
+        source == 'Fighter' ? -200 : 200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await helpers.tap(tester, picker);
+      await helpers.tap(tester, find.text(style).last);
+    }
+
+    await pick('Fighter', 'Archery');
+    await pick('Champion', 'Defense');
+    await pick('Fighter', 'Defense');
+    await pick('Champion', 'Two-Weapon Fighting');
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-create')));
+    expect(saved!.defenseStyleClass, 'Fighter');
+    expect(saved!.twoWeaponFightingClass, 'Champion');
+    expect(saved!.hasArchery, isFalse);
+    expect(saved!.unspentStyleGrants, isEmpty);
+  });
+
   test('Grappler checks earlier improvements and keeps later ones aligned', () {
     const selected = BuiltInClass.fighter;
     final origin = quickOrigin(selected);
@@ -292,7 +334,7 @@ void main() {
     );
   });
   testWidgets(
-    'Quick Fighter at five carries its increases into detailed creation',
+    'Quick Fighter at five carries its increases and style into detailed creation',
     (tester) async {
       Character? saved;
       await two.open(
@@ -316,12 +358,19 @@ void main() {
       await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
       await quick.scrollTap(
         tester,
+        find.byKey(const ValueKey('quick-style-Fighter')),
+      );
+      await helpers.tap(tester, find.text('Defense').last);
+      await quick.scrollTap(
+        tester,
         find.byKey(const ValueKey('quick-customize')),
       );
       for (var i = 0; i < 8; i++) {
         await helpers.tap(tester, find.byKey(ValueKey('creator-continue-$i')));
       }
       await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
+      expect(saved!.defenseStyleClass, 'Fighter');
+      expect(saved!.unspentStyleGrants, isEmpty);
       expect(saved!.proficiencyBonus, 3);
       expect(saved!.subclasses, {'Fighter': 'Champion'});
       expect(saved!.level, 5);

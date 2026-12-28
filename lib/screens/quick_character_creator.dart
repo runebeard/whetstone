@@ -652,7 +652,29 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   );
 }
 
-class _QuickReview extends StatelessWidget {
+enum _StartingStyle {
+  later('Choose later'),
+  archery('Archery'),
+  defense('Defense'),
+  greatWeapon('Great Weapon Fighting'),
+  twoWeapon('Two-Weapon Fighting');
+
+  final String label;
+  const _StartingStyle(this.label);
+
+  Character grant(Character hero, String source) => switch (this) {
+    later => hero,
+    archery =>
+      source == 'Ranger'
+          ? hero.copyWith(rangerArchery: true)
+          : hero.copyWith(archeryClass: source),
+    defense => hero.copyWith(defenseStyleClass: source),
+    greatWeapon => hero.copyWith(greatWeaponStyleClass: source),
+    twoWeapon => hero.copyWith(twoWeaponFightingClass: source),
+  };
+}
+
+class _QuickReview extends StatefulWidget {
   final Character draft, preview;
   final int? grapplerLevel;
   final List<Ability> abilityIncreases;
@@ -665,75 +687,130 @@ class _QuickReview extends StatelessWidget {
     required this.contentPacks,
   });
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Quick Create · Review')),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            '${preview.name} · Level ${preview.level} ${preview.characterClass}',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          Text(
-            'HP ${preview.maxHp} · AC ${preview.armourClass} · Initiative ${preview.initiativeModifier} · Proficiency +${preview.proficiencyBonus}',
-          ),
-          for (final choice in preview.subclasses.values)
-            Text('Subclass: $choice'),
-          if (preview.hasGrappler)
-            Text(
-              'Level $grapplerLevel · Grappler · ${preview.features.firstWhere((feature) => feature.id == Character.grapplerFeatureId).summary}',
-            ),
-          OriginSummary(origin: preview.origin!),
-          for (final a in Ability.values)
-            Text('${a.label}: ${preview.scoreFor(a)}'),
-          Text('Skills: ${preview.skillProficiencies.keys.join(', ')}'),
-          if (preview.divineOrder != null)
-            Text('Divine Order: ${preview.divineOrder!.label}'),
-          if (preview.primalOrder != null)
-            Text('Primal Order: ${preview.primalOrder!.label}'),
-          const SizedBox(height: 16),
-          const Text('Spells'),
-          for (final s in preview.spells)
-            Text(
-              '${s.name} · Level ${s.level}${s.prepared ? ' · Prepared' : ' · Spellbook'}',
-            ),
-          const SizedBox(height: 16),
-          const Text('Resources'),
-          for (final r in preview.resources)
-            Text('${r.name}: ${r.maximum} · ${r.rechargePeriod.label}'),
-          const SizedBox(height: 16),
-          const Text('Starting inventory'),
-          for (final i in preview.initialInventory)
-            Text('${i.name} × ${i.quantity}'),
-          const SizedBox(height: 16),
-          OutlinedButton(
-            key: const ValueKey('quick-customize'),
-            onPressed: () async {
-              final result = await Navigator.push<Character>(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => CharacterEditor(
-                    initialDraft: draft,
-                    draftAbilityIncreases: abilityIncreases,
-                    draftGrapplerLevel: grapplerLevel,
-                    contentPacks: contentPacks,
-                  ),
-                ),
-              );
-              if (context.mounted && result != null) {
-                Navigator.pop(context, result);
-              }
-            },
-            child: const Text('Customize in detailed creator'),
-          ),
-          FilledButton(
-            key: const ValueKey('quick-create'),
-            onPressed: () => Navigator.pop(context, preview),
-            child: const Text('Create character'),
-          ),
+  State<_QuickReview> createState() => _QuickReviewState();
+}
+
+class _QuickReviewState extends State<_QuickReview> {
+  var first = _StartingStyle.later;
+  var second = _StartingStyle.later;
+
+  Widget stylePicker(String source, _StartingStyle selected) =>
+      DropdownButtonFormField<_StartingStyle>(
+        key: ValueKey('quick-style-$source'),
+        initialValue: selected,
+        isExpanded: true,
+        decoration: InputDecoration(labelText: '$source Fighting Style'),
+        items: [
+          for (final style in _StartingStyle.values)
+            if (source != 'Champion' || style != first)
+              DropdownMenuItem(value: style, child: Text(style.label)),
         ],
+        onChanged: (choice) => setState(() {
+          if (source == 'Champion') {
+            second = choice!;
+          } else {
+            first = choice!;
+            if (first == second || first == _StartingStyle.later) {
+              second = _StartingStyle.later;
+            }
+          }
+        }),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final grants = widget.preview.unspentStyleGrants;
+    final source = grants.firstOrNull;
+    Character applyStyles(Character hero) {
+      if (source == null) return hero;
+      final styled = first.grant(hero, source);
+      return second.grant(styled, 'Champion');
+    }
+
+    final preview = applyStyles(widget.preview);
+    final grapplerLevel = widget.grapplerLevel;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Quick Create · Review')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              '${preview.name} · Level ${preview.level} ${preview.characterClass}',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
+            Text(
+              'HP ${preview.maxHp} · AC ${preview.armourClass} · Initiative ${preview.initiativeModifier} · Proficiency +${preview.proficiencyBonus}',
+            ),
+            for (final choice in preview.subclasses.values)
+              Text('Subclass: $choice'),
+            if (preview.hasGrappler)
+              Text(
+                'Level $grapplerLevel · Grappler · ${preview.features.firstWhere((feature) => feature.id == Character.grapplerFeatureId).summary}',
+              ),
+            if (source != null) ...[
+              stylePicker(source, first),
+              if (first != _StartingStyle.later &&
+                  preview.unspentStyleGrants.contains('Champion'))
+                KeyedSubtree(
+                  key: ValueKey(first),
+                  child: stylePicker('Champion', second),
+                ),
+              const Text(
+                'Starting equipment uses base modifiers. Choose later to review styles on your sheet.',
+              ),
+            ],
+            OriginSummary(origin: preview.origin!),
+            for (final a in Ability.values)
+              Text('${a.label}: ${preview.scoreFor(a)}'),
+            Text('Skills: ${preview.skillProficiencies.keys.join(', ')}'),
+            if (preview.divineOrder != null)
+              Text('Divine Order: ${preview.divineOrder!.label}'),
+            if (preview.primalOrder != null)
+              Text('Primal Order: ${preview.primalOrder!.label}'),
+            const SizedBox(height: 16),
+            const Text('Spells'),
+            for (final s in preview.spells)
+              Text(
+                '${s.name} · Level ${s.level}${s.prepared ? ' · Prepared' : ' · Spellbook'}',
+              ),
+            const SizedBox(height: 16),
+            const Text('Resources'),
+            for (final r in preview.resources)
+              Text('${r.name}: ${r.maximum} · ${r.rechargePeriod.label}'),
+            const SizedBox(height: 16),
+            const Text('Starting inventory'),
+            for (final i in preview.initialInventory)
+              Text('${i.name} × ${i.quantity}'),
+            const SizedBox(height: 16),
+            OutlinedButton(
+              key: const ValueKey('quick-customize'),
+              onPressed: () async {
+                final result = await Navigator.push<Character>(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CharacterEditor(
+                      initialDraft: applyStyles(widget.draft),
+                      draftAbilityIncreases: widget.abilityIncreases,
+                      draftGrapplerLevel: grapplerLevel,
+                      contentPacks: widget.contentPacks,
+                    ),
+                  ),
+                );
+                if (context.mounted && result != null) {
+                  Navigator.pop(context, result);
+                }
+              },
+              child: const Text('Customize in detailed creator'),
+            ),
+            FilledButton(
+              key: const ValueKey('quick-create'),
+              onPressed: () => Navigator.pop(context, preview),
+              child: const Text('Create character'),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

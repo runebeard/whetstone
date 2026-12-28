@@ -270,7 +270,14 @@ void main() {
       await helpers.tap(tester, find.text('Dexterity').last);
     }
     await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+    await quick.scrollTap(
+      tester,
+      find.byKey(const ValueKey('quick-style-Ranger')),
+    );
+    await helpers.tap(tester, find.text('Archery').last);
     await quick.scrollTap(tester, find.byKey(const ValueKey('quick-create')));
+    expect(saved!.hasRangerArchery, isTrue);
+    expect(saved!.unspentStyleGrants, isEmpty);
     expect(saved!.skillProficiencies.containsKey('investigation'), isTrue);
     expect(saved!.skillProficiencies.containsKey('nature'), isFalse);
   });
