@@ -80,7 +80,13 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     );
     cantrips = {
       if (keepChoices) ...cantrips,
-      ...quickDefaultSpells(selected, origin, 0, count),
+      ...quickDefaultSpells(
+        selected,
+        origin,
+        0,
+        count,
+        startingLevel: startingLevel,
+      ),
     }.take(count).toList();
     revision++;
   }
@@ -395,6 +401,22 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 onChanged: (value) => setState(() => subclass = value),
               ),
             ],
+            if (selected == BuiltInClass.warlock && startingLevel == 2)
+              OutlinedButton(
+                key: const ValueKey('quick-warlock-suggestion'),
+                onPressed: () => setState(() {
+                  origin = quickOrigin(
+                    selected,
+                    species: 'orc',
+                    warlockPreset: true,
+                  );
+                  resetScores();
+                  resetTraining();
+                }),
+                child: const Text(
+                  'Use suggested Orc Acolyte · Reset scores, origin, equipment, skills and spells',
+                ),
+              ),
             heading('Origin and equipment'),
             stringChoice(
               'quick-species',

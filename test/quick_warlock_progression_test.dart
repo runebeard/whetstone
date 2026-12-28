@@ -49,6 +49,47 @@ Character buildWarlock(int level) {
 }
 
 void main() {
+  test('Beta 5 Orc Acolyte matches the original level two review', () {
+    const selected = BuiltInClass.warlock;
+    final origin = quickOrigin(selected, species: 'orc', warlockPreset: true);
+    final hero = buildQuickCharacter(
+      selected: selected,
+      origin: origin,
+      scores: quickScores(selected, startingLevel: 2),
+      skills: quickClassSkills(selected, origin, startingLevel: 2),
+      cantrips: quickDefaultSpells(selected, origin, 0, 2, startingLevel: 2),
+      spells: quickDefaultSpells(selected, origin, 1, 3, startingLevel: 2),
+      startingLevel: 2,
+      name: 'Binder',
+      id: 'orc-acolyte',
+    );
+    expect(Ability.values.map(hero.scoreFor), [8, 14, 13, 10, 13, 17]);
+    expect(
+      hero.initialInventory.map((item) => item.name),
+      containsAll(['Leather Armor', 'Sickle', 'Dagger']),
+    );
+    expect(hero.maxHp, 15);
+    expect(hero.armourClass, 13);
+    expect(hero.proficiencyBonus, 2);
+    expect(
+      hero.spells.map((spell) => spell.name),
+      unorderedEquals([
+        'Eldritch Blast',
+        'Guidance',
+        'Light',
+        'Mage Hand',
+        'Bane',
+        'Cure Wounds',
+        'Hellish Rebuke',
+        'Hex',
+      ]),
+    );
+    expect(
+      hero.skillProficiencies.keys,
+      containsAll(['arcana', 'deception', 'insight', 'religion']),
+    );
+  });
+
   testWidgets(
     'Warlock two carries three distinct grants through detailed creation',
     (tester) async {
@@ -69,6 +110,10 @@ void main() {
         find.byKey(const ValueKey('quick-level-warlock')),
       );
       await helpers.tap(tester, find.text('Level 2').last);
+      await quick.scrollTap(
+        tester,
+        find.byKey(const ValueKey('quick-warlock-suggestion')),
+      );
       await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
       final picker = find.byKey(const ValueKey('quick-invocation'));
       for (final name in [
@@ -100,6 +145,24 @@ void main() {
         unorderedEquals(['Mage Armor', 'Find Familiar']),
       );
       expect(saved!.warlockInvocationThroughLevel, 2);
+      expect(saved!.origin!.speciesId, 'orc');
+      expect(saved!.maxHp, 15);
+      expect(saved!.armourClass, 13);
+      expect(
+        saved!.spells
+            .where((spell) => !spell.isInvocationSpell)
+            .map((spell) => spell.name),
+        unorderedEquals([
+          'Eldritch Blast',
+          'Guidance',
+          'Light',
+          'Mage Hand',
+          'Bane',
+          'Cure Wounds',
+          'Hellish Rebuke',
+          'Hex',
+        ]),
+      );
     },
   );
 

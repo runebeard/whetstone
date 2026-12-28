@@ -115,7 +115,16 @@ establish the names and prompts. They cannot establish the original screen
 order or prove every option was selectable. The recovered review uses the
 Profile picker. It rebuilds the preview from the base character after undo
 and checks the choices again on return from detailed creation.
-The original screen sequence and other class pickers still need comparison.
+On the isolated API 35 emulator, I twice selected level 2, then Warlock,
+in the original Android app. The twelve-class list led to a suggested
+character review. Expanding the spell row exposed four cantrips and four
+prepared spells. Customise opened Class & Essentials in the detailed editor.
+The original review offered no separate invocation selector in this case.
+The rebuild combines level and class in one form, exposes optional invocation
+selection on review and offers the observed Orc Acolyte as a reset option.
+The regression in quick_warlock_progression_test.dart compares all six
+scores, HP, AC, proficiency, skills, equipment and the eight spell names.
+Other classes and starting levels still need direct comparison.
 
 Quick Create now reaches level 20 for all twelve classes. Choose one of the
 seven Basic Rules Epic Boons in Profile. Spell Recall can preserve the casting

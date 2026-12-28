@@ -74,7 +74,16 @@ List<Ability> quickPriority(BuiltInClass selected) =>
 Map<Ability, int> quickScores(BuiltInClass selected, {int startingLevel = 1}) =>
     {
       for (final (index, ability)
-          in (selected == BuiltInClass.druid && startingLevel >= 8
+          in (selected == BuiltInClass.warlock && startingLevel == 2
+                  ? const [
+                      Ability.charisma,
+                      Ability.dexterity,
+                      Ability.constitution,
+                      Ability.wisdom,
+                      Ability.intelligence,
+                      Ability.strength,
+                    ]
+                  : selected == BuiltInClass.druid && startingLevel >= 8
                   ? const [
                       Ability.wisdom,
                       Ability.dexterity,
@@ -299,9 +308,16 @@ int quickBardMagicalSecretLimit(int startingLevel) {
 
 CharacterOrigin quickOrigin(
   BuiltInClass selected, {
+  bool warlockPreset = false,
   String species = 'dwarf',
   String? background,
 }) {
+  if (warlockPreset &&
+      (selected != BuiltInClass.warlock ||
+          species != 'orc' ||
+          (background != null && background != 'acolyte'))) {
+    throw ArgumentError('The Warlock suggestion requires an Orc Acolyte.');
+  }
   final bg =
       background ??
       switch (selected) {
@@ -345,10 +361,10 @@ CharacterOrigin quickOrigin(
           ? 'Guidance'
           : 'Fire Bolt',
       'background.spell2': definition.magicClass == 'Cleric'
-          ? 'Sacred Flame'
+          ? (warlockPreset ? 'Light' : 'Sacred Flame')
           : 'Mage Hand',
       'background.spell3': definition.magicClass == 'Cleric'
-          ? 'Bless'
+          ? (warlockPreset ? 'Cure Wounds' : 'Bless')
           : 'Shield',
     },
   };
@@ -370,6 +386,10 @@ List<String> quickClassSkills(
   int startingLevel = 1,
 }) {
   final skills = {
+    if (selected == BuiltInClass.warlock && startingLevel == 2) ...[
+      'arcana',
+      'deception',
+    ],
     if (selected == BuiltInClass.ranger && startingLevel >= 5) ...[
       'perception',
       'survival',
@@ -499,6 +519,8 @@ List<String> quickDefaultSpells(
   );
   final preferred = level == 0
       ? [
+          if (selected == BuiltInClass.warlock && startingLevel == 2)
+            'Mage Hand',
           'Fire Bolt',
           'Eldritch Blast',
           'Sacred Flame',
@@ -506,7 +528,8 @@ List<String> quickDefaultSpells(
           'Vicious Mockery',
           'Ray of Frost',
           'Guidance',
-          'Mage Hand',
+          if (selected != BuiltInClass.warlock || startingLevel != 2)
+            'Mage Hand',
           'Prestidigitation',
           'Minor Illusion',
           'Thorn Whip',
@@ -525,6 +548,7 @@ List<String> quickDefaultSpells(
         ]
       : selected == BuiltInClass.warlock && startingLevel >= 2
       ? [
+          if (startingLevel == 2) ...['Bane', 'Hellish Rebuke'],
           'Hex',
           'Charm Person',
           'Armor of Agathys',
