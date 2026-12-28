@@ -1036,6 +1036,13 @@ class Character {
     _ => 0,
   };
 
+  static Feature grapplerFeature(Ability score) => Feature(
+    id: Character.grapplerFeatureId,
+    name: 'Grappler',
+    summary:
+        '${score.label} +1 applied. Once on your turn, a successful Unarmed Strike as part of the Attack action can also attempt a grapple. Attacks against a creature you grapple have Advantage. Fast Wrestler removes the extra movement cost when moving a grappled creature of your size or smaller.',
+  );
+
   static const grapplerFeatureId = 'dnd-2024-feat-grappler';
 
   bool get hasGrappler =>

@@ -27,6 +27,13 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   BuiltInClass selected = BuiltInClass.fighter;
   int startingLevel = 1;
   String? subclass;
+  int? grapplerLevel;
+  List<Ability> get chosenIncreases => [
+    for (final (i, score) in increases.indexed)
+      if (score != null &&
+          (i.isEven || improvementLevels[i ~/ 2] != grapplerLevel))
+        score,
+  ];
   List<Ability?> increases = [];
   List<int> get improvementLevels => selected.abilityImprovementLevels
       .where((level) => level <= startingLevel)
@@ -115,7 +122,8 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     selected: selected,
     startingLevel: startingLevel,
     subclass: subclass,
-    abilityIncreases: increases.nonNulls.toList(),
+    abilityIncreases: chosenIncreases,
+    grapplerLevel: grapplerLevel,
     origin: origin,
     scores: {
       for (final e in scores.entries) e.key: int.tryParse(e.value.text) ?? 0,
@@ -142,7 +150,8 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
         MaterialPageRoute(
           builder: (_) => _QuickReview(
             draft: draft,
-            abilityIncreases: increases.nonNulls.toList(),
+            abilityIncreases: chosenIncreases,
+            grapplerLevel: grapplerLevel,
             preview: preview,
             contentPacks: widget.contentPacks,
           ),
@@ -249,6 +258,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                     if (!quickStartingLevels(c).contains(startingLevel)) {
                       startingLevel = 1;
                     }
+                    grapplerLevel = null;
                     increases = List.filled(2 * improvementLevels.length, null);
                     origin = quickOrigin(c, species: origin.speciesId);
                     resetScores();
@@ -302,6 +312,9 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                     );
                     startingLevel = level;
                     if (hasDefaultScores) resetScores();
+                    if (!improvementLevels.contains(grapplerLevel)) {
+                      grapplerLevel = null;
+                    }
                     final oldIncreases = increases;
                     increases = List.generate(
                       2 * improvementLevels.length,
@@ -433,10 +446,40 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 },
               ),
             for (final (index, level) in improvementLevels.indexed) ...[
-              heading('Level $level · Ability Score Improvement'),
-              for (final i in [index * 2, index * 2 + 1])
+              heading(
+                grapplerLevel == level
+                    ? 'Level $level · Grappler'
+                    : 'Level $level · Ability Score Improvement',
+              ),
+              if (grapplerLevel == null || grapplerLevel == level)
+                CheckboxListTile(
+                  key: ValueKey('quick-grappler-$level'),
+                  title: const Text('Choose Grappler instead of two increases'),
+                  subtitle: const Text(
+                    'Requires Strength or Dexterity 13. Add 1 to Strength or Dexterity.',
+                  ),
+                  value: grapplerLevel == level,
+                  onChanged: (value) => setState(() {
+                    grapplerLevel = value == true ? level : null;
+                    if (grapplerLevel != null &&
+                        ![
+                          Ability.strength,
+                          Ability.dexterity,
+                        ].contains(increases[index * 2])) {
+                      increases[index * 2] = null;
+                    }
+                  }),
+                ),
+              for (final i in [
+                index * 2,
+                if (grapplerLevel != level) index * 2 + 1,
+              ])
                 DropdownButtonFormField<Ability>(
-                  key: ValueKey('quick-increase-$i'),
+                  key: ValueKey(
+                    grapplerLevel == level
+                        ? 'quick-grappler-score-$level'
+                        : 'quick-increase-$i',
+                  ),
                   initialValue: increases[i],
                   isExpanded: true,
                   decoration: InputDecoration(
@@ -445,7 +488,10 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                         : 'Level $level ability increase ${i % 2 + 1} (+1)',
                   ),
                   items: [
-                    for (final ability in Ability.values)
+                    for (final ability
+                        in grapplerLevel == level
+                            ? [Ability.strength, Ability.dexterity]
+                            : Ability.values)
                       DropdownMenuItem(
                         value: ability,
                         child: Text(ability.label),
@@ -608,10 +654,12 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
 
 class _QuickReview extends StatelessWidget {
   final Character draft, preview;
+  final int? grapplerLevel;
   final List<Ability> abilityIncreases;
   final List<ContentPack> contentPacks;
   const _QuickReview({
     required this.draft,
+    required this.grapplerLevel,
     required this.abilityIncreases,
     required this.preview,
     required this.contentPacks,
@@ -632,6 +680,10 @@ class _QuickReview extends StatelessWidget {
           ),
           for (final choice in preview.subclasses.values)
             Text('Subclass: $choice'),
+          if (preview.hasGrappler)
+            Text(
+              'Level $grapplerLevel · Grappler · ${preview.features.firstWhere((feature) => feature.id == Character.grapplerFeatureId).summary}',
+            ),
           OriginSummary(origin: preview.origin!),
           for (final a in Ability.values)
             Text('${a.label}: ${preview.scoreFor(a)}'),
@@ -664,6 +716,7 @@ class _QuickReview extends StatelessWidget {
                   builder: (_) => CharacterEditor(
                     initialDraft: draft,
                     draftAbilityIncreases: abilityIncreases,
+                    draftGrapplerLevel: grapplerLevel,
                     contentPacks: contentPacks,
                   ),
                 ),

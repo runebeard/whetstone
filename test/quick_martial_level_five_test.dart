@@ -14,6 +14,48 @@ import 'quick_create_level_two_test.dart' as two;
 import 'quick_create_test.dart' as quick;
 
 void main() {
+  test('Grappler checks earlier improvements and keeps later ones aligned', () {
+    const selected = BuiltInClass.fighter;
+    final origin = quickOrigin(selected);
+    Character create(int level, List<Ability> choices) => buildQuickCharacter(
+      selected: selected,
+      origin: origin,
+      scores: {
+        for (final a in Ability.values) a: 12 - (origin.abilityBonuses[a] ?? 0),
+      },
+      skills: quickClassSkills(selected, origin),
+      cantrips: const [],
+      spells: const [],
+      startingLevel: 8,
+      name: 'Wrestler',
+      id: 'wrestler',
+      subclass: selected.basicRulesSubclass,
+      abilityIncreases: choices,
+      grapplerLevel: level,
+    );
+    const choices = [
+      Ability.strength,
+      Ability.wisdom,
+      Ability.dexterity,
+      Ability.intelligence,
+      Ability.intelligence,
+    ];
+    expect(() => create(4, choices), throwsArgumentError);
+    expect(() => create(5, choices), throwsArgumentError);
+    expect(
+      () => create(6, [...choices]..[2] = Ability.wisdom),
+      throwsArgumentError,
+    );
+    final hero = create(6, choices);
+    expect(hero.hasGrappler, isTrue);
+    expect(hero.scoreFor(Ability.dexterity), 13);
+    expect(hero.scoreFor(Ability.intelligence), 14);
+    expect(
+      hero.features.where((f) => f.name == 'Ability Score Improvement').length,
+      2,
+    );
+  });
+
   test(
     'martial starts at levels nine through eighteen preserve each improvement',
     () {
@@ -209,6 +251,46 @@ void main() {
     );
   }
 
+  testWidgets('Grappler survives detailed creation without a second increase', (
+    tester,
+  ) async {
+    Character? saved;
+    await two.open(
+      tester,
+      const QuickCharacterCreator(),
+      (value) => saved = value,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('quick-name')),
+      'Wrestler',
+    );
+    await three.level(tester, 5);
+    await three.chooseSubclass(tester, BuiltInClass.fighter);
+    await quick.scrollTap(
+      tester,
+      find.byKey(const ValueKey('quick-grappler-4')),
+    );
+    await quick.scrollTap(
+      tester,
+      find.byKey(const ValueKey('quick-grappler-score-4')),
+    );
+    await helpers.tap(tester, find.text('Strength').last);
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+    await quick.scrollTap(
+      tester,
+      find.byKey(const ValueKey('quick-customize')),
+    );
+    for (var i = 0; i < 8; i++) {
+      await helpers.tap(tester, find.byKey(ValueKey('creator-continue-$i')));
+    }
+    await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
+    expect(saved!.hasGrappler, isTrue);
+    expect(saved!.features.where((f) => f.name == 'Grappler').length, 1);
+    expect(
+      saved!.features.where((f) => f.name == 'Ability Score Improvement'),
+      isEmpty,
+    );
+  });
   testWidgets(
     'Quick Fighter at five carries its increases into detailed creation',
     (tester) async {

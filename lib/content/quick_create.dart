@@ -672,18 +672,47 @@ List<String> quickDefaultSpells(
 Iterable<Feature> quickAbilityImprovements(
   BuiltInClass selected,
   int startingLevel,
-  List<Ability> increases,
-) sync* {
+  List<Ability> increases, {
+  int? grapplerLevel,
+}) sync* {
   final milestones = selected.abilityImprovementLevels.where(
     (level) => level <= startingLevel,
   );
-  for (final (index, level) in milestones.indexed) {
-    yield _quickAbilityImprovement(
-      selected,
-      level,
-      increases.sublist(index * 2, index * 2 + 2),
-    );
+  var cursor = 0;
+  for (final level in milestones) {
+    if (level == grapplerLevel) {
+      yield Character.grapplerFeature(increases[cursor++]);
+    } else {
+      yield _quickAbilityImprovement(
+        selected,
+        level,
+        increases.sublist(cursor, cursor + 2),
+      );
+      cursor += 2;
+    }
   }
+}
+
+String? quickGrapplerError(
+  Map<Ability, int> base,
+  CharacterOrigin origin,
+  List<Ability> increases,
+  int index,
+) {
+  const options = [Ability.strength, Ability.dexterity];
+  if (!options.contains(increases[index])) {
+    return 'Choose Strength or Dexterity for Grappler.';
+  }
+  for (final ability in options) {
+    final earlier = increases.take(index).where((a) => a == ability).length;
+    if ((base[ability] ?? 0) +
+            (origin.abilityBonuses[ability] ?? 0) +
+            earlier >=
+        13) {
+      return null;
+    }
+  }
+  return 'Grappler requires Strength or Dexterity 13 before taking the feat.';
 }
 
 Feature _quickAbilityImprovement(
@@ -709,6 +738,7 @@ Character buildQuickCharacter({
   int startingLevel = 1,
   String? subclass,
   List<Ability> abilityIncreases = const [],
+  int? grapplerLevel,
   List<String> savantSpells = const [],
   List<String> discoveredSpells = const [],
   DivineOrder divineOrder = DivineOrder.protector,
@@ -732,11 +762,24 @@ Character buildQuickCharacter({
       'Quick Create requires a new managed origin for the selected class.',
     );
   }
-  final improvementCount = selected.abilityImprovementLevels
+  final milestones = selected.abilityImprovementLevels
       .where((level) => level <= startingLevel)
-      .length;
-  if (abilityIncreases.length != 2 * improvementCount) {
-    throw ArgumentError('Choose both ability increases for each improvement.');
+      .toList();
+  if (abilityIncreases.length !=
+      2 * milestones.length - (grapplerLevel == null ? 0 : 1)) {
+    throw ArgumentError('Choose the increases for each improvement or feat.');
+  }
+  if (grapplerLevel != null) {
+    if (grapplerLevel < 4 || !milestones.contains(grapplerLevel)) {
+      throw ArgumentError('Choose an earned improvement for Grappler.');
+    }
+    final issue = quickGrapplerError(
+      scores,
+      origin,
+      abilityIncreases,
+      2 * milestones.indexOf(grapplerLevel),
+    );
+    if (issue != null) throw ArgumentError(issue);
   }
   final improved = {
     for (final e in scores.entries)
@@ -874,7 +917,12 @@ Character buildQuickCharacter({
     abilityScores: improved,
     features: [
       if (finalize && abilityIncreases.isNotEmpty)
-        ...quickAbilityImprovements(selected, startingLevel, abilityIncreases),
+        ...quickAbilityImprovements(
+          selected,
+          startingLevel,
+          abilityIncreases,
+          grapplerLevel: grapplerLevel,
+        ),
     ],
     maxHp: hp,
     currentHp: hp,

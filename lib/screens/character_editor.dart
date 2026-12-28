@@ -36,6 +36,7 @@ import '../widgets/library_content_picker.dart';
 class CharacterEditor extends StatefulWidget {
   final Character? character;
   final Character? initialDraft;
+  final int? draftGrapplerLevel;
   final List<Ability> draftAbilityIncreases;
   final List<ContentPack> contentPacks;
 
@@ -43,6 +44,7 @@ class CharacterEditor extends StatefulWidget {
     super.key,
     this.character,
     this.initialDraft,
+    this.draftGrapplerLevel,
     this.draftAbilityIncreases = const [],
     this.contentPacks = const [],
   }) : assert(character == null || initialDraft == null);
@@ -290,6 +292,29 @@ class _CharacterEditorState extends State<CharacterEditor> {
         entry.key: draftScore(entry.key),
     };
     if (origin != null) {
+      if (builtInStartingLevel >= 4 && widget.draftGrapplerLevel != null) {
+        final index = builtInClass!.abilityImprovementLevels.toList().indexOf(
+          widget.draftGrapplerLevel!,
+        );
+        final issue = index < 0
+            ? 'Choose a valid Grappler milestone.'
+            : quickGrapplerError(
+                {
+                  for (final entry in abilityScores.entries)
+                    entry.key: entry.value - draftIncrease(entry.key),
+                },
+                origin!,
+                widget.draftAbilityIncreases,
+                2 * index,
+              );
+        if (issue != null) {
+          goToStep(1);
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(issue)));
+          return;
+        }
+      }
       final error = origin!.validate();
       if (error != null) {
         goToStep(0);
@@ -519,6 +544,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
             builtInClass!,
             builtInStartingLevel,
             widget.draftAbilityIncreases,
+            grapplerLevel: widget.draftGrapplerLevel,
           ),
         ...?authored?.grants(1),
       ],
