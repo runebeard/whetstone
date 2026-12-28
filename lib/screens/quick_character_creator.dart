@@ -10,6 +10,10 @@ import '../models/content_pack.dart';
 import '../models/skill.dart';
 import '../widgets/origin_summary.dart';
 import 'character_editor.dart';
+import 'invocation_picker.dart';
+import '../content/class_spells.dart';
+import '../content/warlock_invocations.dart';
+import '../models/feature.dart';
 import 'character_origin_editor.dart';
 
 class QuickCharacterCreator extends StatefulWidget {
@@ -690,7 +694,61 @@ class _QuickReview extends StatefulWidget {
   State<_QuickReview> createState() => _QuickReviewState();
 }
 
-class _QuickReviewState extends State<_QuickReview> {
+class _QuickReviewState extends State<_QuickReview>
+    with InvocationPicker<_QuickReview> {
+  final choices = <Feature>[];
+
+  Character withChoices(Character base) {
+    if (choices.isEmpty) return base;
+    final updated = base.copyWith(
+      features: [...base.features, ...choices],
+      warlockInvocationThroughLevel: base.levelInClass('Warlock'),
+    );
+    return withBuiltInSpellGrants(
+      withWarlockInvocationResources(applyWarlockLessonChanges(base, updated)),
+    );
+  }
+
+  @override
+  Character get character => withChoices(widget.preview);
+
+  Future<void> addInvocation() async {
+    final choice = await pickWarlockInvocation(
+      'Choose an Eldritch Invocation',
+      availableWarlockInvocations(character),
+    );
+    if (!mounted || choice == null) return;
+    final feature = await chooseInvocationFeature(choice);
+    if (!mounted || feature == null) return;
+    setState(() => choices.add(feature));
+  }
+
+  void finish(Character result) {
+    var hero = result;
+    for (final feature in choices) {
+      final invocation = invocationForFeature(feature);
+      if (invocation == null ||
+          !availableWarlockInvocations(hero).contains(invocation) ||
+          (invocation.requiresOriginFeat &&
+              !eligibleWarlockLessonFeature(hero, feature)) ||
+          (invocation.requiresCantrip &&
+              !invocationCantripOptions(hero, invocation).any(
+                (spell) => invocation.forCantrip(spell).id == feature.id,
+              ))) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Review ${feature.name} after changing your character.',
+            ),
+          ),
+        );
+        return;
+      }
+      hero = hero.copyWith(features: [...hero.features, feature]);
+    }
+    Navigator.pop(context, withChoices(result));
+  }
+
   var first = _StartingStyle.later;
   var second = _StartingStyle.later;
 
@@ -727,7 +785,7 @@ class _QuickReviewState extends State<_QuickReview> {
       return second.grant(styled, 'Champion');
     }
 
-    final preview = applyStyles(widget.preview);
+    final preview = applyStyles(character);
     final grapplerLevel = widget.grapplerLevel;
     return Scaffold(
       appBar: AppBar(title: const Text('Quick Create · Review')),
@@ -759,6 +817,24 @@ class _QuickReviewState extends State<_QuickReview> {
               const Text(
                 'Starting equipment uses base modifiers. Choose later to review styles on your sheet.',
               ),
+            ],
+            if (preview.levelInClass('Warlock') > 0) ...[
+              Text(
+                'Eldritch Invocations · ${choices.length} of ${warlockInvocationLimit(preview.levelInClass('Warlock'))}',
+              ),
+              for (final feat in choices) Text(feat.name),
+              if (availableWarlockInvocations(preview).isNotEmpty)
+                OutlinedButton(
+                  key: const ValueKey('quick-invocation'),
+                  onPressed: addInvocation,
+                  child: const Text('Choose an Eldritch Invocation'),
+                ),
+              if (choices.isNotEmpty)
+                TextButton(
+                  onPressed: () => setState(() => choices.removeLast()),
+                  child: const Text('Undo last invocation'),
+                ),
+              const Text('You can finish choosing invocations in Profile.'),
             ],
             OriginSummary(origin: preview.origin!),
             for (final a in Ability.values)
@@ -798,7 +874,7 @@ class _QuickReviewState extends State<_QuickReview> {
                   ),
                 );
                 if (context.mounted && result != null) {
-                  Navigator.pop(context, result);
+                  finish(result);
                 }
               },
               child: const Text('Customize in detailed creator'),

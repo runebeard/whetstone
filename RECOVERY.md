@@ -104,14 +104,26 @@ Hit button.
 
 ## Class progression — 5 December 2026
 
+### Warlock creation comparison
+
+In the original Beta 5 APK (SHA-256 03ed8413165eebfc0ce439cb2a61334d0a5e3032594506f2a7d7da13420080a7),
+the ARM64 libapp.so contains all 28 labels from WarlockInvocation.values.
+The ASCII export matched 27. Devil’s Sight was present in UTF-16LE.
+The original also mentions starting level, subclass selection, invocation
+subchoices, eligibility and replacement on Warlock level gain. These strings
+establish the names and prompts. They cannot establish the original screen
+order or prove every option was selectable. The recovered review uses the
+Profile picker. It rebuilds the preview from the base character after undo
+and checks the choices again on return from detailed creation.
+The original screen sequence and other class pickers still need comparison.
+
 Quick Create now reaches level 20 for all twelve classes. Choose one of the
 seven Basic Rules Epic Boons in Profile. Spell Recall can preserve the casting
 slot, and Improve Fate rolls a signed 2d4 modifier with a limit that resets at
 Initiative or on a rest. The other boon effects have reference guidance.
 Fiend Warlocks receive ten patron spells between levels 3 and 9. Contact
 Patron and each selected Mystic Arcanum have separate Long Rest uses, alongside
-Pact Magic. Choose newly unlocked Arcanum spells and eleven supported Eldritch
-Invocations in Profile. Eldritch Mind applies to Concentration saves. Four
+Pact Magic. Choose Mystic Arcanum in Profile. Select Eldritch Invocations during Quick Create review or later in Profile. Eldritch Mind applies to Concentration saves. Four
 invocations grant at-will casting through the Spellbook. Warlock advancement
 can replace one Arcanum at the same tier and preserve a spent use.
 Pact of the Chain adds a Find Familiar cast without a slot, including the

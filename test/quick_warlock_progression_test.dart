@@ -10,6 +10,9 @@ import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/screens/character_overview.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_create_test.dart' as quick;
+import 'quick_create_level_two_test.dart' as routes;
+import 'package:whetstone/screens/quick_character_creator.dart';
+import 'package:whetstone/content/warlock_invocations.dart';
 
 Character buildWarlock(int level) {
   const selected = BuiltInClass.warlock;
@@ -46,6 +49,85 @@ Character buildWarlock(int level) {
 }
 
 void main() {
+  testWidgets(
+    'Warlock two carries three distinct grants through detailed creation',
+    (tester) async {
+      Character? saved;
+      await routes.open(
+        tester,
+        const QuickCharacterCreator(),
+        (value) => saved = value,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('quick-name')),
+        'Binder',
+      );
+      await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
+      await helpers.tap(tester, find.text('Warlock').last);
+      await helpers.tap(
+        tester,
+        find.byKey(const ValueKey('quick-level-warlock')),
+      );
+      await helpers.tap(tester, find.text('Level 2').last);
+      await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+      final picker = find.byKey(const ValueKey('quick-invocation'));
+      for (final name in [
+        'Pact of the Chain',
+        'Eldritch Mind',
+        'Armor of Shadows',
+      ]) {
+        await quick.scrollTap(tester, picker);
+        await helpers.tap(tester, find.text(name).last);
+      }
+      expect(picker, findsNothing);
+      await quick.scrollTap(
+        tester,
+        find.byKey(const ValueKey('quick-customize')),
+      );
+      for (var i = 0; i < 8; i++) {
+        await helpers.tap(tester, find.byKey(ValueKey('creator-continue-$i')));
+      }
+      await helpers.tap(tester, find.byKey(const ValueKey('creator-save')));
+      expect(knownWarlockInvocations(saved!), {
+        WarlockInvocation.pactOfTheChain,
+        WarlockInvocation.eldritchMind,
+        WarlockInvocation.armorOfShadows,
+      });
+      expect(
+        saved!.spells
+            .where((spell) => spell.isInvocationSpell)
+            .map((spell) => spell.name),
+        unorderedEquals(['Mage Armor', 'Find Familiar']),
+      );
+      expect(saved!.warlockInvocationThroughLevel, 2);
+    },
+  );
+
+  testWidgets('Warlock review can undo a pact and save Eldritch Mind', (
+    tester,
+  ) async {
+    Character? saved;
+    await routes.open(
+      tester,
+      const QuickCharacterCreator(),
+      (value) => saved = value,
+    );
+    await tester.enterText(find.byKey(const ValueKey('quick-name')), 'Patron');
+    await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
+    await helpers.tap(tester, find.text('Warlock').last);
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+    final picker = find.byKey(const ValueKey('quick-invocation'));
+    await quick.scrollTap(tester, picker);
+    await helpers.tap(tester, find.text('Pact of the Chain').last);
+    expect(picker, findsNothing);
+    await helpers.tap(tester, find.text('Undo last invocation'));
+    await quick.scrollTap(tester, picker);
+    await helpers.tap(tester, find.text('Eldritch Mind').last);
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-create')));
+    expect(knownWarlockInvocations(saved!), {WarlockInvocation.eldritchMind});
+    expect(saved!.spells.any((s) => s.isInvocationSpell), isFalse);
+  });
+
   testWidgets(
     'advancing a Warlock can replace one Arcanum without refilling it',
     (tester) async {
