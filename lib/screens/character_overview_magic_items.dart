@@ -622,6 +622,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       return;
     }
     final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
+    final bag = item.isTrickBag;
+    final draws = item.trickBagDraws;
     final charming = item.normalizedEquipmentName == 'staff of charming';
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
     final cloakWeb = item.normalizedEquipmentName == 'cloak of arachnida';
@@ -673,6 +675,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         magicItemSpellOptions.containsKey(item.normalizedEquipmentName);
     bool canActivate() =>
         singleItem &&
+        (!bag || draws.length < trickBagLimit) &&
         !details.staffTreeForm &&
         characterState.canConcentrate &&
         (!castsSpell || !characterState.isRaging) &&
@@ -689,7 +692,9 @@ extension _MagicItemActions on _CharacterOverviewState {
                 ) ==
                 true ||
             (details.maximumCharges == 0
-                ? details.useReminder != null || details.useActionCost != null
+                ? bag ||
+                      details.useReminder != null ||
+                      details.useActionCost != null
                 : details.currentCharges > 0));
     bool stillCarried() => mounted && inventory.contains(item);
     final choice = await showDialog<String>(
@@ -873,6 +878,20 @@ extension _MagicItemActions on _CharacterOverviewState {
               const Text(
                 'Track charge and attunement state on individual items.',
               ),
+            if (bag) ...[
+              Text(
+                '${item.trickBagColour ?? 'Bag of Tricks'} · ${trickBagLimit - draws.length} of $trickBagLimit draws left',
+              ),
+              for (final draw in draws)
+                if (item.activeTricks.contains(draw))
+                  OutlinedButton(
+                    onPressed: () => Navigator.pop(context, 'creature:$draw'),
+                    child: Text('Manage $draw'),
+                  )
+                else
+                  Text('$draw · Vanished'),
+              const Text('Each creature vanishes at 0 HP or at the next dawn.'),
+            ],
             if (details.useReminder != null) Text(details.useReminder!),
             if (item.description != null) ...[
               const SizedBox(height: 12),
@@ -954,6 +973,11 @@ extension _MagicItemActions on _CharacterOverviewState {
                     ? 'Disable passive bonuses'
                     : 'Enable passive bonuses',
               ),
+            ),
+          if (singleItem && draws.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'bag-dawn'),
+              child: const Text('Record dawn recharge'),
             ),
           if (singleItem && details.maximumCharges > 0) ...[
             if (details.rechargeTrigger == 'dawn' &&
@@ -1192,6 +1216,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               toggledCondition == null &&
               (details.maximumCharges > 0 ||
                   castsSpell ||
+                  bag ||
                   details.useReminder != null ||
                   details.useActionCost != null))
             FilledButton(
@@ -1199,7 +1224,9 @@ extension _MagicItemActions on _CharacterOverviewState {
                   ? () => Navigator.pop(context, 'use')
                   : null,
               child: Text(
-                item.hasMetalShell
+                bag
+                    ? 'Draw from bag'
+                    : item.hasMetalShell
                     ? 'Activate Metal Shell'
                     : starRing
                     ? 'Cast spell'
@@ -1463,6 +1490,36 @@ extension _MagicItemActions on _CharacterOverviewState {
       await useShootingStarsRing(item, spheres: choice == 'lightning-spheres');
     } else if (thunderStaff && _thunderStaffAreaProperties.contains(choice)) {
       await useThunderStaffProperty(item, choice);
+    } else if (bag && choice.startsWith('creature:')) {
+      await manageTrickCreature(item, choice.substring('creature:'.length));
+    } else if (choice == 'bag-dawn' && bag && draws.isNotEmpty) {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Dawn recharge'),
+          content: const Text(
+            'Confirm a new dawn. Creatures from this bag vanish and all three draws return.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Record dawn'),
+            ),
+          ],
+        ),
+      );
+      if (confirm != true || !stillCarried()) return;
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.restoreTricksAtDawn(),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · Three draws restored at dawn',
+      );
     } else if (choice == 'thunder-staff-dawn') {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -1573,6 +1630,82 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
   }
 
+  Future<void> manageTrickCreature(InventoryItem item, String draw) async {
+    final mode = currentMode;
+    final round = combatRound;
+    bool present() =>
+        mounted && inventory.contains(item) && item.activeTricks.contains(draw);
+    bool canCommand() =>
+        present() &&
+        mode == currentMode &&
+        characterState.canConcentrate &&
+        (mode != CharacterMode.combat ||
+            (round == combatRound &&
+                !usedCombatActions.contains(CombatActionCost.bonusAction)));
+    if (!present()) return;
+    var order = '';
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, rebuild) => AlertDialog(
+          scrollable: true,
+          title: Text(draw),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'This Friendly creature acts immediately after you. Give it movement and action instructions for its next turn.',
+              ),
+              TextField(
+                decoration: const InputDecoration(
+                  labelText: 'Creature command',
+                ),
+                onChanged: (value) => rebuild(() => order = value.trim()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'defeated'),
+              child: const Text('Confirm 0 HP'),
+            ),
+            FilledButton(
+              onPressed: canCommand() && order.isNotEmpty
+                  ? () => Navigator.pop(context, 'order')
+                  : null,
+              child: const Text('Command · Bonus Action'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!present() || choice == null) return;
+    if (choice == 'defeated') {
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.endTrick(draw),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · $draw vanished',
+        detail: 'Confirmed 0 HP. The daily draw remains spent.',
+      );
+      return;
+    }
+    if (!canCommand() || order.isEmpty) return;
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(CombatActionCost.bonusAction, true);
+    }
+    recordSessionEvent(
+      SessionEventType.inventory,
+      '${item.name} · Command $draw',
+      detail: 'Bonus Action · $order',
+    );
+  }
+
   Future<void> activateMagicItem(InventoryItem item) async {
     final details = item.magicItemDetails!;
     final wand = MagicItemDamageWand.forName(item.name);
@@ -1585,6 +1718,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final enemyDetection =
         item.normalizedEquipmentName == 'wand of enemy detection';
     final secrets = item.normalizedEquipmentName == 'wand of secrets';
+    final tricks = item.isTrickBag;
     final wingedBoots = item.normalizedEquipmentName == 'winged boots';
     final castsSpell = wand != null || spellOptions != null;
     final mode = currentMode;
@@ -1593,6 +1727,9 @@ extension _MagicItemActions on _CharacterOverviewState {
         mounted &&
         inventory.contains(item) &&
         !details.staffTreeForm &&
+        (!tricks ||
+            (item.quantity == 1 &&
+                item.trickBagDraws.length < trickBagLimit)) &&
         currentMode == mode &&
         (mode != CharacterMode.combat || combatRound == round) &&
         characterState.canConcentrate &&
@@ -1607,6 +1744,27 @@ extension _MagicItemActions on _CharacterOverviewState {
                 !details.dailyPropertyUsed &&
                 activeWildShape == null));
     if (!canUse()) return;
+    var colour = item.trickBagColour;
+    if (tricks && colour == null) {
+      colour = await showDialog<String>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: const Text('Choose bag color'),
+          children: [
+            for (final option in trickBagTables.keys)
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, option),
+                child: Text(option),
+              ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || !canUse() || colour == null) return;
+    }
     String? wonderPoint;
     if (wonder) {
       var point = '';
@@ -1909,6 +2067,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               wonder ||
               metalShell ||
               enemyDetection ||
+              tricks ||
               secrets
         ? CombatActionCost.action
         : CombatActionCost.values
@@ -1937,6 +2096,8 @@ extension _MagicItemActions on _CharacterOverviewState {
                   ? 'Confirm you are wearing the periapt. Restore 2d4 + 2 Hit Points once per dawn.'
                   : item.normalizedEquipmentName == 'ring of animal influence'
                   ? 'Confirm you are wearing the ring. ${spellOption?.guidance ?? 'Cast the selected spell.'}'
+                  : tricks
+                  ? 'Throw the object up to 20 feet. Roll 1d8 on the $colour table. The Friendly creature acts after you.'
                   : spellOption?.guidance ??
                         'Confirm the property, charge cost and target or reaction trigger at the table.',
             ),
@@ -1973,6 +2134,29 @@ extension _MagicItemActions on _CharacterOverviewState {
         .firstOrNull;
     if (mode == CharacterMode.combat &&
         usedCombatActions.contains(trackedCost)) {
+      return;
+    }
+    if (tricks) {
+      if (!mounted || trackedCost == null || colour == null) return;
+      final roll = diceRoller.rollDie(8);
+      final drawn = item.drawTrick(colour, roll);
+      final creature = trickBagTables[colour]![roll - 1];
+      if (mode == CharacterMode.combat) {
+        setCombatActionUsed(trackedCost, true);
+        if (trackedCost == CombatActionCost.action) armBoonBlinkSteps();
+      } else {
+        clearNightSpiritInvisibility();
+      }
+      updateInventory(() => inventory[inventory.indexOf(item)] = drawn);
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · $creature',
+        detail:
+            '$colour · d8: $roll · ${trackedCost.label} · ${trickBagLimit - drawn.trickBagDraws.length} draws remaining. Throw up to 20 feet. The Friendly creature acts immediately after you. Command it with a Bonus Action. It vanishes at 0 HP or dawn.',
+      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$colour · d8 $roll · $creature')));
       return;
     }
     final thiefRoll = hasUseMagicDevice && cost > 0

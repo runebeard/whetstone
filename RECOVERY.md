@@ -474,3 +474,17 @@ The comparison test lists each adjustment explicitly and leaves the
 captured CSV unchanged. This is starting review evidence. It does not
 establish full combat parity, exact prepared spell order, optional choices
 from other content packs, physical device behaviour or original save import.
+
+### Bag of Tricks
+
+Beta 5's Android image contains the three color labels and fuzzy object
+instructions. The equipment catalog supplies all three d8 tables. The
+rebuild rolls only after both color and action are confirmed. Keep the
+chosen color on the individual item and track draws as spent daily
+properties, so the Thief charge-saving roll cannot refund a fuzzy object.
+Inventory shows repeated rolls as separate creatures. A confirmed command
+uses the owner's Bonus Action in combat. Confirming zero HP ends the
+creature without refunding the draw. Dawn explicitly resets all three.
+Resolve movement, creature actions and creature HP at the table. The
+Android labels establish the rules reference. Original automation and
+screen placement were not confirmed. See test/trick_bag_recovery_test.dart.

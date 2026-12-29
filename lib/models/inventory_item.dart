@@ -129,6 +129,9 @@ class InventoryItem {
       !normalizedEquipmentName.startsWith('ammunition ');
 
   bool get requiresSeparateMagicItem =>
+      (magicItemDetails != null &&
+          (normalizedEquipmentName == 'bag of tricks' ||
+              normalizedEquipmentName.endsWith(' bag of tricks'))) ||
       magicItemDetails?.requiresIndividualTracking == true ||
       hasReadinessEffect ||
       hasMagicResistance ||

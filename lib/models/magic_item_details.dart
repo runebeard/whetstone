@@ -21,6 +21,7 @@ class MagicItemDetails {
   final String? resistanceType;
   final bool dailyPropertyUsed;
   final int? giantStrengthScore;
+  final String? trickBagColour;
   final String? broomDestination;
   final Set<String> usedDailyProperties;
   final bool staffTreeForm;
@@ -48,6 +49,7 @@ class MagicItemDetails {
     this.resistanceType,
     this.dailyPropertyUsed = false,
     this.giantStrengthScore,
+    this.trickBagColour,
     this.broomDestination,
     this.usedDailyProperties = const {},
     this.staffTreeForm = false,
@@ -71,6 +73,7 @@ class MagicItemDetails {
     String? resistanceType,
     bool? dailyPropertyUsed,
     int? giantStrengthScore,
+    String? trickBagColour,
     String? broomDestination,
     bool clearBroomDestination = false,
     Set<String>? usedDailyProperties,
@@ -101,6 +104,7 @@ class MagicItemDetails {
     resistanceType: resistanceType ?? this.resistanceType,
     dailyPropertyUsed: dailyPropertyUsed ?? this.dailyPropertyUsed,
     giantStrengthScore: giantStrengthScore ?? this.giantStrengthScore,
+    trickBagColour: trickBagColour ?? this.trickBagColour,
     broomDestination: clearBroomDestination
         ? null
         : broomDestination ?? this.broomDestination,
@@ -140,6 +144,9 @@ class MagicItemDetails {
           const {21, 23, 25, 27, 29}.contains(json['giantStrengthScore'])
           ? json['giantStrengthScore'] as int
           : null,
+      trickBagColour: json['trickBagColour'] is String
+          ? json['trickBagColour'] as String
+          : null,
       broomDestination:
           json['broomDestination'] is String &&
               (json['broomDestination'] as String).trim().isNotEmpty
@@ -175,6 +182,7 @@ class MagicItemDetails {
     'resistanceType': ?resistanceType,
     if (dailyPropertyUsed) 'dailyPropertyUsed': true,
     'giantStrengthScore': ?giantStrengthScore,
+    'trickBagColour': ?trickBagColour,
     'broomDestination': ?broomDestination,
     if (usedDailyProperties.isNotEmpty)
       'usedDailyProperties': usedDailyProperties.toList(),
