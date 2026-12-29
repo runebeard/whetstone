@@ -52,6 +52,15 @@ const dawnSpellProperties = <String, List<MagicItemSpellOption>>{
 
 const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
   ...dawnSpellProperties,
+  'trident of fish command': [
+    MagicItemSpellOption(
+      'Dominate Beast',
+      1,
+      15,
+      guidance:
+          'While carrying the trident, choose a visible Beast with a Swim Speed within 60 feet. Resolve the DC 15 Wisdom save, including Advantage if fighting you or your allies. Repeat the save on damage. A success ends the spell.',
+    ),
+  ],
   'wand of binding': [
     MagicItemSpellOption('Hold Person', 2, 17),
     MagicItemSpellOption('Hold Monster', 5, 17),

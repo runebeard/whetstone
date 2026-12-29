@@ -516,3 +516,14 @@ The horn remembers its material across saves and requires explicit confirmation
 of seven days, independently of dawn. Legacy untracked horns start available
 with no inferred metal. The table and mechanics are recovered, original picker
 layout and cooldown automation remain unconfirmed.
+
+### Trident of Fish Command
+
+The original catalog grants Dominate Beast against a Beast with a Swim Speed.
+The recovery uses the existing magic item spell, concentration and action
+paths. Confirm a named eligible Beast before committing the cast. The table
+decides the DC 15 Wisdom save and repeats it on damage. End concentration
+when the target succeeds. A Thief's optional Fast Hands uses a Bonus Action.
+Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
+the remaining charges and concentration target. Target suitability, the save
+result and the creature's decisions are not inferred.

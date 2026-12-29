@@ -2061,6 +2061,48 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
     var unanchoredWeb = false;
     String? spellTarget;
+    if (item.normalizedEquipmentName == 'trident of fish command' &&
+        spellOption?.name == 'Dominate Beast') {
+      var beast = '';
+      spellTarget = await showDialog<String>(
+        context: context,
+        builder: (context) => StatefulBuilder(
+          builder: (context, refresh) => AlertDialog(
+            title: const Text('Dominate Beast · Swim Speed'),
+            scrollable: true,
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Confirm the Beast has a Swim Speed and you can see it within 60 feet. Resolve its DC 15 Wisdom save at the table.',
+                ),
+                TextField(
+                  autofocus: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Eligible Beast',
+                  ),
+                  maxLength: 80,
+                  onChanged: (value) => refresh(() => beast = value.trim()),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: beast.isEmpty
+                    ? null
+                    : () => Navigator.pop(context, 'Beast · $beast'),
+                child: const Text('Confirm Swim Speed'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (!mounted || spellTarget == null || !canUse()) return;
+    }
     if (spellOption?.name == 'Dancing Lights') {
       spellTarget = await chooseDancingLights();
       if (!mounted || spellTarget == null || !canUse()) return;
@@ -4627,6 +4669,8 @@ extension _MagicItemActions on _CharacterOverviewState {
       detail: [
         if (option.saveDc > 0) 'Save DC ${option.saveDc}',
         if (option.guidance != null) option.guidance!,
+        if (spell.name == 'Dominate Beast' && selfTarget != null)
+          'Target: $selfTarget',
         if (command != null) 'Command: $command',
         if (unanchoredWeb)
           'Unsupported webs collapse at the start of your next turn.',
