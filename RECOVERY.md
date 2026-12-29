@@ -411,3 +411,17 @@ suggestion now fills these choices while the ordinary form stays editable.
 The early regression table uses the observed HP and AC for all five levels.
 At Sorcerer levels 3, 4 and 5 the original showed 17, 22 and 27 HP. The saved
 rebuild adds Draconic Resilience, yielding 20, 26 and 32.
+
+### Later starting levels
+
+The level-eight original Android reviews spend the first three points on
+the 15 before origin bonuses and the remaining points on the 14. The level
+nineteen Fighter and Rogue reviews show the next-highest score increasing
+after the first two reach 20. The recovered suggested builds fill each
+earned pair in standard-array order, leaving the final +1 to an explicit
+Epic Boon choice on review or Profile. Use the suggestion to populate the
+subclass, ability increases and spell selections. All remain editable.
+The original class list, subclass and review are separate pages. The
+rebuild uses the existing class and level form and shares the Profile
+selection dialog for boons. The original APK confirms the feat category
+and score in the review, not an exact automatic boon for every class.

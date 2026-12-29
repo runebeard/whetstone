@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:whetstone/models/skill.dart';
+import 'package:whetstone/models/epic_boon.dart';
+import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_create_test.dart' as quick;
 import 'quick_create_level_two_test.dart' as routes;
 import 'quick_create_level_three_test.dart' as levels;
@@ -10,7 +12,107 @@ import 'package:whetstone/content/quick_create.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 
+Character buildSuggestion(BuiltInClass selected, int level) {
+  final p = quickSuggestions[selected]!;
+  final o = p.originFor(selected);
+
+  final book = quickDefaultSpells(
+    selected,
+    o,
+    1,
+    quickSpellCount(selected, startingLevel: level),
+    startingLevel: level,
+  );
+  final cantrips = quickDefaultSpells(
+    selected,
+    o,
+    0,
+    quickCantripCount(selected, startingLevel: level),
+    startingLevel: level,
+  );
+  return buildQuickCharacter(
+    selected: selected,
+    origin: o,
+    scores: p.baseScores,
+    skills: p.skills,
+    cantrips: cantrips,
+    discoveredSpells: p.suggestedDiscoveries(
+      selected,
+      level,
+      o,
+      cantrips,
+      book,
+    ),
+    spells: book,
+    name: 'Preview',
+    id: 'sample',
+    startingLevel: level,
+    subclass: level >= 3 ? selected.basicRulesSubclass : null,
+    abilityIncreases: p.suggestedIncreases(selected, level, o),
+    savantSpells: p.suggestedSavantSpells(selected, level, o, book),
+  );
+}
+
 void main() {
+  testWidgets('Level 19 can change, defer and commit a single Epic Boon', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(950, 1850);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    Character? saved;
+    await routes.open(
+      tester,
+      const QuickCharacterCreator(),
+      (hero) => saved = hero,
+    );
+    await tester.enterText(find.byKey(const ValueKey('quick-name')), 'Cairn');
+    await levels.level(tester, 19);
+    await quick.scrollTap(
+      tester,
+      find.byKey(const ValueKey('quick-fighter-suggestion')),
+    );
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+    final boon = find.byKey(const ValueKey('quick-boon'));
+    await quick.scrollTap(tester, boon);
+    expect(find.text('Boon of Spell Recall'), findsNothing);
+    await helpers.tap(tester, find.text('Boon of Combat Prowess'));
+    await helpers.tap(tester, find.text('Strength · 20 → 21'));
+    expect(find.text('Boon of Combat Prowess · Strength +1'), findsOneWidget);
+    await helpers.tap(tester, find.text('Remove Epic Boon'));
+    await helpers.tap(tester, boon);
+    await helpers.tap(tester, find.text('Boon of Fate'));
+    await helpers.tap(tester, find.text('Strength · 20 → 21'));
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-create')));
+    expect(saved!.epicBoon, EpicBoon.fate);
+    expect(saved!.scoreFor(Ability.strength), 21);
+    expect(
+      saved!.resources.where(
+        (resource) => resource.id == boonOfFateResource.id,
+      ),
+      hasLength(1),
+    );
+  });
+
+  for (final selected in BuiltInClass.values) {
+    test(
+      'Suggestions are legal at every supported starting level: ${selected.label}',
+      () {
+        for (final level in quickStartingLevels(selected)) {
+          final hero = buildSuggestion(selected, level);
+          expect(hero.level, level);
+          expect(hero.currentHp, hero.maxHp);
+          expect(
+            hero.features
+                .where((feat) => feat.name == 'Ability Score Improvement')
+                .length,
+            selected.abilityImprovementLevels.where((n) => n <= level).length,
+          );
+        }
+      },
+    );
+  }
   testWidgets('Fighter can apply the full suggested Champion then save', (
     tester,
   ) async {
@@ -167,36 +269,10 @@ void main() {
   for (final selected in BuiltInClass.values) {
     for (var level = 1; level <= 5; level++) {
       test('Original review: ${selected.label} level $level', () {
-        final p = quickSuggestions[selected]!;
-        final o = p.originFor(selected);
+        final hero = buildSuggestion(selected, level);
         final expected = observed[selected]!;
-        final book = quickDefaultSpells(
-          selected,
-          o,
-          1,
-          quickSpellCount(selected, startingLevel: level),
-          startingLevel: level,
-        );
-        final hero = buildQuickCharacter(
-          selected: selected,
-          origin: o,
-          scores: p.baseScores,
-          skills: p.skills,
-          cantrips: quickDefaultSpells(
-            selected,
-            o,
-            0,
-            quickCantripCount(selected, startingLevel: level),
-            startingLevel: level,
-          ),
-          spells: book,
-          name: 'Preview',
-          id: 'sample',
-          startingLevel: level,
-          subclass: level >= 3 ? selected.basicRulesSubclass : null,
-          abilityIncreases: level >= 4 ? [p.primary, p.primary] : [],
-          savantSpells: p.suggestedSavantSpells(selected, level, o, book),
-        );
+        final p = quickSuggestions[selected]!;
+        final o = hero.origin!;
         expect(Ability.values.map(hero.scoreFor), [
           for (final a in Ability.values)
             expected.scores[a.index] + (level >= 4 && a == p.primary ? 2 : 0),

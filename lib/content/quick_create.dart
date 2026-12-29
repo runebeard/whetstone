@@ -323,6 +323,40 @@ class QuickSuggestion {
   Ability get primary => Ability.values[scores.indexOf(15)];
   Map<Ability, int> get baseScores => Map.fromIterables(Ability.values, scores);
 
+  /// Beta 5 spends improvements in descending standard-array order. The
+  /// level-19 score is separate and only applies after a boon is chosen.
+  List<Ability> suggestedIncreases(
+    BuiltInClass selected,
+    int level,
+    CharacterOrigin origin,
+  ) {
+    final count =
+        selected.abilityImprovementLevels.where((at) => at <= level).length * 2;
+    final priority = [...Ability.values]
+      ..sort((a, b) => scores[b.index].compareTo(scores[a.index]));
+    return [
+      for (final stat in priority)
+        ...List.filled(
+          20 - scores[stat.index] - (origin.abilityBonuses[stat] ?? 0),
+          stat,
+        ),
+    ].take(count).toList();
+  }
+
+  List<String> suggestedDiscoveries(
+    BuiltInClass selected,
+    int level,
+    CharacterOrigin origin,
+    List<String> cantrips,
+    List<String> book,
+  ) {
+    if (selected != BuiltInClass.bard || level < 6) return const [];
+    return quickDiscoveryOptions(origin, level, [
+      ...cantrips,
+      ...book,
+    ]).take(loreBardDiscoveryCount).toList();
+  }
+
   List<String> suggestedSavantSpells(
     BuiltInClass selected,
     int level,

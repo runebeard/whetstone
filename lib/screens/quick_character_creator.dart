@@ -11,6 +11,9 @@ import '../models/skill.dart';
 import '../widgets/origin_summary.dart';
 import 'character_editor.dart';
 import 'invocation_picker.dart';
+import 'epic_boon_picker.dart';
+import '../models/epic_boon.dart';
+import '../content/epic_boon_grants.dart';
 import '../content/class_spells.dart';
 import '../content/warlock_invocations.dart';
 import '../models/feature.dart';
@@ -60,7 +63,9 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     }
     skills = [...suggested.skills];
     grapplerLevel = null;
-    increases = List.filled(2 * improvementLevels.length, suggested.primary);
+    increases = [
+      ...suggested.suggestedIncreases(selected, startingLevel, origin),
+    ];
     suggestionRevision++;
     resetSpells();
     final suggestions = suggested.suggestedSavantSpells(
@@ -70,6 +75,16 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
       spells,
     );
     savantSpells.setAll(0, suggestions);
+    discoveredSpells.setAll(
+      0,
+      suggested.suggestedDiscoveries(
+        selected,
+        startingLevel,
+        origin,
+        cantrips,
+        spells,
+      ),
+    );
   }
 
   @override
@@ -427,14 +442,13 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 ),
               ),
             ],
-            if (startingLevel <= 5)
-              OutlinedButton(
-                key: ValueKey('quick-${selected.name}-suggestion'),
-                onPressed: () => setState(useSuggestion),
-                child: Text(
-                  'Use suggested ${originSpecies[quickSuggestions[selected]!.species]} ${originBackgrounds[quickSuggestions[selected]!.background]!.name} · Reset scores, origin, equipment, skills, spells and improvements',
-                ),
+            OutlinedButton(
+              key: ValueKey('quick-${selected.name}-suggestion'),
+              onPressed: () => setState(useSuggestion),
+              child: Text(
+                'Use suggested ${originSpecies[quickSuggestions[selected]!.species]} ${originBackgrounds[quickSuggestions[selected]!.background]!.name} · Reset scores, origin, equipment, skills, spells and improvements',
               ),
+            ),
             heading('Origin and equipment'),
             stringChoice(
               'quick-species',
@@ -740,6 +754,18 @@ class _QuickReview extends StatefulWidget {
 class _QuickReviewState extends State<_QuickReview>
     with InvocationPicker<_QuickReview> {
   final choices = <Feature>[];
+  ({EpicBoon boon, Ability ability})? boonChoice;
+
+  Future<void> chooseBoon() async {
+    final choice = await pickEpicBoon(context, character);
+    if (mounted && choice != null) setState(() => boonChoice = choice);
+  }
+
+  Character applyChosenBoon(Character hero) {
+    final choice = boonChoice;
+    if (choice == null) return hero;
+    return applyEpicBoon(hero, choice.boon, choice.ability);
+  }
 
   Character withChoices(Character base) {
     if (choices.isEmpty) return base;
@@ -789,7 +815,23 @@ class _QuickReviewState extends State<_QuickReview>
       }
       hero = hero.copyWith(features: [...hero.features, feature]);
     }
-    Navigator.pop(context, withChoices(result));
+    if (boonChoice case final choice?) {
+      if (!availableEpicBoons(hero).contains(choice.boon) ||
+          !eligibleEpicBoonAbilities(
+            hero,
+            choice.boon,
+          ).contains(choice.ability)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Review your Epic Boon after changing your class or scores.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    Navigator.pop(context, applyChosenBoon(withChoices(result)));
   }
 
   var first = _StartingStyle.later;
@@ -828,7 +870,7 @@ class _QuickReviewState extends State<_QuickReview>
       return second.grant(styled, 'Champion');
     }
 
-    final preview = applyStyles(character);
+    final preview = applyChosenBoon(applyStyles(character));
     final grapplerLevel = widget.grapplerLevel;
     return Scaffold(
       appBar: AppBar(title: const Text('Quick Create · Review')),
@@ -849,6 +891,22 @@ class _QuickReviewState extends State<_QuickReview>
               Text(
                 'Level $grapplerLevel · Grappler · ${preview.features.firstWhere((feature) => feature.id == Character.grapplerFeatureId).summary}',
               ),
+            if (character.canChooseEpicBoon) ...[
+              if (boonChoice case final choice?) ...[
+                Text('${choice.boon.label} · ${choice.ability.label} +1'),
+                TextButton(
+                  onPressed: () => setState(() => boonChoice = null),
+                  child: const Text('Remove Epic Boon'),
+                ),
+              ],
+              OutlinedButton(
+                key: const ValueKey('quick-boon'),
+                onPressed: chooseBoon,
+                child: Text(
+                  boonChoice == null ? 'Choose Epic Boon' : 'Change Epic Boon',
+                ),
+              ),
+            ],
             if (source != null) ...[
               stylePicker(source, first),
               if (first != _StartingStyle.later &&
