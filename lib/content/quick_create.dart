@@ -320,6 +320,53 @@ class QuickSuggestion {
     this.skills,
   );
 
+  Character build({
+    required BuiltInClass selected,
+    required int level,
+    required String name,
+    required String id,
+    bool finalize = true,
+  }) {
+    final o = originFor(selected);
+
+    final book = quickDefaultSpells(
+      selected,
+      o,
+      1,
+      quickSpellCount(selected, startingLevel: level),
+      startingLevel: level,
+    );
+    final cantrips = quickDefaultSpells(
+      selected,
+      o,
+      0,
+      quickCantripCount(selected, startingLevel: level),
+      startingLevel: level,
+    );
+    return buildQuickCharacter(
+      selected: selected,
+      origin: o,
+      scores: baseScores,
+      skills: skills,
+      cantrips: cantrips,
+      discoveredSpells: suggestedDiscoveries(
+        selected,
+        level,
+        o,
+        cantrips,
+        book,
+      ),
+      spells: book,
+      name: name,
+      id: id,
+      finalize: finalize,
+      startingLevel: level,
+      subclass: level >= 3 ? selected.basicRulesSubclass : null,
+      abilityIncreases: suggestedIncreases(selected, level, o),
+      savantSpells: suggestedSavantSpells(selected, level, o, book),
+    );
+  }
+
   Ability get primary => Ability.values[scores.indexOf(15)];
   Map<Ability, int> get baseScores => Map.fromIterables(Ability.values, scores);
 

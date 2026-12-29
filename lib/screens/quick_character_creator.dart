@@ -55,6 +55,8 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   int revision = 0;
   int suggestionRevision = 0;
 
+  bool get nameAtSave => suggestionRevision > 0 && name.text.trim().isEmpty;
+
   void useSuggestion() {
     final suggested = quickSuggestions[selected]!;
     origin = suggested.originFor(selected);
@@ -182,12 +184,27 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
     spells: spells,
     savantSpells: savantSpells.nonNulls.toList(),
     discoveredSpells: discoveredSpells.nonNulls.toList(),
-    name: name.text,
+    name: nameAtSave ? selected.label : name.text,
     id: id,
     divineOrder: divineOrder,
     primalOrder: primalOrder,
     finalize: finalize,
   );
+
+  Future<void> startGuided() async {
+    final saved = await Navigator.push<Character>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _QuickGuide(
+          startingLevel: startingLevel,
+          id: id,
+          name: name.text.trim(),
+          contentPacks: widget.contentPacks,
+        ),
+      ),
+    );
+    if (mounted && saved != null) Navigator.pop(context, saved);
+  }
 
   Future<void> review() async {
     if (!form.currentState!.validate()) return;
@@ -198,6 +215,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
         context,
         MaterialPageRoute(
           builder: (_) => _QuickReview(
+            nameAtSave: nameAtSave,
             draft: draft,
             abilityIncreases: chosenIncreases,
             grapplerLevel: grapplerLevel,
@@ -280,15 +298,22 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Text(
-              'Start with suggested choices, adjust what you want, then review your character. You can continue in the detailed creator before saving.',
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('quick-guide'),
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: const Text('Guide me through Quick Create'),
+                onPressed: startGuided,
+              ),
             ),
             TextFormField(
               key: const ValueKey('quick-name'),
               controller: name,
               decoration: const InputDecoration(labelText: 'Character name'),
-              validator: (v) =>
-                  v == null || v.trim().isEmpty ? 'Enter a name.' : null,
+              validator: (v) => !nameAtSave && (v == null || v.trim().isEmpty)
+                  ? 'Enter a name.'
+                  : null,
             ),
             DropdownButtonFormField<BuiltInClass>(
               key: const ValueKey('quick-class'),
@@ -303,6 +328,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 if (c != null) {
                   setState(() {
                     selected = c;
+                    suggestionRevision = 0;
                     subclass = null;
                     if (!quickStartingLevels(c).contains(startingLevel)) {
                       startingLevel = 1;
@@ -450,6 +476,12 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 'Use suggested ${originSpecies[quickSuggestions[selected]!.species]} ${originBackgrounds[quickSuggestions[selected]!.background]!.name} · Reset scores, origin, equipment, skills, spells and improvements',
               ),
             ),
+            if (suggestionRevision > 0)
+              FilledButton.tonal(
+                key: const ValueKey('quick-suggested-review'),
+                onPressed: review,
+                child: const Text('Review suggested character'),
+              ),
             heading('Origin and equipment'),
             stringChoice(
               'quick-species',
@@ -714,6 +746,233 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   );
 }
 
+enum _GuideStep { level, classChoice, subclass }
+
+/// Level-first route observed on the original Android build. Keep the form
+/// behind it intact so backing out never replaces a manual build.
+class _QuickGuide extends StatefulWidget {
+  final int startingLevel;
+  final String id, name;
+  final List<ContentPack> contentPacks;
+  const _QuickGuide({
+    required this.startingLevel,
+    required this.id,
+    required this.name,
+    required this.contentPacks,
+  });
+  @override
+  State<_QuickGuide> createState() => _QuickGuideState();
+}
+
+class _QuickGuideState extends State<_QuickGuide> {
+  late int level = widget.startingLevel;
+  BuiltInClass? selected;
+  var step = _GuideStep.level;
+  bool confirmed = false;
+  bool reviewing = false;
+
+  void back() {
+    if (step == _GuideStep.level) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(
+      () => step = step == _GuideStep.subclass
+          ? _GuideStep.classChoice
+          : _GuideStep.level,
+    );
+  }
+
+  Future<void> next() async {
+    if (step == _GuideStep.level) {
+      setState(() => step = _GuideStep.classChoice);
+      return;
+    }
+    final current = selected;
+    if (current == null || reviewing) return;
+    if (level >= 3 && step == _GuideStep.classChoice) {
+      setState(() => step = _GuideStep.subclass);
+      return;
+    }
+    if (level >= 3 && !confirmed) return;
+    final suggestion = quickSuggestions[current]!;
+    Character buildHero(bool finalize) => suggestion.build(
+      selected: current,
+      level: level,
+      id: widget.id,
+      name: widget.name.isEmpty ? current.label : widget.name,
+      finalize: finalize,
+    );
+    setState(() => reviewing = true);
+    try {
+      final draft = buildHero(false);
+      final preview = buildHero(true);
+      final result = await Navigator.push<Character>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => _QuickReview(
+            draft: draft,
+            preview: preview,
+            nameAtSave: widget.name.isEmpty,
+            grapplerLevel: null,
+            abilityIncreases: suggestion.suggestedIncreases(
+              current,
+              level,
+              preview.origin!,
+            ),
+            contentPacks: widget.contentPacks,
+          ),
+        ),
+      );
+      if (mounted && result != null) Navigator.pop(context, result);
+    } on ArgumentError catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => reviewing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = switch (step) {
+      _GuideStep.level => true,
+      _GuideStep.classChoice => selected != null,
+      _GuideStep.subclass => confirmed,
+    };
+    return PopScope<Character>(
+      canPop: step == _GuideStep.level || reviewing,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) back();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Quick Create'),
+          leading: BackButton(onPressed: back),
+        ),
+        body: SafeArea(
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  key: ValueKey(step),
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    Text(switch (step) {
+                      _GuideStep.level => 'Choose your starting level',
+                      _GuideStep.classChoice => 'Choose your class',
+                      _GuideStep.subclass => 'Choose your subclass',
+                    }, style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 16),
+                    if (step == _GuideStep.level) ...[
+                      const Text(
+                        'Level 1 is a good place to start. Your DM may suggest a higher level.',
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            tooltip: 'Lower starting level',
+                            onPressed: level > 1
+                                ? () => setState(() => level--)
+                                : null,
+                            icon: const Icon(Icons.remove),
+                          ),
+                          Flexible(
+                            child: Text(
+                              'Level $level',
+                              style: Theme.of(context).textTheme.titleLarge,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Raise starting level',
+                            onPressed: level < 20
+                                ? () => setState(() => level++)
+                                : null,
+                            icon: const Icon(Icons.add),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        'Review a suggested build, then name your character or customise it in the detailed creator.',
+                      ),
+                    ],
+                    if (step == _GuideStep.classChoice) ...[
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final choice in BuiltInClass.values)
+                            if (quickStartingLevels(choice).contains(level))
+                              ChoiceChip(
+                                label: Text(choice.label),
+                                selected: selected == choice,
+                                onSelected: (_) => setState(() {
+                                  if (selected != choice) confirmed = false;
+                                  selected = choice;
+                                }),
+                              ),
+                        ],
+                      ),
+                      if (selected case final choice?) ...[
+                        const SizedBox(height: 20),
+                        Text(
+                          'Level $level ${choice.label}',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text(
+                          'Hit Die: d${choice.hitDie} · Primary ability: ${quickSuggestions[choice]!.primary.label}',
+                        ),
+                      ],
+                    ],
+                    if (step == _GuideStep.subclass)
+                      RadioGroup<String>(
+                        groupValue: confirmed
+                            ? selected!.basicRulesSubclass
+                            : null,
+                        onChanged: (value) =>
+                            setState(() => confirmed = value != null),
+                        child: RadioListTile<String>(
+                          value: selected!.basicRulesSubclass,
+                          title: Text(selected!.basicRulesSubclass),
+                          subtitle: Text('Level $level ${selected!.label}'),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: OverflowBar(
+                  spacing: 12,
+                  alignment: MainAxisAlignment.end,
+                  children: [
+                    if (step != _GuideStep.level)
+                      OutlinedButton(
+                        onPressed: back,
+                        child: const Text('Back'),
+                      ),
+                    FilledButton(
+                      key: const ValueKey('quick-guide-next'),
+                      onPressed: enabled && !reviewing ? next : null,
+                      child: const Text('Next'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 enum _StartingStyle {
   later('Choose later'),
   archery('Archery'),
@@ -738,10 +997,12 @@ enum _StartingStyle {
 
 class _QuickReview extends StatefulWidget {
   final Character draft, preview;
+  final bool nameAtSave;
   final int? grapplerLevel;
   final List<Ability> abilityIncreases;
   final List<ContentPack> contentPacks;
   const _QuickReview({
+    required this.nameAtSave,
     required this.draft,
     required this.grapplerLevel,
     required this.abilityIncreases,
@@ -757,6 +1018,21 @@ class _QuickReviewState extends State<_QuickReview>
   final choices = <Feature>[];
   final spellChoices = QuickSpellChoices();
   ({EpicBoon boon, Ability ability})? boonChoice;
+
+  String finalName = '';
+  bool missingName = false;
+
+  void saveReview(Character preview) {
+    if (!widget.nameAtSave) {
+      Navigator.pop(context, preview);
+      return;
+    }
+    if (finalName.trim().isEmpty) {
+      setState(() => missingName = true);
+      return;
+    }
+    Navigator.pop(context, preview.copyWith(name: finalName.trim()));
+  }
 
   Future<void> chooseBoon() async {
     final choice = await pickEpicBoon(context, character);
@@ -893,7 +1169,10 @@ class _QuickReviewState extends State<_QuickReview>
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              '${preview.name} · Level ${preview.level} ${preview.characterClass}',
+              [
+                if (!widget.nameAtSave) preview.name,
+                'Level ${preview.level} ${preview.characterClass}',
+              ].join(' · '),
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             Text(
@@ -959,7 +1238,9 @@ class _QuickReviewState extends State<_QuickReview>
             OriginSummary(origin: preview.origin!),
             for (final a in Ability.values)
               Text('${a.label}: ${preview.scoreFor(a)}'),
-            Text('Skills: ${preview.skillProficiencies.keys.join(', ')}'),
+            Text(
+              'Skills: ${preview.skillProficiencies.keys.map((id) => standardSkills.where((skill) => skill.id == id).firstOrNull?.name ?? id).join(', ')}',
+            ),
             if (preview.divineOrder != null)
               Text('Divine Order: ${preview.divineOrder!.label}'),
             if (preview.primalOrder != null)
@@ -979,6 +1260,28 @@ class _QuickReviewState extends State<_QuickReview>
             for (final i in preview.initialInventory)
               Text('${i.name} × ${i.quantity}'),
             const SizedBox(height: 16),
+            if (widget.nameAtSave) ...[
+              TextFormField(
+                key: const ValueKey('quick-final-name'),
+                initialValue: finalName,
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: 'Character name',
+                  helperText: 'Give your character a name.',
+                  errorText: missingName
+                      ? 'Enter a name to start playing.'
+                      : null,
+                ),
+                onChanged: (value) {
+                  finalName = value;
+                  if (missingName && value.trim().isNotEmpty) {
+                    setState(() => missingName = false);
+                  }
+                },
+                onFieldSubmitted: (_) => saveReview(preview),
+              ),
+              const SizedBox(height: 16),
+            ],
             OutlinedButton(
               key: const ValueKey('quick-customize'),
               onPressed: () async {
@@ -986,7 +1289,11 @@ class _QuickReviewState extends State<_QuickReview>
                   context,
                   MaterialPageRoute(
                     builder: (_) => CharacterEditor(
-                      initialDraft: applyStyles(widget.draft),
+                      initialDraft: applyStyles(
+                        widget.nameAtSave
+                            ? widget.draft.copyWith(name: finalName.trim())
+                            : widget.draft,
+                      ),
                       draftAbilityIncreases: widget.abilityIncreases,
                       draftGrapplerLevel: grapplerLevel,
                       contentPacks: widget.contentPacks,
@@ -1001,8 +1308,10 @@ class _QuickReviewState extends State<_QuickReview>
             ),
             FilledButton(
               key: const ValueKey('quick-create'),
-              onPressed: () => Navigator.pop(context, preview),
-              child: const Text('Create character'),
+              onPressed: () => saveReview(preview),
+              child: Text(
+                widget.nameAtSave ? 'Start Playing' : 'Create character',
+              ),
             ),
           ],
         ),

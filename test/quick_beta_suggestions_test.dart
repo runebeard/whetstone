@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
-import 'package:whetstone/models/skill.dart';
 import 'package:whetstone/models/epic_boon.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_create_test.dart' as quick;
@@ -12,48 +11,118 @@ import 'package:whetstone/content/quick_create.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 
-Character buildSuggestion(BuiltInClass selected, int level) {
-  final p = quickSuggestions[selected]!;
-  final o = p.originFor(selected);
-
-  final book = quickDefaultSpells(
-    selected,
-    o,
-    1,
-    quickSpellCount(selected, startingLevel: level),
-    startingLevel: level,
-  );
-  final cantrips = quickDefaultSpells(
-    selected,
-    o,
-    0,
-    quickCantripCount(selected, startingLevel: level),
-    startingLevel: level,
-  );
-  return buildQuickCharacter(
-    selected: selected,
-    origin: o,
-    scores: p.baseScores,
-    skills: p.skills,
-    cantrips: cantrips,
-    discoveredSpells: p.suggestedDiscoveries(
-      selected,
-      level,
-      o,
-      cantrips,
-      book,
-    ),
-    spells: book,
-    name: 'Preview',
-    id: 'sample',
-    startingLevel: level,
-    subclass: level >= 3 ? selected.basicRulesSubclass : null,
-    abilityIncreases: p.suggestedIncreases(selected, level, o),
-    savantSpells: p.suggestedSavantSpells(selected, level, o, book),
-  );
-}
+Character buildSuggestion(BuiltInClass selected, int level) =>
+    quickSuggestions[selected]!.build(
+      selected: selected,
+      level: level,
+      name: 'Preview',
+      id: 'sample',
+    );
 
 void main() {
+  for (final level in [2, 3]) {
+    testWidgets(
+      'Guided level $level follows the original subclass gate and naming step',
+      (tester) async {
+        Character? saved;
+        await routes.open(
+          tester,
+          const QuickCharacterCreator(),
+          (hero) => saved = hero,
+        );
+        await helpers.tap(tester, find.byKey(const ValueKey('quick-guide')));
+        final next = find.byKey(const ValueKey('quick-guide-next'));
+        expect(find.text('Choose your starting level'), findsOneWidget);
+        for (var i = 1; i < level; i++) {
+          await helpers.tap(tester, find.byTooltip('Raise starting level'));
+        }
+        await helpers.tap(tester, next);
+        expect(find.byType(ChoiceChip), findsNWidgets(12));
+        expect(tester.widget<FilledButton>(next).onPressed, isNull);
+        await helpers.tap(tester, find.text('Bard'));
+        await helpers.tap(tester, next);
+        if (level >= 3) {
+          expect(find.text('Choose your subclass'), findsOneWidget);
+          expect(tester.widget<FilledButton>(next).onPressed, isNull);
+          await helpers.tap(tester, find.text('College of Lore'));
+          await helpers.tap(tester, next);
+        }
+        expect(find.text('Level $level Bard'), findsOneWidget);
+        await quick.scrollTap(
+          tester,
+          find.byKey(const ValueKey('quick-final-name')),
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('quick-final-name')),
+          'Reed',
+        );
+        await quick.scrollTap(
+          tester,
+          find.byKey(const ValueKey('quick-create')),
+        );
+        expect(saved!.name, 'Reed');
+        expect(saved!.level, level);
+        expect(
+          saved!.subclasses['Bard'],
+          level == 3 ? 'College of Lore' : null,
+        );
+      },
+    );
+  }
+
+  testWidgets('Leaving guided setup retains manual name and score choices', (
+    tester,
+  ) async {
+    await routes.open(tester, const QuickCharacterCreator(), (_) {});
+    await tester.enterText(find.byKey(const ValueKey('quick-name')), 'Ada');
+    await helpers.tap(tester, find.byKey(const ValueKey('quick-guide')));
+    await helpers.tap(tester, find.byKey(const ValueKey('quick-guide-next')));
+    await helpers.tap(tester, find.text('Cleric'));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your starting level'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Ada'), findsOneWidget);
+    expect(find.text('Fighter'), findsWidgets);
+  });
+
+  testWidgets('Validate the final name on the suggested review before saving', (
+    tester,
+  ) async {
+    Character? saved;
+    await routes.open(
+      tester,
+      const QuickCharacterCreator(),
+      (value) => saved = value,
+    );
+    await quick.scrollTap(
+      tester,
+      find.byKey(const ValueKey('quick-fighter-suggestion')),
+    );
+    await quick.scrollTap(
+      tester,
+      find.byKey(const ValueKey('quick-suggested-review')),
+    );
+    expect(find.text('Level 1 Fighter'), findsOneWidget);
+    final create = find.byKey(const ValueKey('quick-create'));
+    final name = find.byKey(const ValueKey('quick-final-name'));
+    await tester.scrollUntilVisible(
+      name,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(name, '   ');
+    await quick.scrollTap(tester, create);
+    expect(find.text('Enter a name to start playing.'), findsOneWidget);
+    expect(saved, isNull);
+    await tester.enterText(name, '   Rowan   ');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(saved!.name, 'Rowan');
+    expect(saved!.characterClass, 'Fighter');
+  });
+
   for (final (selected, level) in [
     (BuiltInClass.barbarian, 6),
     (BuiltInClass.bard, 10),
@@ -197,170 +266,4 @@ void main() {
     expect(saved!.scoreFor(Ability.strength), 19);
     expect(saved!.maxHp, 40);
   });
-
-  // Original Android reviews, in order from first to fifth level.
-  const observed = {
-    BuiltInClass.barbarian: (
-      species: 'Orc',
-      background: 'Soldier',
-      subclass: 'Path of the Berserker',
-      scores: [17, 13, 15, 8, 12, 10],
-      skills: ["Athletics", "Intimidation", "Perception", "Survival"],
-      hp: [14, 23, 32, 41, 50],
-      ac: [13, 13, 13, 13, 13],
-    ),
-    BuiltInClass.bard: (
-      species: 'Halfling',
-      background: 'Acolyte',
-      subclass: 'College of Lore',
-      scores: [8, 14, 13, 10, 13, 17],
-      skills: [
-        "Insight",
-        "Perception",
-        "Performance",
-        "Persuasion",
-        "Religion",
-      ],
-      hp: [9, 15, 21, 27, 33],
-      ac: [13, 13, 13, 13, 13],
-    ),
-    BuiltInClass.cleric: (
-      species: 'Dwarf',
-      background: 'Acolyte',
-      subclass: 'Life Domain',
-      scores: [13, 12, 14, 8, 17, 11],
-      skills: ["Insight", "Medicine", "Persuasion", "Religion"],
-      hp: [11, 19, 27, 35, 43],
-      ac: [16, 16, 16, 16, 16],
-    ),
-    BuiltInClass.druid: (
-      species: 'Dwarf',
-      background: 'Acolyte',
-      subclass: 'Circle of the Land',
-      scores: [8, 14, 13, 13, 17, 10],
-      skills: ["Insight", "Nature", "Perception", "Religion"],
-      hp: [10, 17, 24, 31, 38],
-      ac: [15, 15, 15, 15, 15],
-    ),
-    BuiltInClass.fighter: (
-      species: 'Dwarf',
-      background: 'Soldier',
-      subclass: 'Champion',
-      scores: [17, 13, 15, 8, 12, 10],
-      skills: ["Athletics", "Insight", "Intimidation", "Perception"],
-      hp: [13, 22, 31, 40, 49],
-      ac: [16, 16, 16, 16, 16],
-    ),
-    BuiltInClass.monk: (
-      species: 'Halfling',
-      background: 'Criminal',
-      subclass: 'Warrior of the Open Hand',
-      scores: [12, 17, 14, 8, 14, 10],
-      skills: ["Acrobatics", "Athletics", "Sleight of Hand", "Stealth"],
-      hp: [10, 17, 24, 31, 38],
-      ac: [15, 15, 15, 16, 16],
-    ),
-    BuiltInClass.paladin: (
-      species: 'Dwarf',
-      background: 'Soldier',
-      subclass: 'Oath of Devotion',
-      scores: [17, 10, 14, 8, 12, 14],
-      skills: ["Athletics", "Insight", "Intimidation", "Persuasion"],
-      hp: [13, 22, 31, 40, 49],
-      ac: [18, 18, 18, 18, 18],
-    ),
-    BuiltInClass.ranger: (
-      species: 'Orc',
-      background: 'Criminal',
-      subclass: 'Hunter',
-      scores: [12, 17, 14, 10, 14, 8],
-      skills: [
-        "Nature",
-        "Perception",
-        "Sleight of Hand",
-        "Stealth",
-        "Survival",
-      ],
-      hp: [12, 20, 28, 36, 44],
-      ac: [15, 15, 15, 16, 16],
-    ),
-    BuiltInClass.rogue: (
-      species: 'Halfling',
-      background: 'Criminal',
-      subclass: 'Thief',
-      scores: [8, 17, 15, 12, 13, 10],
-      skills: [
-        "Acrobatics",
-        "Deception",
-        "Investigation",
-        "Perception",
-        "Sleight of Hand",
-        "Stealth",
-      ],
-      hp: [10, 17, 24, 31, 38],
-      ac: [14, 14, 14, 15, 15],
-    ),
-    BuiltInClass.sorcerer: (
-      species: 'Halfling',
-      background: 'Acolyte',
-      subclass: 'Draconic Sorcery',
-      scores: [8, 14, 13, 10, 13, 17],
-      skills: ["Arcana", "Insight", "Persuasion", "Religion"],
-      hp: [7, 12, 17, 22, 27],
-      ac: [12, 12, 15, 16, 16],
-    ),
-    BuiltInClass.warlock: (
-      species: 'Orc',
-      background: 'Acolyte',
-      subclass: 'Fiend Patron',
-      scores: [8, 14, 13, 10, 13, 17],
-      skills: ["Arcana", "Deception", "Insight", "Religion"],
-      hp: [9, 15, 21, 27, 33],
-      ac: [13, 13, 13, 13, 13],
-    ),
-    BuiltInClass.wizard: (
-      species: 'Halfling',
-      background: 'Sage',
-      subclass: 'Evoker',
-      scores: [8, 14, 14, 17, 12, 10],
-      skills: ["Arcana", "History", "Insight", "Investigation"],
-      hp: [8, 14, 20, 26, 32],
-      ac: [12, 12, 12, 12, 12],
-    ),
-  };
-  for (final selected in BuiltInClass.values) {
-    for (var level = 1; level <= 5; level++) {
-      test('Original review: ${selected.label} level $level', () {
-        final hero = buildSuggestion(selected, level);
-        final expected = observed[selected]!;
-        final p = quickSuggestions[selected]!;
-        final o = hero.origin!;
-        expect(Ability.values.map(hero.scoreFor), [
-          for (final a in Ability.values)
-            expected.scores[a.index] + (level >= 4 && a == p.primary ? 2 : 0),
-        ]);
-        // The original preview omitted Draconic Resilience from level three.
-        final resilience = selected == BuiltInClass.sorcerer && level >= 3
-            ? level
-            : 0;
-        expect(hero.maxHp, expected.hp[level - 1] + resilience);
-        expect(hero.armourClass, expected.ac[level - 1]);
-        expect(o.speciesName, expected.species);
-        expect(o.backgroundName, expected.background);
-        expect(
-          hero.subclasses[selected.label],
-          level >= 3 ? expected.subclass : null,
-        );
-        expect(hero.proficiencyBonus, level < 5 ? 2 : 3);
-        expect(
-          hero.skillProficiencies.keys,
-          unorderedEquals(
-            standardSkills
-                .where((skill) => expected.skills.contains(skill.name))
-                .map((skill) => skill.id),
-          ),
-        );
-      });
-    }
-  }
 }

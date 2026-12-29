@@ -124,7 +124,7 @@ The rebuild combines level and class in one form, exposes optional invocation
 selection on review and offers the observed Orc Acolyte as a reset option.
 The regression in quick_warlock_progression_test.dart compares all six
 scores, HP, AC, proficiency, skills, equipment and the eight spell names.
-Other classes and starting levels still need direct comparison.
+See the complete Android starting-level matrix below.
 
 Quick Create now reaches level 20 for all twelve classes. Choose one of the
 seven Basic Rules Epic Boons in Profile. Spell Recall can preserve the casting
@@ -408,7 +408,7 @@ class at levels 2, 3 and 4. Level two proceeds directly from class to review.
 At three the subclass screen requires a selection. The same single subclass
 was offered at four, and the primary score increased by two. The optional
 suggestion now fills these choices while the ordinary form stays editable.
-The early regression table uses the observed HP and AC for all five levels.
+The Android regression matrix includes the observed HP and AC at levels one through five.
 At Sorcerer levels 3, 4 and 5 the original showed 17, 22 and 27 HP. The saved
 rebuild adds Draconic Resilience, yielding 20, 26 and 32.
 
@@ -438,3 +438,39 @@ placement relative to the original detailed creator remains unconfirmed.
 The Android reviews alone do not exercise free-cast use and rest recovery.
 The Flutter checks cover the saved spell grants and resources as well as
 the existing play-time use and recharge paths.
+
+### Quick Create comparison across the 240 starting builds
+
+On the isolated WhetstoneRecoveryTest emulator I opened the original APK
+for every combination of the twelve built-in classes and starting levels
+1–20. I inspected the review before saving. The level and class were checked
+against each accessibility capture. Levels 1–2 went directly from class
+to review. At 3–20 the original offered one subclass per class. At Wizard
+18, scrolling past spells and feats showed the name field. Customise
+opened the detailed creator with the original class and level.
+The guided route follows that order. The manual form is still available.
+Style, invocation, boon and class spell choices on review use recovered
+sheet rules. Their placement is a rebuild decision.
+
+The numeric observations are in test/support/quick_beta5_stats.csv. Each
+row contains the class, starting level, six scores in standard order, HP,
+AC and proficiency. The test checks all 240 pairs for uniqueness and builds
+each one using the same suggestion as guided setup. Species, background,
+subclass, skills and visible equipment did not vary by tier beyond the
+subclass gate. The comparison checks all names displayed in the equipment
+summary, not quantities or collapsed kit contents.
+At 19 and 20 the original preview showed a primary score of 21. The tests
+select a qualifying boon and assign the +1 to that ability. In the app this
+is an explicit choice. Deferring it to Profile leaves that score at 20
+before any level-20 class benefits.
+
+Of the 240 numeric comparisons, 220 match the original review directly
+with those choices. Twenty retain established mechanical differences.
+The original Draconic Sorcerer preview omitted one HP per class level
+starting at level three. At level 20 the Barbarian and Monk previews omitted
+the four-point capstone increases. The rebuild grants these, including
++40 HP and +2 AC for the suggested Barbarian and +4 AC for the Monk.
+The comparison test lists each adjustment explicitly and leaves the
+captured CSV unchanged. This is starting review evidence. It does not
+establish full combat parity, exact prepared spell order, optional choices
+from other content packs, physical device behaviour or original save import.
