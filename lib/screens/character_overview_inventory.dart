@@ -41,6 +41,7 @@ mixin _InventoryActions on State<CharacterOverview> {
         quantity: 1,
         magicItemDetails: details!.copyWith(
           currentCharges: details.maximumCharges,
+          hornSpent: item.isValhallaHorn ? false : null,
           usedDailyProperties: item.isTrickBag
               ? item.remainingDailyProperties
               : null,

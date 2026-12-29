@@ -500,3 +500,19 @@ the dawn flag. No slots or charges are spent, so the Thief's Use Magic
 Device does not roll a charge-saving d6. A level-13 Thief test exercises
 Fast Hands while a Fighter test covers the usual Action. The table resolves
 placement and ray hits. Original automation for both items remains unverified.
+
+### Class training and the Horn of Valhalla
+
+The Android strings name the horn. Its original equipment table defines
+Silver, Brass, Bronze and Iron. The rebuild suggests eligibility using full
+Simple weapon proficiency, full Medium armor training or full Martial
+weapon proficiency. A Cleric with the Thaumaturge order qualifies for Bronze
+but needs another grant for Iron. Protector, Warden and relevant multiclass
+levels qualify for Iron. Weapon-specific proficiency does not count as
+full Martial training. Confirm additional training in the dialog. An
+unqualified use still spends the action and the item use, and logs Hostile
+spirits. Resolve initiative, 0 HP and the one-hour limit at the table.
+The horn remembers its material across saves and requires explicit confirmation
+of seven days, independently of dawn. Legacy untracked horns start available
+with no inferred metal. The table and mechanics are recovered, original picker
+layout and cooldown automation remain unconfirmed.

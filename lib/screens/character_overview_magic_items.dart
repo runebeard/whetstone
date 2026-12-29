@@ -623,6 +623,8 @@ extension _MagicItemActions on _CharacterOverviewState {
     }
     final singleItem = item.quantity == 1 || !item.requiresSeparateMagicItem;
     final bag = item.isTrickBag;
+    final horn = item.isValhallaHorn;
+    final metal = item.hornMetal;
     final draws = item.trickBagDraws;
     final charming = item.normalizedEquipmentName == 'staff of charming';
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
@@ -694,7 +696,8 @@ extension _MagicItemActions on _CharacterOverviewState {
                 ) ==
                 true ||
             (details.maximumCharges == 0
-                ? bag ||
+                ? horn ||
+                      bag ||
                       details.useReminder != null ||
                       details.useActionCost != null
                 : details.currentCharges > 0));
@@ -880,6 +883,16 @@ extension _MagicItemActions on _CharacterOverviewState {
               const Text(
                 'Track charge and attunement state on individual items.',
               ),
+            if (horn) ...[
+              Text('Horn type: ${metal?.label ?? "Unidentified"}'),
+              Text(
+                details.hornSpent
+                    ? 'Spent · Confirm seven days have passed to recharge'
+                    : 'Ready · Once per seven days',
+              ),
+              if (metal != null)
+                Text('${metal.spirits} Berserkers · ${metal.requirement}'),
+            ],
             if (bag) ...[
               Text(
                 '${item.trickBagColour ?? 'Bag of Tricks'} · ${trickBagLimit - draws.length} of $trickBagLimit draws left',
@@ -974,6 +987,15 @@ extension _MagicItemActions on _CharacterOverviewState {
                 details.applyPassiveBonuses
                     ? 'Disable passive bonuses'
                     : 'Enable passive bonuses',
+              ),
+            ),
+          if (singleItem && horn)
+            FilledButton(
+              onPressed: details.hornSpent || canActivate()
+                  ? () => Navigator.pop(context, 'horn')
+                  : null,
+              child: Text(
+                details.hornSpent ? 'Record seven days' : 'Blow horn',
               ),
             ),
           if (singleItem && draws.isNotEmpty)
@@ -1211,7 +1233,8 @@ extension _MagicItemActions on _CharacterOverviewState {
                 batFlying ? 'End cloak flight' : 'Start cloak flight',
               ),
             ),
-          if (!details.staffTreeForm &&
+          if (!horn &&
+              !details.staffTreeForm &&
               !broom &&
               !spellTurningRing &&
               !item.hasOnHitMagicStaff &&
@@ -1241,7 +1264,9 @@ extension _MagicItemActions on _CharacterOverviewState {
       ),
     );
     if (!mounted || !stillCarried() || choice == null) return;
-    if (choice == 'attune') {
+    if (choice == 'horn' && horn && singleItem) {
+      await useValhallaHorn(item);
+    } else if (choice == 'attune') {
       final ending = details.attuned;
       final confirmed = await showDialog<bool>(
         context: context,
@@ -1630,6 +1655,177 @@ extension _MagicItemActions on _CharacterOverviewState {
         await activateMagicItem(item);
       }
     }
+  }
+
+  Future<void> useValhallaHorn(InventoryItem item) async {
+    final details = item.magicItemDetails!;
+    final mode = currentMode;
+    final round = combatRound;
+    bool carried() => mounted && inventory.contains(item) && item.quantity == 1;
+    if (!carried()) return;
+    if (details.hornSpent) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Seven days elapsed?'),
+          content: const Text(
+            'Confirm seven full days have passed since this horn was last blown. A rest or a single dawn does not restore it.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Restore horn'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !carried()) return;
+      updateInventory(
+        () => inventory[inventory.indexOf(item)] = item.copyWith(
+          magicItemDetails: details.copyWith(hornSpent: false),
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.inventory,
+        '${item.name} · Recharged after seven days',
+      );
+      return;
+    }
+    bool ready() =>
+        carried() &&
+        mode == currentMode &&
+        (mode != CharacterMode.combat || combatRound == round) &&
+        characterState.canConcentrate &&
+        !cloudMovementOnly &&
+        !characterState.antimagicFieldActive &&
+        (!details.requiresAttunement || details.attuned);
+    if (!ready()) return;
+    final known = item.hornMetal;
+    var metal = known ?? HornMetal.silver;
+    var trained = metal.trainedBy(character);
+    int? typeRoll;
+    final decision = await showDialog<(CombatActionCost, HornMetal, bool)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: const Text('Blow the Horn of Valhalla'),
+          scrollable: true,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (known == null) ...[
+                const Text(
+                  'Choose the metal or roll once to identify it. The type stays with this horn after use.',
+                ),
+                TextButton(
+                  onPressed: typeRoll != null
+                      ? null
+                      : () => refresh(() {
+                          typeRoll = diceRoller.rollDie(100);
+                          metal = HornMetal.forRoll(typeRoll!);
+                          trained = metal.trainedBy(character);
+                        }),
+                  child: Text(
+                    typeRoll == null
+                        ? 'Identify type · d100'
+                        : 'd100 · $typeRoll · ${HornMetal.forRoll(typeRoll!).label}',
+                  ),
+                ),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (final type in HornMetal.values)
+                      ChoiceChip(
+                        label: Text(type.label),
+                        selected: metal == type,
+                        onSelected: (_) => refresh(() {
+                          metal = type;
+                          trained = metal.trainedBy(character);
+                        }),
+                      ),
+                  ],
+                ),
+              ] else
+                Text(known.label),
+              Text(
+                '${metal.spirits} Berserker spirits · 60 feet · 1 hour or 0 HP',
+              ),
+              if (metal != HornMetal.silver)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: trained,
+                  onChanged: (value) => refresh(() => trained = value == true),
+                  title: Text(metal.requirement),
+                  subtitle: const Text(
+                    'Check class training and any additional grants.',
+                  ),
+                ),
+              Text(
+                trained
+                    ? 'Friendly · Follow your commands'
+                    : 'Hostile · The spirits attack you',
+              ),
+              const Text(
+                'Spend a Magic action. This horn then needs seven days to recover.',
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            for (final cost in [
+              CombatActionCost.action,
+              if (hasFastHands) CombatActionCost.bonusAction,
+            ])
+              FilledButton(
+                onPressed:
+                    mode == CharacterMode.combat &&
+                        usedCombatActions.contains(cost)
+                    ? null
+                    : () => Navigator.pop(context, (cost, metal, trained)),
+                child: Text(
+                  cost == CombatActionCost.bonusAction
+                      ? 'Fast Hands · Bonus Action'
+                      : 'Blow horn · Action',
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!ready() || decision == null) return;
+    final (cost, kind, allied) = decision;
+    if ((cost == CombatActionCost.bonusAction && !hasFastHands) ||
+        (mode == CharacterMode.combat && usedCombatActions.contains(cost))) {
+      return;
+    }
+    if (mode == CharacterMode.combat) {
+      setCombatActionUsed(cost, true);
+      if (cost == CombatActionCost.action) armBoonBlinkSteps();
+    } else {
+      clearNightSpiritInvisibility();
+    }
+    updateInventory(
+      () => inventory[inventory.indexOf(item)] = item.copyWith(
+        magicItemDetails: details.copyWith(
+          hornMetal: kind.name,
+          hornSpent: true,
+        ),
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.inventory,
+      '${kind.label} Horn of Valhalla · ${kind.spirits} Berserkers',
+      detail:
+          '${cost.label} · ${allied ? "Friendly · Follow commands" : "Hostile · Attack the wielder"}. Place within 60 feet. Immune to Charmed and Frightened. Resolve turns at the table. Return at 0 HP or after one hour. Horn spent for seven days.',
+    );
   }
 
   Future<void> manageTrickCreature(InventoryItem item, String draw) async {

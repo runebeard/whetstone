@@ -21,6 +21,8 @@ class MagicItemDetails {
   final String? resistanceType;
   final bool dailyPropertyUsed;
   final int? giantStrengthScore;
+  final String? hornMetal;
+  final bool hornSpent;
   final String? trickBagColour;
   final String? broomDestination;
   final Set<String> usedDailyProperties;
@@ -49,6 +51,8 @@ class MagicItemDetails {
     this.resistanceType,
     this.dailyPropertyUsed = false,
     this.giantStrengthScore,
+    this.hornMetal,
+    this.hornSpent = false,
     this.trickBagColour,
     this.broomDestination,
     this.usedDailyProperties = const {},
@@ -73,6 +77,8 @@ class MagicItemDetails {
     String? resistanceType,
     bool? dailyPropertyUsed,
     int? giantStrengthScore,
+    String? hornMetal,
+    bool? hornSpent,
     String? trickBagColour,
     String? broomDestination,
     bool clearBroomDestination = false,
@@ -104,6 +110,8 @@ class MagicItemDetails {
     resistanceType: resistanceType ?? this.resistanceType,
     dailyPropertyUsed: dailyPropertyUsed ?? this.dailyPropertyUsed,
     giantStrengthScore: giantStrengthScore ?? this.giantStrengthScore,
+    hornMetal: hornMetal ?? this.hornMetal,
+    hornSpent: hornSpent ?? this.hornSpent,
     trickBagColour: trickBagColour ?? this.trickBagColour,
     broomDestination: clearBroomDestination
         ? null
@@ -144,6 +152,10 @@ class MagicItemDetails {
           const {21, 23, 25, 27, 29}.contains(json['giantStrengthScore'])
           ? json['giantStrengthScore'] as int
           : null,
+      hornMetal: json['hornMetal'] is String
+          ? json['hornMetal'] as String
+          : null,
+      hornSpent: json['hornSpent'] == true,
       trickBagColour: json['trickBagColour'] is String
           ? json['trickBagColour'] as String
           : null,
@@ -182,6 +194,8 @@ class MagicItemDetails {
     'resistanceType': ?resistanceType,
     if (dailyPropertyUsed) 'dailyPropertyUsed': true,
     'giantStrengthScore': ?giantStrengthScore,
+    'hornMetal': ?hornMetal,
+    if (hornSpent) 'hornSpent': true,
     'trickBagColour': ?trickBagColour,
     'broomDestination': ?broomDestination,
     if (usedDailyProperties.isNotEmpty)

@@ -84,6 +84,7 @@ import '../models/armour_details.dart';
 import '../models/magic_item_details.dart';
 import '../content/magic_item_wands.dart';
 import '../content/bag_of_tricks.dart';
+import '../content/valhalla_horn.dart';
 import '../content/magic_item_spell_casting.dart';
 import '../content/wand_of_wonder.dart';
 import '../content/beta5_equipment_reference.dart';
