@@ -134,6 +134,7 @@ class InventoryItem {
             'gray bag of tricks',
             'rust bag of tricks',
             'tan bag of tricks',
+            'horn of valhalla',
             'bag of tricks',
           }.contains(normalizedEquipmentName)) ||
       magicItemDetails?.requiresIndividualTracking == true ||
