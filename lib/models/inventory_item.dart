@@ -130,8 +130,12 @@ class InventoryItem {
 
   bool get requiresSeparateMagicItem =>
       (magicItemDetails != null &&
-          (normalizedEquipmentName == 'bag of tricks' ||
-              normalizedEquipmentName.endsWith(' bag of tricks'))) ||
+          const {
+            'gray bag of tricks',
+            'rust bag of tricks',
+            'tan bag of tricks',
+            'bag of tricks',
+          }.contains(normalizedEquipmentName)) ||
       magicItemDetails?.requiresIndividualTracking == true ||
       hasReadinessEffect ||
       hasMagicResistance ||
@@ -201,6 +205,8 @@ class InventoryItem {
         'staff of the magi',
         'ring of spell turning',
         'spellguard shield',
+        'circlet of blasting',
+        'cape of the mountebank',
         'periapt of health',
         'periapt of wound closure',
       }.contains(normalizedEquipmentName);

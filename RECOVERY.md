@@ -488,3 +488,15 @@ creature without refunding the draw. Dawn explicitly resets all three.
 Resolve movement, creature actions and creature HP at the table. The
 Android labels establish the rules reference. Original automation and
 screen placement were not confirmed. See test/trick_bag_recovery_test.dart.
+
+### Dawn equipment and Thief action timing
+
+The original catalog and equipment descriptions support Dimension Door
+from the cape and Scorching Ray from the circlet. They now share daily
+spell checks with the cloak. The caster confirms wear, action and target.
+The Timeline records table guidance for the departure smoke and three
+fixed +5 ray attacks. The session owns the combat cost and the item owns
+the dawn flag. No slots or charges are spent, so the Thief's Use Magic
+Device does not roll a charge-saving d6. A level-13 Thief test exercises
+Fast Hands while a Fighter test covers the usual Action. The table resolves
+placement and ray hits. Original automation for both items remains unverified.

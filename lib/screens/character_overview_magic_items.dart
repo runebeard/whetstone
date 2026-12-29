@@ -626,7 +626,9 @@ extension _MagicItemActions on _CharacterOverviewState {
     final draws = item.trickBagDraws;
     final charming = item.normalizedEquipmentName == 'staff of charming';
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
-    final cloakWeb = item.normalizedEquipmentName == 'cloak of arachnida';
+    final dailySpell =
+        dawnSpellProperties[item.normalizedEquipmentName]?.single;
+    final hasDawnSpell = dailySpell != null;
     final batCloak = item.normalizedEquipmentName == 'cloak of the bat';
     final batFlying =
         batCloak &&
@@ -682,7 +684,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
         (!details.requiresAttunement || details.attuned) &&
-        (!(periaptHealth || cloakWeb) || !details.dailyPropertyUsed) &&
+        (!(periaptHealth || hasDawnSpell) || !details.dailyPropertyUsed) &&
         (!item.hasMetalShell ||
             (item.equipped &&
                 !details.dailyPropertyUsed &&
@@ -810,11 +812,11 @@ extension _MagicItemActions on _CharacterOverviewState {
                     ? 'Healing · Used until dawn'
                     : 'Healing · Ready once per dawn',
               ),
-            if (cloakWeb)
+            if (hasDawnSpell)
               Text(
                 details.dailyPropertyUsed
-                    ? 'Web · Used until dawn'
-                    : 'Web · Ready once per dawn',
+                    ? '${dailySpell.name} · Used until dawn'
+                    : '${dailySpell.name} · Ready once per dawn',
               ),
             if (broom)
               Text(
@@ -993,7 +995,7 @@ extension _MagicItemActions on _CharacterOverviewState {
             ),
           ],
           if (singleItem &&
-              (item.hasMetalShell || periaptHealth || cloakWeb) &&
+              (item.hasMetalShell || periaptHealth || hasDawnSpell) &&
               details.dailyPropertyUsed)
             TextButton(
               onPressed: () => Navigator.pop(context, 'metal-dawn'),
@@ -1439,8 +1441,8 @@ extension _MagicItemActions on _CharacterOverviewState {
         SessionEventType.inventory,
         '${item.name} · ${periaptHealth
             ? 'Healing'
-            : cloakWeb
-            ? 'Web'
+            : hasDawnSpell
+            ? dailySpell.name
             : 'Metal Shell'} recharged',
       );
     } else if (choice == 'remove-worn-effect') {
@@ -1714,7 +1716,9 @@ extension _MagicItemActions on _CharacterOverviewState {
     final wonder = item.normalizedEquipmentName == 'wand of wonder';
     final metalShell = item.hasMetalShell;
     final periaptHealth = item.normalizedEquipmentName == 'periapt of health';
-    final cloakWeb = item.normalizedEquipmentName == 'cloak of arachnida';
+    final dailySpell =
+        dawnSpellProperties[item.normalizedEquipmentName]?.single;
+    final hasDawnSpell = dailySpell != null;
     final enemyDetection =
         item.normalizedEquipmentName == 'wand of enemy detection';
     final secrets = item.normalizedEquipmentName == 'wand of secrets';
@@ -1736,7 +1740,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         (!castsSpell || !characterState.isRaging) &&
         !cloudMovementOnly &&
         !characterState.antimagicFieldActive &&
-        (!(periaptHealth || cloakWeb) ||
+        (!(periaptHealth || hasDawnSpell) ||
             (!details.dailyPropertyUsed && activeWildShape == null)) &&
         (!metalShell ||
             (item.equipped &&
@@ -1812,7 +1816,7 @@ extension _MagicItemActions on _CharacterOverviewState {
                     ? () => Navigator.pop(context, option)
                     : null,
                 child: Text(
-                  '${option.name}${option.castLevel == null ? '' : ' · Level ${option.castLevel}'} · ${cloakWeb
+                  '${option.name}${option.castLevel == null ? '' : ' · Level ${option.castLevel}'} · ${hasDawnSpell
                       ? 'Once per dawn'
                       : option.charges == 0
                       ? 'At will'
@@ -2179,14 +2183,14 @@ extension _MagicItemActions on _CharacterOverviewState {
             : item.quantity,
         magicItemDetails: details.copyWith(
           currentCharges: details.currentCharges - spent,
-          dailyPropertyUsed: (metalShell || periaptHealth || cloakWeb)
+          dailyPropertyUsed: (metalShell || periaptHealth || hasDawnSpell)
               ? true
               : null,
         ),
         equipped:
             enemyDetection ||
                 periaptHealth ||
-                cloakWeb ||
+                hasDawnSpell ||
                 wingedBoots ||
                 (spellOption != null &&
                     item.normalizedEquipmentName.startsWith('ring of '))

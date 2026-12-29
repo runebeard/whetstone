@@ -20,7 +20,38 @@ class MagicItemSpellOption {
   Spell get spell => magicItemReferenceSpell(name, saveDc);
 }
 
+const dawnSpellProperties = <String, List<MagicItemSpellOption>>{
+  'cloak of arachnida': [
+    MagicItemSpellOption(
+      'Web',
+      0,
+      13,
+      guidance: 'The Web fills twice its normal area. Confirm its placement.',
+    ),
+  ],
+
+  'cape of the mountebank': [
+    MagicItemSpellOption(
+      'Dimension Door',
+      0,
+      0,
+      guidance:
+          'Confirm you are wearing the cape. Choose a destination within 500 feet and resolve any passenger or occupied space at the table. Smoke lightly obscures your departure space until the end of your next turn.',
+    ),
+  ],
+  'circlet of blasting': [
+    MagicItemSpellOption(
+      'Scorching Ray',
+      0,
+      0,
+      guidance:
+          'Confirm you are wearing the circlet. Resolve three rays at the table: +5 to hit per ray, 2d6 Fire damage per hit.',
+    ),
+  ],
+};
+
 const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
+  ...dawnSpellProperties,
   'wand of binding': [
     MagicItemSpellOption('Hold Person', 2, 17),
     MagicItemSpellOption('Hold Monster', 5, 17),
@@ -72,14 +103,6 @@ const magicItemSpellOptions = <String, List<MagicItemSpellOption>>{
       1,
       0,
       guidance: 'Confirm the applicable spell save DC.',
-    ),
-  ],
-  'cloak of arachnida': [
-    MagicItemSpellOption(
-      'Web',
-      0,
-      13,
-      guidance: 'The Web fills twice its normal area. Confirm its placement.',
     ),
   ],
   'staff of swarming insects': [
