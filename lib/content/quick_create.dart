@@ -307,7 +307,7 @@ int quickBardMagicalSecretLimit(int startingLevel) {
 }
 
 /// Suggested builds from the original Quick Create review. Scores are the
-/// standard array before origin bonuses and level-four improvements.
+/// standard array before origin bonuses and ability improvements.
 class QuickSuggestion {
   final String species;
   final String background;

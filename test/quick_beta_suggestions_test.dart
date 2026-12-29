@@ -1,27 +1,171 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:whetstone/models/skill.dart';
+import 'quick_create_test.dart' as quick;
+import 'quick_create_level_two_test.dart' as routes;
+import 'quick_create_level_three_test.dart' as levels;
+import 'package:whetstone/screens/quick_character_creator.dart';
+import 'package:whetstone/models/character.dart';
 import 'package:whetstone/content/quick_create.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 
 void main() {
-  // Review values captured from the original Android app at levels 1 and 5.
+  testWidgets('Fighter can apply the full suggested Champion then save', (
+    tester,
+  ) async {
+    Character? saved;
+    await routes.open(
+      tester,
+      const QuickCharacterCreator(),
+      (hero) => saved = hero,
+    );
+    await tester.enterText(find.byKey(const ValueKey('quick-name')), 'Cairn');
+    await levels.level(tester, 4);
+    await quick.scrollTap(
+      tester,
+      find.byKey(const ValueKey('quick-fighter-suggestion')),
+    );
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-review')));
+    await quick.scrollTap(tester, find.byKey(const ValueKey('quick-create')));
+    expect(saved!.name, 'Cairn');
+    expect(saved!.subclasses, {'Fighter': 'Champion'});
+    expect(saved!.scoreFor(Ability.strength), 19);
+    expect(saved!.maxHp, 40);
+  });
+
+  // Original Android reviews, in order from first to fifth level.
   const observed = {
-    BuiltInClass.barbarian: ([17, 13, 15, 8, 12, 10], 14, 13, 50, 13),
-    BuiltInClass.bard: ([8, 14, 13, 10, 13, 17], 9, 13, 33, 13),
-    BuiltInClass.cleric: ([13, 12, 14, 8, 17, 11], 11, 16, 43, 16),
-    BuiltInClass.druid: ([8, 14, 13, 13, 17, 10], 10, 15, 38, 15),
-    BuiltInClass.fighter: ([17, 13, 15, 8, 12, 10], 13, 16, 49, 16),
-    BuiltInClass.monk: ([12, 17, 14, 8, 14, 10], 10, 15, 38, 16),
-    BuiltInClass.paladin: ([17, 10, 14, 8, 12, 14], 13, 18, 49, 18),
-    BuiltInClass.ranger: ([12, 17, 14, 10, 14, 8], 12, 15, 44, 16),
-    BuiltInClass.rogue: ([8, 17, 15, 12, 13, 10], 10, 14, 38, 15),
-    // Beta 5 displayed 27 at five. Include the five Draconic Resilience HP.
-    BuiltInClass.sorcerer: ([8, 14, 13, 10, 13, 17], 7, 12, 32, 16),
-    BuiltInClass.warlock: ([8, 14, 13, 10, 13, 17], 9, 13, 33, 13),
-    BuiltInClass.wizard: ([8, 14, 14, 17, 12, 10], 8, 12, 32, 12),
+    BuiltInClass.barbarian: (
+      species: 'Orc',
+      background: 'Soldier',
+      subclass: 'Path of the Berserker',
+      scores: [17, 13, 15, 8, 12, 10],
+      skills: ["Athletics", "Intimidation", "Perception", "Survival"],
+      hp: [14, 23, 32, 41, 50],
+      ac: [13, 13, 13, 13, 13],
+    ),
+    BuiltInClass.bard: (
+      species: 'Halfling',
+      background: 'Acolyte',
+      subclass: 'College of Lore',
+      scores: [8, 14, 13, 10, 13, 17],
+      skills: [
+        "Insight",
+        "Perception",
+        "Performance",
+        "Persuasion",
+        "Religion",
+      ],
+      hp: [9, 15, 21, 27, 33],
+      ac: [13, 13, 13, 13, 13],
+    ),
+    BuiltInClass.cleric: (
+      species: 'Dwarf',
+      background: 'Acolyte',
+      subclass: 'Life Domain',
+      scores: [13, 12, 14, 8, 17, 11],
+      skills: ["Insight", "Medicine", "Persuasion", "Religion"],
+      hp: [11, 19, 27, 35, 43],
+      ac: [16, 16, 16, 16, 16],
+    ),
+    BuiltInClass.druid: (
+      species: 'Dwarf',
+      background: 'Acolyte',
+      subclass: 'Circle of the Land',
+      scores: [8, 14, 13, 13, 17, 10],
+      skills: ["Insight", "Nature", "Perception", "Religion"],
+      hp: [10, 17, 24, 31, 38],
+      ac: [15, 15, 15, 15, 15],
+    ),
+    BuiltInClass.fighter: (
+      species: 'Dwarf',
+      background: 'Soldier',
+      subclass: 'Champion',
+      scores: [17, 13, 15, 8, 12, 10],
+      skills: ["Athletics", "Insight", "Intimidation", "Perception"],
+      hp: [13, 22, 31, 40, 49],
+      ac: [16, 16, 16, 16, 16],
+    ),
+    BuiltInClass.monk: (
+      species: 'Halfling',
+      background: 'Criminal',
+      subclass: 'Warrior of the Open Hand',
+      scores: [12, 17, 14, 8, 14, 10],
+      skills: ["Acrobatics", "Athletics", "Sleight of Hand", "Stealth"],
+      hp: [10, 17, 24, 31, 38],
+      ac: [15, 15, 15, 16, 16],
+    ),
+    BuiltInClass.paladin: (
+      species: 'Dwarf',
+      background: 'Soldier',
+      subclass: 'Oath of Devotion',
+      scores: [17, 10, 14, 8, 12, 14],
+      skills: ["Athletics", "Insight", "Intimidation", "Persuasion"],
+      hp: [13, 22, 31, 40, 49],
+      ac: [18, 18, 18, 18, 18],
+    ),
+    BuiltInClass.ranger: (
+      species: 'Orc',
+      background: 'Criminal',
+      subclass: 'Hunter',
+      scores: [12, 17, 14, 10, 14, 8],
+      skills: [
+        "Nature",
+        "Perception",
+        "Sleight of Hand",
+        "Stealth",
+        "Survival",
+      ],
+      hp: [12, 20, 28, 36, 44],
+      ac: [15, 15, 15, 16, 16],
+    ),
+    BuiltInClass.rogue: (
+      species: 'Halfling',
+      background: 'Criminal',
+      subclass: 'Thief',
+      scores: [8, 17, 15, 12, 13, 10],
+      skills: [
+        "Acrobatics",
+        "Deception",
+        "Investigation",
+        "Perception",
+        "Sleight of Hand",
+        "Stealth",
+      ],
+      hp: [10, 17, 24, 31, 38],
+      ac: [14, 14, 14, 15, 15],
+    ),
+    BuiltInClass.sorcerer: (
+      species: 'Halfling',
+      background: 'Acolyte',
+      subclass: 'Draconic Sorcery',
+      scores: [8, 14, 13, 10, 13, 17],
+      skills: ["Arcana", "Insight", "Persuasion", "Religion"],
+      hp: [7, 12, 17, 22, 27],
+      ac: [12, 12, 15, 16, 16],
+    ),
+    BuiltInClass.warlock: (
+      species: 'Orc',
+      background: 'Acolyte',
+      subclass: 'Fiend Patron',
+      scores: [8, 14, 13, 10, 13, 17],
+      skills: ["Arcana", "Deception", "Insight", "Religion"],
+      hp: [9, 15, 21, 27, 33],
+      ac: [13, 13, 13, 13, 13],
+    ),
+    BuiltInClass.wizard: (
+      species: 'Halfling',
+      background: 'Sage',
+      subclass: 'Evoker',
+      scores: [8, 14, 14, 17, 12, 10],
+      skills: ["Arcana", "History", "Insight", "Investigation"],
+      hp: [8, 14, 20, 26, 32],
+      ac: [12, 12, 12, 12, 12],
+    ),
   };
   for (final selected in BuiltInClass.values) {
-    for (final level in [1, 5]) {
+    for (var level = 1; level <= 5; level++) {
       test('Original review: ${selected.label} level $level', () {
         final p = quickSuggestions[selected]!;
         final o = p.originFor(selected);
@@ -49,19 +193,34 @@ void main() {
           name: 'Preview',
           id: 'sample',
           startingLevel: level,
-          subclass: level == 5 ? selected.basicRulesSubclass : null,
-          abilityIncreases: level == 5 ? [p.primary, p.primary] : [],
+          subclass: level >= 3 ? selected.basicRulesSubclass : null,
+          abilityIncreases: level >= 4 ? [p.primary, p.primary] : [],
           savantSpells: p.suggestedSavantSpells(selected, level, o, book),
         );
         expect(Ability.values.map(hero.scoreFor), [
           for (final a in Ability.values)
-            expected.$1[a.index] + (level == 5 && a == p.primary ? 2 : 0),
+            expected.scores[a.index] + (level >= 4 && a == p.primary ? 2 : 0),
         ]);
-        expect(hero.maxHp, level == 1 ? expected.$2 : expected.$4);
-        expect(hero.armourClass, level == 1 ? expected.$3 : expected.$5);
+        // The original preview omitted Draconic Resilience from level three.
+        final resilience = selected == BuiltInClass.sorcerer && level >= 3
+            ? level
+            : 0;
+        expect(hero.maxHp, expected.hp[level - 1] + resilience);
+        expect(hero.armourClass, expected.ac[level - 1]);
+        expect(o.speciesName, expected.species);
+        expect(o.backgroundName, expected.background);
+        expect(
+          hero.subclasses[selected.label],
+          level >= 3 ? expected.subclass : null,
+        );
+        expect(hero.proficiencyBonus, level < 5 ? 2 : 3);
         expect(
           hero.skillProficiencies.keys,
-          unorderedEquals([...p.skills, ...o.skillIds]),
+          unorderedEquals(
+            standardSkills
+                .where((skill) => expected.skills.contains(skill.name))
+                .map((skill) => skill.id),
+          ),
         );
       });
     }

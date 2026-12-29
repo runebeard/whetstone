@@ -54,6 +54,7 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   void useSuggestion() {
     final suggested = quickSuggestions[selected]!;
     origin = suggested.originFor(selected);
+    if (startingLevel >= 3) subclass = selected.basicRulesSubclass;
     for (final entry in suggested.baseScores.entries) {
       scores[entry.key]!.text = entry.value.toString();
     }
@@ -403,29 +404,30 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
             ),
             if (startingLevel >= 3) ...[
               const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                key: ValueKey('quick-subclass-${selected.name}'),
-                initialValue: subclass,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Subclass'),
-                items: [
-                  DropdownMenuItem(
-                    value: selected.basicRulesSubclass,
-                    child: Text(
-                      selected.basicRulesSubclass,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+              KeyedSubtree(
+                key: ValueKey(suggestionRevision),
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('quick-subclass-${selected.name}'),
+                  initialValue: subclass,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Subclass'),
+                  items: [
+                    DropdownMenuItem(
+                      value: selected.basicRulesSubclass,
+                      child: Text(
+                        selected.basicRulesSubclass,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-                ],
-                validator: (value) =>
-                    value == null ? 'Choose a subclass.' : null,
-                onChanged: (value) => setState(() => subclass = value),
+                  ],
+                  validator: (value) =>
+                      value == null ? 'Choose a subclass.' : null,
+                  onChanged: (value) => setState(() => subclass = value),
+                ),
               ),
             ],
-            if (startingLevel == 1 ||
-                startingLevel == 5 ||
-                (startingLevel == 2 && selected == BuiltInClass.warlock))
+            if (startingLevel <= 5)
               OutlinedButton(
                 key: ValueKey('quick-${selected.name}-suggestion'),
                 onPressed: () => setState(useSuggestion),

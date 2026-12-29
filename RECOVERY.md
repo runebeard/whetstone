@@ -400,3 +400,14 @@ Large Form walking source `f685e7d8aa9bc8ac28bb9fd58f70c77601e76f75` passed all 
 ### Original Quick Create reviews at levels 1 and 5
 
 Captured all twelve classes at both levels on the isolated original Android emulator. At five, choose the subclass before review. The rebuild offers an optional suggestion with the captured species, background, base scores and training, and places the level-four increases in the primary score. The original Draconic Sorcerer showed 27 HP. The rebuild retains 32 including Draconic Resilience. Spell and equipment details beyond the visible reviews still need comparison.
+
+### Starting levels 2, 3 and 4
+
+I sampled the original Beta 5 APK on the isolated Android emulator for each
+class at levels 2, 3 and 4. Level two proceeds directly from class to review.
+At three the subclass screen requires a selection. The same single subclass
+was offered at four, and the primary score increased by two. The optional
+suggestion now fills these choices while the ordinary form stays editable.
+The early regression table uses the observed HP and AC for all five levels.
+At Sorcerer levels 3, 4 and 5 the original showed 17, 22 and 27 HP. The saved
+rebuild adds Draconic Resilience, yielding 20, 26 and 32.
