@@ -24,6 +24,7 @@ import '../content/quick_create.dart'
         quickSpellCount;
 import '../content/epic_boon_grants.dart';
 import 'epic_boon_picker.dart';
+import 'class_spell_picker.dart';
 import '../content/origin_grants.dart';
 import '../content/origin_timed_traits.dart';
 import '../content/origin_combat_traits.dart';
@@ -28630,29 +28631,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         .toSet();
     final choices = wizardSignatureChoices;
     while (ids.length < 2 && choices.isNotEmpty) {
-      final choice = await showDialog<Spell>(
-        context: context,
-        builder: (context) => SimpleDialog(
-          title: const Text('Choose a Signature Spell'),
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'Choose a third-level Wizard spell from your spellbook. It stays prepared and has one free cast per Short or Long Rest.',
-              ),
-            ),
-            for (final spell in choices)
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, spell),
-                child: Text(spell.name),
-              ),
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-          ],
-        ),
-      );
+      final choice = await pickSignatureSpell(context, choices);
       if (!mounted || choice == null) return;
       ids.add(choice.id);
       choices.remove(choice);
@@ -29295,29 +29274,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> chooseMysticArcanum() async {
     final tier = pendingMysticArcanumTier;
     if (tier == null) return;
-    final name = await showDialog<String>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text('Mystic Arcanum · Level $tier'),
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Choose a Warlock spell. Cast it once per Long Rest using Mystic Arcanum.',
-            ),
-          ),
-          for (final name in mysticArcanumOptions(tier))
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, name),
-              child: Text(name),
-            ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
+    final name = await pickArcanum(context, tier);
     if (!mounted || name == null || pendingMysticArcanumTier != tier) return;
     saveSpellChanges([
       ...character.spells,
@@ -29341,29 +29298,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
             wizardMasteryChoices(tier).isNotEmpty,
       );
 
-  Future<Spell?> chooseWizardMasterySpell(int tier) => showDialog<Spell>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: Text('Spell Mastery · Level $tier'),
-      children: [
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: Text(
-            'Confirm a Wizard spell from your spellbook with a casting time of one Action. You can cast it at its lowest level without a spell slot.',
-          ),
-        ),
-        for (final spell in wizardMasteryChoices(tier))
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, spell),
-            child: Text(spell.name),
-          ),
-        SimpleDialogOption(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-      ],
-    ),
-  );
+  Future<Spell?> chooseWizardMasterySpell(int tier) =>
+      pickMasteredSpell(context, tier, wizardMasteryChoices(tier));
 
   Future<void> chooseWizardMastery() async {
     if (!canChooseWizardMastery) return;

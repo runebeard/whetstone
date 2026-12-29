@@ -132,7 +132,7 @@ slot, and Improve Fate rolls a signed 2d4 modifier with a limit that resets at
 Initiative or on a rest. The other boon effects have reference guidance.
 Fiend Warlocks receive ten patron spells between levels 3 and 9. Contact
 Patron and each selected Mystic Arcanum have separate Long Rest uses, alongside
-Pact Magic. Choose Mystic Arcanum in Profile. Select Eldritch Invocations during Quick Create review or later in Profile. Eldritch Mind applies to Concentration saves. Four
+Pact Magic. Choose Mystic Arcanum in Quick Create review or Profile. Select Eldritch Invocations during Quick Create review or later in Profile. Eldritch Mind applies to Concentration saves. Four
 invocations grant at-will casting through the Spellbook. Warlock advancement
 can replace one Arcanum at the same tier and preserve a spent use.
 Pact of the Chain adds a Find Familiar cast without a slot, including the
@@ -425,3 +425,16 @@ The original class list, subclass and review are separate pages. The
 rebuild uses the existing class and level form and shares the Profile
 selection dialog for boons. The original APK confirms the feat category
 and score in the review, not an exact automatic boon for every class.
+
+### Class spell choices on review
+
+The starting review offers Arcanum at Warlock levels 11, 13, 15 and 17.
+It checks the current spellbook for Wizard mastery at 18 and for up to two
+distinct Signature Spells at 20. Each option can be deferred to Profile.
+The prompts are shared with Profile. The original APK describes one
+selection for each Mystic Arcanum tier, two action spells for mastery and
+two third-level signature spells. These controls are reconstructed. Their
+placement relative to the original detailed creator remains unconfirmed.
+The Android reviews alone do not exercise free-cast use and rest recovery.
+The Flutter checks cover the saved spell grants and resources as well as
+the existing play-time use and recharge paths.

@@ -12,6 +12,7 @@ import '../widgets/origin_summary.dart';
 import 'character_editor.dart';
 import 'invocation_picker.dart';
 import 'epic_boon_picker.dart';
+import 'quick_spell_choices.dart';
 import '../models/epic_boon.dart';
 import '../content/epic_boon_grants.dart';
 import '../content/class_spells.dart';
@@ -754,6 +755,7 @@ class _QuickReview extends StatefulWidget {
 class _QuickReviewState extends State<_QuickReview>
     with InvocationPicker<_QuickReview> {
   final choices = <Feature>[];
+  final spellChoices = QuickSpellChoices();
   ({EpicBoon boon, Ability ability})? boonChoice;
 
   Future<void> chooseBoon() async {
@@ -831,7 +833,18 @@ class _QuickReviewState extends State<_QuickReview>
         return;
       }
     }
-    Navigator.pop(context, applyChosenBoon(withChoices(result)));
+    final checked = spellChoices.applyTo(withChoices(result));
+    if (checked == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Review class spell choices after changing your character.',
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.pop(context, applyChosenBoon(checked));
   }
 
   var first = _StartingStyle.later;
@@ -870,7 +883,8 @@ class _QuickReviewState extends State<_QuickReview>
       return second.grant(styled, 'Champion');
     }
 
-    final preview = applyChosenBoon(applyStyles(character));
+    final styled = applyStyles(character);
+    final preview = applyChosenBoon(spellChoices.applyTo(styled) ?? styled);
     final grapplerLevel = widget.grapplerLevel;
     return Scaffold(
       appBar: AppBar(title: const Text('Quick Create · Review')),
@@ -937,6 +951,11 @@ class _QuickReviewState extends State<_QuickReview>
                 ),
               const Text('You can finish choosing invocations in Profile.'),
             ],
+            QuickSpellPicker(
+              hero: preview,
+              choices: spellChoices,
+              changed: () => setState(() {}),
+            ),
             OriginSummary(origin: preview.origin!),
             for (final a in Ability.values)
               Text('${a.label}: ${preview.scoreFor(a)}'),

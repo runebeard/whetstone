@@ -54,6 +54,68 @@ Character buildSuggestion(BuiltInClass selected, int level) {
 }
 
 void main() {
+  for (final (selected, level) in [
+    (BuiltInClass.barbarian, 6),
+    (BuiltInClass.bard, 10),
+    (BuiltInClass.cleric, 14),
+    (BuiltInClass.druid, 8),
+    (BuiltInClass.fighter, 20),
+    (BuiltInClass.monk, 20),
+    (BuiltInClass.paladin, 7),
+    (BuiltInClass.ranger, 11),
+    (BuiltInClass.rogue, 10),
+    (BuiltInClass.sorcerer, 13),
+    (BuiltInClass.warlock, 16),
+    (BuiltInClass.wizard, 20),
+  ]) {
+    testWidgets(
+      'Apply and save a suggested level $level ${selected.label} through the form',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(900, 1850);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        Character? saved;
+        await routes.open(
+          tester,
+          const QuickCharacterCreator(),
+          (hero) => saved = hero,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('quick-name')),
+          'River',
+        );
+        if (selected != BuiltInClass.fighter) {
+          await helpers.tap(tester, find.byKey(const ValueKey('quick-class')));
+          await helpers.tap(tester, find.text(selected.label).last);
+        }
+        await levels.level(tester, level, selected: selected.name);
+        await quick.scrollTap(
+          tester,
+          find.byKey(ValueKey('quick-${selected.name}-suggestion')),
+        );
+        await quick.scrollTap(
+          tester,
+          find.byKey(const ValueKey('quick-review')),
+        );
+        await quick.scrollTap(
+          tester,
+          find.byKey(const ValueKey('quick-create')),
+        );
+        final expected = buildSuggestion(selected, level);
+        expect(saved!.level, level);
+        expect(saved!.name, 'River');
+        expect(saved!.subclasses, expected.subclasses);
+        expect(saved!.abilityScores, expected.abilityScores);
+        expect(saved!.maxHp, expected.maxHp);
+        expect(
+          saved!.spells.map((s) => s.id),
+          expected.spells.map((s) => s.id),
+        );
+        expect(saved!.epicBoon, isNull);
+      },
+    );
+  }
   testWidgets('Level 19 can change, defer and commit a single Epic Boon', (
     tester,
   ) async {
