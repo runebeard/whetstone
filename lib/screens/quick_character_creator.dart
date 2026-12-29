@@ -49,6 +49,28 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
   DivineOrder divineOrder = DivineOrder.protector;
   PrimalOrder primalOrder = PrimalOrder.warden;
   int revision = 0;
+  int suggestionRevision = 0;
+
+  void useSuggestion() {
+    final suggested = quickSuggestions[selected]!;
+    origin = suggested.originFor(selected);
+    for (final entry in suggested.baseScores.entries) {
+      scores[entry.key]!.text = entry.value.toString();
+    }
+    skills = [...suggested.skills];
+    grapplerLevel = null;
+    increases = List.filled(2 * improvementLevels.length, suggested.primary);
+    suggestionRevision++;
+    resetSpells();
+    final suggestions = suggested.suggestedSavantSpells(
+      selected,
+      startingLevel,
+      origin,
+      spells,
+    );
+    savantSpells.setAll(0, suggestions);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -401,20 +423,14 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 onChanged: (value) => setState(() => subclass = value),
               ),
             ],
-            if (selected == BuiltInClass.warlock && startingLevel == 2)
+            if (startingLevel == 1 ||
+                startingLevel == 5 ||
+                (startingLevel == 2 && selected == BuiltInClass.warlock))
               OutlinedButton(
-                key: const ValueKey('quick-warlock-suggestion'),
-                onPressed: () => setState(() {
-                  origin = quickOrigin(
-                    selected,
-                    species: 'orc',
-                    warlockPreset: true,
-                  );
-                  resetScores();
-                  resetTraining();
-                }),
-                child: const Text(
-                  'Use suggested Orc Acolyte · Reset scores, origin, equipment, skills and spells',
+                key: ValueKey('quick-${selected.name}-suggestion'),
+                onPressed: () => setState(useSuggestion),
+                child: Text(
+                  'Use suggested ${originSpecies[quickSuggestions[selected]!.species]} ${originBackgrounds[quickSuggestions[selected]!.background]!.name} · Reset scores, origin, equipment, skills, spells and improvements',
                 ),
               ),
             heading('Origin and equipment'),
@@ -500,32 +516,35 @@ class _QuickCharacterCreatorState extends State<QuickCharacterCreator> {
                 index * 2,
                 if (grapplerLevel != level) index * 2 + 1,
               ])
-                DropdownButtonFormField<Ability>(
-                  key: ValueKey(
-                    grapplerLevel == level
-                        ? 'quick-grappler-score-$level'
-                        : 'quick-increase-$i',
+                KeyedSubtree(
+                  key: ValueKey('suggestion-$suggestionRevision-$i'),
+                  child: DropdownButtonFormField<Ability>(
+                    key: ValueKey(
+                      grapplerLevel == level
+                          ? 'quick-grappler-score-$level'
+                          : 'quick-increase-$i',
+                    ),
+                    initialValue: increases[i],
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: level == 4
+                          ? 'Ability increase ${i % 2 + 1} (+1)'
+                          : 'Level $level ability increase ${i % 2 + 1} (+1)',
+                    ),
+                    items: [
+                      for (final ability
+                          in grapplerLevel == level
+                              ? [Ability.strength, Ability.dexterity]
+                              : Ability.values)
+                        DropdownMenuItem(
+                          value: ability,
+                          child: Text(ability.label),
+                        ),
+                    ],
+                    validator: (value) =>
+                        value == null ? 'Choose an ability.' : null,
+                    onChanged: (value) => setState(() => increases[i] = value),
                   ),
-                  initialValue: increases[i],
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: level == 4
-                        ? 'Ability increase ${i % 2 + 1} (+1)'
-                        : 'Level $level ability increase ${i % 2 + 1} (+1)',
-                  ),
-                  items: [
-                    for (final ability
-                        in grapplerLevel == level
-                            ? [Ability.strength, Ability.dexterity]
-                            : Ability.values)
-                      DropdownMenuItem(
-                        value: ability,
-                        child: Text(ability.label),
-                      ),
-                  ],
-                  validator: (value) =>
-                      value == null ? 'Choose an ability.' : null,
-                  onChanged: (value) => setState(() => increases[i] = value),
                 ),
             ],
             heading('Class skills'),

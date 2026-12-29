@@ -306,6 +306,125 @@ int quickBardMagicalSecretLimit(int startingLevel) {
       9;
 }
 
+/// Suggested builds from the original Quick Create review. Scores are the
+/// standard array before origin bonuses and level-four improvements.
+class QuickSuggestion {
+  final String species;
+  final String background;
+  final List<int> scores;
+  final List<String> skills;
+  const QuickSuggestion(
+    this.species,
+    this.background,
+    this.scores,
+    this.skills,
+  );
+
+  Ability get primary => Ability.values[scores.indexOf(15)];
+  Map<Ability, int> get baseScores => Map.fromIterables(Ability.values, scores);
+
+  List<String> suggestedSavantSpells(
+    BuiltInClass selected,
+    int level,
+    CharacterOrigin origin,
+    List<String> book,
+  ) {
+    final choices = <String>[];
+    for (var i = 0; i < quickWizardSavantCount(selected, level); i++) {
+      final available = quickWizardSavantOptions(
+        origin,
+        level,
+        selectionIndex: i,
+      ).where((name) => !book.contains(name) && !choices.contains(name));
+      if (available.isEmpty) break;
+      choices.add(available.first);
+    }
+    return choices;
+  }
+
+  CharacterOrigin originFor(BuiltInClass selected) => quickOrigin(
+    selected,
+    species: species,
+    background: background,
+    warlockPreset: selected == BuiltInClass.warlock,
+  );
+}
+
+const quickSuggestions = {
+  BuiltInClass.barbarian: QuickSuggestion(
+    'orc',
+    'soldier',
+    [15, 13, 14, 8, 12, 10],
+    ['perception', 'survival'],
+  ),
+  BuiltInClass.bard: QuickSuggestion(
+    'halfling',
+    'acolyte',
+    [8, 14, 13, 10, 12, 15],
+    ['perception', 'performance', 'persuasion'],
+  ),
+  BuiltInClass.cleric: QuickSuggestion(
+    'dwarf',
+    'acolyte',
+    [13, 12, 14, 8, 15, 10],
+    ['medicine', 'persuasion'],
+  ),
+  BuiltInClass.druid: QuickSuggestion(
+    'dwarf',
+    'acolyte',
+    [8, 14, 13, 12, 15, 10],
+    ['nature', 'perception'],
+  ),
+  BuiltInClass.fighter: QuickSuggestion(
+    'dwarf',
+    'soldier',
+    [15, 13, 14, 8, 12, 10],
+    ['insight', 'perception'],
+  ),
+  BuiltInClass.monk: QuickSuggestion(
+    'halfling',
+    'criminal',
+    [12, 15, 13, 8, 14, 10],
+    ['acrobatics', 'athletics'],
+  ),
+  BuiltInClass.paladin: QuickSuggestion(
+    'dwarf',
+    'soldier',
+    [15, 10, 13, 8, 12, 14],
+    ['insight', 'persuasion'],
+  ),
+  BuiltInClass.ranger: QuickSuggestion(
+    'orc',
+    'criminal',
+    [12, 15, 13, 10, 14, 8],
+    ['nature', 'perception', 'survival'],
+  ),
+  BuiltInClass.rogue: QuickSuggestion(
+    'halfling',
+    'criminal',
+    [8, 15, 14, 12, 13, 10],
+    ['acrobatics', 'deception', 'investigation', 'perception'],
+  ),
+  BuiltInClass.sorcerer: QuickSuggestion(
+    'halfling',
+    'acolyte',
+    [8, 14, 13, 10, 12, 15],
+    ['arcana', 'persuasion'],
+  ),
+  BuiltInClass.warlock: QuickSuggestion(
+    'orc',
+    'acolyte',
+    [8, 14, 13, 10, 12, 15],
+    ['arcana', 'deception'],
+  ),
+  BuiltInClass.wizard: QuickSuggestion(
+    'halfling',
+    'sage',
+    [8, 14, 13, 15, 12, 10],
+    ['insight', 'investigation'],
+  ),
+};
+
 CharacterOrigin quickOrigin(
   BuiltInClass selected, {
   bool warlockPreset = false,
