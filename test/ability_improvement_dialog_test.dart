@@ -23,6 +23,67 @@ Future<void> select(WidgetTester tester, String key, String label) async {
 }
 
 void main() {
+  for (final (total, wizardLevels) in [(5, 1), (7, 4)]) {
+    testWidgets(
+      'Only prior Fighter training can qualify for Wizard · allocation $total / $wizardLevels',
+      (tester) async {
+        final fighter = quick.third(BuiltInClass.fighter);
+        final original = fighter.copyWith(
+          abilityScores: {
+            ...fighter.abilityScores,
+            Ability.intelligence: 12,
+            Ability.strength: 14,
+          },
+        );
+        Character? result;
+        await routes.open(
+          tester,
+          CharacterAdvancement(character: original),
+          (v) => result = v,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('advancement-level')),
+          total.toString(),
+        );
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        await helpers.tap(tester, find.text('Additional class levels'));
+        final field = find.byKey(const ValueKey('advancement-class-wizard'));
+        await flow.scrollTap(tester, field);
+        await tester.enterText(field, wizardLevels.toString());
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        await flow.scrollTap(
+          tester,
+          find.text('Apply level-up HP and proficiency'),
+        );
+        await flow.scrollTap(
+          tester,
+          find.text('Choose Ability Score Improvement'),
+        );
+        await select(tester, 'asi-first', 'Intelligence (12)');
+        await select(tester, 'asi-second', 'Intelligence (12)');
+        await helpers.tap(tester, find.text('Apply Ability Increase'));
+        await flow.scrollTap(tester, find.text('Save Advancement'));
+        if (wizardLevels == 4) {
+          expect(result, isNull);
+          expect(
+            find.text('Multiclassing requires Intelligence 13 for Wizard.'),
+            findsOneWidget,
+          );
+          return;
+        }
+        final saved = Character.fromJson(result!.toJson());
+        expect(saved.scoreFor(Ability.intelligence), 14);
+        expect(saved.levelInClass('Fighter'), 4);
+        expect(saved.levelInClass('Wizard'), 1);
+        expect(saved.claimedImprovements, {'Fighter 4'});
+        expect(saved.currentHp, original.currentHp);
+        expect(saved.origin!.toJson(), original.origin!.toJson());
+      },
+    );
+  }
+
   testWidgets(
     'Unspent Fighter 4 and 6 choices survive reload and spend exactly once',
     (tester) async {

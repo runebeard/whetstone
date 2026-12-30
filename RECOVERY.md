@@ -537,6 +537,10 @@ The captured APK contains earned feat milestones, editable spellbook choices, ca
 - The focused advancement group covered feat and ability alternatives, imported spells, high-level class spells, spell ownership and swaps, and portable character documents. Analysis clean and 127 focused tests passed.
 - The verified milestones for Wizard Savant, feat choices, Magic Initiate, deferred improvements, high-level spell grants and level 19 alternatives are on the recovery branch. Physical devices and original backup layouts remain a separate verification area.
 
+### Multiclass entry and improvements
+
+Built-in class prerequisites are checked before entering a new class. When several levels are assigned together, spend earned improvements from the existing class first. A Fighter starting at Intelligence 12 can take Fighter 4 and raise Intelligence to qualify for Wizard 1 in the same save. Four new Wizard levels cannot provide the prerequisite for entering Wizard. Clean analysis and 70 focused tests passed.
+
 ### Shared level-up save for two casters
 
 A Sorcerer 3 / Warlock 3 entered level 8 with four levels in each class. The two distinct milestones paid for Dexterity and Tough. Reopening the portable save verified retained spell IDs, temporary HP, current HP, initiative, concentration and its remaining turns. The spellcasting pool gained one available second-tier slot while the separately depleted Pact Magic pool stayed empty. Clean analysis and 143 focused tests passed.

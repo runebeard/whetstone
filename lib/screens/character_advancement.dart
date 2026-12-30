@@ -666,6 +666,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final carried = <String>[];
     final gained = <String>[];
     final alternatives = <String>[];
+    final afterEntry = <String>[];
     for (final entry in {primary.label: primaryLevel, ...allocation}.entries) {
       final before = current.levelInClass(entry.key);
       final type = BuiltInClass.named(entry.key);
@@ -687,11 +688,26 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         if (current.pendingImprovements.contains(key)) {
           carried.add(key);
         } else if (tier > before && level > current.level) {
-          gained.add(key);
+          (before > 0 ? gained : afterEntry).add(key);
         }
       }
     }
-    return [...carried, ...gained, ...alternatives];
+    return [...carried, ...gained, ...afterEntry, ...alternatives];
+  }
+
+  // A jump can earn an improvement before multiclass entry. A new class
+  // cannot supply its own prerequisite with a later milestone.
+  int entryScore(Ability ability, List<String> earned) {
+    var score = widget.character.scoreFor(ability);
+    for (final (index, milestone) in earned.indexed) {
+      if (index >= improvements.length) break;
+      final source = milestone.substring(0, milestone.lastIndexOf(' '));
+      if (widget.character.levelInClass(source) < 1) continue;
+      final (first, second) = improvements[index];
+      if (first == ability) score++;
+      if (second == ability) score++;
+    }
+    return score;
   }
 
   int abilityImprovementCount(int level, Map<String, int> allocation) =>
@@ -1468,6 +1484,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       return;
     }
     final current = widget.character;
+    final earned = earnedImprovements(level, allocation);
     final newClasses = allocation.keys.where(
       (name) => current.levelInClass(name) == 0,
     );
@@ -1479,7 +1496,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       }) {
         final requirement = BuiltInClass.named(
           name,
-        )?.unmetMulticlassRequirement(current.scoreFor);
+        )?.unmetMulticlassRequirement((ability) => entryScore(ability, earned));
         if (requirement != null) {
           showProgressionMessage(
             'Multiclassing requires $requirement for $name.',
@@ -1736,7 +1753,6 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       final old = current.features.firstWhere((f) => f.id == entry.key);
       if (pins.remove(old.actionKey)) pins.add(entry.value.actionKey);
     }
-    final earned = earnedImprovements(level, allocation);
     final alternateBoon = earned
         .take(improvementCount)
         .where((key) => key.endsWith(' 19'))
