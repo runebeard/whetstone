@@ -498,6 +498,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
           : const {},
       epicBoon: previous?.epicBoon,
       pendingImprovements: previous?.pendingImprovements ?? const {},
+      claimedImprovements: previous?.claimedImprovements ?? const {},
       epicBoonAbility: previous?.epicBoonAbility,
       druidCantripIds: previousClass == BuiltInClass.named(className)
           ? {

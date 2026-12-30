@@ -72,6 +72,39 @@ void main() {
       expect(done.initiativeModifier, one.initiativeModifier);
       expect(done.currentHp, six.currentHp);
       expect(done.level, 6);
+      expect(done.claimedImprovements, {'Fighter 4', 'Fighter 6'});
+      // A corrected class allocation may cross the same tier a second time.
+      saved = null;
+      await open(done.copyWith(level: 5));
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '6',
+      );
+      FocusScope.of(
+        tester.element(find.byType(CharacterAdvancement)),
+      ).unfocus();
+      await tester.pumpAndSettle();
+      await flow.scrollTap(
+        tester,
+        find.text('Choose Ability Score Improvement'),
+      );
+      expect(find.text('Ability Score Improvement'), findsNothing);
+      expect(
+        find.text(
+          'Enter a level that grants another Ability Score Improvement.',
+        ),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await flow.scrollTap(tester, find.text('Save Advancement'));
+      final again = Character.fromJson(saved!.toJson());
+      expect(again.level, 6);
+      expect(again.pendingImprovements, isEmpty);
+      expect(again.claimedImprovements, done.claimedImprovements);
+      expect(again.abilityScores, done.abilityScores);
+      expect(again.hasOriginFeat('tough'), isTrue);
+      expect(again.hasOriginFeat('alert'), isTrue);
     },
   );
 

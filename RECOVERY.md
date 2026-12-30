@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Improvement save checks
+
+The character sheet keeps spent ability improvement milestones separately from deferred ones. Editing a class allocation can put an unspent choice on hold, and revisiting a spent class level cannot issue the same choice twice. Older saves retain the previously reached class levels as the baseline. A Fighter who took Alert and Tough retained both through JSON reload and level correction. Clean analysis and 60 targeted tests passed.
+
 ### Level 19 alternative
 
 Original APK text explicitly offers another eligible feat in place of an Epic Boon. Advancement spends ordinary improvements first. A level 19 alternate grant records that the choice was spent, so the Profile picker cannot add a Boon later. Claiming the Boon through Profile clears only the level 19 credit. A wounded Fighter kept current HP and received Tough once. Clean analysis and 41 focused checks passed.

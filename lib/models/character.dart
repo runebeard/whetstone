@@ -110,6 +110,8 @@ class Character {
   final EpicBoon? epicBoon;
   // Only explicitly deferred milestones are recoverable in older saves.
   final Set<String> pendingImprovements;
+  // Persist spent milestones if the character's class split is later corrected.
+  final Set<String> claimedImprovements;
   final Ability? epicBoonAbility;
   final Set<Metamagic> metamagicOptions;
   final int? draconicHpBonus;
@@ -289,6 +291,7 @@ class Character {
     this.warlockInvocationThroughLevel,
     this.epicBoon,
     this.pendingImprovements = const {},
+    this.claimedImprovements = const {},
     this.epicBoonAbility,
     this.metamagicOptions = const {},
     this.draconicHpBonus,
@@ -373,6 +376,7 @@ class Character {
     int? warlockInvocationThroughLevel,
     EpicBoon? epicBoon,
     Set<String>? pendingImprovements,
+    Set<String>? claimedImprovements,
     Ability? epicBoonAbility,
     Set<Metamagic>? metamagicOptions,
     int? draconicHpBonus,
@@ -458,6 +462,7 @@ class Character {
           warlockInvocationThroughLevel ?? this.warlockInvocationThroughLevel,
       epicBoon: epicBoon ?? this.epicBoon,
       pendingImprovements: pendingImprovements ?? this.pendingImprovements,
+      claimedImprovements: claimedImprovements ?? this.claimedImprovements,
       epicBoonAbility: epicBoonAbility ?? this.epicBoonAbility,
       metamagicOptions: metamagicOptions ?? this.metamagicOptions,
       draconicHpBonus: draconicHpBonus ?? this.draconicHpBonus,
@@ -584,6 +589,8 @@ class Character {
         'wizardSignatureSpellIds': wizardSignatureSpellIds.toList(),
       'warlockInvocationThroughLevel': ?warlockInvocationThroughLevel,
       'epicBoon': ?epicBoon?.name,
+      if (claimedImprovements.isNotEmpty)
+        'claimedImprovements': (claimedImprovements.toList()..sort()),
       if (pendingImprovements.isNotEmpty)
         'pendingImprovements': pendingImprovements.toList(),
       'epicBoonAbility': ?epicBoonAbility?.name,
@@ -778,6 +785,9 @@ class Character {
           .firstOrNull,
       warlockInvocationThroughLevel:
           json['warlockInvocationThroughLevel'] as int?,
+      claimedImprovements: (json['claimedImprovements'] is List
+          ? (json['claimedImprovements'] as List).whereType<String>().toSet()
+          : const <String>{}),
       pendingImprovements: (json['pendingImprovements'] is List
           ? (json['pendingImprovements'] as List).whereType<String>().toSet()
           : const <String>{}),

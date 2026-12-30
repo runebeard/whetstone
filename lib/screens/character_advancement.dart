@@ -683,7 +683,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       for (final tier in type.abilityImprovementLevels) {
         if (tier > entry.value) continue;
         final key = '${type.label} $tier';
-        if (tier <= before && current.pendingImprovements.contains(key)) {
+        if (current.claimedImprovements.contains(key)) continue;
+        if (current.pendingImprovements.contains(key)) {
           carried.add(key);
         } else if (tier > before && level > current.level) {
           gained.add(key);
@@ -1800,7 +1801,31 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             for (final selected in addedCantrips.values) ...selected,
           ],
           weapons: [...weapons],
-          pendingImprovements: earned.skip(improvementCount).toSet(),
+          // Keep deferred levels that no longer fit the draft allocation
+          // dormant. A later correction must not grant the same tier twice.
+          pendingImprovements: {
+            ...current.pendingImprovements.where(
+              (key) =>
+                  !earned.contains(key) &&
+                  !(pendingBoon != null && key.endsWith(' 19')) &&
+                  !current.claimedImprovements.contains(key),
+            ),
+            ...earned.skip(improvementCount),
+          },
+          claimedImprovements: {
+            ...current.claimedImprovements,
+            ...earned.take(improvementCount),
+            // Legacy characters already passed these tiers. Record them
+            // when their levels are reduced, without guessing their picks.
+            for (final type in BuiltInClass.values)
+              for (final tier in type.abilityImprovementLevels)
+                if (current.levelInClass(type.label) >= tier &&
+                    projected.levelInClass(type.label) < tier &&
+                    !current.pendingImprovements.contains(
+                      '${type.label} $tier',
+                    ))
+                  '${type.label} $tier',
+          },
           epicBoon: pendingBoon?.boon,
           epicBoonAbility: pendingBoon?.ability,
           resources: [
