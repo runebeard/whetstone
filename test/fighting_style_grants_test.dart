@@ -7,6 +7,9 @@ import 'package:whetstone/models/inventory_item.dart';
 import 'package:whetstone/models/weapon.dart';
 import 'package:whetstone/persistence/portable_character_document.dart';
 import 'package:whetstone/screens/character_overview.dart';
+import 'package:whetstone/screens/character_advancement.dart';
+import 'quick_create_level_two_test.dart' as routes;
+import 'quick_create_test.dart' as quick;
 import 'package:whetstone/widgets/combat_summary.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'lucky_feat_test.dart' as lucky;
@@ -19,6 +22,42 @@ Character fighter() => seedCharacters.first.copyWith(
 );
 
 void main() {
+  testWidgets(
+    'Champion 10 picks a second distinct style and retains the Fighter grant after reload',
+    (tester) async {
+      final hero = fighter().copyWith(level: 9, defenseStyleClass: 'Fighter');
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: hero),
+        (v) => saved = v,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '10',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      final style = find.byKey(const ValueKey('advancement-style-Champion'));
+      await quick.scrollTap(tester, style);
+      expect(find.text('Defense'), findsNothing);
+      await helpers.tap(tester, find.text('Archery').last);
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final restored = Character.fromJson(saved!.toJson());
+      expect(restored.archerySource, 'Champion');
+      expect(restored.defenseStyleClass, 'Fighter');
+      expect(restored.hasDefenseStyle, true);
+      expect(restored.hasArchery, true);
+      expect(restored.unspentStyleGrants, isEmpty);
+      expect(restored.weapons.map((w) => w.id), hero.weapons.map((w) => w.id));
+      expect(restored.currentHp, hero.currentHp);
+    },
+  );
+
   test('Defense requires worn body armor and a legal grant', () {
     const shield = InventoryItem(
       name: 'Shield',

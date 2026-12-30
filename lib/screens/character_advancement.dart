@@ -28,6 +28,7 @@ import '../content/class_equipment_training.dart';
 import '../models/ability.dart';
 import '../models/epic_boon.dart';
 import '../content/epic_boon_grants.dart';
+import '../content/fighting_style_choice.dart';
 import 'epic_boon_picker.dart';
 import 'invocation_picker.dart';
 import '../models/character.dart';
@@ -655,6 +656,65 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
 
   int abilityImprovementCount(int level, Map<String, int> allocation) =>
       earnedImprovements(level, allocation).length;
+
+  final pendingStyles = <String, FightingStyleChoice>{};
+
+  Character applyPendingStyles(Character draft) {
+    var result = draft;
+    for (final source in const ['Fighter', 'Champion', 'Paladin', 'Ranger']) {
+      final choice = pendingStyles[source];
+      if (choice != null &&
+          result.unspentStyleGrants.contains(source) &&
+          choice.availableOn(result)) {
+        result = choice.grant(result, source);
+      }
+    }
+    return result;
+  }
+
+  Iterable<Widget> advancementStyleControls(Character projected) sync* {
+    var draft = projected;
+    for (final source in const ['Fighter', 'Champion', 'Paladin', 'Ranger']) {
+      if (!draft.unspentStyleGrants.contains(source)) continue;
+      final options = FightingStyleChoice.values
+          .where((style) => style.availableOn(draft))
+          .toList();
+      if (options.length <= 1) continue;
+      final selected = options.contains(pendingStyles[source])
+          ? pendingStyles[source]!
+          : FightingStyleChoice.later;
+      yield InputDecorator(
+        decoration: InputDecoration(labelText: '$source Fighting Style'),
+        child: DropdownButtonHideUnderline(
+          child: DropdownButton<FightingStyleChoice>(
+            key: ValueKey('advancement-style-$source'),
+            value: selected,
+            isExpanded: true,
+            items: [
+              for (final style in options)
+                DropdownMenuItem(value: style, child: Text(style.label)),
+            ],
+            onChanged: (value) => setState(() {
+              if (value == null || value == FightingStyleChoice.later) {
+                pendingStyles.remove(source);
+              } else {
+                pendingStyles[source] = value;
+              }
+              if (source == 'Fighter' && value == FightingStyleChoice.later) {
+                pendingStyles.remove('Champion');
+              }
+              if (value != null && value != FightingStyleChoice.later) {
+                pendingStyles.removeWhere(
+                  (key, style) => key != source && style == value,
+                );
+              }
+            }),
+          ),
+        ),
+      );
+      draft = selected.grant(draft, source);
+    }
+  }
 
   final pendingFeats = <String>{};
   final initiateFeats = <String, Feature>{};
@@ -1519,6 +1579,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       final old = current.features.firstWhere((f) => f.id == entry.key);
       if (pins.remove(old.actionKey)) pins.add(entry.value.actionKey);
     }
+    final styled = applyPendingStyles(projected);
     final preparedWizards = preparedWizardIds(projected);
     final allSwaps = [
       ...[swap, discovery, bardSwap].nonNulls,
@@ -1687,6 +1748,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   summary: 'Proficiency in ${entry.value.name}.',
                 ),
             ],
+            archeryClass: styled.archeryClass,
+            rangerArchery: styled.rangerArchery,
+            twoWeaponFightingClass: styled.twoWeaponFightingClass,
+            defenseStyleClass: styled.defenseStyleClass,
+            greatWeaponStyleClass: styled.greatWeaponStyleClass,
             initiallyPinnedActionKeys: pins,
           ),
         ),
@@ -1941,6 +2007,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         ],
                       ),
                     ...multiclassSkillControls(),
+                    ...advancementStyleControls(projected),
                     if (primary != null)
                       TextButton(
                         onPressed: () => applyLevelUpDefaults(primary),

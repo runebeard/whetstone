@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../content/fighting_style_choice.dart';
 import '../content/bard_spells.dart';
 import '../content/quick_create.dart';
 import '../models/ability.dart';
@@ -973,28 +974,6 @@ class _QuickGuideState extends State<_QuickGuide> {
   }
 }
 
-enum _StartingStyle {
-  later('Choose later'),
-  archery('Archery'),
-  defense('Defense'),
-  greatWeapon('Great Weapon Fighting'),
-  twoWeapon('Two-Weapon Fighting');
-
-  final String label;
-  const _StartingStyle(this.label);
-
-  Character grant(Character hero, String source) => switch (this) {
-    later => hero,
-    archery =>
-      source == 'Ranger'
-          ? hero.copyWith(rangerArchery: true)
-          : hero.copyWith(archeryClass: source),
-    defense => hero.copyWith(defenseStyleClass: source),
-    greatWeapon => hero.copyWith(greatWeaponStyleClass: source),
-    twoWeapon => hero.copyWith(twoWeaponFightingClass: source),
-  };
-}
-
 class _QuickReview extends StatefulWidget {
   final Character draft, preview;
   final bool nameAtSave;
@@ -1123,17 +1102,17 @@ class _QuickReviewState extends State<_QuickReview>
     Navigator.pop(context, applyChosenBoon(checked));
   }
 
-  var first = _StartingStyle.later;
-  var second = _StartingStyle.later;
+  var first = FightingStyleChoice.later;
+  var second = FightingStyleChoice.later;
 
-  Widget stylePicker(String source, _StartingStyle selected) =>
-      DropdownButtonFormField<_StartingStyle>(
+  Widget stylePicker(String source, FightingStyleChoice selected) =>
+      DropdownButtonFormField<FightingStyleChoice>(
         key: ValueKey('quick-style-$source'),
         initialValue: selected,
         isExpanded: true,
         decoration: InputDecoration(labelText: '$source Fighting Style'),
         items: [
-          for (final style in _StartingStyle.values)
+          for (final style in FightingStyleChoice.values)
             if (source != 'Champion' || style != first)
               DropdownMenuItem(value: style, child: Text(style.label)),
         ],
@@ -1142,8 +1121,8 @@ class _QuickReviewState extends State<_QuickReview>
             second = choice!;
           } else {
             first = choice!;
-            if (first == second || first == _StartingStyle.later) {
-              second = _StartingStyle.later;
+            if (first == second || first == FightingStyleChoice.later) {
+              second = FightingStyleChoice.later;
             }
           }
         }),
@@ -1202,7 +1181,7 @@ class _QuickReviewState extends State<_QuickReview>
             ],
             if (source != null) ...[
               stylePicker(source, first),
-              if (first != _StartingStyle.later &&
+              if (first != FightingStyleChoice.later &&
                   preview.unspentStyleGrants.contains('Champion'))
                 KeyedSubtree(
                   key: ValueKey(first),

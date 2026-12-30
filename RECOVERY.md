@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Fighting Styles during level-up
+
+The original APK identifies the four Basic Rules styles. The level-up form uses the same style choices as Quick Create and applies the existing class grant checks. The Fighter 9 to Champion 10 test restores Defense and Archery, preserving HP and weapon IDs. Druidic and Blessed Warrior cantrip choices remain accessible through Profile. Clean analysis and 103 targeted checks passed.
+
 ### Advancement preview
 
 The APK contains the calculated maximum HP, derived proficiency and derived initiative controls. The level-up sheet now previews current HP, maximum HP and initiative from entered values and selected grants using the same calculations as Save. Verified the results across the live Fighter save with Tough and Alert, including the reload. Clean analysis and 177 focused tests passed.
