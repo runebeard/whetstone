@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Advancement preview
+
+The APK contains the calculated maximum HP, derived proficiency and derived initiative controls. The level-up sheet now previews current HP, maximum HP and initiative from entered values and selected grants using the same calculations as Save. Verified the results across the live Fighter save with Tough and Alert, including the reload. Clean analysis and 177 focused tests passed.
+
 ### Repeatable Skilled training
 
 A Fighter gaining levels 4 and 6 can select Skilled twice. Each selection checks earlier training and its own three distinct choices. Character reload retains six new proficiencies and two separate entries. Reflected in the level-up choice count and each feature summary. Clean analysis and 91 targeted checks passed.

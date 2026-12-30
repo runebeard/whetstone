@@ -397,6 +397,12 @@ void main() {
       await helpers.tap(tester, find.text('Choose a feat instead'));
       expect(find.text('Tough'), findsNothing);
       await helpers.tap(tester, find.text('Alert'));
+      final forecast = tester
+          .widget<Text>(
+            find.byKey(const ValueKey('advancement-calculated-max-hp')),
+          )
+          .data!;
+
       await quick.scrollTap(tester, find.text('Save Advancement'));
       final saved = Character.fromJson(hero.toJson());
       expect(saved.level, 6);
@@ -408,6 +414,10 @@ void main() {
         fighter.initiativeModifier + saved.proficiencyBonus,
       );
       expect(saved.maxHp, 160 + 3 * fighter.originHpPerLevel + 12);
+      expect(
+        forecast,
+        'After saving · HP 130/${saved.maxHp} · Initiative +${saved.initiativeModifier}',
+      );
       expect(saved.currentHp, 130);
       expect(saved.abilityScores, hero.abilityScores);
       final restored = CharacterSession.fromJson(

@@ -1141,6 +1141,52 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     ];
   }
 
+  int projectedMaxHp(int enteredHp, int level) =>
+      enteredHp +
+      widget.character.originHpPerLevel * (level - widget.character.level) +
+      (pendingFeats.contains('tough') ? 2 * level : 0) +
+      modifierChange(Ability.constitution) * level +
+      (applyDraconicHpAdjustment ? draconicHpAdjustment : 0);
+
+  int projectedInitiative(int proficiency) {
+    final current = widget.character;
+    return current.initiativeModifier +
+        modifierChange(Ability.dexterity) +
+        (pendingFeats.contains('alert') ? proficiency : 0) +
+        (current.hasOriginFeat('alert')
+            ? proficiency - current.proficiencyBonus
+            : 0);
+  }
+
+  Widget levelPreview() => ListenableBuilder(
+    listenable: Listenable.merge([
+      levelController,
+      maxHpController,
+      proficiencyController,
+      ...additionalClasses.values,
+    ]),
+    builder: (context, _) {
+      final draft = int.tryParse(levelController.text) ?? 0;
+      final hp = int.tryParse(maxHpController.text) ?? 0;
+      final proficiency = int.tryParse(proficiencyController.text);
+      if (draft < 1 ||
+          draft > 20 ||
+          hp < 1 ||
+          proficiency == null ||
+          proficiency < 0 ||
+          proficiency > 10) {
+        return const SizedBox.shrink();
+      }
+      final maximum = projectedMaxHp(hp, draft);
+      final initiative = projectedInitiative(proficiency);
+      final live = widget.character.currentHp.clamp(0, maximum.clamp(0, 999));
+      return Text(
+        'After saving · HP $live/$maximum · Initiative ${initiative >= 0 ? "+" : ""}$initiative',
+        key: const ValueKey('advancement-calculated-max-hp'),
+      );
+    },
+  );
+
   void save() {
     if (!formKey.currentState!.validate()) return;
     final level = int.tryParse(levelController.text);
@@ -1173,12 +1219,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         return;
       }
     }
-    final maximumHp =
-        enteredHp +
-        widget.character.originHpPerLevel * (level - widget.character.level) +
-        (pendingFeats.contains('tough') ? 2 * level : 0) +
-        modifierChange(Ability.constitution) * level +
-        (applyDraconicHpAdjustment ? draconicHpAdjustment : 0);
+    final maximumHp = projectedMaxHp(enteredHp, level);
     if (maximumHp < 1 || maximumHp > 999) {
       showProgressionMessage(
         'Final maximum HP must be 1–999 after class bonuses.',
@@ -1560,13 +1601,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               for (final ability in Ability.values)
                 ability: finalScore(ability),
             },
-            initiativeModifier:
-                current.initiativeModifier +
-                modifierChange(Ability.dexterity) +
-                (pendingFeats.contains('alert') ? proficiency : 0) +
-                (current.hasOriginFeat('alert')
-                    ? proficiency - current.proficiencyBonus
-                    : 0),
+            initiativeModifier: projectedInitiative(proficiency),
             proficiencyBonus: proficiency,
             spells: [
               for (final spell in spells)
@@ -1865,6 +1900,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     const Text(
                       'Enter HP before new origin and Constitution bonuses. These are added when you save.',
                     ),
+                    levelPreview(),
                     if (draconicHpAdjustment != 0)
                       CheckboxListTile(
                         key: const ValueKey('advancement-draconic-hp'),
