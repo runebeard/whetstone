@@ -23,6 +23,58 @@ Future<void> select(WidgetTester tester, String key, String label) async {
 }
 
 void main() {
+  testWidgets(
+    'Unspent Fighter 4 and 6 choices survive reload and spend exactly once',
+    (tester) async {
+      final base = quick.third(BuiltInClass.fighter);
+      Character? saved;
+      Future<void> open(Character hero) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+        await routes.open(
+          tester,
+          CharacterAdvancement(character: hero),
+          (v) => saved = v,
+        );
+      }
+
+      await open(base);
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '6',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await flow.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await flow.scrollTap(tester, find.text('Save Advancement'));
+      final six = Character.fromJson(saved!.toJson());
+      expect(six.pendingImprovements, {'Fighter 4', 'Fighter 6'});
+      await open(six);
+      await flow.scrollTap(tester, find.text('Choose a feat instead'));
+      await helpers.tap(tester, find.text('Alert'));
+      await flow.scrollTap(tester, find.text('Save Advancement'));
+      final one = Character.fromJson(saved!.toJson());
+      expect(one.pendingImprovements, {'Fighter 6'});
+      expect(one.level, 6);
+      expect(one.hasOriginFeat('alert'), true);
+      await open(one);
+      await flow.scrollTap(tester, find.text('Choose a feat instead'));
+      await helpers.tap(tester, find.text('Tough'));
+      await flow.scrollTap(tester, find.text('Save Advancement'));
+      final done = Character.fromJson(saved!.toJson());
+      expect(done.pendingImprovements, isEmpty);
+      expect(done.toJson().containsKey('pendingImprovements'), false);
+      expect(done.hasOriginFeat('alert'), isTrue);
+      expect(done.maxHp, six.maxHp + 12);
+      expect(done.initiativeModifier, one.initiativeModifier);
+      expect(done.currentHp, six.currentHp);
+      expect(done.level, 6);
+    },
+  );
+
   testWidgets('Removing a prerequisite requires undoing Grappler first', (
     tester,
   ) async {

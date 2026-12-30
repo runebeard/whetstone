@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Unspent improvements after saving
+
+The Beta 5 advancement feat milestone identifiers motivated a class-and-level choice list. Saving carries forward only known unused choices and spending removes the oldest pending milestone. Legacy saves without records retain their scores and do not acquire assumed unspent levels. Verified Fighter 4 and 6 grants with repeated save and reload, initiative, maximum HP and existing damage. Clean analysis and 50 targeted tests passed.
+
 ### Magic Initiate at a class improvement
 
 The original feat and spell choices are reconstructed using the recovered spell metadata. The existing lesson picker now shares its list and ability selection with level-up. Source IDs separate each list from background, Human and invocation grants. A level 3 to 4 to 5 Fighter test learns two cantrips and a spell, spends the daily use, replaces the level-one spell and verifies that the spent use survives reload. Clean analysis and 44 focused checks passed.

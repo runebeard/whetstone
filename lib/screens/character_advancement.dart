@@ -627,26 +627,34 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
   }
 
-  int abilityImprovementCount(int level, Map<String, int> allocation) {
-    final primary = BuiltInClass.named(widget.character.characterClass);
-    if (primary == null || level <= widget.character.level || level > 20) {
-      return 0;
-    }
+  List<String> earnedImprovements(int level, Map<String, int> allocation) {
+    final current = widget.character;
+    final primary = BuiltInClass.named(current.characterClass);
+    if (primary == null || level < current.level || level > 20) return [];
     final primaryLevel =
-        level - allocation.values.fold<int>(0, (sum, value) => sum + value);
-    if (primaryLevel < 1) return 0;
-    var count = 0;
+        level - allocation.values.fold<int>(0, (sum, n) => sum + n);
+    if (primaryLevel < 1) return [];
+    final carried = <String>[];
+    final gained = <String>[];
     for (final entry in {primary.label: primaryLevel, ...allocation}.entries) {
-      final previous = widget.character.levelInClass(entry.key);
-      final builtIn = BuiltInClass.named(entry.key)!;
-      count += builtIn.abilityImprovementLevels
-          .where(
-            (milestone) => milestone > previous && milestone <= entry.value,
-          )
-          .length;
+      final before = current.levelInClass(entry.key);
+      final type = BuiltInClass.named(entry.key);
+      if (type == null) continue;
+      for (final tier in type.abilityImprovementLevels) {
+        if (tier > entry.value) continue;
+        final key = '${type.label} $tier';
+        if (tier <= before && current.pendingImprovements.contains(key)) {
+          carried.add(key);
+        } else if (tier > before && level > current.level) {
+          gained.add(key);
+        }
+      }
     }
-    return count;
+    return [...carried, ...gained];
   }
+
+  int abilityImprovementCount(int level, Map<String, int> allocation) =>
+      earnedImprovements(level, allocation).length;
 
   final pendingFeats = <String>{};
   final initiateFeats = <String, Feature>{};
@@ -1557,6 +1565,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               for (final selected in addedCantrips.values) ...selected,
             ],
             weapons: [...weapons],
+            pendingImprovements: earnedImprovements(
+              level,
+              allocation,
+            ).skip(improvementCount).toSet(),
             epicBoon: pendingBoon?.boon,
             epicBoonAbility: pendingBoon?.ability,
             resources: [
@@ -2053,15 +2065,34 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                           ...additionalClasses.values,
                         ]),
                         builder: (context, _) {
-                          final available = abilityImprovementCount(
+                          final earned = earnedImprovements(
                             int.tryParse(levelController.text) ?? 0,
                             classAllocation,
                           );
+                          final available = earned.length;
                           if (available == 0 && improvementCount == 0) {
                             return const SizedBox.shrink();
                           }
-                          return Text(
-                            'Improvements used · $improvementCount of $available',
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Improvements used · $improvementCount of $available',
+                              ),
+                              for (final (index, milestone) in earned.indexed)
+                                Text(
+                                  index < improvementCount
+                                      ? '$milestone · Assigned'
+                                      : '$milestone · Available',
+                                  key: ValueKey(
+                                    'advancement-feat-milestone-$milestone',
+                                  ),
+                                ),
+                              if (improvementCount < available)
+                                const Text(
+                                  'Unused choices stay available in Advance Character after saving.',
+                                ),
+                            ],
                           );
                         },
                       ),

@@ -106,6 +106,8 @@ class Character {
   final Set<String> wizardSignatureSpellIds;
   final int? warlockInvocationThroughLevel;
   final EpicBoon? epicBoon;
+  // Only explicitly deferred milestones are recoverable in older saves.
+  final Set<String> pendingImprovements;
   final Ability? epicBoonAbility;
   final Set<Metamagic> metamagicOptions;
   final int? draconicHpBonus;
@@ -283,6 +285,7 @@ class Character {
     this.wizardSignatureSpellIds = const {},
     this.warlockInvocationThroughLevel,
     this.epicBoon,
+    this.pendingImprovements = const {},
     this.epicBoonAbility,
     this.metamagicOptions = const {},
     this.draconicHpBonus,
@@ -365,6 +368,7 @@ class Character {
     Set<String>? wizardSignatureSpellIds,
     int? warlockInvocationThroughLevel,
     EpicBoon? epicBoon,
+    Set<String>? pendingImprovements,
     Ability? epicBoonAbility,
     Set<Metamagic>? metamagicOptions,
     int? draconicHpBonus,
@@ -448,6 +452,7 @@ class Character {
       warlockInvocationThroughLevel:
           warlockInvocationThroughLevel ?? this.warlockInvocationThroughLevel,
       epicBoon: epicBoon ?? this.epicBoon,
+      pendingImprovements: pendingImprovements ?? this.pendingImprovements,
       epicBoonAbility: epicBoonAbility ?? this.epicBoonAbility,
       metamagicOptions: metamagicOptions ?? this.metamagicOptions,
       draconicHpBonus: draconicHpBonus ?? this.draconicHpBonus,
@@ -573,6 +578,8 @@ class Character {
         'wizardSignatureSpellIds': wizardSignatureSpellIds.toList(),
       'warlockInvocationThroughLevel': ?warlockInvocationThroughLevel,
       'epicBoon': ?epicBoon?.name,
+      if (pendingImprovements.isNotEmpty)
+        'pendingImprovements': pendingImprovements.toList(),
       'epicBoonAbility': ?epicBoonAbility?.name,
       if (metamagicOptions.isNotEmpty)
         'metamagicOptions': metamagicOptions
@@ -762,6 +769,9 @@ class Character {
           .firstOrNull,
       warlockInvocationThroughLevel:
           json['warlockInvocationThroughLevel'] as int?,
+      pendingImprovements: (json['pendingImprovements'] is List
+          ? (json['pendingImprovements'] as List).whereType<String>().toSet()
+          : const <String>{}),
       epicBoonAbility: Ability.values
           .where((ability) => ability.name == json['epicBoonAbility'])
           .firstOrNull,
