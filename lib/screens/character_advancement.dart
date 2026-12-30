@@ -14,6 +14,8 @@ import '../content/quick_create.dart'
         preparedCatalogSpellPrefix,
         quickCantripCount,
         quickWizardPreparedSpellCount,
+        quickWizardSavantCount,
+        quickWizardSavantOptions,
         quickSpellCount,
         quickSpellOptions;
 import '../content/ranger_spells.dart';
@@ -102,6 +104,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     BuiltInClass.wizard,
   ];
   final classSpellReplacements = <BuiltInClass, (Spell, Spell)>{};
+  final savantChoices = <int, String>{};
+  Set<String>? wizardPreparations;
   final preparationSelections = {
     for (final type in advancementCasters) type: <String>{},
   };
@@ -294,6 +298,67 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         .clamp(0, 22);
   }
 
+  Iterable<int> savantIndices(Character projected) sync* {
+    if (!gainsClassLevel(BuiltInClass.wizard, projected) ||
+        projected.subclasses['Wizard'] != 'Evoker') {
+      return;
+    }
+    final before = quickWizardSavantCount(
+      BuiltInClass.wizard,
+      widget.character.levelInClass('Wizard'),
+    );
+    final after = quickWizardSavantCount(
+      BuiltInClass.wizard,
+      projected.levelInClass('Wizard'),
+    );
+    for (var index = before; index < after; index++) {
+      yield index;
+    }
+  }
+
+  List<String> savantOptions(Character projected, int index) {
+    if (!savantIndices(projected).contains(index)) return [];
+    final eligible = preparedSpellOptions(
+      BuiltInClass.wizard,
+      projected,
+    ).toSet()..removeAll(preparationSelections[BuiltInClass.wizard]!);
+    return quickWizardSavantOptions(
+      projected.origin,
+      projected.levelInClass('Wizard'),
+      selectionIndex: index,
+    ).where(eligible.contains).toList();
+  }
+
+  List<Spell> wizardChoices() => [
+    for (final name in [
+      ...preparationSelections[BuiltInClass.wizard]!,
+      ...savantChoices.values,
+    ])
+      preparedCatalogSpell(BuiltInClass.wizard, name),
+  ];
+
+  List<Spell> wizardPreparationOptions() => [
+    ...wizardChoices(),
+    for (final spell in spells)
+      if (!spell.isCantrip &&
+          !spell.prepared &&
+          !spell.isClassGrant &&
+          spell.id.startsWith(preparedCatalogSpellPrefix(BuiltInClass.wizard)))
+        spell,
+  ];
+
+  Set<String> preparedWizardIds(Character projected) {
+    final gain = wizardPreparationGain(projected);
+    final eligible = wizardPreparationOptions()
+        .map((spell) => spell.id)
+        .toSet();
+    return (wizardPreparations == null
+            ? wizardChoices().map((spell) => spell.id)
+            : wizardPreparations!.where(eligible.contains))
+        .take(gain)
+        .toSet();
+  }
+
   int wizardPreparationGain(Character projected) {
     final before = widget.character.levelInClass('Wizard');
     final after = projected.levelInClass('Wizard');
@@ -320,6 +385,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final excluded = {
       ...spells.map((spell) => spell.name),
       ...originSpellReplacements.values,
+      if (type != BuiltInClass.wizard) ...savantChoices.values,
       for (final entry in classSpellReplacements.entries)
         if (entry.key != type) entry.value.$2.name,
       ...rangerSpellSelections,
@@ -1033,6 +1099,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       );
       return;
     }
+    if (savantChoices.values.map(Spell.normalizedName).toSet().length !=
+            savantChoices.length ||
+        savantChoices.entries.any(
+          (e) => !savantOptions(projected, e.key).contains(e.value),
+        )) {
+      showProgressionMessage(
+        'Review Evocation Savant choices for the selected Wizard levels.',
+      );
+      return;
+    }
     final eligibleBardSpells = bardSpellOptions(projected);
     for (final entry in preparationSelections.entries) {
       if ((entry.key == BuiltInClass.wizard &&
@@ -1132,6 +1208,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         pins.remove(previousLessonFeature.actionKey)) {
       pins.add(nextLessonFeature.actionKey);
     }
+    final preparedWizards = preparedWizardIds(projected);
     final allSwaps = [
       ...[swap, discovery, bardSwap].nonNulls,
       ...classSpellReplacements.values,
@@ -1217,15 +1294,19 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     : 0),
             proficiencyBonus: proficiency,
             spells: [
-              for (final spell in spells) replacements[spell.id] ?? spell,
+              for (final spell in spells)
+                if (preparedWizards.contains(spell.id))
+                  spell.withPrepared(true)
+                else
+                  replacements[spell.id] ?? spell,
               ...rangerSpellSelections.map(rangerAdvancementSpell),
               ...paladinSpellSelections.map(paladinAdvancementSpell),
               for (final entry in preparationSelections.entries)
-                for (final (index, name) in entry.value.indexed)
-                  preparedCatalogSpell(entry.key, name).withPrepared(
-                    entry.key != BuiltInClass.wizard ||
-                        index < wizardPreparationGain(projected),
-                  ),
+                if (entry.key != BuiltInClass.wizard)
+                  for (final name in entry.value)
+                    preparedCatalogSpell(entry.key, name),
+              for (final spell in wizardChoices())
+                spell.withPrepared(preparedWizards.contains(spell.id)),
               ...bardSpellSelections.map(bardAdvancementSpell),
               ...bardDiscoveries.map(magicalDiscoverySpell),
               for (final selected in addedCantrips.values) ...selected,
@@ -1763,7 +1844,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   preparationSelections[entry.key]!.isNotEmpty) ...[
                 if (entry.key == BuiltInClass.wizard)
                   Text(
-                    'Add spells to your spellbook. New preparation slots: ${wizardPreparationGain(projected)}. The first choices fill these slots. Remaining spells stay unprepared.',
+                    'Add spells to your spellbook. New preparation slots: ${wizardPreparationGain(projected)}. The first choices fill these slots by default. Review preparations below to change them. Selecting a spell when full replaces the last prepared choice.',
                   ),
                 classSpellControls(
                   entry.key.label,
@@ -1775,10 +1856,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     preparedSpellOptions(entry.key, projected).where(
                       (name) =>
                           (entry.key != BuiltInClass.wizard ||
-                              fitsWizardBook(projected, [
-                                ...preparationSelections[entry.key]!,
-                                name,
-                              ])) &&
+                              (!savantChoices.containsValue(name) &&
+                                  fitsWizardBook(projected, [
+                                    ...preparationSelections[entry.key]!,
+                                    name,
+                                  ]))) &&
                           !classSpellReplacements.values.any(
                             (swap) => swap.$2.name == name,
                           ),
@@ -1787,6 +1869,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   ),
                 ),
               ],
+            ...wizardLevelChoices(projected),
             for (final type in exchangeCasters) ...[
               if (classSpellReplacements[type] case (
                 final previous,
@@ -2256,6 +2339,63 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final weapon = weapons[index];
     if (!await confirmRemoval('Weapon', weapon.name)) return;
     setState(() => weapons.removeAt(index));
+  }
+
+  Iterable<Widget> wizardLevelChoices(Character projected) sync* {
+    for (final index in {...savantIndices(projected), ...savantChoices.keys}) {
+      final level = index < 2 ? 3 : 1 + 2 * index;
+      if (savantChoices[index] case final name?) {
+        yield InputChip(
+          label: Text('Evocation Savant · $name'),
+          onDeleted: () => setState(() => savantChoices.remove(index)),
+        );
+      } else {
+        yield OutlinedButton(
+          onPressed: () async {
+            final selected = <String>{};
+            await chooseClassSpell(
+              'Evocation Savant',
+              selected,
+              savantOptions(
+                projected,
+                index,
+              ).where((name) => !savantChoices.containsValue(name)),
+              preparedCatalogSpellLevel,
+            );
+            if (!mounted || selected.isEmpty) return;
+            setState(() => savantChoices[index] = selected.single);
+          },
+          child: Text(
+            'Choose Evocation Savant spell · Wizard $level · ${index + 1}',
+          ),
+        );
+      }
+    }
+    final gain = wizardPreparationGain(projected);
+    if (gain == 0) return;
+    final prepared = preparedWizardIds(projected);
+    yield ExpansionTile(
+      title: Text('Wizard preparations · ${prepared.length}/$gain'),
+      children: [
+        for (final spell in wizardPreparationOptions())
+          CheckboxListTile(
+            title: Text(spell.name),
+            subtitle: Text('Level ${spell.level}'),
+            value: prepared.contains(spell.id),
+            onChanged: (checked) => setState(() {
+              wizardPreparations = {...prepared};
+              if (checked == true) {
+                if (wizardPreparations!.length == gain) {
+                  wizardPreparations!.remove(wizardPreparations!.last);
+                }
+                wizardPreparations!.add(spell.id);
+              } else {
+                wizardPreparations!.remove(spell.id);
+              }
+            }),
+          ),
+      ],
+    );
   }
 
   Widget classCantripControls(BuiltInClass type, Character projected) {

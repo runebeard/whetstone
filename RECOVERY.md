@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Evocation Savant and Wizard preparation review
+
+Beta 5 APK strings include Evoker and Evocation Savant. The level-up screen reuses Quick Create’s Evocation choices at the tier earned, independently of ordinary book picks. New preparation slots can be assigned to class book entries, including older unprepared spells with known Wizard ownership. Already prepared spells stay prepared. The level 3 to 4 to 5 test reloads the book, transfers a preparation to a bonus selection, and checks the retained spells. Broader review for imported books without class ownership is still open. Clean analysis and 28 focused tests passed.
+
 ### Wizard and Bard advancement gains
 
 Recovered catalog and Quick Create tables govern ordinary Wizard additions. First choices fill newly earned preparations, with remaining entries saved unprepared. Each higher tier is limited by the number of level gains since it became available. Separate Savant grants and broader preparation review remain to verify. Wizard and Bard cantrip gains use their own class levels. Clean analysis and 28 focused checks passed.

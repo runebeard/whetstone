@@ -175,6 +175,63 @@ void main() {
       expect(state.currentHp, 7);
       expect(state.concentrationSpellId, retained.id);
       expect(state.resourceValues[spellSlotId(2)], 2);
+
+      // Level four earns no Savant spell. At five it is separate from the two book picks.
+      Character? fifth;
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: saved),
+        (value) => fifth = value,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '5',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await quick.scrollTap(tester, find.text('Choose Wizard spell'));
+      final ordinary = await pick();
+      await quick.scrollTap(tester, find.text('Choose Wizard spell'));
+      final other = await pick();
+      await quick.scrollTap(
+        tester,
+        find.textContaining('Choose Evocation Savant spell'),
+      );
+      final bonus = await pick();
+      expect(
+        quickWizardSavantOptions(origin, 5, selectionIndex: 2),
+        contains(bonus),
+      );
+      expect({ordinary, other, bonus}.length, 3);
+      await quick.scrollTap(tester, find.text('Wizard preparations · 2/2'));
+      await helpers.tap(tester, find.widgetWithText(CheckboxListTile, bonus));
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final reopened = Character.fromJson(fifth!.toJson());
+      expect(reopened.spells.length, saved.spells.length + 3);
+      expect(
+        reopened.spells.singleWhere((s) => s.name == second).prepared,
+        isFalse,
+      );
+      for (final name in [ordinary, bonus]) {
+        expect(
+          reopened.spells.singleWhere((s) => s.name == name).prepared,
+          true,
+        );
+      }
+      expect(
+        reopened.spells.singleWhere((s) => s.name == other).prepared,
+        false,
+      );
+      expect(
+        reopened.spells.singleWhere((s) => s.id == retained.id).prepared,
+        true,
+      );
     },
   );
 }

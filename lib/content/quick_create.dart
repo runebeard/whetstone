@@ -275,7 +275,7 @@ int quickWizardSavantCount(BuiltInClass selected, int startingLevel) =>
     : ((startingLevel + 1) ~/ 2).clamp(2, 9);
 
 List<String> quickWizardSavantOptions(
-  CharacterOrigin origin,
+  CharacterOrigin? origin,
   int startingLevel, {
   int selectionIndex = 0,
 }) =>
