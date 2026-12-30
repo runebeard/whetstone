@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Wizard and Bard advancement gains
+
+Recovered catalog and Quick Create tables govern ordinary Wizard additions. First choices fill newly earned preparations, with remaining entries saved unprepared. Each higher tier is limited by the number of level gains since it became available. Separate Savant grants and broader preparation review remain to verify. Wizard and Bard cantrip gains use their own class levels. Clean analysis and 28 focused checks passed.
+
 ### Warlock advancement choices
 
 Use the recovered class catalog and Pact slot progression for additions and swaps. Replacement uses class-specific spell IDs to protect other classes and grants. The live 3 to 4 save test checks remaining Pact slots and transferred pins. Clean analysis and 23 focused tests passed.

@@ -13,6 +13,7 @@ import '../content/quick_create.dart'
         preparedCatalogSpellLevel,
         preparedCatalogSpellPrefix,
         quickCantripCount,
+        quickWizardPreparedSpellCount,
         quickSpellCount,
         quickSpellOptions;
 import '../content/ranger_spells.dart';
@@ -98,13 +99,15 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   static const advancementCasters = [
     ...fullPreparationClasses,
     ...exchangeCasters,
+    BuiltInClass.wizard,
   ];
   final classSpellReplacements = <BuiltInClass, (Spell, Spell)>{};
   final preparationSelections = {
     for (final type in advancementCasters) type: <String>{},
   };
+  static const cantripCasters = [...advancementCasters, BuiltInClass.bard];
   final cantripSelections = {
-    for (final type in advancementCasters) type: <String>{},
+    for (final type in cantripCasters) type: <String>{},
   };
   final cantripReplacements = <BuiltInClass, (Spell, Spell)>{};
   final bardSpellSelections = <String>{};
@@ -283,9 +286,34 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
     final before = widget.character.levelInClass(type.label);
     final after = projected.levelInClass(type.label);
+    if (type == BuiltInClass.wizard && before == 0) {
+      return after < 1 ? 0 : quickSpellCount(type, startingLevel: after);
+    }
     return (quickSpellCount(type, startingLevel: after) -
             quickSpellCount(type, startingLevel: before))
         .clamp(0, 22);
+  }
+
+  int wizardPreparationGain(Character projected) {
+    final before = widget.character.levelInClass('Wizard');
+    final after = projected.levelInClass('Wizard');
+    if (after <= before || after > 20) return 0;
+    return quickWizardPreparedSpellCount(after) -
+        quickWizardPreparedSpellCount(before);
+  }
+
+  // Each newly unlocked tier can use only the book choices earned since
+  // that tier opened, even when several levels are taken at once.
+  bool fitsWizardBook(Character projected, Iterable<String> names) {
+    final level = projected.levelInClass('Wizard');
+    final tiers = names.map(preparedCatalogSpellLevel).toList();
+    for (var tier = 2; tier <= 9; tier++) {
+      if (tiers.where((value) => value >= tier).length >
+          2 * (level - 2 * tier + 2).clamp(0, 20)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   List<String> preparedSpellOptions(BuiltInClass type, Character projected) {
@@ -352,7 +380,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final current = widget.character;
     final owned = switch (type) {
       BuiltInClass.sorcerer => current.sorcererSpellIds,
-      BuiltInClass.warlock => const <String>{},
+      BuiltInClass.warlock ||
+      BuiltInClass.wizard ||
+      BuiltInClass.bard => const <String>{},
       BuiltInClass.druid => current.druidCantripIds,
       _ => current.clericCantripIds,
     };
@@ -1005,7 +1035,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
     final eligibleBardSpells = bardSpellOptions(projected);
     for (final entry in preparationSelections.entries) {
-      if (entry.value.length > preparedSpellGain(entry.key, projected) ||
+      if ((entry.key == BuiltInClass.wizard &&
+              !fitsWizardBook(projected, entry.value)) ||
+          entry.value.length > preparedSpellGain(entry.key, projected) ||
           !entry.value.every(
             preparedSpellOptions(entry.key, projected).contains,
           )) {
@@ -1015,7 +1047,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         return;
       }
     }
-    for (final type in advancementCasters) {
+    for (final type in cantripCasters) {
       final selected = cantripSelections[type]!;
       final swap = cantripReplacements[type];
       final options = cantripOptions(type, projected);
@@ -1189,8 +1221,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               ...rangerSpellSelections.map(rangerAdvancementSpell),
               ...paladinSpellSelections.map(paladinAdvancementSpell),
               for (final entry in preparationSelections.entries)
-                for (final name in entry.value)
-                  preparedCatalogSpell(entry.key, name),
+                for (final (index, name) in entry.value.indexed)
+                  preparedCatalogSpell(entry.key, name).withPrepared(
+                    entry.key != BuiltInClass.wizard ||
+                        index < wizardPreparationGain(projected),
+                  ),
               ...bardSpellSelections.map(bardAdvancementSpell),
               ...bardDiscoveries.map(magicalDiscoverySpell),
               for (final selected in addedCantrips.values) ...selected,
@@ -1725,7 +1760,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               ),
             for (final entry in preparationGains.entries)
               if (entry.value > 0 ||
-                  preparationSelections[entry.key]!.isNotEmpty)
+                  preparationSelections[entry.key]!.isNotEmpty) ...[
+                if (entry.key == BuiltInClass.wizard)
+                  Text(
+                    'Add spells to your spellbook. New preparation slots: ${wizardPreparationGain(projected)}. The first choices fill these slots. Remaining spells stay unprepared.',
+                  ),
                 classSpellControls(
                   entry.key.label,
                   preparationSelections[entry.key]!,
@@ -1734,13 +1773,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     entry.key.label,
                     preparationSelections[entry.key]!,
                     preparedSpellOptions(entry.key, projected).where(
-                      (name) => !classSpellReplacements.values.any(
-                        (swap) => swap.$2.name == name,
-                      ),
+                      (name) =>
+                          (entry.key != BuiltInClass.wizard ||
+                              fitsWizardBook(projected, [
+                                ...preparationSelections[entry.key]!,
+                                name,
+                              ])) &&
+                          !classSpellReplacements.values.any(
+                            (swap) => swap.$2.name == name,
+                          ),
                     ),
                     preparedCatalogSpellLevel,
                   ),
                 ),
+              ],
             for (final type in exchangeCasters) ...[
               if (classSpellReplacements[type] case (
                 final previous,
@@ -1768,7 +1814,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   child: Text('Replace one ${type.label} spell'),
                 ),
             ],
-            for (final type in advancementCasters)
+            for (final type in cantripCasters)
               classCantripControls(type, projected),
             if (bardGain > 0 || bardSpellSelections.isNotEmpty)
               classSpellControls('Bard', bardSpellSelections, bardGain, () {
