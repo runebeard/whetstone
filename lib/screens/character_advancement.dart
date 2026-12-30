@@ -30,6 +30,7 @@ import '../models/epic_boon.dart';
 import '../content/epic_boon_grants.dart';
 import '../content/fighting_style_choice.dart';
 import 'epic_boon_picker.dart';
+import 'quick_spell_choices.dart';
 import 'invocation_picker.dart';
 import '../models/character.dart';
 import '../models/character_action.dart';
@@ -716,6 +717,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
   }
 
+  final earnedSpellChoices = QuickSpellChoices();
   final pendingFeats = <String>{};
   final initiateFeats = <String, Feature>{};
 
@@ -1598,166 +1600,168 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     for (final (previous, next) in allSwaps) {
       if (pins.remove(previous.actionKey)) pins.add(next.actionKey);
     }
-    Navigator.pop(
-      context,
-      refreshStartingWeaponModifiers(
-        current,
-        withOriginGrants(
-          widget.character.copyWith(
-            origin: updatedOrigin,
-            level: level,
-            additionalClassLevels: allocation,
-            skillProficiencies: {
-              ...current.skillProficiencies,
-              for (final picks in featTraining.values)
-                for (final key in picks)
-                  if (key.startsWith('skill:'))
-                    key.substring(6): SkillProficiency.proficient,
-              for (final skill in multiclassTraining.values)
-                skill.id: SkillProficiency.proficient,
-            },
-            primalOrder: primalOrder,
-            divineOrder: divineOrder,
-            elementalFury: elementalFury,
-            blessedStrikes: blessedStrikes,
-            clearBlessedStrikes: clericLevelAt(level, allocation) < 7,
-            clericCantripIds: {
-              for (final spell in spells)
-                if (spell.isCantrip &&
-                    current.clericCantripIds.contains(spell.id))
-                  replacements[spell.id]?.id ?? spell.id,
-              ?cantripReplacements[BuiltInClass.cleric]?.$2.id,
-              ...addedCantrips[BuiltInClass.cleric]!.map((spell) => spell.id),
-            },
-            sorcererSpellIds: {
-              for (final spell in spells)
-                if (current.sorcererSpellIds.contains(spell.id))
-                  replacements[spell.id]?.id ?? spell.id,
-              ...addedCantrips[BuiltInClass.sorcerer]!.map((spell) => spell.id),
-              for (final name in preparationSelections[BuiltInClass.sorcerer]!)
-                preparedCatalogSpell(BuiltInClass.sorcerer, name).id,
-            },
-            clearElementalFury: druidLevelAt(level, allocation) < 7,
-            druidCantripIds: {
-              for (final spell in spells)
-                if (spell.isCantrip &&
-                    current.druidCantripIds.contains(spell.id))
-                  replacements[spell.id]?.id ?? spell.id,
-              ?cantripReplacements[BuiltInClass.druid]?.$2.id,
-              ...addedCantrips[BuiltInClass.druid]!.map((spell) => spell.id),
-            },
-            clearPrimalOrder:
-                BuiltInClass.named(current.characterClass) !=
-                    BuiltInClass.druid &&
-                !allocation.containsKey('Druid'),
-            subclasses: {
-              for (final entry in eligibleSubclassClasses(level, allocation))
-                entry.label: ?subclasses[entry.label],
-            },
-            currentHp: widget.character.currentHp.clamp(0, maximumHp),
-            maxHp: maximumHp,
-            draconicHpBonus: nextDraconicHpBonus,
-            abilityScores: {
-              ...current.abilityScores,
-              for (final ability in Ability.values)
-                ability: finalScore(ability),
-            },
-            initiativeModifier: projectedInitiative(proficiency),
-            proficiencyBonus: proficiency,
-            spells: [
-              for (final spell in spells)
-                if (preparedWizards.contains(spell.id))
-                  spell.withPrepared(true)
-                else
-                  replacements[spell.id] ?? spell,
-              ...rangerSpellSelections.map(rangerAdvancementSpell),
-              ...paladinSpellSelections.map(paladinAdvancementSpell),
-              for (final entry in preparationSelections.entries)
-                if (entry.key != BuiltInClass.wizard)
-                  for (final name in entry.value)
-                    preparedCatalogSpell(entry.key, name),
-              for (final spell in wizardChoices())
-                spell.withPrepared(preparedWizards.contains(spell.id)),
-              ...bardSpellSelections.map(bardAdvancementSpell),
-              ...bardDiscoveries.map(magicalDiscoverySpell),
-              for (final selected in addedCantrips.values) ...selected,
-            ],
-            weapons: [...weapons],
-            pendingImprovements: earnedImprovements(
-              level,
-              allocation,
-            ).skip(improvementCount).toSet(),
-            epicBoon: pendingBoon?.boon,
-            epicBoonAbility: pendingBoon?.ability,
-            resources: [
-              ...updatedResources(level, allocation),
-              if (pendingBoon?.boon == EpicBoon.fate &&
-                  !resources.any((r) => r.id == boonOfFateResource.id))
-                boonOfFateResource,
-            ],
-            initialInventory: [...inventory],
-            features: [
-              for (final feature in features)
-                if (feature.id == previousLessonFeature?.id)
-                  nextLessonFeature!
-                else
-                  revisedFeats[feature.id] ?? feature,
-              if (grantsBodyAndMind) bodyAndMindFeature,
-              if (grantsPrimalChampion) primalChampionFeature,
-              if (grapplerIncrease case final score?)
-                Character.grapplerFeature(score),
-              ...initiateFeats.values,
-              for (final id in pendingFeats.where(
-                (id) => !initiateFeats.containsKey(id),
-              ))
-                Feature(
-                  id: Character.advancementFeatId(id),
-                  name: originFeats[featType(id)]!,
-                  summary: [
-                    originFeatGuidance[featType(id)]!,
-                    if (featTraining[id] case final training?)
-                      training
-                          .map(
-                            (key) => warlockLessonTrainingCatalog(
-                              featType(id),
-                            )[key]!,
-                          )
-                          .join(', '),
-                  ].join('\n'),
-                ),
-              for (final picks in featTraining.values)
-                for (final key in picks)
-                  if (key.startsWith('tool:'))
-                    Feature(
-                      id: Character.advancementToolPrefix + key.substring(5),
-                      name: key.substring(5),
-                      summary: 'Tool proficiency from advancement.',
-                    ),
-              ...equipmentGrants,
-              if (needsInstrument)
-                Feature(
-                  id: Character.multiclassInstrumentId(bardInstrument!),
-                  name: 'Bard instrument · $bardInstrument',
-                  summary:
-                      'Musical Instrument proficiency from multiclass training.',
-                ),
-              for (final entry in multiclassTraining.entries)
-                Feature(
-                  id: multiclassSkillId(entry.key),
-                  name: '${entry.key.label} multiclass proficiency',
-                  summary: 'Proficiency in ${entry.value.name}.',
-                ),
-            ],
-            archeryClass: styled.archeryClass,
-            rangerArchery: styled.rangerArchery,
-            twoWeaponFightingClass: styled.twoWeaponFightingClass,
-            defenseStyleClass: styled.defenseStyleClass,
-            greatWeaponStyleClass: styled.greatWeaponStyleClass,
-            initiallyPinnedActionKeys: pins,
-          ),
+    final leveled = refreshStartingWeaponModifiers(
+      current,
+      withOriginGrants(
+        widget.character.copyWith(
+          origin: updatedOrigin,
+          level: level,
+          additionalClassLevels: allocation,
+          skillProficiencies: {
+            ...current.skillProficiencies,
+            for (final picks in featTraining.values)
+              for (final key in picks)
+                if (key.startsWith('skill:'))
+                  key.substring(6): SkillProficiency.proficient,
+            for (final skill in multiclassTraining.values)
+              skill.id: SkillProficiency.proficient,
+          },
+          primalOrder: primalOrder,
+          divineOrder: divineOrder,
+          elementalFury: elementalFury,
+          blessedStrikes: blessedStrikes,
+          clearBlessedStrikes: clericLevelAt(level, allocation) < 7,
+          clericCantripIds: {
+            for (final spell in spells)
+              if (spell.isCantrip &&
+                  current.clericCantripIds.contains(spell.id))
+                replacements[spell.id]?.id ?? spell.id,
+            ?cantripReplacements[BuiltInClass.cleric]?.$2.id,
+            ...addedCantrips[BuiltInClass.cleric]!.map((spell) => spell.id),
+          },
+          sorcererSpellIds: {
+            for (final spell in spells)
+              if (current.sorcererSpellIds.contains(spell.id))
+                replacements[spell.id]?.id ?? spell.id,
+            ...addedCantrips[BuiltInClass.sorcerer]!.map((spell) => spell.id),
+            for (final name in preparationSelections[BuiltInClass.sorcerer]!)
+              preparedCatalogSpell(BuiltInClass.sorcerer, name).id,
+          },
+          clearElementalFury: druidLevelAt(level, allocation) < 7,
+          druidCantripIds: {
+            for (final spell in spells)
+              if (spell.isCantrip && current.druidCantripIds.contains(spell.id))
+                replacements[spell.id]?.id ?? spell.id,
+            ?cantripReplacements[BuiltInClass.druid]?.$2.id,
+            ...addedCantrips[BuiltInClass.druid]!.map((spell) => spell.id),
+          },
+          clearPrimalOrder:
+              BuiltInClass.named(current.characterClass) !=
+                  BuiltInClass.druid &&
+              !allocation.containsKey('Druid'),
+          subclasses: {
+            for (final entry in eligibleSubclassClasses(level, allocation))
+              entry.label: ?subclasses[entry.label],
+          },
+          currentHp: widget.character.currentHp.clamp(0, maximumHp),
+          maxHp: maximumHp,
+          draconicHpBonus: nextDraconicHpBonus,
+          abilityScores: {
+            ...current.abilityScores,
+            for (final ability in Ability.values) ability: finalScore(ability),
+          },
+          initiativeModifier: projectedInitiative(proficiency),
+          proficiencyBonus: proficiency,
+          spells: [
+            for (final spell in spells)
+              if (preparedWizards.contains(spell.id))
+                spell.withPrepared(true)
+              else
+                replacements[spell.id] ?? spell,
+            ...rangerSpellSelections.map(rangerAdvancementSpell),
+            ...paladinSpellSelections.map(paladinAdvancementSpell),
+            for (final entry in preparationSelections.entries)
+              if (entry.key != BuiltInClass.wizard)
+                for (final name in entry.value)
+                  preparedCatalogSpell(entry.key, name),
+            for (final spell in wizardChoices())
+              spell.withPrepared(preparedWizards.contains(spell.id)),
+            ...bardSpellSelections.map(bardAdvancementSpell),
+            ...bardDiscoveries.map(magicalDiscoverySpell),
+            for (final selected in addedCantrips.values) ...selected,
+          ],
+          weapons: [...weapons],
+          pendingImprovements: earnedImprovements(
+            level,
+            allocation,
+          ).skip(improvementCount).toSet(),
+          epicBoon: pendingBoon?.boon,
+          epicBoonAbility: pendingBoon?.ability,
+          resources: [
+            ...updatedResources(level, allocation),
+            if (pendingBoon?.boon == EpicBoon.fate &&
+                !resources.any((r) => r.id == boonOfFateResource.id))
+              boonOfFateResource,
+          ],
+          initialInventory: [...inventory],
+          features: [
+            for (final feature in features)
+              if (feature.id == previousLessonFeature?.id)
+                nextLessonFeature!
+              else
+                revisedFeats[feature.id] ?? feature,
+            if (grantsBodyAndMind) bodyAndMindFeature,
+            if (grantsPrimalChampion) primalChampionFeature,
+            if (grapplerIncrease case final score?)
+              Character.grapplerFeature(score),
+            ...initiateFeats.values,
+            for (final id in pendingFeats.where(
+              (id) => !initiateFeats.containsKey(id),
+            ))
+              Feature(
+                id: Character.advancementFeatId(id),
+                name: originFeats[featType(id)]!,
+                summary: [
+                  originFeatGuidance[featType(id)]!,
+                  if (featTraining[id] case final training?)
+                    training
+                        .map(
+                          (key) =>
+                              warlockLessonTrainingCatalog(featType(id))[key]!,
+                        )
+                        .join(', '),
+                ].join('\n'),
+              ),
+            for (final picks in featTraining.values)
+              for (final key in picks)
+                if (key.startsWith('tool:'))
+                  Feature(
+                    id: Character.advancementToolPrefix + key.substring(5),
+                    name: key.substring(5),
+                    summary: 'Tool proficiency from advancement.',
+                  ),
+            ...equipmentGrants,
+            if (needsInstrument)
+              Feature(
+                id: Character.multiclassInstrumentId(bardInstrument!),
+                name: 'Bard instrument · $bardInstrument',
+                summary:
+                    'Musical Instrument proficiency from multiclass training.',
+              ),
+            for (final entry in multiclassTraining.entries)
+              Feature(
+                id: multiclassSkillId(entry.key),
+                name: '${entry.key.label} multiclass proficiency',
+                summary: 'Proficiency in ${entry.value.name}.',
+              ),
+          ],
+          archeryClass: styled.archeryClass,
+          rangerArchery: styled.rangerArchery,
+          twoWeaponFightingClass: styled.twoWeaponFightingClass,
+          defenseStyleClass: styled.defenseStyleClass,
+          greatWeaponStyleClass: styled.greatWeaponStyleClass,
+          initiallyPinnedActionKeys: pins,
         ),
       ),
     );
+    final updated = earnedSpellChoices.addEarnedChoices(leveled);
+    if (updated == null) {
+      showProgressionMessage(
+        'Review the new class spell choices after editing levels or spells.',
+      );
+      return;
+    }
+    Navigator.pop(context, updated);
   }
 
   Iterable<Widget> magicInitiateReplacementControls() sync* {
@@ -2351,6 +2355,21 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                 ),
               ],
             ...wizardLevelChoices(projected),
+            if (projected.levelInClass('Wizard') >= 18 ||
+                projected.levelInClass('Warlock') >= 11 ||
+                !earnedSpellChoices.isEmpty)
+              QuickSpellPicker(
+                advancing: true,
+                hero: projected.copyWith(
+                  spells: [...spells, ...wizardChoices()],
+                  wizardSignatureSpellIds: {
+                    ...widget.character.wizardSignatureSpellIds,
+                    ...earnedSpellChoices.signatures,
+                  },
+                ),
+                choices: earnedSpellChoices,
+                changed: () => setState(() {}),
+              ),
             for (final type in exchangeCasters) ...[
               if (classSpellReplacements[type] case (
                 final previous,

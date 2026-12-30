@@ -32,6 +32,36 @@ class QuickSpellChoices {
     ];
   }
 
+  // Older grants and their spent resources belong to the saved character.
+  // Advancement may only fill gaps. Existing swaps go through class rules.
+  Character? addEarnedChoices(Character hero) {
+    if (isEmpty) return hero;
+    if (hero.spells.any(
+      (spell) => spell.isMysticArcanum && arcana.containsKey(spell.level),
+    )) {
+      return null;
+    }
+    final assigned = hero.wizardSignatureSpells.toList();
+    final known = hero.spells.where(hero.isWizardMasteredSpell).toList();
+    if (mastery.keys.any((tier) => tier != 1 && tier != 2)) return null;
+    if (known.any((s) => mastery.containsKey(s.level)) ||
+        assigned.length + signatures.length > 2) {
+      return null;
+    }
+    final chosen = applyTo(hero);
+    if (chosen == null) return null;
+    if (arcana.isNotEmpty) return chosen;
+    final combined = hero.copyWith(
+      wizardMasteredSpellIds: {...known.map((s) => s.id), ...mastery.values},
+      wizardSignatureSpellIds: {...assigned.map((s) => s.id), ...signatures},
+    );
+    if (combined.wizardSignatureSpells.length !=
+        assigned.length + signatures.length) {
+      return null;
+    }
+    return withWizardSignatureResources(combined);
+  }
+
   Character? applyTo(Character hero) {
     if (isEmpty) return hero;
     final tiers = warlockArcanumTiers(hero.levelInClass('Warlock'));
@@ -79,20 +109,28 @@ class QuickSpellChoices {
 class QuickSpellPicker extends StatelessWidget {
   final Character hero;
   final QuickSpellChoices choices;
+  final bool advancing;
   final VoidCallback changed;
 
   const QuickSpellPicker({
     super.key,
     required this.hero,
     required this.choices,
+    this.advancing = false,
     required this.changed,
   });
 
   @override
   Widget build(BuildContext context) {
-    final tiers = warlockArcanumTiers(hero.levelInClass('Warlock'));
+    final tiers = warlockArcanumTiers(hero.levelInClass('Warlock')).where(
+      (tier) =>
+          !advancing ||
+          !hero.spells.any((s) => s.isMysticArcanum && s.level == tier),
+    );
     final wizard = hero.levelInClass('Wizard');
-    if (tiers.isEmpty && wizard < 18) return const SizedBox.shrink();
+    if (tiers.isEmpty && wizard < 18 && choices.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -115,7 +153,15 @@ class QuickSpellPicker extends StatelessWidget {
         if (wizard >= 18) ...[
           const Text('Spell Mastery'),
           for (final tier in [1, 2])
-            if (choices.masteryOptions(hero, tier) case final options
+            if ((advancing
+                    ? hero.spells
+                          .where(hero.isWizardMasteredSpell)
+                          .where((spell) => spell.level == tier)
+                          .firstOrNull
+                    : null)
+                case final retained?)
+              Text('Level $tier · ${retained.name} · Retained')
+            else if (choices.masteryOptions(hero, tier) case final options
                 when options.isNotEmpty)
               OutlinedButton(
                 key: ValueKey('quick-mastery-$tier'),
@@ -141,18 +187,24 @@ class QuickSpellPicker extends StatelessWidget {
         if (wizard >= 20) ...[
           const Text('Signature Spells'),
           for (final spell in hero.wizardSignatureSpells)
-            ListTile(
-              title: Text(spell.name),
-              trailing: IconButton(
-                tooltip: 'Remove ${spell.name} from Signature Spells',
-                icon: const Icon(Icons.close),
-                onPressed: () {
-                  choices.signatures.remove(spell.id);
-                  changed();
-                },
+            if (advancing && !choices.signatures.contains(spell.id))
+              Text('${spell.name} · Retained')
+            else
+              ListTile(
+                title: Text(spell.name),
+                trailing: IconButton(
+                  tooltip: 'Remove ${spell.name} from Signature Spells',
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    choices.signatures.remove(spell.id);
+                    changed();
+                  },
+                ),
               ),
-            ),
-          if (choices.signatures.length < 2)
+          if ((advancing
+                  ? hero.wizardSignatureSpells.length
+                  : choices.signatures.length) <
+              2)
             OutlinedButton(
               key: const ValueKey('quick-signature'),
               onPressed: () async {
@@ -160,7 +212,11 @@ class QuickSpellPicker extends StatelessWidget {
                   context,
                   choices
                       .signatureOptions(hero)
-                      .where((s) => !choices.signatures.contains(s.id))
+                      .where(
+                        (s) =>
+                            !choices.signatures.contains(s.id) &&
+                            (!advancing || !hero.isWizardSignatureSpell(s)),
+                      )
                       .toList(),
                 );
                 if (!context.mounted || choice == null) return;
