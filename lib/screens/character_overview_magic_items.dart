@@ -2244,10 +2244,38 @@ extension _MagicItemActions on _CharacterOverviewState {
       if (!mounted || command == null || !canUse()) return;
     }
     if (!mounted || !canUse()) return;
+    final haunting = item.normalizedEquipmentName == 'pipes of haunting';
+    if (haunting) {
+      if (details.currentCharges < 1) return;
+      final play = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Pipes of Haunting · 1 charge'),
+          scrollable: true,
+          content: const Text(
+            'Choose creatures within 30 feet. Each makes a DC 15 Wisdom save. '
+            'On failure, the creature is Frightened for up to 1 minute and repeats the save at the end of each turn. '
+            'A success ends the effect and grants immunity to these pipes for 24 hours. Track each save at the table.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Play pipes'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || play != true || !canUse()) return;
+    }
     int? cost;
     if (spellOption != null) {
       cost = spellOption.charges;
-    } else if (paralysis ||
+    } else if (haunting ||
+        paralysis ||
         wonder ||
         enemyDetection ||
         secrets ||
@@ -2310,6 +2338,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               metalShell ||
               enemyDetection ||
               tricks ||
+              haunting ||
               secrets
         ? CombatActionCost.action
         : CombatActionCost.values

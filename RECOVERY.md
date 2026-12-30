@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Pipes of Haunting
+
+The recovered equipment entry supplies the range, DC, repeat saves and immunity. Confirming play uses one charge with Fast Hands and Use Magic Device support. Players track creature outcomes. Analysis clean and 12 focused tests passed.
+
 ### Armor and shield review
 
 The AC picker checks body armor and shield training separately, including class orders. Players can confirm external grants and apply AC manually. Spellcasting restrictions remain table-managed. Analysis clean and 42 focused tests passed.
