@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Sorcerer advancement choices
+
+Reconstructed with Beta 5 catalog metadata and the Quick Create class tables. Class spell additions and replacements keep Charisma and saved spell IDs for Innate Sorcery. The level 3 to 4 overview test saves and reloads an injured caster, checking spent slots, Sorcery Points, temporary HP, inventory, retained concentration and replacement pins. Analysis clean and 26 targeted tests passed.
+
 ### Level-up improvement revisions
 
 The advancement form tracks each pending improvement separately and counts available grants by class level. Undo respects the Grappler prerequisite. The individual undo controls are reconstructed UI. Previous saved grants remain outside the pending list. Clean analysis and 16 targeted checks passed.
