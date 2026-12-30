@@ -18,8 +18,109 @@ import 'package:whetstone/persistence/character_session_repository.dart';
 import 'package:whetstone/persistence/character_definition_repository.dart';
 import 'package:whetstone/models/spell.dart';
 import 'wizard_advancement_choices_test.dart' as fixture;
+import 'quick_create_level_three_test.dart' as three;
+import 'ability_improvement_dialog_test.dart' as scores;
 
 void main() {
+  testWidgets(
+    'Sorcerer 3 / Warlock 3 spends both level 4 choices and preserves separate slot pools',
+    (tester) async {
+      final base = three.third(BuiltInClass.sorcerer);
+      final before = base.copyWith(
+        level: 6,
+        additionalClassLevels: {'Warlock': 3},
+        subclasses: {
+          ...base.subclasses,
+          'Warlock': BuiltInClass.warlock.basicRulesSubclass,
+        },
+        abilityScores: {...base.abilityScores, Ability.dexterity: 14},
+        resources: [
+          ...base.resources.where((r) => spellSlotLevel(r) == null),
+          ...spellSlotsForClassLevels('Sorcerer', 6, {'Warlock': 3}),
+        ],
+      );
+      var owner = before;
+      final starting = CharacterSession.fromCharacter(before);
+      final spell = before.spells.firstWhere(
+        (s) => before.sorcererSpellIds.contains(s.id) && s.level > 0,
+      );
+      var live = CharacterSession(
+        characterState: starting.characterState.copyWith(
+          currentHp: 4,
+          temporaryHp: 2,
+          concentrationSpellId: spell.id,
+          concentrationTurnsRemaining: 5,
+          resourceValues: {
+            ...starting.characterState.resourceValues,
+            spellSlotId(1): 2,
+            spellSlotId(2): 0,
+            pactSlotId(2): 0,
+          },
+        ),
+        inventory: starting.inventory,
+        archivedInventory: starting.archivedInventory,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: owner,
+            initialSession: live,
+            onCharacterChanged: (v) => owner = v,
+            onSessionChanged: (v) => live = v,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '8',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final warlock = find.byKey(const ValueKey('advancement-class-warlock'));
+      await quick.scrollTap(tester, warlock);
+      await tester.enterText(warlock, '4');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await quick.scrollTap(
+        tester,
+        find.text('Choose Ability Score Improvement'),
+      );
+      await scores.select(tester, 'asi-first', 'Dexterity (14)');
+      await scores.select(tester, 'asi-second', 'Dexterity (14)');
+      await helpers.tap(tester, find.text('Apply Ability Increase'));
+      await quick.scrollTap(tester, find.text('Choose a feat instead'));
+      await helpers.tap(tester, find.text('Tough'));
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final restored = PortableCharacterDocument.decode(
+        PortableCharacterDocument(character: owner, session: live).encode(),
+      );
+      final gained = restored.character;
+      final state = restored.session.characterState;
+      expect(gained.levelInClass('Sorcerer'), 4);
+      expect(gained.levelInClass('Warlock'), 4);
+      expect(gained.claimedImprovements, {'Sorcerer 4', 'Warlock 4'});
+      expect(gained.pendingImprovements, isEmpty);
+      expect(gained.hasOriginFeat('tough'), true);
+      expect(gained.scoreFor(Ability.dexterity), 16);
+      expect(gained.initiativeModifier, before.initiativeModifier + 1);
+      expect(gained.sorcererSpellIds, before.sorcererSpellIds);
+      expect(state.currentHp, 4);
+      expect(state.temporaryHp, 2);
+      expect(state.concentrationSpellId, spell.id);
+      expect(state.concentrationTurnsRemaining, 5);
+      expect(state.resourceValues[spellSlotId(1)], 2);
+      expect(state.resourceValues[spellSlotId(2)], 1);
+      expect(state.resourceValues[pactSlotId(2)], 0);
+    },
+  );
+
   for (final type in BuiltInClass.values) {
     testWidgets(
       'Vault level 3 to 4 · ${type.label} retains previous grants, live gear and spending',

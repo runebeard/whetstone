@@ -537,6 +537,10 @@ The captured APK contains earned feat milestones, editable spellbook choices, ca
 - The focused advancement group covered feat and ability alternatives, imported spells, high-level class spells, spell ownership and swaps, and portable character documents. Analysis clean and 127 focused tests passed.
 - The verified milestones for Wizard Savant, feat choices, Magic Initiate, deferred improvements, high-level spell grants and level 19 alternatives are on the recovery branch. Physical devices and original backup layouts remain a separate verification area.
 
+### Shared level-up save for two casters
+
+A Sorcerer 3 / Warlock 3 entered level 8 with four levels in each class. The two distinct milestones paid for Dexterity and Tough. Reopening the portable save verified retained spell IDs, temporary HP, current HP, initiative, concentration and its remaining turns. The spellcasting pool gained one available second-tier slot while the separately depleted Pact Magic pool stayed empty. Clean analysis and 143 focused tests passed.
+
 ### Fighting Style feat at an improvement
 
 Original APK labels include the Fighting Style feat, grants and additional style. The progression screen uses the same four styles as character creation. Eligible characters may select an additional unclaimed style at a feat milestone. This spends exactly one grant. The Fighter 4 test keeps Defense, adds Archery, restores both from JSON and checks eligibility is tied to a qualifying class. Analysis clean and 123 focused checks passed.
