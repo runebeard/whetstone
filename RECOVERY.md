@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Wizard and Warlock class spells during advancement
+
+The APK names Spell Mastery, Signature Spells and Mystic Arcanum. Quick Create and Advance Character now share their eligible spell pickers. Advancement protects existing grants when filling empty tiers and checks edited spellbooks again on save. Wizard 19 to 20 and Warlock 12 to 13 restore the selections without healing. Analysis clean and 27 targeted tests passed.
+
 ### Fighting Styles during level-up
 
 The original APK identifies the four Basic Rules styles. The level-up form uses the same style choices as Quick Create and applies the existing class grant checks. The Fighter 9 to Champion 10 test restores Defense and Archery, preserving HP and weapon IDs. Druidic and Blessed Warrior cantrip choices remain accessible through Profile. Clean analysis and 103 targeted checks passed.
