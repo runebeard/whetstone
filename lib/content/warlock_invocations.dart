@@ -810,13 +810,16 @@ int giftOfTheProtectorsCapacity(Character character) =>
 Character withWarlockLessonLuck(Character character) {
   final luckId = '${originGrantPrefix}luck';
   final lessonLuck = selectedWarlockLessonFeats(character).contains('lucky');
+  final advancedLuck = character.features.any(
+    (f) => f.id == Character.advancementFeatId('lucky'),
+  );
   final originLuck = character.origin?.hasFeat('lucky') == true;
   if (!lessonLuck && originLuck) return character;
   return character.copyWith(
     resources: [
       for (final resource in character.resources)
         if (resource.id != luckId) resource,
-      if (lessonLuck)
+      if (lessonLuck || advancedLuck)
         CharacterResource(
           id: luckId,
           name: 'Luck Points',

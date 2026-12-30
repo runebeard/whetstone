@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Optional feats at improvement levels
+
+The recovered Feat progression markers and origin choices informed six alternatives to taking two points. Each uses one class milestone. Store the chosen benefit independently of the background and species. Alert contributes the new proficiency bonus and Tough accounts for previous levels. Lucky uses the existing long rest pool and preserves spending as proficiency rises. Checks include two reloads, two milestones in one save and live HP. Clean analysis and 60 tests passed.
+
 ### Epic Boon selection during advancement
 
 The APK names seven Boons. Advancement now shares the Profile eligibility rules, picker and restrictions. Changes apply once through the normal advancement calculations for scores, HP, initiative, weapons and resources. Verified level 18 to 19, including reload of a spent-HP Fighter and the new Fate pool. Clean analysis and 28 focused tests passed.

@@ -642,7 +642,57 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     return count;
   }
 
-  int get assignedAbilityPoints => improvements.length * 2;
+  final pendingFeats = <String>{};
+  static const advancementFeats = [
+    'alert',
+    'healer',
+    'lucky',
+    'savageAttacker',
+    'tavernBrawler',
+    'tough',
+  ];
+
+  int get improvementCount => improvements.length + pendingFeats.length;
+  int get assignedAbilityPoints => improvementCount * 2;
+
+  Future<void> chooseLevelFeat() async {
+    final level = int.tryParse(levelController.text) ?? 0;
+    if (improvementCount >= abilityImprovementCount(level, classAllocation)) {
+      showProgressionMessage(
+        'Enter a class level that grants another improvement.',
+      );
+      return;
+    }
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Choose a feat'),
+        children: [
+          for (final id in advancementFeats)
+            if (!widget.character.hasOriginFeat(id) &&
+                !pendingFeats.contains(id))
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(context, id),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      originFeats[id]!,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(originFeatGuidance[id]!),
+                  ],
+                ),
+              ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (mounted && selected != null) setState(() => pendingFeats.add(selected));
+  }
 
   bool get hasGrapplerGrant => widget.character.features.any(
     (feature) => feature.id == Character.grapplerFeatureId,
@@ -984,6 +1034,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final maximumHp =
         enteredHp +
         widget.character.originHpPerLevel * (level - widget.character.level) +
+        (pendingFeats.contains('tough') ? 2 * level : 0) +
         modifierChange(Ability.constitution) * level +
         (applyDraconicHpAdjustment ? draconicHpAdjustment : 0);
     if (maximumHp < 1 || maximumHp > 999) {
@@ -1004,7 +1055,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     if (assignedAbilityPoints >
         2 * abilityImprovementCount(level, allocation)) {
       showProgressionMessage(
-        'Clear ability increases or enter levels that grant them.',
+        'Remove excess improvements or feats, or enter levels that grant them.',
       );
       return;
     }
@@ -1327,6 +1378,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             initiativeModifier:
                 current.initiativeModifier +
                 modifierChange(Ability.dexterity) +
+                (pendingFeats.contains('alert') ? proficiency : 0) +
                 (current.hasOriginFeat('alert')
                     ? proficiency - current.proficiencyBonus
                     : 0),
@@ -1369,6 +1421,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               if (grantsPrimalChampion) primalChampionFeature,
               if (grapplerIncrease case final score?)
                 Character.grapplerFeature(score),
+              for (final id in pendingFeats)
+                Feature(
+                  id: Character.advancementFeatId(id),
+                  name: originFeats[id]!,
+                  summary: originFeatGuidance[id]!,
+                ),
               ...equipmentGrants,
               if (needsInstrument)
                 Feature(
@@ -1731,6 +1789,26 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         child: const Text('Choose Ability Score Improvement'),
                       ),
                     if (primary != null &&
+                        advancementFeats.any(
+                          (id) =>
+                              !widget.character.hasOriginFeat(id) &&
+                              !pendingFeats.contains(id),
+                        ))
+                      TextButton(
+                        onPressed: chooseLevelFeat,
+                        child: const Text('Choose a feat instead'),
+                      ),
+                    for (final id in pendingFeats)
+                      InputChip(
+                        label: Text('Feat · ${originFeats[id]}'),
+                        onDeleted: () =>
+                            setState(() => pendingFeats.remove(id)),
+                      ),
+                    if (pendingFeats.contains('tough'))
+                      const Text(
+                        'Tough adds 2 maximum HP per character level, including previous levels.',
+                      ),
+                    if (primary != null &&
                         !hasGrapplerGrant &&
                         grapplerIncrease == null)
                       TextButton(
@@ -1805,11 +1883,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                             int.tryParse(levelController.text) ?? 0,
                             classAllocation,
                           );
-                          if (available == 0 && improvements.isEmpty) {
+                          if (available == 0 && improvementCount == 0) {
                             return const SizedBox.shrink();
                           }
                           return Text(
-                            'Improvements used · ${improvements.length} of $available',
+                            'Improvements used · $improvementCount of $available',
                           );
                         },
                       ),
