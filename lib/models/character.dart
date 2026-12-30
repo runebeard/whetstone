@@ -161,7 +161,17 @@ class Character {
   final String? greatWeaponStyleClass;
   String? get archerySource => rangerArchery ? 'Ranger' : archeryClass;
 
+  bool get hasFightingStyleFeature =>
+      levelInClass('Fighter') >= 1 ||
+      levelInClass('Paladin') >= 2 ||
+      levelInClass('Ranger') >= 2;
+
+  static String styleFeatSource(String style) => 'Feat · $style';
+
   bool hasStyleGrant(String? source) => switch (source) {
+    final String label when label.startsWith('Feat · ') =>
+      hasFightingStyleFeature &&
+          features.any((feature) => feature.id == advancementFeatId(label)),
     'Fighter' => levelInClass('Fighter') >= 1,
     'Champion' => championLevel >= 10,
     'Ranger' => levelInClass('Ranger') >= 2 && druidicWarriorCantrips.isEmpty,

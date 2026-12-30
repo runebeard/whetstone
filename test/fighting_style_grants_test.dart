@@ -22,6 +22,44 @@ Character fighter() => seedCharacters.first.copyWith(
 );
 
 void main() {
+  testWidgets(
+    'Fighter 4 uses the improvement for a second style while keeping Defense',
+    (tester) async {
+      final hero = fighter().copyWith(level: 3, defenseStyleClass: 'Fighter');
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: hero),
+        (v) => saved = v,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '4',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+
+      await quick.scrollTap(tester, find.text('Choose a feat instead'));
+      expect(find.text('Fighting Style · Defense'), findsNothing);
+      await helpers.tap(tester, find.text('Fighting Style · Archery'));
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final restored = Character.fromJson(saved!.toJson());
+      expect(restored.hasArchery, true);
+      expect(restored.hasDefenseStyle, true);
+      expect(restored.archerySource, Character.styleFeatSource('Archery'));
+      expect(restored.defenseStyleClass, 'Fighter');
+      expect(restored.unspentStyleGrants, isEmpty);
+      expect(restored.abilityScores, hero.abilityScores);
+      expect(restored.pendingImprovements, isEmpty);
+      expect(restored.claimedImprovements, {'Fighter 4'});
+      expect(restored.copyWith(characterClass: 'Wizard').hasArchery, false);
+    },
+  );
+
   for (final (source, style, other) in [
     ('Paladin', 'Blessed Warrior', 'Sacred Flame'),
     ('Ranger', 'Druidic Warrior', 'Druidcraft'),

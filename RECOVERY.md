@@ -537,6 +537,10 @@ The captured APK contains earned feat milestones, editable spellbook choices, ca
 - The focused advancement group covered feat and ability alternatives, imported spells, high-level class spells, spell ownership and swaps, and portable character documents. Analysis clean and 127 focused tests passed.
 - The verified milestones for Wizard Savant, feat choices, Magic Initiate, deferred improvements, high-level spell grants and level 19 alternatives are on the recovery branch. Physical devices and original backup layouts remain a separate verification area.
 
+### Fighting Style feat at an improvement
+
+Original APK labels include the Fighting Style feat, grants and additional style. The progression screen uses the same four styles as character creation. Eligible characters may select an additional unclaimed style at a feat milestone. This spends exactly one grant. The Fighter 4 test keeps Defense, adds Archery, restores both from JSON and checks eligibility is tied to a qualifying class. Analysis clean and 123 focused checks passed.
+
 ### Improvement save checks
 
 The character sheet keeps spent ability improvement milestones separately from deferred ones. Editing a class allocation can put an unspent choice on hold, and revisiting a spent class level cannot issue the same choice twice. Older saves retain the previously reached class levels as the baseline. A Fighter who took Alert and Tough retained both through JSON reload and level correction. Clean analysis and 60 targeted tests passed.

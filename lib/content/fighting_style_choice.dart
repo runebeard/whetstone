@@ -10,6 +10,8 @@ enum FightingStyleChoice {
   final String label;
   const FightingStyleChoice(this.label);
 
+  String get featSource => Character.styleFeatSource(label);
+
   bool availableOn(Character hero) => switch (this) {
     later => true,
     archery => hero.archerySource == null,

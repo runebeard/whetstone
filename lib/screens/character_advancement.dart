@@ -699,6 +699,23 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
 
   final pendingStyles = <String, FightingStyleChoice>{};
   final warriorPicks = <String, Set<String>>{};
+  final styleFeats = <FightingStyleChoice>{};
+
+  Iterable<FightingStyleChoice> qualifyingStyleFeats(
+    Character projected,
+  ) sync* {
+    if (!projected.hasFightingStyleFeature) return;
+    final hero = applyPendingStyles(projected);
+    for (final style in FightingStyleChoice.values) {
+      if (style != FightingStyleChoice.later &&
+          style.availableOn(hero) &&
+          !features.any(
+            (f) => f.id == Character.advancementFeatId(style.featSource),
+          )) {
+        yield style;
+      }
+    }
+  }
 
   Future<void> chooseWarriorCantrips(String source, String style) async {
     final ranger = source == 'Ranger';
@@ -750,8 +767,18 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     return result;
   }
 
-  Character applyPendingStyles(Character draft) {
+  Character applyFeatStyles(Character draft) {
     var result = draft;
+    for (final feat in styleFeats) {
+      if (result.hasFightingStyleFeature && feat.availableOn(result)) {
+        result = feat.grant(result, feat.featSource);
+      }
+    }
+    return result;
+  }
+
+  Character applyPendingStyles(Character draft) {
+    var result = applyFeatStyles(draft);
     for (final source in const ['Fighter', 'Champion', 'Paladin', 'Ranger']) {
       final choice = pendingStyles[source];
       if (choice != null &&
@@ -764,7 +791,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   }
 
   Iterable<Widget> advancementStyleControls(Character projected) sync* {
-    var draft = projected;
+    var draft = applyFeatStyles(projected);
     for (final source in const ['Fighter', 'Champion', 'Paladin', 'Ranger']) {
       if (!draft.unspentStyleGrants.contains(source)) continue;
       final options = FightingStyleChoice.values
@@ -942,7 +969,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     );
   }
 
-  int get improvementCount => improvements.length + pendingFeats.length;
+  int get improvementCount =>
+      improvements.length + pendingFeats.length + styleFeats.length;
   int get assignedAbilityPoints => improvementCount * 2;
 
   Future<void> chooseLevelFeat() async {
@@ -953,11 +981,22 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       );
       return;
     }
+    final projected = widget.character.copyWith(
+      level: level,
+      additionalClassLevels: classAllocation,
+      subclasses: subclasses,
+    );
+    final styleOptions = qualifyingStyleFeats(projected).toList();
     final selected = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
         title: const Text('Choose a feat'),
         children: [
+          for (final style in styleOptions)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, style.featSource),
+              child: Text('Fighting Style · ${style.label}'),
+            ),
           for (final id in advancementFeats)
             if (canSelectLevelFeat(id))
               SimpleDialogOption(
@@ -981,6 +1020,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       ),
     );
     if (!mounted || selected == null) return;
+    final style = styleOptions
+        .where((value) => value.featSource == selected)
+        .firstOrNull;
+    if (style != null) {
+      setState(() => styleFeats.add(style));
+      return;
+    }
     if (selected == 'magicInitiate') {
       final choices = await chooseMagicInitiateOptions(
         context,
@@ -1695,6 +1741,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         .take(improvementCount)
         .where((key) => key.endsWith(' 19'))
         .firstOrNull;
+    if (styleFeats.isNotEmpty &&
+        (!projected.hasFightingStyleFeature ||
+            styleFeats.any((style) => !style.availableOn(current)))) {
+      showProgressionMessage(
+        'Review Fighting Style feats for the selected class levels.',
+      );
+      return;
+    }
     final styled = applyPendingStyles(projected);
     final preparedWizards = preparedWizardIds(projected);
     final allSwaps = [
@@ -1852,6 +1906,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             if (grantsPrimalChampion) primalChampionFeature,
             if (grapplerIncrease case final score?)
               Character.grapplerFeature(score),
+            for (final style in styleFeats)
+              Feature(
+                id: Character.advancementFeatId(style.featSource),
+                name: 'Fighting Style · ${style.label}',
+                summary:
+                    'A level-up improvement grants this style independently of your class choices.',
+              ),
             ...initiateFeats.values,
             for (final id in pendingFeats.where(
               (id) => !initiateFeats.containsKey(id),
@@ -2278,10 +2339,17 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         child: const Text('Choose Ability Score Improvement'),
                       ),
                     if (primary != null &&
-                        advancementFeats.any(canSelectLevelFeat))
+                        (advancementFeats.any(canSelectLevelFeat) ||
+                            qualifyingStyleFeats(projected).isNotEmpty))
                       TextButton(
                         onPressed: chooseLevelFeat,
                         child: const Text('Choose a feat instead'),
+                      ),
+                    for (final style in styleFeats)
+                      InputChip(
+                        label: Text(style.featSource),
+                        onDeleted: () =>
+                            setState(() => styleFeats.remove(style)),
                       ),
                     for (final id in pendingFeats)
                       InputChip(
