@@ -26,6 +26,9 @@ import '../content/warlock_invocations.dart';
 import '../models/built_in_class.dart';
 import '../content/class_equipment_training.dart';
 import '../models/ability.dart';
+import '../models/epic_boon.dart';
+import '../content/epic_boon_grants.dart';
+import 'epic_boon_picker.dart';
 import '../models/character.dart';
 import '../models/character_action.dart';
 import '../models/character_origin.dart';
@@ -738,8 +741,30 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     return classLevel >= 20;
   }
 
+  ({EpicBoon boon, Ability ability})? pendingBoon;
+
+  Character boonCandidate(int level, Map<String, int> allocation) =>
+      widget.character.copyWith(
+        level: level,
+        additionalClassLevels: allocation,
+        abilityScores: {
+          for (final ability in Ability.values) ability: improvedScore(ability),
+        },
+      );
+
+  Future<void> chooseLevelBoon() async {
+    final candidate = boonCandidate(
+      int.tryParse(levelController.text) ?? 0,
+      classAllocation,
+    );
+    final choice = await pickEpicBoon(context, candidate);
+    if (!mounted || choice == null) return;
+    setState(() => pendingBoon = choice);
+  }
+
   int finalScore(Ability ability) {
-    final score = improvedScore(ability);
+    final score =
+        improvedScore(ability) + (pendingBoon?.ability == ability ? 1 : 0);
     final granted =
         (grantsBodyAndMind && bodyAndMindAbilities.contains(ability)) ||
         (grantsPrimalChampion && primalChampionAbilities.contains(ability));
@@ -900,7 +925,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     if (primary == null) return slotsAndResources;
     final primaryLevel =
         level - allocation.values.fold<int>(0, (sum, value) => sum + value);
-    final charisma = ((improvedScore(Ability.charisma) - 10) / 2).floor();
+    final charisma = ((finalScore(Ability.charisma) - 10) / 2).floor();
     final wisdom = ((finalScore(Ability.wisdom) - 10) / 2).floor();
     final generated = [
       ...primary.classResources(
@@ -942,6 +967,19 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         'Enter a level from 1 to 20, maximum HP from 1 to 999, and proficiency from 0 to 10.',
       );
       return;
+    }
+    if (pendingBoon case final choice?) {
+      final candidate = boonCandidate(level, classAllocation);
+      if (!availableEpicBoons(candidate).contains(choice.boon) ||
+          !eligibleEpicBoonAbilities(
+            candidate,
+            choice.boon,
+          ).contains(choice.ability)) {
+        showProgressionMessage(
+          'Review or remove the Epic Boon for the selected class levels.',
+        );
+        return;
+      }
     }
     final maximumHp =
         enteredHp +
@@ -1312,7 +1350,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               for (final selected in addedCantrips.values) ...selected,
             ],
             weapons: [...weapons],
-            resources: updatedResources(level, allocation),
+            epicBoon: pendingBoon?.boon,
+            epicBoonAbility: pendingBoon?.ability,
+            resources: [
+              ...updatedResources(level, allocation),
+              if (pendingBoon?.boon == EpicBoon.fate &&
+                  !resources.any((r) => r.id == boonOfFateResource.id))
+                boonOfFateResource,
+            ],
             initialInventory: [...inventory],
             features: [
               for (final feature in features)
@@ -1661,6 +1706,24 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         ],
                         onChanged: (order) =>
                             setState(() => primalOrder = order),
+                      ),
+                    if (pendingBoon case final choice?)
+                      InputChip(
+                        label: Text(
+                          '${choice.boon.label} · ${choice.ability.label} +1',
+                        ),
+                        onDeleted: () => setState(() => pendingBoon = null),
+                      ),
+                    if (draftLevel >= 19 &&
+                        draftLevel <= 20 &&
+                        projected.canChooseEpicBoon)
+                      OutlinedButton(
+                        onPressed: chooseLevelBoon,
+                        child: Text(
+                          pendingBoon == null
+                              ? 'Choose Epic Boon'
+                              : 'Change Epic Boon',
+                        ),
                       ),
                     if (primary != null)
                       TextButton(
