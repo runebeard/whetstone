@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Training feat selections during advancement
+
+Skilled, Crafter and Musician use the recovered training catalog. Only untrained skills and tools are offered and the three choices are committed together. The sheet reads saved tool training from its features. The Musician widget check restores all three distinct instruments after saving. Repeated instances of Skilled still require review. Clean analysis and 88 focused tests passed.
+
 ### Live equipment and concentration on advancement
 
 Sorcerer advancement now exercises a portable package encode and decode with an equipped attuned staff at two of seven charges, separate archived gear, spent slots, active concentration and transferred pins. Warlock replacement clears concentration on the removed spell. Analysis clean and 26 targeted tests passed.

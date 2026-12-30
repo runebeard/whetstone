@@ -245,6 +245,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       for (final skill in standardSkills)
         if (type.allowsSkill(skill.id) &&
             widget.character.proficiencyFor(skill) == SkillProficiency.none &&
+            !featTraining.values.any(
+              (set) => set.contains('skill:${skill.id}'),
+            ) &&
             !otherChoices.contains(skill.id))
           skill,
     ];
@@ -252,7 +255,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
 
   List<String> get untrainedInstruments => [
     for (final instrument in musicalInstruments)
-      if (!widget.character.toolProficiencies.contains(instrument)) instrument,
+      if (!widget.character.toolProficiencies.contains(instrument) &&
+          !featTraining.values.any((set) => set.contains('tool:$instrument')))
+        instrument,
   ];
 
   int druidLevelAt(int level, Map<String, int> allocation) =>
@@ -645,12 +650,86 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   final pendingFeats = <String>{};
   static const advancementFeats = [
     'alert',
+    'crafter',
     'healer',
     'lucky',
+    'musician',
+    'skilled',
     'savageAttacker',
     'tavernBrawler',
     'tough',
   ];
+
+  final featTraining = <String, Set<String>>{};
+
+  Map<String, String> trainingOptions(String id) {
+    final taken = {
+      for (final entry in featTraining.entries)
+        if (entry.key != id) ...entry.value,
+      for (final skill in standardSkills)
+        if (widget.character.proficiencyFor(skill) != SkillProficiency.none)
+          'skill:${skill.id}',
+      for (final tool in widget.character.toolProficiencies) 'tool:$tool',
+      for (final skill in multiclassSkillChoices.values) 'skill:$skill',
+      if (bardInstrument != null) 'tool:$bardInstrument',
+      if (classAllocation.containsKey('Rogue')) 'tool:Thieves’ Tools',
+    };
+    return warlockLessonTrainingCatalog(id)
+      ..removeWhere((key, _) => taken.contains(key));
+  }
+
+  bool canSelectLevelFeat(String id) =>
+      !widget.character.hasOriginFeat(id) &&
+      !pendingFeats.contains(id) &&
+      (!warlockLessonTrainingFeats.contains(id) ||
+          trainingOptions(id).length >= 3);
+
+  Future<Set<String>?> chooseTraining(String id) {
+    final options = trainingOptions(id);
+    final chosen = <String>{};
+    return showDialog<Set<String>>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text('${originFeats[id]} · ${chosen.length}/3'),
+          content: SizedBox(
+            width: 360,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final entry in options.entries)
+                  CheckboxListTile(
+                    title: Text(entry.value),
+                    value: chosen.contains(entry.key),
+                    onChanged: chosen.length == 3 && !chosen.contains(entry.key)
+                        ? null
+                        : (value) => refresh(() {
+                            if (value == true) {
+                              chosen.add(entry.key);
+                            } else {
+                              chosen.remove(entry.key);
+                            }
+                          }),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: chosen.length == 3
+                  ? () => Navigator.pop(context, chosen)
+                  : null,
+              child: const Text('Apply training'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   int get improvementCount => improvements.length + pendingFeats.length;
   int get assignedAbilityPoints => improvementCount * 2;
@@ -669,8 +748,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         title: const Text('Choose a feat'),
         children: [
           for (final id in advancementFeats)
-            if (!widget.character.hasOriginFeat(id) &&
-                !pendingFeats.contains(id))
+            if (canSelectLevelFeat(id))
               SimpleDialogOption(
                 onPressed: () => Navigator.pop(context, id),
                 child: Column(
@@ -691,7 +769,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         ],
       ),
     );
-    if (mounted && selected != null) setState(() => pendingFeats.add(selected));
+    if (!mounted || selected == null) return;
+    if (warlockLessonTrainingFeats.contains(selected)) {
+      final choices = await chooseTraining(selected);
+      if (!mounted || choices == null) return;
+      featTraining[selected] = choices;
+    }
+    setState(() => pendingFeats.add(selected));
   }
 
   bool get hasGrapplerGrant => widget.character.features.any(
@@ -1111,6 +1195,15 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       showProgressionMessage('Choose a new musical instrument for Bard.');
       return;
     }
+    for (final entry in featTraining.entries) {
+      if (entry.value.length != 3 ||
+          !entry.value.every(trainingOptions(entry.key).containsKey)) {
+        showProgressionMessage(
+          'Remove and reselect the feat to avoid overlapping training.',
+        );
+        return;
+      }
+    }
     final equipmentGrants = [
       if (level > current.level)
         for (final name in newClasses)
@@ -1326,6 +1419,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             additionalClassLevels: allocation,
             skillProficiencies: {
               ...current.skillProficiencies,
+              for (final picks in featTraining.values)
+                for (final key in picks)
+                  if (key.startsWith('skill:'))
+                    key.substring(6): SkillProficiency.proficient,
               for (final skill in multiclassTraining.values)
                 skill.id: SkillProficiency.proficient,
             },
@@ -1427,6 +1524,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   name: originFeats[id]!,
                   summary: originFeatGuidance[id]!,
                 ),
+              for (final picks in featTraining.values)
+                for (final key in picks)
+                  if (key.startsWith('tool:'))
+                    Feature(
+                      id: Character.advancementToolPrefix + key.substring(5),
+                      name: key.substring(5),
+                      summary: 'Tool proficiency from advancement.',
+                    ),
               ...equipmentGrants,
               if (needsInstrument)
                 Feature(
@@ -1789,11 +1894,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         child: const Text('Choose Ability Score Improvement'),
                       ),
                     if (primary != null &&
-                        advancementFeats.any(
-                          (id) =>
-                              !widget.character.hasOriginFeat(id) &&
-                              !pendingFeats.contains(id),
-                        ))
+                        advancementFeats.any(canSelectLevelFeat))
                       TextButton(
                         onPressed: chooseLevelFeat,
                         child: const Text('Choose a feat instead'),
@@ -1801,8 +1902,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     for (final id in pendingFeats)
                       InputChip(
                         label: Text('Feat · ${originFeats[id]}'),
-                        onDeleted: () =>
-                            setState(() => pendingFeats.remove(id)),
+                        onDeleted: () => setState(() {
+                          pendingFeats.remove(id);
+                          featTraining.remove(id);
+                        }),
                       ),
                     if (pendingFeats.contains('tough'))
                       const Text(

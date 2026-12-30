@@ -925,7 +925,13 @@ class Character {
   int get originHpPerLevel =>
       (origin?.speciesId == 'dwarf' ? 1 : 0) + (hasOriginFeat('tough') ? 2 : 0);
 
+  static const advancementToolPrefix = 'dnd-2024-training-tool:';
+
   Set<String> get toolProficiencies => {
+    for (final feature in features)
+      if (feature.id.startsWith(advancementToolPrefix) &&
+          originToolChoices.contains(feature.name))
+        feature.name,
     ...?origin?.toolProficiencies,
     if ((additionalClassLevels['Rogue'] ?? 0) > 0) 'Thieves’ Tools',
     if ((additionalClassLevels['Bard'] ?? 0) > 0)

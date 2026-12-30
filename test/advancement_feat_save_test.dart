@@ -12,6 +12,70 @@ import 'quick_create_level_three_test.dart' as three;
 
 void main() {
   testWidgets(
+    'Musician selects three new instruments and restores all training from a backup',
+    (tester) async {
+      final fighter = three.third(BuiltInClass.fighter);
+      var hero = fighter.copyWith(
+        level: 3,
+        abilityScores: {...fighter.abilityScores, Ability.constitution: 15},
+        maxHp: 160,
+        currentHp: 130,
+      );
+      var session = CharacterSession.fromCharacter(hero);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: hero,
+            initialSession: session,
+            onCharacterChanged: (value) => hero = value,
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      expect(find.text('Choose Epic Boon'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '4',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+
+      await quick.scrollTap(tester, find.text('Choose a feat instead'));
+      await helpers.tap(tester, find.text('Musician'));
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Apply training'),
+            )
+            .onPressed,
+        isNull,
+      );
+      final choices = tester
+          .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+          .take(3)
+          .map((w) => (w.title as Text).data!)
+          .toList();
+      expect(choices, hasLength(3));
+      for (final choice in choices) {
+        expect(fighter.toolProficiencies, isNot(contains(choice)));
+        await helpers.tap(tester, find.text(choice));
+      }
+      await helpers.tap(tester, find.text('Apply training'));
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final saved = Character.fromJson(hero.toJson());
+      expect(saved.hasOriginFeat('musician'), true);
+      expect(
+        saved.toolProficiencies,
+        containsAll([...fighter.toolProficiencies, ...choices]),
+      );
+      expect(saved.abilityScores, fighter.abilityScores);
+    },
+  );
+
+  testWidgets(
     'Lucky gained at four retains spent points after proficiency rises and reload',
     (tester) async {
       final fighter = three.third(BuiltInClass.fighter);
