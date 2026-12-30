@@ -8,6 +8,8 @@ import 'package:whetstone/screens/character_overview.dart';
 import 'package:whetstone/models/character_state.dart';
 import 'package:whetstone/models/spell_slots.dart';
 import 'package:whetstone/models/inventory_item.dart';
+import 'package:whetstone/models/magic_item_details.dart';
+import 'package:whetstone/persistence/portable_character_document.dart';
 import 'draconic_spell_grants_test.dart' as helpers;
 import 'quick_create_level_three_test.dart' as three;
 
@@ -41,13 +43,36 @@ void main() {
         ),
         inventory: const [
           InventoryItem(
+            id: 'live-staff',
+            name: 'Travel staff',
+            quantity: 1,
+            weightPerItem: 3,
+            category: ItemCategory.equipment,
+            equipped: true,
+            magicItemDetails: MagicItemDetails(
+              rarity: 'rare',
+              requiresAttunement: true,
+              attuned: true,
+              maximumCharges: 7,
+              currentCharges: 2,
+            ),
+          ),
+          InventoryItem(
             name: 'Field notes',
             quantity: 2,
             weightPerItem: 0,
             category: ItemCategory.consumable,
           ),
         ],
-        archivedInventory: [],
+        archivedInventory: const [
+          InventoryItem(
+            id: 'old-rope',
+            name: 'Old rope',
+            quantity: 1,
+            weightPerItem: 2,
+            category: ItemCategory.equipment,
+          ),
+        ],
       );
       await tester.pumpWidget(
         MaterialApp(
@@ -107,7 +132,23 @@ void main() {
           expect(saved.initiallyPinnedActionKeys, contains(spell.actionKey));
         }
       }
-      final restored = CharacterSession.fromJson(session.toJson());
+      final package = PortableCharacterDocument.decode(
+        PortableCharacterDocument(character: saved, session: session).encode(),
+      );
+      final restored = package.session;
+      expect(package.character.sorcererSpellIds, saved.sorcererSpellIds);
+      expect(restored.archivedInventory.single.id, 'old-rope');
+      expect(
+        restored.inventory.map((item) => item.toJson()),
+        package.character.initialInventory.map((item) => item.toJson()),
+      );
+      final staff = restored.inventory.singleWhere(
+        (item) => item.id == 'live-staff',
+      );
+      expect(staff.equipped, true);
+      expect(staff.magicItemDetails!.attuned, true);
+      expect(staff.magicItemDetails!.currentCharges, 2);
+      expect(staff.magicItemDetails!.maximumCharges, 7);
       final state = restored.characterState;
       expect(state.currentHp, 7);
       expect(state.temporaryHp, 3);
@@ -115,8 +156,18 @@ void main() {
       expect(state.resourceValues[spellSlotId(1)], 1);
       expect(state.resourceValues[spellSlotId(2)], 1);
       expect(state.resourceValues[sorceryPointsResourceId], 2);
-      expect(restored.inventory.single.name, 'Field notes');
-      expect(restored.inventory.single.quantity, 2);
+      expect(
+        restored.inventory
+            .singleWhere((item) => item.name == 'Field notes')
+            .name,
+        'Field notes',
+      );
+      expect(
+        restored.inventory
+            .singleWhere((item) => item.name == 'Field notes')
+            .quantity,
+        2,
+      );
       expect(
         state.pinnedActionKeys,
         contains(

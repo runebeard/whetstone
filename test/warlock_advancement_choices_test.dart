@@ -26,14 +26,12 @@ void main() {
         initiallyPinnedActionKeys: {previous.actionKey},
       );
       var advanced = current;
-      final retained = current.spells.firstWhere(
-        (s) => s.id != previous.id && !s.isCantrip,
-      );
+
       var session = CharacterSession(
         characterState: CharacterState.fromCharacter(current).copyWith(
           currentHp: 7,
           temporaryHp: 3,
-          concentrationSpellId: retained.id,
+          concentrationSpellId: previous.id,
           resourceValues: {spellSlotId(2): 1},
         ),
         inventory: const [
@@ -108,7 +106,8 @@ void main() {
       final state = restored.characterState;
       expect(state.currentHp, 7);
       expect(state.temporaryHp, 3);
-      expect(state.concentrationSpellId, retained.id);
+      expect(state.concentrationSpellId, isNull);
+      expect(state.pinnedActionKeys, isNot(contains(previous.actionKey)));
 
       expect(state.resourceValues[spellSlotId(2)], 1);
 
