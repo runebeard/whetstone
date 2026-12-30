@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Mace of Terror and Robe of Scintillating Colors
+
+Recovered from the Beta 5 equipment descriptions. Both use a single charge with confirmation, Fast Hands and Use Magic Device. Players resolve saves, movement, lighting and durations manually. Analysis clean and 14 focused tests passed.
+
 ### Pipes of Haunting
 
 The recovered equipment entry supplies the range, DC, repeat saves and immunity. Confirming play uses one charge with Fast Hands and Use Magic Device support. Players track creature outcomes. Analysis clean and 12 focused tests passed.

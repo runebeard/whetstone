@@ -2244,19 +2244,29 @@ extension _MagicItemActions on _CharacterOverviewState {
       if (!mounted || command == null || !canUse()) return;
     }
     if (!mounted || !canUse()) return;
-    final haunting = item.normalizedEquipmentName == 'pipes of haunting';
-    if (haunting) {
+    final activation = switch (item.normalizedEquipmentName) {
+      'pipes of haunting' => (
+        'Play pipes',
+        'Choose creatures within 30 feet. Each makes a DC 15 Wisdom save. On failure, the creature is Frightened for up to 1 minute and repeats the save at the end of each turn. A success ends the effect and grants immunity to these pipes for 24 hours.',
+      ),
+      'mace of terror' => (
+        'Release terror',
+        'Hold the mace and choose creatures within 30 feet. Each makes a DC 15 Wisdom save. On failure, the creature is Frightened for up to 1 minute. It must flee if possible, cannot make Opportunity Attacks and can only Dash or try to end an effect preventing movement. It can Dodge if there is nowhere to move. Repeat the save at the end of each turn until successful.',
+      ),
+      'robe of scintillating colors' => (
+        'Display colors',
+        'Wear the robe. Until the end of your next turn, shed Bright Light for 30 feet and Dim Light for another 30 feet. Creatures that see you have Disadvantage on attacks against you. Those in the Bright Light who see you on activation make a DC 15 Wisdom save or become Stunned until the effect ends.',
+      ),
+      _ => null,
+    };
+    if (activation != null) {
       if (details.currentCharges < 1) return;
       final play = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Pipes of Haunting · 1 charge'),
+          title: Text('${item.name} · 1 charge'),
           scrollable: true,
-          content: const Text(
-            'Choose creatures within 30 feet. Each makes a DC 15 Wisdom save. '
-            'On failure, the creature is Frightened for up to 1 minute and repeats the save at the end of each turn. '
-            'A success ends the effect and grants immunity to these pipes for 24 hours. Track each save at the table.',
-          ),
+          content: Text('${activation.$2} Track each save at the table.'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -2264,7 +2274,7 @@ extension _MagicItemActions on _CharacterOverviewState {
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Play pipes'),
+              child: Text(activation.$1),
             ),
           ],
         ),
@@ -2274,7 +2284,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     int? cost;
     if (spellOption != null) {
       cost = spellOption.charges;
-    } else if (haunting ||
+    } else if (activation != null ||
         paralysis ||
         wonder ||
         enemyDetection ||
@@ -2338,7 +2348,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               metalShell ||
               enemyDetection ||
               tricks ||
-              haunting ||
+              activation != null ||
               secrets
         ? CombatActionCost.action
         : CombatActionCost.values
