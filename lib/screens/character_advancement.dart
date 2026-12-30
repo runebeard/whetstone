@@ -94,11 +94,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   final originSpellReplacements = <String, String>{};
   final rangerSpellSelections = <String>{};
   final paladinSpellSelections = <String>{};
+  static const exchangeCasters = [BuiltInClass.sorcerer, BuiltInClass.warlock];
   static const advancementCasters = [
     ...fullPreparationClasses,
-    BuiltInClass.sorcerer,
+    ...exchangeCasters,
   ];
-  (Spell, Spell)? sorcererReplacement;
+  final classSpellReplacements = <BuiltInClass, (Spell, Spell)>{};
   final preparationSelections = {
     for (final type in advancementCasters) type: <String>{},
   };
@@ -291,6 +292,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final excluded = {
       ...spells.map((spell) => spell.name),
       ...originSpellReplacements.values,
+      for (final entry in classSpellReplacements.entries)
+        if (entry.key != type) entry.value.$2.name,
       ...rangerSpellSelections,
       ...paladinSpellSelections,
       for (final entry in preparationSelections.entries)
@@ -349,6 +352,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final current = widget.character;
     final owned = switch (type) {
       BuiltInClass.sorcerer => current.sorcererSpellIds,
+      BuiltInClass.warlock => const <String>{},
       BuiltInClass.druid => current.druidCantripIds,
       _ => current.clericCantripIds,
     };
@@ -363,14 +367,17 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         .toList();
   }
 
-  List<Spell> replaceableSorcererSpells(Character projected) {
-    if (!gainsClassLevel(BuiltInClass.sorcerer, projected)) return [];
+  List<Spell> replaceableClassSpells(BuiltInClass type, Character projected) {
+    if (!gainsClassLevel(type, projected)) return [];
+    final prefix = preparedCatalogSpellPrefix(type);
     return spells
         .where(
           (spell) =>
               !spell.isCantrip &&
               !spell.isClassGrant &&
-              widget.character.sorcererSpellIds.contains(spell.id),
+              (type == BuiltInClass.sorcerer
+                  ? widget.character.sorcererSpellIds.contains(spell.id)
+                  : spell.id.startsWith(prefix)),
         )
         .toList();
   }
@@ -396,6 +403,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final excluded = {
       ...spells.map((spell) => spell.name),
       ...originSpellReplacements.values,
+      for (final swap in classSpellReplacements.values) swap.$2.name,
       ...rangerSpellSelections,
       ...paladinSpellSelections,
       for (final selected in preparationSelections.values) ...selected,
@@ -1026,22 +1034,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         return;
       }
     }
-    final sorcererSwap = sorcererReplacement;
-    if (sorcererSwap != null &&
-        (!replaceableSorcererSpells(
-              projected,
-            ).any((spell) => spell.id == sorcererSwap.$1.id) ||
-            !preparedSpellOptions(
-              BuiltInClass.sorcerer,
-              projected,
-            ).contains(sorcererSwap.$2.name) ||
-            preparationSelections[BuiltInClass.sorcerer]!.contains(
-              sorcererSwap.$2.name,
-            ))) {
-      showProgressionMessage(
-        'Review the Sorcerer spell replacement for the new class level.',
-      );
-      return;
+    for (final entry in classSpellReplacements.entries) {
+      final type = entry.key;
+      final (previous, next) = entry.value;
+      if (!replaceableClassSpells(
+            type,
+            projected,
+          ).any((spell) => spell.id == previous.id) ||
+          !preparedSpellOptions(type, projected).contains(next.name) ||
+          preparationSelections[type]!.contains(next.name)) {
+        showProgressionMessage(
+          'Review the ${type.label} spell replacement for the new class level.',
+        );
+        return;
+      }
     }
     final bardSwap = bardSpellReplacement;
     if (bardSpellSelections.length > bardSpellGain(projected) ||
@@ -1095,7 +1101,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       pins.add(nextLessonFeature.actionKey);
     }
     final allSwaps = [
-      ...[swap, discovery, bardSwap, sorcererSwap].nonNulls,
+      ...[swap, discovery, bardSwap].nonNulls,
+      ...classSpellReplacements.values,
       ...cantripReplacements.values,
     ];
     final addedCantrips = {
@@ -1726,40 +1733,41 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   () => chooseClassSpell(
                     entry.key.label,
                     preparationSelections[entry.key]!,
-                    preparedSpellOptions(
-                      entry.key,
-                      projected,
-                    ).where((name) => name != sorcererReplacement?.$2.name),
+                    preparedSpellOptions(entry.key, projected).where(
+                      (name) => !classSpellReplacements.values.any(
+                        (swap) => swap.$2.name == name,
+                      ),
+                    ),
                     preparedCatalogSpellLevel,
                   ),
                 ),
-            if (sorcererReplacement case (final previous, final next))
-              InputChip(
-                label: Text('${previous.name} → ${next.name}'),
-                onDeleted: () => setState(() => sorcererReplacement = null),
-              ),
-            if (replaceableSorcererSpells(projected).isNotEmpty)
-              OutlinedButton(
-                onPressed: () async {
-                  final replacement = await chooseSpellReplacement(
-                    'Sorcerer spell',
-                    replaceableSorcererSpells(projected),
-                    (_) =>
-                        preparedSpellOptions(
-                          BuiltInClass.sorcerer,
-                          projected,
-                        ).where(
-                          (name) =>
-                              !preparationSelections[BuiltInClass.sorcerer]!
-                                  .contains(name),
-                        ),
-                    (name) => preparedCatalogSpell(BuiltInClass.sorcerer, name),
-                  );
-                  if (!mounted || replacement == null) return;
-                  setState(() => sorcererReplacement = replacement);
-                },
-                child: const Text('Replace one Sorcerer spell'),
-              ),
+            for (final type in exchangeCasters) ...[
+              if (classSpellReplacements[type] case (
+                final previous,
+                final next,
+              ))
+                InputChip(
+                  label: Text('${previous.name} → ${next.name}'),
+                  onDeleted: () =>
+                      setState(() => classSpellReplacements.remove(type)),
+                ),
+              if (replaceableClassSpells(type, projected).isNotEmpty)
+                OutlinedButton(
+                  onPressed: () async {
+                    final replacement = await chooseSpellReplacement(
+                      '${type.label} spell',
+                      replaceableClassSpells(type, projected),
+                      (_) => preparedSpellOptions(type, projected).where(
+                        (name) => !preparationSelections[type]!.contains(name),
+                      ),
+                      (name) => preparedCatalogSpell(type, name),
+                    );
+                    if (!mounted || replacement == null) return;
+                    setState(() => classSpellReplacements[type] = replacement);
+                  },
+                  child: Text('Replace one ${type.label} spell'),
+                ),
+            ],
             for (final type in advancementCasters)
               classCantripControls(type, projected),
             if (bardGain > 0 || bardSpellSelections.isNotEmpty)
