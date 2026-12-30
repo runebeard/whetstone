@@ -21,6 +21,7 @@ import '../content/warlock_spells.dart';
 import '../content/warlock_invocations.dart';
 
 import '../models/built_in_class.dart';
+import '../content/class_equipment_training.dart';
 import '../models/ability.dart';
 import '../models/character.dart';
 import '../models/character_action.dart';
@@ -2008,6 +2009,25 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         );
   }
 
+  ({int attack, int damage, bool usesStrength})? advancementReferenceModifiers(
+    Weapon weapon,
+  ) {
+    final primary = BuiltInClass.named(widget.character.characterClass);
+    final proficiency = int.tryParse(proficiencyController.text);
+    if (primary == null || proficiency == null) return null;
+    final training = ClassEquipmentTraining.forBuild(
+      first: primary,
+      additional: classAllocation,
+      divineOrder: divineOrder ?? widget.character.divineOrder,
+      primalOrder: primalOrder ?? widget.character.primalOrder,
+    );
+    return training.referenceModifiers(
+      weapon,
+      proficiency: proficiency,
+      modifier: (a) => ((finalScore(a) - 10) / 2).floor(),
+    );
+  }
+
   Future<void> addWeapon() async {
     final weapon = await showDialog<Weapon>(
       context: context,
@@ -2018,6 +2038,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             )?.hasWeaponMastery ??
             false,
         allowsMasteryFor: canSelectMastery,
+        referenceModifiers: advancementReferenceModifiers,
       ),
     );
     if (!mounted || weapon == null) return;

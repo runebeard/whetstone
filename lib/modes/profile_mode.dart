@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/ability.dart';
+import '../content/class_equipment_training.dart';
 import '../models/character.dart';
 import '../models/character_biography.dart';
 import '../models/character_action.dart';
@@ -480,6 +481,41 @@ class ProfileModeView extends StatelessWidget {
                   : Text(bioLine, maxLines: 2, overflow: TextOverflow.ellipsis),
               trailing: const Icon(Icons.edit_outlined),
               onTap: onEditBiography,
+            ),
+          if (ClassEquipmentTraining.of(character) case final training
+              when training.simple)
+            Card(
+              child: ExpansionTile(
+                title: const Text('Class equipment training'),
+                subtitle: Text(training.weaponSummary),
+                children: [
+                  ListTile(
+                    title: const Text('Armor and shields'),
+                    subtitle: Text(
+                      training.armour.isEmpty
+                          ? 'None granted by class'
+                          : training.armourSummary,
+                    ),
+                  ),
+                  for (final weapon in character.weapons)
+                    ListTile(
+                      title: Text(weapon.name),
+                      subtitle: Text(
+                        weapon.category == null
+                            ? 'Confirm weapon category'
+                            : training.trainedWith(weapon)
+                            ? 'Proficient from class'
+                            : 'Check other proficiency sources',
+                      ),
+                    ),
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'Class and order grants only. Confirm additional training at the table. Saved attack bonuses are unchanged.',
+                    ),
+                  ),
+                ],
+              ),
             ),
           OutlinedButton.icon(
             onPressed: onExitCharacter,

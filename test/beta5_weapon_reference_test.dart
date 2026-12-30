@@ -8,6 +8,8 @@ import 'package:whetstone/content/quick_create.dart';
 import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/screens/character_editor.dart';
+import 'package:whetstone/screens/character_advancement.dart';
+import 'quick_create_test.dart' as starting;
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/check_roll.dart';
 import 'package:whetstone/models/weapon.dart';
@@ -63,6 +65,73 @@ Future<void> openEditor(WidgetTester t, void Function(Weapon?) onResult) async {
 }
 
 void main() {
+  testWidgets('New spellcaster weapons prefill only with class proficiency', (
+    t,
+  ) async {
+    final wizard = starting.build(BuiltInClass.wizard);
+    await t.pumpWidget(MaterialApp(home: CharacterEditor(character: wizard)));
+    for (var step = 0; step < 3; step++) {
+      await tap(t, find.byKey(ValueKey('creator-continue-$step')));
+    }
+    await tap(t, find.byKey(const ValueKey('add-weapon')));
+    await choose(t, 'Quarterstaff');
+    String attack() => t
+        .widget<TextFormField>(
+          find.byKey(const ValueKey('weapon-attack-modifier')),
+        )
+        .controller!
+        .text;
+    expect(
+      attack(),
+      (wizard.abilityModifierFor(Ability.strength) + wizard.proficiencyBonus)
+          .toString(),
+    );
+    await choose(t, 'Greatsword');
+    expect(attack(), isEmpty);
+    expect(
+      find.byKey(const ValueKey('weapon-reference-reviewed')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'Level-up weapon review uses the proposed proficiency and leaves existing entries alone',
+    (t) async {
+      final fighter = starting
+          .build(BuiltInClass.fighter)
+          .copyWith(level: 4, proficiencyBonus: 2);
+      final original = [...fighter.weapons];
+      await t.pumpWidget(
+        MaterialApp(home: CharacterAdvancement(character: fighter)),
+      );
+      await t.pumpAndSettle();
+      await t.enterText(find.byKey(const ValueKey('advancement-level')), '5');
+      await t.enterText(
+        find.byKey(const ValueKey('advancement-proficiency')),
+        '3',
+      );
+      await t.pumpAndSettle();
+      final add = find.byKey(const ValueKey('advancement-add-weapon'));
+      await t.scrollUntilVisible(
+        add,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tap(t, add);
+      await choose(t, 'Longbow');
+      expect(
+        t
+            .widget<TextFormField>(
+              find.byKey(const ValueKey('weapon-attack-modifier')),
+            )
+            .controller!
+            .text,
+        (fighter.abilityModifierFor(Ability.dexterity) + 3).toString(),
+      );
+      expect(fighter.weapons, orderedEquals(original));
+    },
+  );
+
   testWidgets(
     'Druid Warden training fills martial reference modifiers for review',
     (t) async {

@@ -1,5 +1,6 @@
 import '../models/character.dart';
-import '../models/built_in_class.dart';
+import '../models/armour_details.dart';
+import 'class_equipment_training.dart';
 import '../models/inventory_item.dart';
 
 enum HornMetal {
@@ -26,21 +27,12 @@ enum HornMetal {
   // Training granted by the built-in classes. Imported features and table
   // rulings are confirmed by the player before resolving allegiance.
   bool trainedBy(Character hero) {
-    final martial =
-        [
-          'Barbarian',
-          'Fighter',
-          'Paladin',
-          'Ranger',
-        ].any((name) => hero.levelInClass(name) > 0) ||
-        (hero.levelInClass('Cleric') > 0 &&
-            hero.divineOrder == DivineOrder.protector) ||
-        hero.hasWardenTraining;
+    final granted = ClassEquipmentTraining.of(hero);
     return switch (this) {
       silver => true,
-      brass => BuiltInClass.values.any((c) => hero.levelInClass(c.label) > 0),
-      bronze => martial || hero.levelInClass('Cleric') > 0,
-      iron => martial,
+      brass => granted.simple,
+      bronze => granted.armour.contains(ArmourCategory.medium),
+      iron => granted.martial,
     };
   }
 }

@@ -12,6 +12,7 @@ import 'character_origin_editor.dart';
 import 'package:flutter/services.dart';
 
 import '../models/ability.dart';
+import '../content/class_equipment_training.dart';
 import '../models/built_in_class.dart';
 import '../models/authored_class.dart';
 import '../models/character.dart';
@@ -1941,43 +1942,34 @@ class _CharacterEditorState extends State<CharacterEditor> {
         );
   }
 
-  ({int attack, int damage, bool usesStrength})? wardenReferenceModifiers(
+  ({int attack, int damage, bool usesStrength})? draftReferenceModifiers(
     Weapon weapon,
   ) {
     final primary = BuiltInClass.named(classController.text);
-    final previous = widget.character;
-    final isDruid =
-        primary == BuiltInClass.druid ||
-        (previous != null &&
-            primary == BuiltInClass.named(previous.characterClass) &&
-            previous.levelInClass('Druid') > 0);
-    if (!isDruid ||
-        (primalOrder ?? previous?.primalOrder) != PrimalOrder.warden ||
-        (weapon.category != WeaponCategory.martialMelee &&
-            weapon.category != WeaponCategory.martialRanged)) {
+    final proficiency = int.tryParse(proficiencyBonusController.text);
+    if (primary == null || proficiency == null || hasSavedAuthoredClass) {
       return null;
     }
-    final proficiency = int.tryParse(proficiencyBonusController.text);
-    if (proficiency == null) return null;
-    int modifier(Ability ability) {
-      final originBonus = isEditing
-          ? 0
-          : (origin?.abilityBonuses[ability] ?? 0);
-      return ((draftScore(ability) + originBonus - 10) / 2).floor();
-    }
-
-    final strength = modifier(Ability.strength);
-    final dexterity = modifier(Ability.dexterity);
-    final finesse = weapon.properties.any(
-      (property) => property.toLowerCase() == 'finesse',
+    final previous = widget.character ?? widget.initialDraft;
+    final sameClass =
+        previous != null &&
+        primary == BuiltInClass.named(previous.characterClass);
+    final additional = sameClass
+        ? previous.additionalClassLevels
+        : const <String, int>{};
+    final training = ClassEquipmentTraining.forBuild(
+      first: primary,
+      additional: additional,
+      primalOrder: primalOrder ?? (sameClass ? previous.primalOrder : null),
+      divineOrder: divineOrder ?? (sameClass ? previous.divineOrder : null),
     );
-    final usesStrength =
-        !weapon.isRanged && (!finesse || strength >= dexterity);
-    final ability = usesStrength ? strength : dexterity;
-    return (
-      attack: ability + proficiency,
-      damage: ability,
-      usesStrength: usesStrength,
+    return training.referenceModifiers(
+      weapon,
+      proficiency: proficiency,
+      modifier: (a) {
+        final background = isEditing ? 0 : (origin?.abilityBonuses[a] ?? 0);
+        return ((draftScore(a) + background - 10) / 2).floor();
+      },
     );
   }
 
@@ -1988,7 +1980,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
         canSelectMastery:
             BuiltInClass.named(classController.text)?.hasWeaponMastery ?? false,
         allowsMasteryFor: canSelectWeaponMastery,
-        referenceModifiers: wardenReferenceModifiers,
+        referenceModifiers: draftReferenceModifiers,
       ),
     );
     if (!mounted || weapon == null) return;

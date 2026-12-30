@@ -527,3 +527,25 @@ when the target succeeds. A Thief's optional Fast Hands uses a Bonus Action.
 Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
+
+### Class equipment training
+
+Beta 5's native strings distinguish Simple weapons, all Martial weapons,
+Light Martial weapons and the Finesse or Light group. The rebuild resolves
+those categories from positive class levels and orders when viewing Profile
+and when importing a reference weapon into a draft. Medium armor training
+from Barbarian is a starting-class grant. A Wizard adding Barbarian can
+use the Iron horn but must confirm any other source for Bronze. Adding
+Fighter or Paladin does not grant Heavy armor. Protector and Warden add
+their stated training. The order-specific creator controls remain editable.
+
+On choosing a trained weapon from the catalog, the form proposes the
+ability bonus on damage and proficiency plus ability on attack. Finesse
+and eligible Monk melee weapons use the higher of Strength and Dexterity.
+An unknown category, a weapon outside these grants, or a manually entered
+weapon keeps the manual review route. The proposed bonuses never rewrite
+existing weapons or apply a second copy of an ongoing combat bonus.
+This is a reconstructed aid. Verify imported feats, pack-specific training,
+alternative spellcasting-based weapon attacks and armor restrictions at the
+table. The original APK establishes the category names, not the modifier
+prefill behavior.
