@@ -1352,8 +1352,12 @@ class Character {
     return abilityScores[ability] ?? 10;
   }
 
+  static const alternateBoonId = 'advancement:epic-boon-alternative';
+  bool get choseAlternativeFeat => features.any((f) => f.id == alternateBoonId);
+
   bool get canChooseEpicBoon =>
       epicBoon == null &&
+      !choseAlternativeFeat &&
       BuiltInClass.values.any((choice) => levelInClass(choice.label) >= 19);
 
   bool get qualifiesForSpellRecall => [

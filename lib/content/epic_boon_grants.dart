@@ -26,6 +26,10 @@ Character applyEpicBoon(Character character, EpicBoon boon, Ability ability) {
       ...character.abilityScores,
       ability: character.scoreFor(ability) + 1,
     },
+    pendingImprovements: {
+      for (final key in character.pendingImprovements)
+        if (!key.endsWith(' 19')) key,
+    },
     epicBoon: boon,
     epicBoonAbility: ability,
     resources: [

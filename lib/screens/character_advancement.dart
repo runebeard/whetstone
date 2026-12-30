@@ -665,10 +665,21 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     if (primaryLevel < 1) return [];
     final carried = <String>[];
     final gained = <String>[];
+    final alternatives = <String>[];
     for (final entry in {primary.label: primaryLevel, ...allocation}.entries) {
       final before = current.levelInClass(entry.key);
       final type = BuiltInClass.named(entry.key);
       if (type == null) continue;
+      // Spend standard improvements first, keeping the level 19 choice open
+      // for an Epic Boon until the last ordinary feat is assigned.
+      if (entry.value >= 19 &&
+          pendingBoon == null &&
+          current.epicBoon == null &&
+          !current.choseAlternativeFeat &&
+          (before < 19 ||
+              current.pendingImprovements.contains('${type.label} 19'))) {
+        alternatives.add('${type.label} 19');
+      }
       for (final tier in type.abilityImprovementLevels) {
         if (tier > entry.value) continue;
         final key = '${type.label} $tier';
@@ -679,7 +690,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         }
       }
     }
-    return [...carried, ...gained];
+    return [...carried, ...gained, ...alternatives];
   }
 
   int abilityImprovementCount(int level, Map<String, int> allocation) =>
@@ -1678,6 +1689,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       final old = current.features.firstWhere((f) => f.id == entry.key);
       if (pins.remove(old.actionKey)) pins.add(entry.value.actionKey);
     }
+    final earned = earnedImprovements(level, allocation);
+    final alternateBoon = earned
+        .take(improvementCount)
+        .where((key) => key.endsWith(' 19'))
+        .firstOrNull;
     final styled = applyPendingStyles(projected);
     final preparedWizards = preparedWizardIds(projected);
     final allSwaps = [
@@ -1784,10 +1800,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             for (final selected in addedCantrips.values) ...selected,
           ],
           weapons: [...weapons],
-          pendingImprovements: earnedImprovements(
-            level,
-            allocation,
-          ).skip(improvementCount).toSet(),
+          pendingImprovements: earned.skip(improvementCount).toSet(),
           epicBoon: pendingBoon?.boon,
           epicBoonAbility: pendingBoon?.ability,
           resources: [
@@ -1803,6 +1816,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                 nextLessonFeature!
               else
                 revisedFeats[feature.id] ?? feature,
+            if (alternateBoon != null)
+              Feature(
+                id: Character.alternateBoonId,
+                name: '$alternateBoon · Feat choice',
+                summary:
+                    'An eligible feat or ability increase was chosen in place of the Epic Boon.',
+              ),
             if (grantsBodyAndMind) bodyAndMindFeature,
             if (grantsPrimalChampion) primalChampionFeature,
             if (grapplerIncrease case final score?)
@@ -2192,6 +2212,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         onChanged: (order) =>
                             setState(() => primalOrder = order),
                       ),
+                    if (earnedImprovements(
+                      draftLevel,
+                      classAllocation,
+                    ).any((key) => key.endsWith(' 19')))
+                      const Text(
+                        'Class level 19 grants one Epic Boon or another eligible feat, including Ability Score Improvement. The last improvement uses this choice.',
+                      ),
                     if (pendingBoon case final choice?)
                       InputChip(
                         label: Text(
@@ -2201,7 +2228,17 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                       ),
                     if (draftLevel >= 19 &&
                         draftLevel <= 20 &&
-                        projected.canChooseEpicBoon)
+                        projected.canChooseEpicBoon &&
+                        (pendingBoon != null ||
+                            improvementCount <
+                                abilityImprovementCount(
+                                  draftLevel,
+                                  classAllocation,
+                                ) ||
+                            widget.character.canChooseEpicBoon &&
+                                !widget.character.pendingImprovements.any(
+                                  (key) => key.endsWith(' 19'),
+                                )))
                       OutlinedButton(
                         onPressed: chooseLevelBoon,
                         child: Text(

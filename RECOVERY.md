@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Level 19 alternative
+
+Original APK text explicitly offers another eligible feat in place of an Epic Boon. Advancement spends ordinary improvements first. A level 19 alternate grant records that the choice was spent, so the Profile picker cannot add a Boon later. Claiming the Boon through Profile clears only the level 19 credit. A wounded Fighter kept current HP and received Tough once. Clean analysis and 41 focused checks passed.
+
 ### Imported Wizard book ownership
 
 The recovered Spellbook and Memorize Spell controls establish that spellbook membership matters. Older user-entered and imported records may lack a class identifier. On advancement, the player may mark eligible levelled spells with Intelligence or no assigned ability as Wizard entries. Unmarked spells retain their prior preparation. Confirmed IDs are optional in the character document and survive edits and reload. Ownership is reconstructed from explicit review. Existing grants, tracked Sorcerer spells, inappropriate tiers and equipment references stay outside the review. Clean analysis and 33 focused tests passed.
