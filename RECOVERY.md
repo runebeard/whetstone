@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Magic Initiate at a class improvement
+
+The original feat and spell choices are reconstructed using the recovered spell metadata. The existing lesson picker now shares its list and ability selection with level-up. Source IDs separate each list from background, Human and invocation grants. A level 3 to 4 to 5 Fighter test learns two cantrips and a spell, spends the daily use, replaces the level-one spell and verifies that the spent use survives reload. Clean analysis and 44 focused checks passed.
+
 ### Training feat selections during advancement
 
 Skilled, Crafter and Musician use the recovered training catalog. Only untrained skills and tools are offered and the three choices are committed together. The sheet reads saved tool training from its features. The Musician widget check restores all three distinct instruments after saving. Repeated instances of Skilled still require review. Clean analysis and 88 focused tests passed.

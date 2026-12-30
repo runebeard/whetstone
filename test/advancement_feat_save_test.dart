@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/models/ability.dart';
+import 'package:whetstone/content/origin_grants.dart';
+import 'package:whetstone/content/warlock_invocations.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
@@ -11,6 +13,130 @@ import 'quick_create_test.dart' as quick;
 import 'quick_create_level_three_test.dart' as three;
 
 void main() {
+  testWidgets(
+    'Magic Initiate at an improvement restores two cantrips and the free cast',
+    (tester) async {
+      final fighter = three.third(BuiltInClass.fighter);
+      var hero = fighter.copyWith(
+        level: 3,
+        abilityScores: {...fighter.abilityScores, Ability.constitution: 15},
+        maxHp: 160,
+        currentHp: 130,
+      );
+      var session = CharacterSession.fromCharacter(hero);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: hero,
+            initialSession: session,
+            onCharacterChanged: (value) => hero = value,
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      expect(find.text('Choose Epic Boon'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '4',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+
+      await quick.scrollTap(tester, find.text('Choose a feat instead'));
+      await helpers.tap(tester, find.text('Magic Initiate'));
+      await helpers.tap(tester, find.text('Druid'));
+      await helpers.tap(tester, find.text('Wisdom'));
+      for (var i = 0; i < 3; i++) {
+        await helpers.tap(tester, find.byType(SimpleDialogOption).first);
+      }
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final saved = Character.fromJson(hero.toJson());
+      final choices = advancementMagicChoices(saved)['Druid']!;
+      expect(choices.take(2), ['Druid', 'wisdom']);
+      expect(choices.skip(2).toSet(), hasLength(3));
+      expect(availableLessonMagicClasses(saved), isNot(contains('Druid')));
+      final granted = saved.spells
+          .where(
+            (s) => s.id.startsWith(originGrantPrefix + advancementMagicSource),
+          )
+          .toList();
+      expect(granted.where((s) => s.isCantrip), hasLength(2));
+      expect(
+        granted.every((s) => s.prepared && s.castingAbility == Ability.wisdom),
+        true,
+      );
+      final firstLevel = granted.singleWhere((s) => s.level == 1);
+      expect(
+        session.characterState.resourceValues[firstLevel.freeCastResourceId],
+        1,
+      );
+      final reduced = session.characterState.copyWith(
+        resourceValues: {
+          ...session.characterState.resourceValues,
+          firstLevel.freeCastResourceId: 0,
+        },
+      );
+      final spent = CharacterSession(
+        characterState: reduced,
+        inventory: session.inventory,
+        archivedInventory: session.archivedInventory,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: saved,
+            initialSession: spent,
+            onCharacterChanged: (v) => hero = v,
+            onSessionChanged: (v) => session = v,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '5',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await quick.scrollTap(
+        tester,
+        find.byKey(const ValueKey('origin-replacement-advanceDruid-spell3')),
+      );
+      await helpers.tap(
+        tester,
+        find.byType(DropdownMenuItem<String>).hitTestable().at(1),
+      );
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final after = Character.fromJson(hero.toJson());
+      final replacement = after.spells.singleWhere(
+        (s) =>
+            s.id.startsWith(originGrantPrefix + advancementMagicSource) &&
+            s.level == 1,
+      );
+      expect(replacement.id, isNot(firstLevel.id));
+      expect(after.spells.any((s) => s.id == firstLevel.id), false);
+      final restored = CharacterSession.fromJson(
+        session.toJson(),
+      ).characterState;
+      expect(restored.resourceValues[replacement.freeCastResourceId], 0);
+      expect(
+        restored.resourceValues.containsKey(firstLevel.freeCastResourceId),
+        false,
+      );
+    },
+  );
+
   testWidgets(
     'Musician selects three new instruments and restores all training from a backup',
     (tester) async {

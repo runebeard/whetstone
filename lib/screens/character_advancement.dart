@@ -29,6 +29,7 @@ import '../models/ability.dart';
 import '../models/epic_boon.dart';
 import '../content/epic_boon_grants.dart';
 import 'epic_boon_picker.dart';
+import 'invocation_picker.dart';
 import '../models/character.dart';
 import '../models/character_action.dart';
 import '../models/character_origin.dart';
@@ -648,11 +649,24 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   }
 
   final pendingFeats = <String>{};
+  final initiateFeats = <String, Feature>{};
+
+  Set<String> get remainingInitiateLists {
+    final lists = availableLessonMagicClasses(widget.character);
+    final lesson = selectedLessonMagicFeature(widget.character);
+    if (lesson != null) lists.remove(parseWarlockLesson(lesson)?.choices.first);
+    for (final id in initiateFeats.keys) {
+      lists.remove(id.split(':').last);
+    }
+    return lists;
+  }
+
   static const advancementFeats = [
     'alert',
     'crafter',
     'healer',
     'lucky',
+    'magicInitiate',
     'musician',
     'skilled',
     'savageAttacker',
@@ -678,11 +692,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       ..removeWhere((key, _) => taken.contains(key));
   }
 
-  bool canSelectLevelFeat(String id) =>
-      !widget.character.hasOriginFeat(id) &&
-      !pendingFeats.contains(id) &&
-      (!warlockLessonTrainingFeats.contains(id) ||
-          trainingOptions(id).length >= 3);
+  bool canSelectLevelFeat(String id) => id == 'magicInitiate'
+      ? remainingInitiateLists.isNotEmpty
+      : !widget.character.hasOriginFeat(id) &&
+            !pendingFeats.contains(id) &&
+            (!warlockLessonTrainingFeats.contains(id) ||
+                trainingOptions(id).length >= 3);
 
   Future<Set<String>?> chooseTraining(String id) {
     final options = trainingOptions(id);
@@ -770,6 +785,19 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       ),
     );
     if (!mounted || selected == null) return;
+    if (selected == 'magicInitiate') {
+      final choices = await chooseMagicInitiateOptions(
+        context,
+        remainingInitiateLists,
+      );
+      if (!mounted || choices == null) return;
+      final id = 'magicInitiate:${choices.first}';
+      setState(() {
+        initiateFeats[id] = advancementMagicFeature(choices);
+        pendingFeats.add(id);
+      });
+      return;
+    }
     if (warlockLessonTrainingFeats.contains(selected)) {
       final choices = await chooseTraining(selected);
       if (!mounted || choices == null) return;
@@ -1222,11 +1250,36 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     var updatedOrigin = current.origin;
     final previousLessonFeature = selectedLessonMagicFeature(current);
     var nextLessonFeature = previousLessonFeature;
+    final revisedFeats = <String, Feature>{};
+    for (final choices in advancementMagicChoices(current).values) {
+      final slot = 'advance${choices.first}';
+      final next = [
+        ...choices.take(2),
+        for (var i = 1; i <= 3; i++)
+          originSpellReplacements['$slot.spell$i'] ?? choices[i + 1],
+      ];
+      final changed = [
+        for (var i = 2; i < 5; i++)
+          if (choices[i] != next[i]) i,
+      ].length;
+      if (changed == 0) continue;
+      if (changed > level - current.level ||
+          !validLessonChoices('magicInitiate', next)) {
+        showProgressionMessage(
+          'Review the Magic Initiate spell changes for the levels gained.',
+        );
+        return;
+      }
+      revisedFeats[advancementMagicFeature(choices).id] =
+          advancementMagicFeature(next);
+    }
     if (level > current.level && originSpellReplacements.isNotEmpty) {
       try {
         updatedOrigin = replaceMagicInitiateSpells(current, {
           for (final entry in originSpellReplacements.entries)
-            if (!entry.key.startsWith('lesson.')) entry.key: entry.value,
+            if (!entry.key.startsWith('lesson.') &&
+                !entry.key.startsWith('advance'))
+              entry.key: entry.value,
         }, level - current.level).origin;
         if (previousLessonFeature != null) {
           nextLessonFeature = replaceLessonMagicSpells(previousLessonFeature, {
@@ -1258,11 +1311,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       additionalClassLevels: allocation,
       origin: updatedOrigin,
       features: [
+        ...initiateFeats.values,
         for (final feature in current.features)
           if (feature.id == previousLessonFeature?.id)
             nextLessonFeature!
           else
-            feature,
+            revisedFeats[feature.id] ?? feature,
       ],
       subclasses: subclasses,
       divineOrder: divineOrder,
@@ -1390,6 +1444,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         pins.remove(previousLessonFeature.actionKey)) {
       pins.add(nextLessonFeature.actionKey);
     }
+    for (final entry in revisedFeats.entries) {
+      final old = current.features.firstWhere((f) => f.id == entry.key);
+      if (pins.remove(old.actionKey)) pins.add(entry.value.actionKey);
+    }
     final preparedWizards = preparedWizardIds(projected);
     final allSwaps = [
       ...[swap, discovery, bardSwap].nonNulls,
@@ -1513,12 +1571,15 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                 if (feature.id == previousLessonFeature?.id)
                   nextLessonFeature!
                 else
-                  feature,
+                  revisedFeats[feature.id] ?? feature,
               if (grantsBodyAndMind) bodyAndMindFeature,
               if (grantsPrimalChampion) primalChampionFeature,
               if (grapplerIncrease case final score?)
                 Character.grapplerFeature(score),
-              for (final id in pendingFeats)
+              ...initiateFeats.values,
+              for (final id in pendingFeats.where(
+                (id) => !initiateFeats.containsKey(id),
+              ))
                 Feature(
                   id: Character.advancementFeatId(id),
                   name: originFeats[id]!,
@@ -1577,6 +1638,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   origin.choices['${slot.key}.spell$n']!,
               ],
             ),
+      for (final choices in advancementMagicChoices(widget.character).values)
+        (
+          key: 'advance${choices.first}',
+          list: choices.first,
+          label: 'Level-up feat',
+          spells: choices.skip(2).toList(),
+        ),
       if (lesson != null)
         (
           key: 'lesson',
@@ -1901,10 +1969,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                       ),
                     for (final id in pendingFeats)
                       InputChip(
-                        label: Text('Feat · ${originFeats[id]}'),
+                        label: Text(
+                          'Feat · ${initiateFeats[id]?.name ?? originFeats[id]}',
+                        ),
                         onDeleted: () => setState(() {
                           pendingFeats.remove(id);
                           featTraining.remove(id);
+                          initiateFeats.remove(id);
                         }),
                       ),
                     if (pendingFeats.contains('tough'))

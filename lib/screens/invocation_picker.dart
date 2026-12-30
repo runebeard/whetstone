@@ -102,65 +102,13 @@ mixin InvocationPicker<T extends StatefulWidget> on State<T> {
     return invocation.forCantrip(spell);
   }
 
-  Future<String?> pickLessonMagicOption(
-    String title,
-    Map<String, String> options,
-  ) => showDialog<String>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: Text(title),
-      children: [
-        for (final option in options.entries)
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, option.key),
-            child: Text(option.value),
-          ),
-        SimpleDialogOption(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-      ],
-    ),
-  );
-
   Future<Feature?> chooseLessonMagicInitiate() async {
-    final list = await pickLessonMagicOption('Magic Initiate · Spell List', {
-      for (final item in availableLessonMagicClasses(character)) item: item,
-    });
-    if (!mounted || list == null) return null;
-    final ability = await pickLessonMagicOption(
-      'Magic Initiate · Casting Ability',
-      {
-        for (final ability in [
-          Ability.intelligence,
-          Ability.wisdom,
-          Ability.charisma,
-        ])
-          ability.name: ability.label,
-      },
+    final choices = await chooseMagicInitiateOptions(
+      context,
+      availableLessonMagicClasses(character),
     );
-    if (!mounted || ability == null) return null;
-    final names = <String>[];
-    for (var i = 0; i < 3; i++) {
-      final spell = await pickLessonMagicOption(
-        i == 2
-            ? 'Magic Initiate · Level 1 Spell'
-            : 'Magic Initiate · Cantrip ${i + 1}',
-        {
-          for (final entry in originSpellMetadata.entries)
-            if (entry.value['level'] == (i == 2 ? 1 : 0) &&
-                (entry.value['classes'] as List).contains(list) &&
-                !names.contains(entry.key))
-              entry.key: entry.key,
-        },
-      );
-      if (!mounted || spell == null) return null;
-      names.add(spell);
-    }
-    final feature = warlockLessonFeature(
-      'magicInitiate',
-      choices: [list, ability, ...names],
-    );
+    if (!mounted || choices == null) return null;
+    final feature = warlockLessonFeature('magicInitiate', choices: choices);
     return eligibleWarlockLessonFeature(character, feature) ? feature : null;
   }
 
@@ -184,4 +132,65 @@ mixin InvocationPicker<T extends StatefulWidget> on State<T> {
       ],
     ),
   );
+}
+
+Future<List<String>?> chooseMagicInitiateOptions(
+  BuildContext context,
+  Set<String> lists,
+) async {
+  Future<String?> pickLessonMagicOption(
+    String title,
+    Map<String, String> options,
+  ) => showDialog<String>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      title: Text(title),
+      children: [
+        for (final option in options.entries)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, option.key),
+            child: Text(option.value),
+          ),
+        SimpleDialogOption(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+      ],
+    ),
+  );
+
+  final list = await pickLessonMagicOption('Magic Initiate · Spell List', {
+    for (final item in lists) item: item,
+  });
+  if (!context.mounted || list == null) return null;
+  final ability = await pickLessonMagicOption(
+    'Magic Initiate · Casting Ability',
+    {
+      for (final ability in [
+        Ability.intelligence,
+        Ability.wisdom,
+        Ability.charisma,
+      ])
+        ability.name: ability.label,
+    },
+  );
+  if (!context.mounted || ability == null) return null;
+  final names = <String>[];
+  for (var i = 0; i < 3; i++) {
+    final spell = await pickLessonMagicOption(
+      i == 2
+          ? 'Magic Initiate · Level 1 Spell'
+          : 'Magic Initiate · Cantrip ${i + 1}',
+      {
+        for (final entry in originSpellMetadata.entries)
+          if (entry.value['level'] == (i == 2 ? 1 : 0) &&
+              (entry.value['classes'] as List).contains(list) &&
+              !names.contains(entry.key))
+            entry.key: entry.key,
+      },
+    );
+    if (!context.mounted || spell == null) return null;
+    names.add(spell);
+  }
+  return [list, ability, ...names];
 }

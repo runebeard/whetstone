@@ -47,6 +47,62 @@ const speciesTraitGuidance = {
 
 const warlockLessonSpellSource = 'feat:lesson';
 
+const advancementMagicSource = 'feat:advancement:';
+
+Feature advancementMagicFeature(List<String> choices) {
+  if (!validLessonChoices('magicInitiate', choices)) {
+    throw ArgumentError(
+      'Choose a casting ability, two different cantrips and one level 1 spell from one eligible list.',
+    );
+  }
+  final list = choices.first;
+  final ability = Ability.values.byName(choices[1]);
+  return Feature(
+    id: [
+      Character.advancementFeatId('magicInitiate'),
+      ...choices.map(Uri.encodeComponent),
+    ].join('/'),
+    name: 'Magic Initiate · $list',
+    summary:
+        '${ability.label} · ${choices.skip(2).join(', ')}. ${originFeatGuidance["magicInitiate"]}',
+  );
+}
+
+Map<String, List<String>> advancementMagicChoices(Character character) {
+  final prefix = '${Character.advancementFeatId('magicInitiate')}/';
+  final result = <String, List<String>>{};
+  for (final feature in character.features) {
+    if (!feature.id.startsWith(prefix)) continue;
+    try {
+      final choices = feature.id
+          .substring(prefix.length)
+          .split('/')
+          .map(Uri.decodeComponent)
+          .toList();
+      if (validLessonChoices('magicInitiate', choices)) {
+        result[choices.first] = choices;
+      }
+    } on FormatException {
+      continue;
+    } on ArgumentError {
+      continue;
+    }
+  }
+  return result;
+}
+
+List<(String, String, Ability, int)> featSpellGrants(Character character) => [
+  ...warlockLessonSpellGrants(character),
+  for (final choices in advancementMagicChoices(character).values)
+    for (var i = 2; i < 5; i++)
+      (
+        '$advancementMagicSource${choices.first}',
+        choices[i],
+        Ability.values.byName(choices[1]),
+        i == 4 ? 1 : 0,
+      ),
+];
+
 List<(String, String, Ability, int)> warlockLessonSpellGrants(
   Character character,
 ) {
@@ -63,7 +119,7 @@ List<(String, String, Ability, int)> warlockLessonSpellGrants(
 
 List<(String, String, Ability, int)> originSpellGrants(Character character) {
   final origin = character.origin;
-  final result = warlockLessonSpellGrants(character);
+  final result = featSpellGrants(character);
   if (origin == null || !origin.managedGrants) return result;
   void add(String source, String name, Ability ability, [int uses = 0]) {
     if (originSpellMetadata.containsKey(name)) {
@@ -213,6 +269,16 @@ String previousOriginFreeCastId(
   Character next,
   String resourceId,
 ) {
+  final oldChoices = advancementMagicChoices(previous);
+  for (final entry in advancementMagicChoices(next).entries) {
+    final source = '$advancementMagicSource${entry.key}';
+    final old = oldChoices[entry.key];
+    if (old != null &&
+        resourceId ==
+            'whetstone:free-cast:${originSpellId(source, entry.value.last)}') {
+      return 'whetstone:free-cast:${originSpellId(source, old.last)}';
+    }
+  }
   final previousLesson = selectedLessonMagicFeature(previous);
   final nextLesson = selectedLessonMagicFeature(next);
   final oldLesson = previousLesson == null
@@ -355,31 +421,34 @@ Character withHeroicWarriorResource(Character character) {
 }
 
 Character withWarlockLessonSpellGrants(Character character) {
-  const spellPrefix = '$originGrantPrefix$warlockLessonSpellSource:spell:';
-  const resourcePrefix = 'whetstone:free-cast:$spellPrefix';
-  final grants = warlockLessonSpellGrants(character);
+  bool managed(String id) =>
+      id.startsWith('$originGrantPrefix$warlockLessonSpellSource:spell:') ||
+      id.startsWith('$originGrantPrefix$advancementMagicSource');
+  bool managedPool(String id) =>
+      id.startsWith('whetstone:free-cast:') &&
+      managed(id.substring('whetstone:free-cast:'.length));
+  final grants = featSpellGrants(character);
   final expected = {
     for (final grant in grants) originSpellId(grant.$1, grant.$2),
   };
   final removed = {
     for (final spell in character.spells)
-      if (spell.id.startsWith(spellPrefix) && !expected.contains(spell.id))
-        spell.actionKey,
+      if (managed(spell.id) && !expected.contains(spell.id)) spell.actionKey,
   };
   if (grants.isEmpty &&
       removed.isEmpty &&
-      !character.resources.any((r) => r.id.startsWith(resourcePrefix))) {
+      !character.resources.any((r) => managedPool(r.id))) {
     return character;
   }
   return character.copyWith(
     spells: [
       for (final spell in character.spells)
-        if (!spell.id.startsWith(spellPrefix)) spell,
+        if (!managed(spell.id)) spell,
       for (final grant in grants) originSpell(grant.$1, grant.$2, grant.$3),
     ],
     resources: [
       for (final resource in character.resources)
-        if (!resource.id.startsWith(resourcePrefix)) resource,
+        if (!managedPool(resource.id)) resource,
       for (final grant in grants)
         if (grant.$4 > 0)
           CharacterResource(

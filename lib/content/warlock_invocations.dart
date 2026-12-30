@@ -238,7 +238,7 @@ Map<String, String> warlockLessonTrainingCatalog(String feat) => {
     'tool:$tool': tool,
 };
 
-bool _validLessonChoices(String feat, List<String> choices) {
+bool validLessonChoices(String feat, List<String> choices) {
   if (!warlockLessonFeats.contains(feat)) return false;
   if (feat == 'magicInitiate') {
     if (choices.length != 5 ||
@@ -270,7 +270,7 @@ bool _validLessonChoices(String feat, List<String> choices) {
   final parts = feature.id.substring(prefix.length).split('/');
   try {
     final choices = parts.skip(1).map(Uri.decodeComponent).toList();
-    if (_validLessonChoices(parts.first, choices)) {
+    if (validLessonChoices(parts.first, choices)) {
       return (feat: parts.first, choices: choices);
     }
   } on FormatException {
@@ -284,7 +284,7 @@ bool _validLessonChoices(String feat, List<String> choices) {
 String? warlockLessonFeat(Feature feature) => parseWarlockLesson(feature)?.feat;
 
 Feature warlockLessonFeature(String feat, {List<String> choices = const []}) {
-  if (!_validLessonChoices(feat, choices)) {
+  if (!validLessonChoices(feat, choices)) {
     throw ArgumentError('Choose valid Origin feat options.');
   }
   final invocation = WarlockInvocation.lessonsOfTheFirstOnes;
@@ -335,6 +335,8 @@ Map<String, String> warlockLessonTrainingOptions(
 Set<String> availableLessonMagicClasses(Character character) {
   final origin = character.origin;
   return {'Cleric', 'Druid', 'Wizard'}.difference({
+    for (final choices in advancementMagicChoices(character).values)
+      choices.first,
     if (origin != null)
       for (final slot in origin.featSlots.entries)
         if (slot.value == 'magicInitiate') ?origin.magicClassFor(slot.key),
@@ -395,7 +397,7 @@ Set<String> availableWarlockLessonFeats(Character character) {
       if (!existing.contains(feat) &&
           (feat == 'skilled' ||
               feat == 'magicInitiate' ||
-              character.origin?.hasFeat(feat) != true) &&
+              !character.hasOriginFeat(feat)) &&
           (feat != 'magicInitiate' ||
               availableLessonMagicClasses(character).isNotEmpty) &&
           (!warlockLessonTrainingFeats.contains(feat) ||
