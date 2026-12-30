@@ -4016,7 +4016,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final addSpell = find.byKey(const ValueKey('advancement-add-spell'));
-    await tester.ensureVisible(addSpell);
+    await tester.scrollUntilVisible(
+      addSpell,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(addSpell);
     await tester.pumpAndSettle();
