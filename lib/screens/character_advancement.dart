@@ -5,6 +5,8 @@ import '../content/origin_grants.dart';
 import '../content/origin_equipment.dart';
 import '../content/origin_spell_metadata.dart';
 import '../content/paladin_spells.dart';
+import '../content/druidic_warrior.dart';
+import '../widgets/warrior_cantrips_dialog.dart';
 import '../content/quick_create.dart'
     show
         fullPreparationClasses,
@@ -659,6 +661,57 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       earnedImprovements(level, allocation).length;
 
   final pendingStyles = <String, FightingStyleChoice>{};
+  final warriorPicks = <String, Set<String>>{};
+
+  Future<void> chooseWarriorCantrips(String source, String style) async {
+    final ranger = source == 'Ranger';
+    final names = await showDialog<Set<String>>(
+      context: context,
+      builder: (context) => WarriorCantripsDialog(
+        style: style,
+        characterClass: source,
+        sourceClass: ranger ? 'Druid' : 'Cleric',
+        castingAbility: ranger ? 'Wisdom' : 'Charisma',
+        options: ranger ? druidicWarriorOptions : blessedWarriorOptions,
+        current: warriorPicks[source] ?? const {},
+        existing: false,
+      ),
+    );
+    if (!mounted || names == null) return;
+    setState(() {
+      pendingStyles.remove(source);
+      warriorPicks[source] = names;
+    });
+  }
+
+  Character grantWarriorCantrips(Character advanced) {
+    var result = advanced;
+    for (final entry in warriorPicks.entries) {
+      if (!result.unspentStyleGrants.contains(entry.key)) continue;
+      final ranger = entry.key == 'Ranger';
+      result = ranger
+          ? withRangerSpellGrants(
+              chooseDruidicWarrior(
+                result,
+                entry.value,
+                confirmedStyle: true,
+                replacementAvailable: false,
+              ),
+            )
+          : chooseBlessedWarrior(result, entry.value);
+      final prefix = ranger
+          ? druidicWarriorSpellPrefix
+          : blessedWarriorSpellPrefix;
+      result = result.copyWith(
+        initiallyPinnedActionKeys: {
+          ...result.initiallyPinnedActionKeys,
+          for (final spell in result.spells)
+            if (spell.id.startsWith(prefix)) spell.actionKey,
+        },
+      );
+    }
+    return result;
+  }
 
   Character applyPendingStyles(Character draft) {
     var result = draft;
@@ -680,6 +733,25 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       final options = FightingStyleChoice.values
           .where((style) => style.availableOn(draft))
           .toList();
+      if (source == 'Ranger' || source == 'Paladin') {
+        final style = source == 'Ranger'
+            ? 'Druidic Warrior'
+            : 'Blessed Warrior';
+        final picks = warriorPicks[source];
+        if (picks != null) {
+          yield InputChip(
+            label: Text('$style · ${picks.join(", ")}'),
+            onPressed: () => chooseWarriorCantrips(source, style),
+            onDeleted: () => setState(() => warriorPicks.remove(source)),
+          );
+          continue;
+        }
+        yield TextButton(
+          key: ValueKey('advancement-warrior-$source'),
+          onPressed: () => chooseWarriorCantrips(source, style),
+          child: Text('Choose $style cantrips'),
+        );
+      }
       if (options.length <= 1) continue;
       final selected = options.contains(pendingStyles[source])
           ? pendingStyles[source]!
@@ -1761,7 +1833,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       );
       return;
     }
-    Navigator.pop(context, updated);
+    Navigator.pop(context, grantWarriorCantrips(updated));
   }
 
   Iterable<Widget> magicInitiateReplacementControls() sync* {

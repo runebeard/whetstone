@@ -22,6 +22,64 @@ Character fighter() => seedCharacters.first.copyWith(
 );
 
 void main() {
+  for (final (source, style, other) in [
+    ('Paladin', 'Blessed Warrior', 'Sacred Flame'),
+    ('Ranger', 'Druidic Warrior', 'Druidcraft'),
+  ]) {
+    testWidgets(
+      'Level 2 $source can earn $style with two pinned class cantrips',
+      (tester) async {
+        final hero = seedCharacters.first.copyWith(
+          characterClass: source,
+          level: 1,
+          spells: [],
+          subclasses: {},
+          resources: [],
+        );
+        Character? saved;
+        await routes.open(
+          tester,
+          CharacterAdvancement(character: hero),
+          (v) => saved = v,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('advancement-level')),
+          '2',
+        );
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        await quick.scrollTap(
+          tester,
+          find.text('Apply level-up HP and proficiency'),
+        );
+
+        final prefix = style.toLowerCase().replaceAll(' ', '-');
+        await quick.scrollTap(
+          tester,
+          find.byKey(ValueKey('advancement-warrior-$source')),
+        );
+        for (final value in ['Guidance', other, 'style']) {
+          await helpers.tap(tester, find.byKey(ValueKey('$prefix-$value')));
+        }
+        await helpers.tap(tester, find.text('Save $style cantrips'));
+        await quick.scrollTap(tester, find.text('Save Advancement'));
+        final restored = Character.fromJson(saved!.toJson());
+        expect(restored.unspentStyleGrants, isNot(contains(source)));
+        expect(restored.level, 2);
+        final learned = restored.spells.where((s) => s.id.contains('$prefix:'));
+        expect(
+          learned.map((s) => s.name),
+          unorderedEquals(['Guidance', other]),
+        );
+        expect(
+          restored.initiallyPinnedActionKeys,
+          containsAll(learned.map((s) => s.actionKey)),
+        );
+        expect(restored.currentHp, hero.currentHp);
+      },
+    );
+  }
+
   testWidgets(
     'Champion 10 picks a second distinct style and retains the Fighter grant after reload',
     (tester) async {

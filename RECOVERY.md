@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Warrior cantrips during advancement
+
+Level 2 Rangers and Paladins can use their earned style on two cantrips from the existing Druid and Cleric choices. Both require confirmation, create the class spell grants, pin both actions and persist the grant source. Verified both paths through the form on reload. Replacement remains in Profile to share the already-earned credit counters. Clean analysis and 132 targeted tests passed.
+
 ### Wizard and Warlock class spells during advancement
 
 The APK names Spell Mastery, Signature Spells and Mystic Arcanum. Quick Create and Advance Character now share their eligible spell pickers. Advancement protects existing grants when filling empty tiers and checks edited spellbooks again on save. Wizard 19 to 20 and Warlock 12 to 13 restore the selections without healing. Analysis clean and 27 targeted tests passed.
