@@ -30,6 +30,7 @@ extension _ArmourActions on _CharacterOverviewState {
     if (activeWildShape != null) return;
     final reference = await loadBeta5EquipmentReference();
     if (!mounted || activeWildShape != null) return;
+    final training = ClassEquipmentTraining.of(character);
     final referenceArmour = {
       for (final item in reference)
         if (item.armourDetails != null)
@@ -177,6 +178,15 @@ extension _ArmourActions on _CharacterOverviewState {
                 ),
                 const SizedBox(height: 12),
                 Text('Armor Class $total'),
+                if (armor != null && !training.armour.contains(armor.category))
+                  Text(
+                    'Class training does not cover ${before[body].name}. Confirm another source of training. Otherwise resolve untrained armor and spellcasting restrictions at the table.',
+                  ),
+                if (shieldDetails != null &&
+                    !training.armour.contains(ArmourCategory.shield))
+                  Text(
+                    'Confirm shield training from another source before including the +${shieldDetails.armourClassBonus} AC. Select No shield to leave it out.',
+                  ),
                 if (character.hasDefenseStyle && armor != null)
                   Text(
                     'Defense adds +1 separately · Effective AC ${total + 1} before magic items and spells.',

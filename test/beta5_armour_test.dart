@@ -16,6 +16,56 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  for (final label in ['Wizard', 'Ranger', 'Cleric']) {
+    testWidgets(
+      '$label checks Shield training before applying AC and preserves equipped gear on cancel',
+      (tester) async {
+        final reference = (await tester.runAsync(loadBeta5EquipmentReference))!;
+        final hero = seedCharacters.first.copyWith(
+          characterClass: label,
+          level: 3,
+          additionalClassLevels: const {},
+        );
+        final initial = CharacterSession(
+          characterState: CharacterState.fromCharacter(hero),
+          inventory: [
+            for (final item in reference)
+              if (['Chain Shirt', 'Shield'].contains(item.name))
+                item.copyWith(equipped: false),
+          ],
+          archivedInventory: [],
+          isInCombat: false,
+        );
+        var saved = initial;
+        await lucky.show(
+          tester,
+          hero,
+          saved,
+          SequenceDiceRoller([]),
+          (value) => saved = value,
+        );
+        await helpers.tap(tester, find.byTooltip('Armor and shield'));
+        expect(find.textContaining('Confirm shield training'), findsNothing);
+        await helpers.tap(tester, find.text('No shield'));
+        await helpers.tap(tester, find.text('Shield').last);
+        await helpers.tap(tester, find.text('No armor'));
+        await helpers.tap(tester, find.text('Chain Shirt').last);
+        final message = label == 'Wizard' ? findsOneWidget : findsNothing;
+        expect(find.textContaining('Confirm shield training'), message);
+        expect(
+          find.textContaining('Class training does not cover Chain Shirt'),
+          message,
+        );
+        await helpers.tap(tester, find.text('Cancel'));
+        expect(saved.inventory.where((i) => i.equipped), isEmpty);
+        expect(
+          saved.characterState.armourClass,
+          initial.characterState.armourClass,
+        );
+      },
+    );
+  }
+
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
     'recovered armor records use the correct Dexterity and Shield rules',
@@ -119,6 +169,11 @@ void main() {
     await helpers.tap(tester, find.text('Chain Mail').last);
     await helpers.tap(tester, find.text('No shield'));
     await helpers.tap(tester, find.text('Shield').last);
+    expect(
+      find.textContaining('Class training does not cover Chain Mail'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Confirm shield training'), findsNothing);
     expect(find.textContaining('Speed reduced by 10 ft.'), findsOneWidget);
     await helpers.tap(tester, find.text('Apply AC 18'));
     expect(
