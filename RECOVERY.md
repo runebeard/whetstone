@@ -528,6 +528,15 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Level-up choice and save acceptance
+
+The captured APK contains earned feat milestones, editable spellbook choices, calculated maximum HP and the alternative to an Epic Boon. The automated checks cover the built-in level-up scope in PLANS.md. They do not claim visual identity with every original screen or compatibility with untested third-party content.
+
+- All twelve built-in classes advanced from level 3 to 4 through Profile with a live session. Portable export and import kept origin, subclass, scores, skill training, current and temporary HP, earlier spells and preparation, casting abilities, pins, equipped gear, attunement, remaining charges, archived gear and an independently tracked resource. Each deferred improvement was attached to the correct class.
+- A separate Wizard saved at levels 4 and 5 and reopened the app after both saves using the character and session repositories. A reviewed legacy spell survived preparation, a deferred milestone bought Tough, an existing concentration timer continued and the new spell was prepared. The attuned focus retained its spent charges. The original wound remained, newly gained slots became available, and previously spent slots stayed spent.
+- The focused advancement group covered feat and ability alternatives, imported spells, high-level class spells, spell ownership and swaps, and portable character documents. Analysis clean and 127 focused tests passed.
+- The verified milestones for Wizard Savant, feat choices, Magic Initiate, deferred improvements, high-level spell grants and level 19 alternatives are on the recovery branch. Physical devices and original backup layouts remain a separate verification area.
+
 ### Improvement save checks
 
 The character sheet keeps spent ability improvement milestones separately from deferred ones. Editing a class allocation can put an unspent choice on hold, and revisiting a spent class level cannot issue the same choice twice. Older saves retain the previously reached class levels as the baseline. A Fighter who took Alert and Tough retained both through JSON reload and level correction. Clean analysis and 60 targeted tests passed.
