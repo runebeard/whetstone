@@ -113,6 +113,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   ];
   final classSpellReplacements = <BuiltInClass, (Spell, Spell)>{};
   final savantChoices = <int, String>{};
+  late final reviewedWizardIds = {...widget.character.wizardBookIds};
   Set<String>? wizardPreparations;
   final preparationSelections = {
     for (final type in advancementCasters) type: <String>{},
@@ -350,21 +351,45 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       preparedCatalogSpell(BuiltInClass.wizard, name),
   ];
 
-  List<Spell> wizardPreparationOptions() => [
+  bool eligibleBookSpell(Spell spell, Character projected) {
+    final level = projected.levelInClass('Wizard');
+    return level > 0 &&
+        spell.level >= 1 &&
+        spell.level <= ((level + 1) ~/ 2).clamp(1, 9) &&
+        !spell.isClassGrant &&
+        !spell.isInventoryScrollReference &&
+        !spell.isMagicItemReference &&
+        !projected.isAlwaysPreparedSpell(spell) &&
+        (spell.castingAbility == null ||
+            spell.castingAbility == Ability.intelligence) &&
+        !widget.character.sorcererSpellIds.contains(spell.id);
+  }
+
+  bool catalogWizardSpell(Spell spell) =>
+      spell.id.startsWith(preparedCatalogSpellPrefix(BuiltInClass.wizard));
+
+  bool foreignCatalogSpell(Spell spell) => BuiltInClass.values.any(
+    (type) =>
+        type != BuiltInClass.wizard &&
+        spell.id.startsWith(preparedCatalogSpellPrefix(type)),
+  );
+
+  List<Spell> wizardPreparationOptions(Character projected) => [
     ...wizardChoices(),
     for (final spell in spells)
-      if (!spell.isCantrip &&
-          !spell.prepared &&
-          !spell.isClassGrant &&
-          spell.id.startsWith(preparedCatalogSpellPrefix(BuiltInClass.wizard)))
+      if (!spell.prepared &&
+          eligibleBookSpell(spell, projected) &&
+          (catalogWizardSpell(spell) ||
+              (reviewedWizardIds.contains(spell.id) &&
+                  !foreignCatalogSpell(spell))))
         spell,
   ];
 
   Set<String> preparedWizardIds(Character projected) {
     final gain = wizardPreparationGain(projected);
-    final eligible = wizardPreparationOptions()
-        .map((spell) => spell.id)
-        .toSet();
+    final eligible = wizardPreparationOptions(
+      projected,
+    ).map((spell) => spell.id).toSet();
     return (wizardPreparations == null
             ? wizardChoices().map((spell) => spell.id)
             : wizardPreparations!.where(eligible.contains))
@@ -1701,6 +1726,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
             ?cantripReplacements[BuiltInClass.cleric]?.$2.id,
             ...addedCantrips[BuiltInClass.cleric]!.map((spell) => spell.id),
           },
+          wizardBookIds: {
+            for (final spell in spells)
+              if (reviewedWizardIds.contains(spell.id) &&
+                  !replacements.containsKey(spell.id))
+                spell.id,
+          },
           sorcererSpellIds: {
             for (final spell in spells)
               if (current.sorcererSpellIds.contains(spell.id))
@@ -2946,10 +2977,47 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final gain = wizardPreparationGain(projected);
     if (gain == 0) return;
     final prepared = preparedWizardIds(projected);
+    final unclassified = spells
+        .where(
+          (s) =>
+              !s.prepared &&
+              !catalogWizardSpell(s) &&
+              eligibleBookSpell(s, projected) &&
+              !foreignCatalogSpell(s),
+        )
+        .toList();
+    if (unclassified.isNotEmpty) {
+      yield ExpansionTile(
+        key: const ValueKey('wizard-review-book'),
+        title: const Text('Review imported spellbook entries'),
+        subtitle: const Text(
+          'Confirm which spells belong to your Wizard. This keeps their IDs and casting details.',
+        ),
+        children: [
+          for (final spell in unclassified)
+            CheckboxListTile(
+              key: ValueKey('wizard-book-${spell.id}'),
+              title: Text(spell.name),
+              subtitle: Text(
+                'Level ${spell.level} · ${spell.castingAbility?.label ?? "Casting ability unspecified"}',
+              ),
+              value: reviewedWizardIds.contains(spell.id),
+              onChanged: (yes) => setState(() {
+                if (yes == true) {
+                  reviewedWizardIds.add(spell.id);
+                } else {
+                  reviewedWizardIds.remove(spell.id);
+                  wizardPreparations?.remove(spell.id);
+                }
+              }),
+            ),
+        ],
+      );
+    }
     yield ExpansionTile(
       title: Text('Wizard preparations · ${prepared.length}/$gain'),
       children: [
-        for (final spell in wizardPreparationOptions())
+        for (final spell in wizardPreparationOptions(projected))
           CheckboxListTile(
             title: Text(spell.name),
             subtitle: Text('Level ${spell.level}'),

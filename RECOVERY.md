@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Imported Wizard book ownership
+
+The recovered Spellbook and Memorize Spell controls establish that spellbook membership matters. Older user-entered and imported records may lack a class identifier. On advancement, the player may mark eligible levelled spells with Intelligence or no assigned ability as Wizard entries. Unmarked spells retain their prior preparation. Confirmed IDs are optional in the character document and survive edits and reload. Ownership is reconstructed from explicit review. Existing grants, tracked Sorcerer spells, inappropriate tiers and equipment references stay outside the review. Clean analysis and 33 focused tests passed.
+
 ### Warrior cantrips during advancement
 
 Level 2 Rangers and Paladins can use their earned style on two cantrips from the existing Druid and Cleric choices. Both require confirmation, create the class spell grants, pin both actions and persist the grant source. Verified both paths through the form on reload. Replacement remains in Profile to share the already-earned credit counters. Clean analysis and 132 targeted tests passed.

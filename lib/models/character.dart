@@ -102,6 +102,8 @@ class Character {
   final Set<String> clericCantripIds;
   final Set<String> druidCantripIds;
   final Set<String> sorcererSpellIds;
+  // Explicit spellbook ownership for imported or hand-entered spells.
+  final Set<String> wizardBookIds;
   final Set<String> wizardMasteredSpellIds;
   final Set<String> wizardSignatureSpellIds;
   final int? warlockInvocationThroughLevel;
@@ -281,6 +283,7 @@ class Character {
     this.clericCantripIds = const {},
     this.druidCantripIds = const {},
     this.sorcererSpellIds = const {},
+    this.wizardBookIds = const {},
     this.wizardMasteredSpellIds = const {},
     this.wizardSignatureSpellIds = const {},
     this.warlockInvocationThroughLevel,
@@ -364,6 +367,7 @@ class Character {
     Set<String>? clericCantripIds,
     Set<String>? druidCantripIds,
     Set<String>? sorcererSpellIds,
+    Set<String>? wizardBookIds,
     Set<String>? wizardMasteredSpellIds,
     Set<String>? wizardSignatureSpellIds,
     int? warlockInvocationThroughLevel,
@@ -445,6 +449,7 @@ class Character {
       clericCantripIds: clericCantripIds ?? this.clericCantripIds,
       druidCantripIds: druidCantripIds ?? this.druidCantripIds,
       sorcererSpellIds: sorcererSpellIds ?? this.sorcererSpellIds,
+      wizardBookIds: wizardBookIds ?? this.wizardBookIds,
       wizardMasteredSpellIds:
           wizardMasteredSpellIds ?? this.wizardMasteredSpellIds,
       wizardSignatureSpellIds:
@@ -572,6 +577,7 @@ class Character {
         'druidCantripIds': druidCantripIds.toList(),
       if (sorcererSpellIds.isNotEmpty)
         'sorcererSpellIds': sorcererSpellIds.toList(),
+      if (wizardBookIds.isNotEmpty) 'wizardBookIds': wizardBookIds.toList(),
       if (wizardMasteredSpellIds.isNotEmpty)
         'wizardMasteredSpellIds': wizardMasteredSpellIds.toList(),
       if (wizardSignatureSpellIds.isNotEmpty)
@@ -760,6 +766,9 @@ class Character {
       druidCantripIds: (json['druidCantripIds'] as List<Object?>? ?? const [])
           .cast<String>()
           .toSet(),
+      wizardBookIds: (json['wizardBookIds'] is List
+          ? (json['wizardBookIds'] as List).whereType<String>().toSet()
+          : const <String>{}),
       wizardMasteredSpellIds:
           (json['wizardMasteredSpellIds'] as List<Object?>? ?? const [])
               .whereType<String>()

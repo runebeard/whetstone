@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/models/ability.dart';
+import 'package:whetstone/models/spell.dart';
 import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/character_session.dart';
@@ -18,7 +19,147 @@ import 'quick_create_level_three_test.dart' as three;
 import 'quick_create_level_two_test.dart' as routes;
 
 const wizard = BuiltInClass.wizard;
+Character startingWizard() {
+  final origin = quickOrigin(wizard);
+  const level = 3;
+  final book = quickDefaultSpells(
+    wizard,
+    origin,
+    1,
+    4 + 2 * level,
+    startingLevel: level,
+  );
+  final savant = <String>[];
+  final tier = (level + 1) ~/ 2;
+  for (var index = 0; index < tier; index++) {
+    savant.add(
+      quickWizardSavantOptions(
+        origin,
+        level,
+        selectionIndex: index,
+      ).firstWhere((name) => !book.contains(name) && !savant.contains(name)),
+    );
+  }
+  final cantripCount = quickCantripCount(wizard, startingLevel: level);
+  final character = buildQuickCharacter(
+    selected: wizard,
+    origin: origin,
+    scores: quickScores(wizard),
+    skills: quickClassSkills(wizard, origin),
+    cantrips: quickDefaultSpells(wizard, origin, 0, cantripCount),
+    spells: book,
+    savantSpells: savant,
+    startingLevel: level,
+    subclass: wizard.basicRulesSubclass,
+    name: 'Evoker $level',
+    id: 'wizard',
+  );
+  return character;
+}
+
 void main() {
+  testWidgets('A legacy spell needs explicit ownership and survives reload', (
+    tester,
+  ) async {
+    final wizardBase = startingWizard();
+    const imported = Spell(
+      id: 'legacy:book:old',
+      name: 'Warding Letters',
+      level: 1,
+      prepared: false,
+      summary: 'Preserve this note.',
+    );
+    final current = wizardBase.copyWith(
+      spells: [
+        ...wizardBase.spells,
+        imported,
+        const Spell(
+          id: 'legacy:wisdom',
+          name: 'Other prayer',
+          level: 1,
+          prepared: false,
+          summary: '',
+          castingAbility: Ability.wisdom,
+        ),
+        const Spell(
+          id: 'legacy:ninth',
+          name: 'Beyond this tier',
+          level: 9,
+          prepared: false,
+          summary: '',
+        ),
+        const Spell(
+          id: 'legacy:sorc',
+          name: 'A different list',
+          level: 1,
+          prepared: false,
+          summary: '',
+          castingAbility: Ability.intelligence,
+        ),
+        const Spell(
+          id: 'legacy:unclaimed',
+          name: 'Other notebook',
+          level: 1,
+          prepared: false,
+          summary: '',
+        ),
+      ],
+      sorcererSpellIds: {'legacy:sorc'},
+    );
+    final old = current.toJson()..remove('wizardBookIds');
+    Character? result;
+    await routes.open(
+      tester,
+      CharacterAdvancement(character: Character.fromJson(old)),
+      (v) => result = v,
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('advancement-level')),
+      '4',
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await quick.scrollTap(
+      tester,
+      find.text('Apply level-up HP and proficiency'),
+    );
+    await quick.scrollTap(
+      tester,
+      find.text('Review imported spellbook entries'),
+    );
+    expect(
+      find.byKey(const ValueKey('wizard-book-legacy:wisdom')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('wizard-book-legacy:ninth')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('wizard-book-legacy:sorc')), findsNothing);
+    await helpers.tap(
+      tester,
+      find.byKey(const ValueKey('wizard-book-legacy:book:old')),
+    );
+    await quick.scrollTap(tester, find.text('Wizard preparations · 0/1'));
+    await helpers.tap(
+      tester,
+      find.widgetWithText(CheckboxListTile, 'Warding Letters').last,
+    );
+    await quick.scrollTap(tester, find.text('Save Advancement'));
+    final saved = Character.fromJson(result!.toJson());
+    expect(saved.wizardBookIds, {imported.id});
+    final prepared = saved.spells.singleWhere((s) => s.id == imported.id);
+    expect(prepared.prepared, true);
+    expect(prepared.summary, imported.summary);
+    expect(
+      saved.spells
+          .where((s) => s.id.startsWith('legacy:') && s.id != imported.id)
+          .any((s) => s.prepared),
+      false,
+    );
+    expect(saved.copyWith(currentHp: 1).wizardBookIds, {imported.id});
+  });
+
   testWidgets('Bard can add a class cantrip without changing existing spells', (
     tester,
   ) async {
@@ -57,43 +198,7 @@ void main() {
   testWidgets(
     'Wizard stores ordinary book gains separately from new preparations',
     (tester) async {
-      final origin = quickOrigin(wizard);
-      const level = 3;
-      final book = quickDefaultSpells(
-        wizard,
-        origin,
-        1,
-        4 + 2 * level,
-        startingLevel: level,
-      );
-      final savant = <String>[];
-      final tier = (level + 1) ~/ 2;
-      for (var index = 0; index < tier; index++) {
-        savant.add(
-          quickWizardSavantOptions(
-            origin,
-            level,
-            selectionIndex: index,
-          ).firstWhere(
-            (name) => !book.contains(name) && !savant.contains(name),
-          ),
-        );
-      }
-      final cantripCount = quickCantripCount(wizard, startingLevel: level);
-      final character = buildQuickCharacter(
-        selected: wizard,
-        origin: origin,
-        scores: quickScores(wizard),
-        skills: quickClassSkills(wizard, origin),
-        cantrips: quickDefaultSpells(wizard, origin, 0, cantripCount),
-        spells: book,
-        savantSpells: savant,
-        startingLevel: level,
-        subclass: wizard.basicRulesSubclass,
-        name: 'Evoker $level',
-        id: 'wizard',
-      );
-      final current = character;
+      final current = startingWizard();
       final retained = current.spells.firstWhere(
         (s) => s.level > 0 && s.prepared,
       );
@@ -205,7 +310,7 @@ void main() {
       );
       final bonus = await pick();
       expect(
-        quickWizardSavantOptions(origin, 5, selectionIndex: 2),
+        quickWizardSavantOptions(current.origin!, 5, selectionIndex: 2),
         contains(bonus),
       );
       expect({ordinary, other, bonus}.length, 3);

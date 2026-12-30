@@ -8407,6 +8407,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   character.druidCantripIds.contains(spell.id))
                 spell.id,
           },
+          wizardBookIds: {
+            for (final spell in spells)
+              if (character.wizardBookIds.contains(spell.id)) spell.id,
+          },
           wizardMasteredSpellIds: {
             for (final spell in spells)
               if (character.isWizardMasteredSpell(spell)) spell.id,
