@@ -14,6 +14,77 @@ import 'quick_create_level_three_test.dart' as three;
 
 void main() {
   testWidgets(
+    'A Fighter can earn Skilled twice and restore six distinct proficiencies',
+    (tester) async {
+      final fighter = three.third(BuiltInClass.fighter);
+      var hero = fighter.copyWith(
+        level: 3,
+        abilityScores: {...fighter.abilityScores, Ability.constitution: 15},
+        maxHp: 160,
+        currentHp: 130,
+      );
+      var session = CharacterSession.fromCharacter(hero);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: hero,
+            initialSession: session,
+            onCharacterChanged: (value) => hero = value,
+            onSessionChanged: (value) => session = value,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      expect(find.text('Choose Epic Boon'), findsNothing);
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '6',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+
+      final selected = <String>{};
+      for (var i = 0; i < 2; i++) {
+        await quick.scrollTap(tester, find.text('Choose a feat instead'));
+        await helpers.tap(tester, find.text('Skilled'));
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Apply training'),
+              )
+              .onPressed,
+          isNull,
+        );
+        final choices = tester
+            .widgetList<CheckboxListTile>(find.byType(CheckboxListTile))
+            .take(3)
+            .map((w) => (w.title as Text).data!)
+            .toList();
+        expect(choices, hasLength(3));
+        for (final choice in choices) {
+          expect(selected.add(choice), isTrue);
+          await helpers.tap(tester, find.text(choice));
+        }
+        await helpers.tap(tester, find.text('Apply training'));
+      }
+      await quick.scrollTap(tester, find.text('Save Advancement'));
+      final saved = Character.fromJson(hero.toJson());
+      expect(
+        saved.features.where((feature) => feature.name == 'Skilled'),
+        hasLength(2),
+      );
+      expect(saved.pendingImprovements, isEmpty);
+      expect(
+        saved.skillProficiencies.length,
+        fighter.skillProficiencies.length + 6,
+      );
+      expect(saved.currentHp, 130);
+    },
+  );
+
+  testWidgets(
     'Magic Initiate at an improvement restores two cantrips and the free cast',
     (tester) async {
       final fighter = three.third(BuiltInClass.fighter);

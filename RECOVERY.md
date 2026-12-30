@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Repeatable Skilled training
+
+A Fighter gaining levels 4 and 6 can select Skilled twice. Each selection checks earlier training and its own three distinct choices. Character reload retains six new proficiencies and two separate entries. Reflected in the level-up choice count and each feature summary. Clean analysis and 91 targeted checks passed.
+
 ### Unspent improvements after saving
 
 The Beta 5 advancement feat milestone identifiers motivated a class-and-level choice list. Saving carries forward only known unused choices and spending removes the oldest pending milestone. Legacy saves without records retain their scores and do not acquire assumed unspent levels. Verified Fighter 4 and 6 grants with repeated save and reload, initiative, maximum HP and existing damage. Clean analysis and 50 targeted tests passed.

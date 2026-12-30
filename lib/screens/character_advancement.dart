@@ -684,6 +684,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
 
   final featTraining = <String, Set<String>>{};
 
+  String featType(String key) => key.split(':').first;
+
+  String nextTrainingKey(String id) {
+    var key = id;
+    var index = 1;
+    while (pendingFeats.contains(key) ||
+        features.any(
+          (feature) => feature.id == Character.advancementFeatId(key),
+        )) {
+      key = '$id:${++index}';
+    }
+    return key;
+  }
+
   Map<String, String> trainingOptions(String id) {
     final taken = {
       for (final entry in featTraining.entries)
@@ -696,16 +710,19 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       if (bardInstrument != null) 'tool:$bardInstrument',
       if (classAllocation.containsKey('Rogue')) 'tool:Thieves’ Tools',
     };
-    return warlockLessonTrainingCatalog(id)
+    return warlockLessonTrainingCatalog(featType(id))
       ..removeWhere((key, _) => taken.contains(key));
   }
 
-  bool canSelectLevelFeat(String id) => id == 'magicInitiate'
-      ? remainingInitiateLists.isNotEmpty
-      : !widget.character.hasOriginFeat(id) &&
-            !pendingFeats.contains(id) &&
-            (!warlockLessonTrainingFeats.contains(id) ||
-                trainingOptions(id).length >= 3);
+  bool canSelectLevelFeat(String id) {
+    if (id == 'magicInitiate') return remainingInitiateLists.isNotEmpty;
+    if (id != 'skilled' &&
+        (widget.character.hasOriginFeat(id) || pendingFeats.contains(id))) {
+      return false;
+    }
+    return !warlockLessonTrainingFeats.contains(id) ||
+        trainingOptions(nextTrainingKey(id)).length >= 3;
+  }
 
   Future<Set<String>?> chooseTraining(String id) {
     final options = trainingOptions(id);
@@ -714,7 +731,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, refresh) => AlertDialog(
-          title: Text('${originFeats[id]} · ${chosen.length}/3'),
+          title: Text('${originFeats[featType(id)]} · ${chosen.length}/3'),
           content: SizedBox(
             width: 360,
             child: ListView(
@@ -807,9 +824,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       return;
     }
     if (warlockLessonTrainingFeats.contains(selected)) {
-      final choices = await chooseTraining(selected);
+      final key = nextTrainingKey(selected);
+      final choices = await chooseTraining(key);
       if (!mounted || choices == null) return;
-      featTraining[selected] = choices;
+      setState(() {
+        featTraining[key] = choices;
+        pendingFeats.add(key);
+      });
+      return;
     }
     setState(() => pendingFeats.add(selected));
   }
@@ -1594,8 +1616,18 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
               ))
                 Feature(
                   id: Character.advancementFeatId(id),
-                  name: originFeats[id]!,
-                  summary: originFeatGuidance[id]!,
+                  name: originFeats[featType(id)]!,
+                  summary: [
+                    originFeatGuidance[featType(id)]!,
+                    if (featTraining[id] case final training?)
+                      training
+                          .map(
+                            (key) => warlockLessonTrainingCatalog(
+                              featType(id),
+                            )[key]!,
+                          )
+                          .join(', '),
+                  ].join('\n'),
                 ),
               for (final picks in featTraining.values)
                 for (final key in picks)
@@ -1982,7 +2014,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                     for (final id in pendingFeats)
                       InputChip(
                         label: Text(
-                          'Feat · ${initiateFeats[id]?.name ?? originFeats[id]}',
+                          'Feat · ${initiateFeats[id]?.name ?? originFeats[featType(id)]}',
                         ),
                         onDeleted: () => setState(() {
                           pendingFeats.remove(id);
