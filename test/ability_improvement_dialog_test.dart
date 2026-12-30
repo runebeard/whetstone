@@ -23,6 +23,108 @@ Future<void> select(WidgetTester tester, String key, String label) async {
 }
 
 void main() {
+  testWidgets('Removing a prerequisite requires undoing Grappler first', (
+    tester,
+  ) async {
+    final fighter = quick.third(BuiltInClass.fighter);
+    final initial = fighter.copyWith(
+      abilityScores: {
+        ...fighter.abilityScores,
+        Ability.strength: 12,
+        Ability.dexterity: 11,
+      },
+    );
+    await routes.open(tester, CharacterAdvancement(character: initial), (_) {});
+    await tester.enterText(
+      find.byKey(const ValueKey('advancement-level')),
+      '6',
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await flow.scrollTap(tester, find.text('Choose Ability Score Improvement'));
+    await select(tester, 'asi-first', 'Strength (12)');
+    await select(tester, 'asi-second', 'Strength (12)');
+    await helpers.tap(tester, find.text('Apply Ability Increase'));
+    await flow.scrollTap(
+      tester,
+      find.byKey(const ValueKey('advancement-grappler')),
+    );
+    await helpers.tap(tester, find.textContaining('Strength +1 ·').last);
+    expect(
+      tester
+          .widget<TextButton>(find.byKey(const ValueKey('undo-improvement-0')))
+          .onPressed,
+      isNull,
+    );
+    await flow.scrollTap(
+      tester,
+      find.byKey(const ValueKey('undo-improvement-1')),
+    );
+    expect(find.text('Grappler · One improvement used'), findsNothing);
+    expect(find.text('Strength +2'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Fighter can revise one of two improvements without losing Grappler',
+    (tester) async {
+      final fighter = quick.third(BuiltInClass.fighter);
+      final initial = fighter.copyWith(
+        abilityScores: {
+          ...fighter.abilityScores,
+          Ability.strength: 14,
+          Ability.dexterity: 17,
+          Ability.constitution: 14,
+        },
+      );
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: initial),
+        (v) => saved = v,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '6',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await flow.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await flow.scrollTap(
+        tester,
+        find.text('Choose Ability Score Improvement'),
+      );
+      await select(tester, 'asi-first', 'Constitution (14)');
+      await select(tester, 'asi-second', 'Constitution (14)');
+      await helpers.tap(tester, find.text('Apply Ability Increase'));
+      await flow.scrollTap(
+        tester,
+        find.byKey(const ValueKey('advancement-grappler')),
+      );
+      await helpers.tap(tester, find.textContaining('Strength +1 ·').last);
+      expect(find.text('Improvements used · 2 of 2'), findsOneWidget);
+      await flow.scrollTap(
+        tester,
+        find.byKey(const ValueKey('undo-improvement-0')),
+      );
+      expect(find.text('Improvements used · 1 of 2'), findsOneWidget);
+      await flow.scrollTap(
+        tester,
+        find.text('Choose Ability Score Improvement'),
+      );
+      await select(tester, 'asi-first', 'Dexterity (17)');
+      await select(tester, 'asi-second', 'Constitution (14)');
+      await helpers.tap(tester, find.text('Apply Ability Increase'));
+      await flow.scrollTap(tester, find.text('Save Advancement'));
+      expect(saved!.hasGrappler, isTrue);
+      expect(saved!.scoreFor(Ability.constitution), 15);
+      expect(saved!.scoreFor(Ability.dexterity), 18);
+      expect(saved!.currentHp, initial.currentHp);
+    },
+  );
+
   for (final (width, scale) in [(320.0, 1.6), (360.0, 2.0)]) {
     testWidgets(
       'ability dialog scrolls and saves two CON points at width $width scale $scale',

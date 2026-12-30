@@ -69,8 +69,26 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   late final List<InventoryItem> inventory;
   late final List<Feature> features;
   late final Set<String> pinnedActionKeys;
-  final abilityIncreases = <Ability, int>{};
-  Ability? grapplerIncrease;
+  // A missing second point identifies the Grappler alternative.
+  final improvements = <(Ability, Ability?)>[];
+
+  Ability? get grapplerIncrease {
+    for (final choice in improvements) {
+      if (choice.$2 == null) return choice.$1;
+    }
+    return null;
+  }
+
+  Map<Ability, int> get abilityIncreases {
+    final totals = <Ability, int>{};
+    for (final (first, second) in improvements) {
+      for (final ability in [first, ?second]) {
+        totals[ability] = (totals[ability] ?? 0) + 1;
+      }
+    }
+    return totals;
+  }
+
   final multiclassSkillChoices = <BuiltInClass, String>{};
   String? bardInstrument;
   final originSpellReplacements = <String, String>{};
@@ -498,9 +516,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     return count;
   }
 
-  int get assignedAbilityPoints =>
-      abilityIncreases.values.fold<int>(0, (sum, value) => sum + value) +
-      (grapplerIncrease == null ? 0 : 1);
+  int get assignedAbilityPoints => improvements.length * 2;
 
   bool get hasGrapplerGrant => widget.character.features.any(
     (feature) => feature.id == Character.grapplerFeatureId,
@@ -558,10 +574,22 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     );
     if (mounted && choice != null) {
       setState(() {
-        grapplerIncrease = choice;
-        abilityIncreases[choice] = (abilityIncreases[choice] ?? 0) + 1;
+        improvements.add((choice, null));
       });
     }
+  }
+
+  bool supportsPendingGrappler((Ability, Ability?) choice) {
+    if (choice.$2 == null || grapplerIncrease == null) return false;
+    // The feat's own point cannot satisfy its prerequisite.
+    return [Ability.strength, Ability.dexterity].every((ability) {
+      final removed = [
+        choice.$1,
+        choice.$2,
+        grapplerIncrease,
+      ].where((a) => a == ability).length;
+      return improvedScore(ability) - removed < 13;
+    });
   }
 
   int improvedScore(Ability ability) =>
@@ -671,15 +699,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       ),
     );
     if (!mounted || picks == null) return;
-    setState(() {
-      for (final ability in [picks.$1, picks.$2]) {
-        abilityIncreases.update(
-          ability,
-          (points) => points + 1,
-          ifAbsent: () => 1,
-        );
-      }
-    });
+    setState(() => improvements.add(picks));
   }
 
   void showProgressionMessage(String message) {
@@ -1548,7 +1568,43 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                       const Text(
                         'Primal Champion · +4 Strength and Constitution, to a maximum of 25. Applied once when reaching Barbarian level 20. Constitution adjusts maximum HP across all levels; current HP is preserved. Recalculate equipment-dependent AC afterward.',
                       ),
-                    if (abilityIncreases.isNotEmpty) ...[
+                    if (primary != null)
+                      ListenableBuilder(
+                        listenable: Listenable.merge([
+                          levelController,
+                          ...additionalClasses.values,
+                        ]),
+                        builder: (context, _) {
+                          final available = abilityImprovementCount(
+                            int.tryParse(levelController.text) ?? 0,
+                            classAllocation,
+                          );
+                          if (available == 0 && improvements.isEmpty) {
+                            return const SizedBox.shrink();
+                          }
+                          return Text(
+                            'Improvements used · ${improvements.length} of $available',
+                          );
+                        },
+                      ),
+                    if (improvements.isNotEmpty) ...[
+                      if (improvements.length > 1)
+                        for (final (index, choice) in improvements.indexed)
+                          TextButton(
+                            key: ValueKey('undo-improvement-$index'),
+                            onPressed: supportsPendingGrappler(choice)
+                                ? null
+                                : () => setState(
+                                    () => improvements.removeAt(index),
+                                  ),
+                            child: Text(
+                              'Undo ${index + 1} · ${choice.$2 == null ? "Grappler · " : ""}${choice.$1.label} +1${choice.$2 == null ? "" : ", ${choice.$2!.label} +1"}',
+                            ),
+                          ),
+                      if (improvements.any(supportsPendingGrappler))
+                        const Text(
+                          'Undo Grappler first to keep its Strength or Dexterity prerequisite.',
+                        ),
                       if (grapplerIncrease != null)
                         const Text('Grappler · One improvement used'),
                       Text(
@@ -1564,8 +1620,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         ),
                       TextButton(
                         onPressed: () => setState(() {
-                          abilityIncreases.clear();
-                          grapplerIncrease = null;
+                          improvements.clear();
                         }),
                         child: const Text('Clear ability increases'),
                       ),
