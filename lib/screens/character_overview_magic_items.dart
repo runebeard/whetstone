@@ -36,6 +36,7 @@ extension _MagicItemActions on _CharacterOverviewState {
     final effects = {
       ringInvisibilityCondition: 'ring of invisibility',
       bootsSpeedCondition: 'boots of speed',
+      gemSeeingCondition: 'gem of seeing',
       wingedBootsCondition: 'winged boots',
       broomLightLoadCondition: 'broom of flying',
       broomHeavyLoadCondition: 'broom of flying',
@@ -1143,6 +1144,9 @@ extension _MagicItemActions on _CharacterOverviewState {
               ),
             ),
           if (toggledActive ||
+              (item.normalizedEquipmentName == 'gem of seeing' &&
+                  item.equipped &&
+                  characterState.hasTimedCondition(gemSeeingCondition)) ||
               (item.normalizedEquipmentName == 'winged boots' &&
                   item.equipped &&
                   characterState.hasTimedCondition(wingedBootsCondition)))
@@ -1919,6 +1923,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         item.normalizedEquipmentName == 'wand of enemy detection';
     final secrets = item.normalizedEquipmentName == 'wand of secrets';
     final tricks = item.isTrickBag;
+    final seeingGem = item.normalizedEquipmentName == 'gem of seeing';
     final wingedBoots = item.normalizedEquipmentName == 'winged boots';
     final castsSpell = wand != null || spellOptions != null;
     final mode = currentMode;
@@ -2289,6 +2294,7 @@ extension _MagicItemActions on _CharacterOverviewState {
         wonder ||
         enemyDetection ||
         secrets ||
+        seeingGem ||
         wingedBoots) {
       cost = 1;
     } else if (wand != null) {
@@ -2348,6 +2354,7 @@ extension _MagicItemActions on _CharacterOverviewState {
               metalShell ||
               enemyDetection ||
               tricks ||
+              seeingGem ||
               activation != null ||
               secrets
         ? CombatActionCost.action
@@ -2468,6 +2475,7 @@ extension _MagicItemActions on _CharacterOverviewState {
             enemyDetection ||
                 periaptHealth ||
                 hasDawnSpell ||
+                seeingGem ||
                 wingedBoots ||
                 (spellOption != null &&
                     item.normalizedEquipmentName.startsWith('ring of '))
@@ -2595,24 +2603,23 @@ extension _MagicItemActions on _CharacterOverviewState {
           itemDispelLevels,
         );
       }
-    } else if (wingedBoots) {
+    } else if (seeingGem || wingedBoots) {
+      final effect = seeingGem ? gemSeeingCondition : wingedBootsCondition;
       updateCharacterState(
         characterState.copyWith(
-          activeConditions: {
-            ...characterState.activeConditions,
-            wingedBootsCondition,
-          },
+          activeConditions: {...characterState.activeConditions, effect},
           conditionTurns: {
             ...characterState.conditionTurns,
-            wingedBootsCondition: 600,
+            effect: seeingGem ? 100 : 600,
           },
         ),
       );
       recordSessionEvent(
         SessionEventType.combat,
-        'Winged Boots · Flight',
-        detail:
-            'Fly Speed 30 feet for one hour. If airborne at expiry, descend 30 feet per round until landing.',
+        seeingGem ? gemSeeingCondition : 'Winged Boots · Flight',
+        detail: seeingGem
+            ? 'Truesight 120 feet for 10 minutes while peering through the gem.'
+            : 'Fly Speed 30 feet for one hour. If airborne at expiry, descend 30 feet per round until landing.',
       );
     } else if (secrets) {
       recordSessionEvent(

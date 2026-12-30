@@ -332,6 +332,7 @@ class RestPlan {
         poisonPotionCondition,
         enemyDetectionWandCondition,
         bootsSpeedCondition,
+        gemSeeingCondition,
         wingedBootsCondition,
         insectStaffCloudCondition,
         if (currentState.hasTimedCondition(poisonPotionCondition) &&

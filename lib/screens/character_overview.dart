@@ -36403,6 +36403,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   bootsSpeedCondition,
                 ]),
               ),
+            if (characterState.hasTimedCondition(gemSeeingCondition))
+              IconButton(
+                tooltip: 'Gem of Seeing · Elapsed time',
+                icon: const Icon(Icons.hourglass_bottom),
+                onPressed: () => advancePotionTimers('Gem of Seeing', const [
+                  gemSeeingCondition,
+                ]),
+              ),
             if (characterState.hasTimedCondition(wingedBootsCondition))
               IconButton(
                 tooltip: 'Winged Boots · Elapsed time',

@@ -55,6 +55,7 @@ const poisonPotionCondition = 'Potion of Poison · Poisoned';
 const enemyDetectionWandCondition = 'Wand of Enemy Detection';
 const ringInvisibilityCondition = 'Ring of Invisibility · Invisible';
 const bootsSpeedCondition = 'Boots of Speed · Active';
+const gemSeeingCondition = 'Gem of Seeing · Truesight';
 const wingedBootsCondition = 'Winged Boots · Flying';
 const broomLightLoadCondition = 'Broom of Flying · 50-ft. flight';
 const broomHeavyLoadCondition = 'Broom of Flying · 30-ft. flight';
@@ -1252,6 +1253,8 @@ class CharacterState {
       'Ring of Invisibility · Invisible until removed or dismissed with a Bonus Action.',
     if (hasTimedCondition(bootsSpeedCondition))
       'Boots of Speed · Speed doubled. Opportunity Attacks against you have Disadvantage.',
+    if (hasTimedCondition(gemSeeingCondition))
+      'Gem of Seeing · Truesight 120 ft. only while peering through the gem.',
     if (hasTimedCondition(wingedBootsCondition))
       'Winged Boots · Fly Speed 30 ft. If duration expires while airborne, descend 30 ft. per round until landing.',
     if (activeConditions.contains(broomLightLoadCondition))

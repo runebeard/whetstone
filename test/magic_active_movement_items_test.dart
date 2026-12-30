@@ -210,4 +210,57 @@ void main() {
       );
     },
   );
+  testWidgets(
+    'Gem of Seeing spend one charge for ten minutes of Truesight and cease on removal',
+    (tester) async {
+      final catalog = (await tester.runAsync(loadBeta5EquipmentReference))!;
+      final source = catalog.singleWhere(
+        (item) => item.name == 'Gem of Seeing',
+      );
+      final gem = source.copyWith(
+        magicItemDetails: source.magicItemDetails!.copyWith(
+          attuned: true,
+          currentCharges: 1,
+        ),
+      );
+      final c = seedCharacters.first.copyWith(
+        characterClass: 'Fighter',
+        level: 1,
+      );
+      var s = CharacterSession(
+        characterState: CharacterState.fromCharacter(c),
+        inventory: [gem],
+        archivedInventory: [],
+        isInCombat: true,
+      );
+      final dice = SequenceDiceRoller([]);
+      await lucky.show(tester, c, s, dice, (value) => s = value);
+      await helpers.tap(tester, find.byTooltip('Magic items'));
+      await helpers.tap(tester, find.text(gem.name));
+      await helpers.tap(tester, find.text('Use charges'));
+      await helpers.tap(
+        tester,
+        find.widgetWithText(SimpleDialogOption, 'Action'),
+      );
+      expect(s.inventory.single.magicItemDetails!.currentCharges, 0);
+      expect(s.characterState.conditionTurns[gemSeeingCondition], 100);
+      expect(find.byTooltip('Gem of Seeing · Elapsed time'), findsOneWidget);
+      await lucky.show(
+        tester,
+        c,
+        CharacterSession.fromJson(s.toJson()),
+        dice,
+        (value) => s = value,
+      );
+      await helpers.tap(tester, find.byTooltip('Magic items'));
+      await helpers.tap(tester, find.text(gem.name));
+      await helpers.tap(tester, find.widgetWithText(TextButton, 'Remove item'));
+      await helpers.tap(
+        tester,
+        find.widgetWithText(FilledButton, 'Remove item'),
+      );
+      expect(s.characterState.hasTimedCondition(gemSeeingCondition), isFalse);
+      expect(find.byTooltip('Gem of Seeing · Elapsed time'), findsNothing);
+    },
+  );
 }

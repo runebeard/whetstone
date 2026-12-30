@@ -528,6 +528,10 @@ Tests cover Use Magic Device with a 1 and a 6, cancellation, and reloading
 the remaining charges and concentration target. Target suitability, the save
 result and the creature's decisions are not inferred.
 
+### Gem of Seeing
+
+The Beta 5 catalog specifies one charge for 120-foot Truesight while looking through the gem. The sheet tracks ten minutes, preserves time on reload and clears the effect on removal or rest. Line of sight is table-managed. Analysis clean and 10 focused tests passed.
+
 ### Mace of Terror and Robe of Scintillating Colors
 
 Recovered from the Beta 5 equipment descriptions. Both use a single charge with confirmation, Fast Hands and Use Magic Device. Players resolve saves, movement, lighting and durations manually. Analysis clean and 14 focused tests passed.
