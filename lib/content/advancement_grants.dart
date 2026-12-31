@@ -1,3 +1,4 @@
+import '../models/character_state.dart';
 import '../models/built_in_class.dart';
 import '../models/character.dart';
 import '../models/metamagic.dart';
@@ -6,10 +7,16 @@ import 'warlock_invocations.dart';
 
 /// Compare engine grants, not the level total. Manual features and spells are
 /// not level awards, and an earlier incomplete save is not a new unlock.
-List<String> newClassGrants(Character before, Character after) {
-  final previousSpells = withBuiltInSpellGrants(
+List<String> newClassGrants(
+  Character before,
+  Character after, {
+  DruidLand? previousTerrain,
+  DruidLand? terrain,
+}) {
+  final previousSpells = withClassSpells(
     before,
-  ).spells.map((s) => s.id).toSet();
+    previousTerrain,
+  ).map((s) => s.id).toSet();
   final previousPools = {
     for (final pool in before.resources) pool.id,
     for (final type in BuiltInClass.values)
@@ -61,7 +68,7 @@ List<String> newClassGrants(Character before, Character after) {
     }
   }
   final spells = <String>{
-    for (final spell in withBuiltInSpellGrants(after).spells)
+    for (final spell in withClassSpells(after, terrain))
       if (spell.isClassGrant && !previousSpells.contains(spell.id)) spell.name,
   };
   if (spells.isNotEmpty) {

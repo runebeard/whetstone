@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Land Druid terrain during advancement
+
+The rest picker stays available for later changes. A first selection in Advance Character is staged until the route succeeds and goes into the session only on confirmation. The real level 2 to 3 to 5 route shows Burning Hands and later Fireball for Arid with no duplicate grants. The preview now incorporates the saved or draft terrain. The placement of this control is reconstructed.
+
 ## Twelve subclass milestones
 
 At level 3 the sheet was compared with the matching suggested build for maximum HP, proficiency, class pools and granted spells. The jump to 20 checks resource scaling, permanent automatic spells, unchanged current and temporary HP, carried expenditure and deferred improvements. Cleric and Druid pick their level 7 effects before saving. Intermediate-tier gameplay and physical-device parity are separate checks.

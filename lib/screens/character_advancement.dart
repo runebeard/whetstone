@@ -1,3 +1,4 @@
+import '../models/character_state.dart';
 import '../content/advancement_grants.dart';
 import '../widgets/metamagic_dialog.dart';
 import '../models/metamagic.dart';
@@ -64,12 +65,16 @@ import '../widgets/library_content_picker.dart';
 
 class CharacterAdvancement extends StatefulWidget {
   final Character character;
+  final DruidLand? druidLand;
+  final ValueChanged<DruidLand>? onInitialTerrain;
   final List<ContentPack> contentPacks;
   final Map<String, int> remainingResources;
 
   const CharacterAdvancement({
     super.key,
     required this.character,
+    this.druidLand,
+    this.onInitialTerrain,
     this.remainingResources = const {},
     this.contentPacks = const [],
   });
@@ -1468,7 +1473,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       },
       resources: projected,
     );
-    final gains = newClassGrants(current, candidate);
+    final gains = newClassGrants(
+      current,
+      candidate,
+      previousTerrain: widget.druidLand,
+      terrain: widget.druidLand ?? initialTerrain,
+    );
     final old = {for (final pool in current.resources) pool.id: pool};
     final pools = projected.where(
       (r) => spellSlotLevel(r) == null && old[r.id]?.maximum != r.maximum,
@@ -1721,6 +1731,40 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
         child: Text(option.title),
       );
     }
+  }
+
+  DruidLand? initialTerrain;
+
+  Widget terrainChoice() {
+    final current = widget.druidLand;
+    if (current != null) {
+      return Text(
+        'Circle of the Land · ${current.label} · Change after a Long Rest.',
+      );
+    }
+    return DropdownButtonFormField<DruidLand?>(
+      key: const ValueKey('advancement-druid-land'),
+      decoration: const InputDecoration(
+        labelText: 'Circle of the Land terrain',
+      ),
+      initialValue: initialTerrain,
+      items: [
+        const DropdownMenuItem(value: null, child: Text('Choose later')),
+        for (final terrain in DruidLand.values)
+          DropdownMenuItem(value: terrain, child: Text(terrain.label)),
+      ],
+      onChanged: (terrain) => setState(() => initialTerrain = terrain),
+    );
+  }
+
+  void finishAdvancement(Character result) {
+    if (result.levelInClass('Druid') >= 3 &&
+        result.subclasses['Druid'] == BuiltInClass.druid.basicRulesSubclass &&
+        widget.druidLand == null &&
+        initialTerrain != null) {
+      widget.onInitialTerrain?.call(initialTerrain!);
+    }
+    Navigator.pop(context, result);
   }
 
   HunterPrey? draftPrey;
@@ -2506,7 +2550,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     }
     final caster = grantWarriorCantrips(trained);
     if (invocationPicks.isEmpty) {
-      Navigator.pop(context, caster);
+      finishAdvancement(caster);
       return;
     }
     final invoked = withDraftInvocations(caster);
@@ -2516,8 +2560,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       );
       return;
     }
-    Navigator.pop(
-      context,
+    finishAdvancement(
       withWarlockInvocationResources(
         applyWarlockLessonChanges(caster, invoked),
       ),
@@ -2817,6 +2860,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                           ),
                         ),
                       ),
+                    if (widget.onInitialTerrain != null &&
+                        projected.levelInClass('Druid') >= 3 &&
+                        subclasses['Druid'] ==
+                            BuiltInClass.druid.basicRulesSubclass)
+                      terrainChoice(),
                     ...hunterControls(projected),
                     ...trainingControls(projected),
                     ...metamagicControls(projected),

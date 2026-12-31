@@ -1975,12 +1975,15 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
+    DruidLand? firstTerrain;
     final result = authored == null
         ? await Navigator.push<Character>(
             context,
             MaterialPageRoute(
               builder: (context) => CharacterAdvancement(
                 character: editableCharacter,
+                druidLand: characterState.druidLand,
+                onInitialTerrain: (land) => firstTerrain = land,
                 remainingResources: characterState.resourceValues,
                 contentPacks: widget.contentPacks,
               ),
@@ -1988,7 +1991,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
           )
         : await confirmAuthoredAdvancement(editableCharacter, authored);
     if (!mounted || result == null) return;
-    final circleSpells = withClassSpells(result, characterState.druidLand);
+    final terrain = characterState.druidLand ?? firstTerrain;
+    final circleSpells = withClassSpells(result, terrain);
     final removedCircleKeys = {
       for (final spell in result.spells)
         if (spell.isClassGrant &&
@@ -2070,6 +2074,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         ? characterState
         : characterState.endHunterMultiattackDefense();
     final updatedState = baseState.copyWith(
+      druidLand: terrain,
       currentHp: currentHp,
       hunterPreyChoiceAvailable:
           updated.hasHunterSubclass &&
