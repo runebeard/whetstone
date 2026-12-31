@@ -1,3 +1,4 @@
+import '../models/rest.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import '../widgets/advancement_hit_points.dart';
 import '../models/character_state.dart';
@@ -70,6 +71,7 @@ class CharacterAdvancement extends StatefulWidget {
   final DruidLand? druidLand;
   final ValueChanged<DruidLand>? onInitialTerrain;
   final List<ContentPack> contentPacks;
+  final CharacterState? restState;
   final Map<String, int> remainingResources;
 
   const CharacterAdvancement({
@@ -77,6 +79,7 @@ class CharacterAdvancement extends StatefulWidget {
     required this.character,
     this.druidLand,
     this.onInitialTerrain,
+    this.restState,
     this.remainingResources = const {},
     this.contentPacks = const [],
   });
@@ -1606,6 +1609,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       previousTerrain: widget.druidLand,
       terrain: widget.druidLand ?? initialTerrain,
     );
+    final diceTotals = RestPlan.totalHitDiceBySize(candidate);
+    final diceLeft = widget.restState == null
+        ? const <int, int>{}
+        : RestPlan.availableHitDiceBySize(candidate, widget.restState!);
     final old = {for (final pool in current.resources) pool.id: pool};
     final pools = projected.where(
       (r) => spellSlotLevel(r) == null && old[r.id]?.maximum != r.maximum,
@@ -1680,6 +1687,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                     case final training?)
                   Text('$label · $training'),
             ],
+            if (diceTotals.isNotEmpty && widget.restState != null)
+              Text(
+                'Hit Dice after saving · ${[for (final entry in diceTotals.entries) 'd${entry.key} ${diceLeft[entry.key]}/${entry.value}'].join(' · ')}',
+                key: const ValueKey('advancement-live-hit-dice'),
+              ),
             if (confirmedRolls case final dice?
                 when activeClass != null &&
                     !listEquals(dice, gainedDice(activeClass, draft)))

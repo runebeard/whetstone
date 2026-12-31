@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Live Hit Dice across multiclass advancement
+
+- [x] Show available and total Hit Dice together in the advancement preview using the same size-based pools as Short Rest. Compare with the portable reload. Clean analysis and 68 tests passed.
+
 ## Multiclass entry checklist and Hit Dice
 
 - [x] Restore the multiclass-level-up-guidance section in preview. Use the same eligibility logic on save, show mixed Hit Dice and new equipment training, and flag stale rolls. Clean analysis and 27 focused checks passed.

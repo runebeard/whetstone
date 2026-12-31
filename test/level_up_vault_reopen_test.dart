@@ -88,6 +88,7 @@ void main() {
       var live = CharacterSession(
         characterState: starting.characterState.copyWith(
           currentHp: 4,
+          hitDiceSpentBySize: const {6: 2, 8: 1},
           temporaryHp: 2,
           concentrationSpellId: spell.id,
           concentrationTurnsRemaining: 5,
@@ -141,6 +142,10 @@ void main() {
       await helpers.tap(tester, find.byTooltip('Preview level-up'));
       expect(find.text('Sorcerer · 3 → 4'), findsOneWidget);
       expect(find.text('Warlock · 3 → 4'), findsOneWidget);
+      expect(
+        find.text('Hit Dice after saving · d6 2/4 · d8 3/4'),
+        findsOneWidget,
+      );
       expect(find.text('Level 2 Spell Slots · 1/3'), findsOneWidget);
       expect(find.text('Level 2 Pact Magic Slots · 0/2'), findsOneWidget);
       expect(find.text('Improvements · 2 of 2 assigned'), findsOneWidget);
@@ -154,6 +159,7 @@ void main() {
       final gained = restored.character;
       final state = restored.session.characterState;
       expect(gained.levelInClass('Sorcerer'), 4);
+      expect(state.hitDiceSpentBySize, {6: 2, 8: 1});
       expect(gained.levelInClass('Warlock'), 4);
       expect(gained.claimedImprovements, {'Sorcerer 4', 'Warlock 4'});
       expect(gained.pendingImprovements, isEmpty);

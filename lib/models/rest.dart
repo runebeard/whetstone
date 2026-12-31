@@ -82,10 +82,7 @@ class RestPlan {
   static int availableHitDice(Character character, CharacterState state) =>
       availableHitDiceBySize(character, state).values.fold(0, (a, b) => a + b);
 
-  static Map<int, int> availableHitDiceBySize(
-    Character character,
-    CharacterState state,
-  ) {
+  static Map<int, int> totalHitDiceBySize(Character character) {
     if (!character.tracksHitDice) return const {};
     final primaryDie = hitDieFor(character);
     final totals = <int, int>{primaryDie: character.level};
@@ -99,6 +96,15 @@ class RestPlan {
         ifAbsent: () => entry.value,
       );
     }
+    return totals;
+  }
+
+  static Map<int, int> availableHitDiceBySize(
+    Character character,
+    CharacterState state,
+  ) {
+    final primaryDie = hitDieFor(character);
+    final totals = totalHitDiceBySize(character);
     return {
       for (final entry in totals.entries)
         entry.key:

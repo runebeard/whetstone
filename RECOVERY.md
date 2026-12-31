@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Live Hit Dice across multiclass advancement
+
+A wounded Sorcerer 3 / Warlock 3 with two d6 and one d8 already spent sees 2/4 d6 and 3/4 d8 after adding one level in both classes. This uses shared rest logic, leaves existing spending untouched, and includes legacy primary die spending in the calculation.
+
 ## Multiclass entry checklist and Hit Dice
 
 The recovered multiclass-level-up-guidance and original eligibility labels prompted this review. Fighter 4 to Wizard 1 accepts a previously earned Intelligence improvement. A Wizard level 4 improvement cannot pay for entering Wizard. Edited Sorcerer and Warlock splits must be reviewed again if earlier rolls no longer fit. The Hit Point method control now wraps on 320 and 360 pixel screens at 1.6 and 2.0 scale.

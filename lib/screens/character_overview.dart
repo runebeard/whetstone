@@ -1984,6 +1984,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 character: editableCharacter,
                 druidLand: characterState.druidLand,
                 onInitialTerrain: (land) => firstTerrain = land,
+                restState: characterState,
                 remainingResources: characterState.resourceValues,
                 contentPacks: widget.contentPacks,
               ),
