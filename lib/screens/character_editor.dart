@@ -1938,13 +1938,18 @@ class _CharacterEditorState extends State<CharacterEditor> {
 
   bool canSelectWeaponMastery(String name, {Weapon? editing}) {
     final level = int.tryParse(levelController.text) ?? 1;
-    final limit =
-        BuiltInClass.named(classController.text)?.weaponMasteryLimit(level) ??
-        0;
-    return BuiltInClass.named(classController.text)?.allowsMastery(name) ==
-            true &&
+    final primary = BuiltInClass.named(classController.text);
+    if (primary == null || !primary.allowsMastery(name)) return false;
+    final previous = widget.character;
+    final tier =
+        previous != null &&
+            previous.additionalClassLevels.isNotEmpty &&
+            BuiltInClass.named(previous.characterClass) == primary
+        ? previous.levelInClass(primary.label)
+        : level;
+    return tier > 0 &&
         WeaponMastery.hasRoom(
-          limit: limit,
+          limit: primary.weaponMasteryLimit(tier),
           name: name,
           weapons: weapons,
           editing: editing,

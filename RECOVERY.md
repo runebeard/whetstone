@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Primary class Weapon Mastery
+
+Beta 5 includes advancement weapon controls. Profile uses the primary class tier to limit distinct types. The editor, advancement draft and preview now use that tier consistently. A Fighter 3/Rogue 2 cannot take a fourth type until Fighter 4. Existing saved masteries remain intact. Changing the class split after adding a mastery triggers validation on save.
+
 ## New features preview
 
 The APK contains New features and the class grant panel key. The preview compares built-in level and spell grants without writing features to the character. The projection covers automatic spells, resources and supported derived benefits. It omits manually tracked benefits, terrain-dependent Druid spells and choices yet to be made. The precise Beta 5 layout remains unverified.

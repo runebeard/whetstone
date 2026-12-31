@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Primary class Weapon Mastery
+
+- [x] Fill newly available mastery slots on owned weapons during advancement. Undo before saving, update copies of the same type, and review levels after a multiclass change. Clean analysis and 44 checks passed.
+
 ## New features preview
 
 - [x] Rebuild advancement-new-features and advancement-dnd-level-grants for new subclasses, weapon mastery limits, attack and damage changes, class resources, class languages and automatic spells. The twelve-class matrix, split-class and save checks passed as part of 39 checks and clean analysis.

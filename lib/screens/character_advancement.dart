@@ -1928,6 +1928,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       );
       return;
     }
+    final mastered = masteryTypes(weapons);
+    if (mastered.length > primaryMasteries(level) &&
+        mastered
+            .difference(masteryTypes(widget.character.weapons))
+            .isNotEmpty) {
+      showProgressionMessage(
+        'Undo excess Weapon Mastery choices for this class level.',
+      );
+      return;
+    }
     if (pendingBoon case final choice?) {
       final candidate = boonCandidate(level, classAllocation);
       if (!availableEpicBoons(candidate).contains(choice.boon) ||
@@ -3285,6 +3295,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
               onAddFromLibrary: addWeaponFromLibrary,
               emptyMessage: 'No weapons added.',
               children: [
+                ...advancementMasteryChoices(draftLevel),
                 for (var index = 0; index < weapons.length; index++)
                   editableTile(
                     icon: Icons.gavel_outlined,
@@ -3536,23 +3547,72 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     );
   }
 
+  Set<String> masteryTypes(Iterable<Weapon> items) => {
+    for (final weapon in items)
+      if (weapon.mastery != null) WeaponMastery.weaponType(weapon.name),
+  };
+
+  int primaryMasteries(int level) {
+    final primary = BuiltInClass.named(widget.character.characterClass);
+    final tier =
+        level - classAllocation.values.fold<int>(0, (sum, n) => sum + n);
+    if (primary == null || tier < 1) return 0;
+    return primary.weaponMasteryLimit(tier);
+  }
+
+  Iterable<Widget> advancementMasteryChoices(int level) sync* {
+    final limit = primaryMasteries(level);
+    final known = masteryTypes(weapons);
+    final picked = known.difference(masteryTypes(widget.character.weapons));
+    if (limit == 0 && picked.isEmpty) return;
+    final available = {
+      for (final weapon in weapons)
+        if (!known.contains(WeaponMastery.weaponType(weapon.name)) &&
+            canSelectMastery(weapon.name))
+          WeaponMastery.weaponType(weapon.name): weapon.name,
+    };
+    if (picked.isEmpty && available.isEmpty) return;
+    yield Text('Weapon Mastery · ${known.length}/$limit');
+    for (final entry in available.entries) {
+      final property = WeaponMastery.forWeapon(entry.value)!;
+      yield OutlinedButton(
+        key: ValueKey('advancement-mastery-${entry.key}'),
+        onPressed: () => setDraftMastery(entry.key, property),
+        child: Text('${entry.value} · ${property.label}'),
+      );
+    }
+    for (final type in picked) {
+      final weapon = weapons.firstWhere(
+        (w) => WeaponMastery.weaponType(w.name) == type && w.mastery != null,
+      );
+      yield InputChip(
+        label: Text('${weapon.name} · ${weapon.mastery!.label}'),
+        deleteButtonTooltipMessage: 'Undo mastery for ${weapon.name}',
+        onDeleted: () => setDraftMastery(type, null),
+      );
+    }
+  }
+
+  void setDraftMastery(String type, WeaponMastery? property) {
+    setState(() {
+      for (final (index, weapon) in weapons.indexed) {
+        if (WeaponMastery.weaponType(weapon.name) == type) {
+          weapons[index] = weapon.withMastery(property);
+        }
+      }
+    });
+  }
+
   bool canSelectMastery(String name, {Weapon? editing}) {
     final level = int.tryParse(levelController.text) ?? widget.character.level;
-    final limit =
-        BuiltInClass.named(
-          widget.character.characterClass,
-        )?.weaponMasteryLimit(level) ??
-        0;
-    return BuiltInClass.named(
-              widget.character.characterClass,
-            )?.allowsMastery(name) ==
-            true &&
-        WeaponMastery.hasRoom(
-          limit: limit,
-          name: name,
-          weapons: weapons,
-          editing: editing,
-        );
+    final primary = BuiltInClass.named(widget.character.characterClass);
+    if (primary == null || !primary.allowsMastery(name)) return false;
+    return WeaponMastery.hasRoom(
+      limit: primaryMasteries(level),
+      name: name,
+      weapons: weapons,
+      editing: editing,
+    );
   }
 
   ({int attack, int damage, bool usesStrength})? advancementReferenceModifiers(

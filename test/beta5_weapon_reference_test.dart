@@ -10,6 +10,7 @@ import 'package:whetstone/models/built_in_class.dart';
 import 'package:whetstone/screens/character_editor.dart';
 import 'package:whetstone/screens/character_advancement.dart';
 import 'quick_create_test.dart' as starting;
+import 'quick_create_level_two_test.dart' as routes;
 import 'package:whetstone/models/character.dart';
 import 'package:whetstone/models/check_roll.dart';
 import 'package:whetstone/models/weapon.dart';
@@ -65,6 +66,131 @@ Future<void> openEditor(WidgetTester t, void Function(Weapon?) onResult) async {
 }
 
 void main() {
+  testWidgets(
+    'A fourth Fighter mastery can be undone and covers every copy of that weapon',
+    (tester) async {
+      final fighter = starting
+          .build(BuiltInClass.fighter)
+          .copyWith(
+            level: 3,
+            weapons: [
+              for (final name in [
+                'Dagger',
+                'Spear',
+                'Shortbow',
+                'Longbow',
+                ' longbow ',
+              ])
+                Weapon(
+                  id: name,
+                  name: name,
+                  attackModifier: 4,
+                  damage: '1d6',
+                  mastery: name.trim().toLowerCase() == 'longbow'
+                      ? null
+                      : WeaponMastery.forWeapon(name),
+                ),
+            ],
+          );
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: fighter),
+        (v) => saved = v,
+      );
+      final field = find.byKey(const ValueKey('advancement-level'));
+      await tester.enterText(field, '4');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final pick = find.byKey(const ValueKey('advancement-mastery-longbow'));
+      await tester.scrollUntilVisible(
+        pick,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tap(tester, pick);
+      expect(find.text('Weapon Mastery · 4/4'), findsOneWidget);
+      await tap(tester, find.byTooltip('Undo mastery for Longbow'));
+      expect(find.text('Weapon Mastery · 3/4'), findsOneWidget);
+      await tap(tester, pick);
+      await tester.scrollUntilVisible(
+        field,
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(field, '3');
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('save-advancement')));
+      expect(saved, isNull);
+      expect(find.textContaining('Undo excess Weapon Mastery'), findsOneWidget);
+      await tester.enterText(field, '4');
+      await tester.pumpAndSettle();
+      await tap(tester, find.byKey(const ValueKey('save-advancement')));
+      expect(
+        saved!.weapons.where((w) => w.mastery == WeaponMastery.slow),
+        hasLength(2),
+      );
+      expect(fighter.weapons.where((w) => w.mastery == null), hasLength(2));
+    },
+  );
+
+  for (final tier in [3, 4]) {
+    testWidgets(
+      'Fighter $tier with two Rogue levels checks mastery against the Fighter tier',
+      (tester) async {
+        final hero = starting
+            .build(BuiltInClass.fighter)
+            .copyWith(
+              level: tier + 2,
+              additionalClassLevels: {'Rogue': 2},
+              weapons: [
+                for (final name in ['Spear', 'Dagger', 'Greatsword'])
+                  Weapon(
+                    id: name,
+                    name: name,
+                    attackModifier: 4,
+                    damage: '1d6',
+                    mastery: WeaponMastery.forWeapon(name),
+                  ),
+              ],
+            );
+        await tester.pumpWidget(
+          MaterialApp(home: CharacterAdvancement(character: hero)),
+        );
+        await tester.pumpAndSettle();
+        final add = find.byKey(const ValueKey('advancement-add-weapon'));
+        await tester.scrollUntilVisible(
+          add,
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tap(tester, add);
+        final dialog = tester.widget<WeaponEditorDialog>(
+          find.byType(WeaponEditorDialog),
+        );
+        expect(dialog.allowsMasteryFor!('Longbow'), tier == 4);
+        expect(dialog.allowsMasteryFor!('Dagger'), isTrue);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: CharacterEditor(character: hero),
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (var step = 0; step < 3; step++) {
+          await tap(tester, find.byKey(ValueKey('creator-continue-$step')));
+        }
+        await tap(tester, find.byKey(const ValueKey('add-weapon')));
+        final editor = tester.widget<WeaponEditorDialog>(
+          find.byType(WeaponEditorDialog),
+        );
+        expect(editor.allowsMasteryFor!('Longbow'), tier == 4);
+        expect(editor.allowsMasteryFor!('Dagger'), isTrue);
+      },
+    );
+  }
+
   testWidgets('New spellcaster weapons prefill only with class proficiency', (
     t,
   ) async {

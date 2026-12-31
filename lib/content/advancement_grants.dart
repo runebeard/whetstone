@@ -33,7 +33,9 @@ List<String> newClassGrants(Character before, Character after) {
         (oldLevel < 3 || before.subclasses[name] != subclass)) {
       gained.add('$name · $subclass');
     }
-    if (level > oldLevel && type.hasWeaponMastery) {
+    if (name == after.characterClass &&
+        level > oldLevel &&
+        type.hasWeaponMastery) {
       final limit = type.weaponMasteryLimit(level);
       if (oldLevel == 0 || limit > type.weaponMasteryLimit(oldLevel)) {
         gained.add('$name · Weapon Mastery ($limit)');
