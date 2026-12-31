@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Review deferred choices before saving
+
+The original prompts include review of the subclass and outstanding choices. The preview now shows deferred picks based on class levels and draft selections. The editor only offers the previously saved subclass name for the original character in addition to the built-in option. This preserves older records without assuming mechanics for unknown labels.
+
 ## Land Druid terrain during advancement
 
 The rest picker stays available for later changes. A first selection in Advance Character is staged until the route succeeds and goes into the session only on confirmation. The real level 2 to 3 to 5 route shows Burning Hands and later Fireball for Arid with no duplicate grants. The preview now incorporates the saved or draft terrain. The placement of this control is reconstructed.

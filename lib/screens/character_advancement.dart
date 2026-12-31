@@ -1473,6 +1473,22 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       },
       resources: projected,
     );
+    final trained = trainingDraft(
+      candidate.copyWith(
+        metamagicOptions: draftMetamagic,
+        hunterPrey: draftPrey,
+        hunterDefense: draftDefense,
+      ),
+    );
+    final reviewed = trained == null
+        ? null
+        : withDraftInvocations(trained.copyWith(spells: spells));
+    final outstanding = reviewed == null
+        ? ['Review conflicting training or invocation choices before saving.']
+        : outstandingClassChoices(
+            reviewed,
+            terrain: widget.druidLand ?? initialTerrain,
+          );
     final gains = newClassGrants(
       current,
       candidate,
@@ -1544,6 +1560,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
               Text(
                 gains.join('\n'),
                 key: const ValueKey('advancement-dnd-level-grants'),
+              ),
+            ],
+            if (outstanding.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Choices to review', style: titleStyle),
+              Text(
+                outstanding.join('\n'),
+                key: const ValueKey('advancement-outstanding-choices'),
               ),
             ],
             if (slots.isNotEmpty) ...[
@@ -1625,24 +1649,25 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     return draft;
   }
 
+  Character? trainingDraft(Character projected) => applyTraining(
+    projected.copyWith(
+      features: features,
+      skillProficiencies: {
+        ...projected.skillProficiencies,
+        for (final choices in featTraining.values)
+          for (final choice in choices)
+            if (choice.startsWith('skill:'))
+              choice.substring(6): SkillProficiency.proficient,
+        for (final type in newMulticlassSkillClasses(
+          projected.level,
+          classAllocation,
+        ))
+          ?multiclassSkillChoices[type]: SkillProficiency.proficient,
+      },
+    ),
+  );
   Iterable<Widget> trainingControls(Character projected) sync* {
-    final draft = applyTraining(
-      projected.copyWith(
-        features: features,
-        skillProficiencies: {
-          ...projected.skillProficiencies,
-          for (final choices in featTraining.values)
-            for (final choice in choices)
-              if (choice.startsWith('skill:'))
-                choice.substring(6): SkillProficiency.proficient,
-          for (final type in newMulticlassSkillClasses(
-            projected.level,
-            classAllocation,
-          ))
-            ?multiclassSkillChoices[type]: SkillProficiency.proficient,
-        },
-      ),
-    );
+    final draft = trainingDraft(projected);
     for (final entry in trainingPicks.entries) {
       yield ListTile(
         title: Text(entry.key.title),
@@ -2835,11 +2860,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                           child: DropdownButton<String>(
                             key: ValueKey('advancement-subclass-${entry.name}'),
                             isExpanded: true,
-                            value:
-                                subclasses[entry.label] ==
-                                    entry.basicRulesSubclass
-                                ? entry.basicRulesSubclass
-                                : '',
+                            value: subclasses[entry.label] ?? '',
                             items: [
                               const DropdownMenuItem(
                                 value: '',
@@ -2849,6 +2870,17 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                                 value: entry.basicRulesSubclass,
                                 child: Text(entry.basicRulesSubclass),
                               ),
+                              if (widget.character.subclasses[entry.label]
+                                  case final original?
+                                  when original.isNotEmpty &&
+                                      original != entry.basicRulesSubclass)
+                                DropdownMenuItem(
+                                  value: original,
+                                  child: Text(
+                                    '$original · Saved',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
                             ],
                             onChanged: (value) => setState(() {
                               if (value == null || value.isEmpty) {

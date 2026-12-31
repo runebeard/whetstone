@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Review deferred choices before saving
+
+- [x] List outstanding subclass, class skill, terrain, language, Hunter, Warlock and Sorcerer choices using the proposed class split. Display saved nonstandard subclass names so choosing later can be reversed. Analysis and 66 checks passed.
+
 ## Land Druid terrain during advancement
 
 - [x] Choose initial terrain while taking Circle of the Land, inspect automatic spells before saving and retain terrain through portable reload and further levels. Analysis and 68 checks passed.

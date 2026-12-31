@@ -1,3 +1,6 @@
+import 'rogue_language.dart';
+import 'ranger_training.dart';
+import 'class_training.dart';
 import '../models/character_state.dart';
 import '../models/built_in_class.dart';
 import '../models/character.dart';
@@ -105,4 +108,46 @@ Map<String, String> progressionBenefits(Character hero) {
     if (invocations > 0) 'Eldritch Invocations': '$invocations options',
     if (metamagic > 0) 'Metamagic': '$metamagic options',
   };
+}
+
+/// Choices that can be deferred without fabricating a saved selection.
+List<String> outstandingClassChoices(Character draft, {DruidLand? terrain}) {
+  final picks = <String>[];
+  for (final type in BuiltInClass.values) {
+    if (draft.levelInClass(type.label) >= 3 &&
+        (draft.subclasses[type.label]?.trim().isEmpty ?? true)) {
+      picks.add('${type.label} subclass');
+    }
+  }
+  for (final grant in ClassTraining.values) {
+    if (grant.pending(draft)) picks.add(grant.title);
+  }
+  if (pendingRogueLanguage(draft)) {
+    picks.add('Thieves’ Cant · additional language');
+  }
+  if (pendingRangerTraining(draft) case final level?) {
+    picks.add(
+      level == 2 ? 'Deft Explorer · training' : 'Ranger Expertise · Level 9',
+    );
+  }
+  if (draft.hasHunterSubclass && draft.hunterPrey == null) {
+    picks.add('Hunter’s Prey');
+  }
+  if (draft.hasDefensiveTactics && draft.hunterDefense == null) {
+    picks.add('Defensive Tactics');
+  }
+  if (draft.levelInClass('Druid') >= 3 &&
+      draft.subclasses['Druid'] == BuiltInClass.druid.basicRulesSubclass &&
+      terrain == null) {
+    picks.add('Circle of the Land terrain');
+  }
+  final capacity = Metamagic.capacity(draft.levelInClass('Sorcerer'));
+  if (capacity > draft.metamagicOptions.length) {
+    picks.add('Metamagic · ${capacity - draft.metamagicOptions.length} open');
+  }
+  final remaining =
+      warlockInvocationLimit(draft.levelInClass('Warlock')) -
+      selectedWarlockInvocations(draft).length;
+  if (remaining > 0) picks.add('Eldritch Invocations · $remaining open');
+  return picks;
 }
