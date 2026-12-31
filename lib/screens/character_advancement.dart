@@ -77,7 +77,8 @@ class CharacterAdvancement extends StatefulWidget {
   State<CharacterAdvancement> createState() => _CharacterAdvancementState();
 }
 
-class _CharacterAdvancementState extends State<CharacterAdvancement> {
+class _CharacterAdvancementState extends State<CharacterAdvancement>
+    with InvocationPicker<CharacterAdvancement> {
   final formKey = GlobalKey<FormState>();
   late final TextEditingController levelController;
   late final TextEditingController maxHpController;
@@ -1699,6 +1700,88 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
   }
 
+  final invocationPicks = <Feature>[];
+  Character? pickerHero;
+
+  @override
+  Character get character => pickerHero ?? widget.character;
+
+  Character? withDraftInvocations(Character base) {
+    var draft = base;
+    for (final feature in invocationPicks) {
+      final choice = invocationForFeature(feature);
+      if (choice == null ||
+          !availableWarlockInvocations(draft).contains(choice)) {
+        return null;
+      }
+      if (choice.requiresOriginFeat &&
+          !eligibleWarlockLessonFeature(draft, feature)) {
+        return null;
+      }
+      if (choice.requiresCantrip &&
+          !invocationCantripOptions(
+            draft,
+            choice,
+          ).any((spell) => choice.forCantrip(spell).id == feature.id)) {
+        return null;
+      }
+      draft = draft.copyWith(features: [...draft.features, feature]);
+    }
+    return draft;
+  }
+
+  Future<void> learnInvocation(Character draft) async {
+    pickerHero = draft;
+    try {
+      final choice = await pickWarlockInvocation(
+        'Choose an Eldritch Invocation',
+        availableWarlockInvocations(draft),
+      );
+      if (!mounted || choice == null) return;
+      final feature = await chooseInvocationFeature(choice);
+      if (mounted && feature != null) {
+        setState(() => invocationPicks.add(feature));
+      }
+    } finally {
+      pickerHero = null;
+    }
+  }
+
+  Iterable<Widget> invocationControls(Character projected) sync* {
+    final tier = projected.levelInClass('Warlock');
+    if (tier < 1 && invocationPicks.isEmpty) return;
+    final draft = withDraftInvocations(
+      projected.copyWith(features: features, spells: spells),
+    );
+    for (final feature in invocationPicks) {
+      yield ListTile(
+        title: Text(feature.name),
+        trailing: IconButton(
+          tooltip: 'Undo ${feature.name}',
+          onPressed: () => setState(() => invocationPicks.remove(feature)),
+          icon: const Icon(Icons.undo),
+        ),
+      );
+    }
+    if (draft == null) {
+      yield const Text(
+        'Undo invocations that no longer meet their prerequisites.',
+      );
+      return;
+    }
+    final known = selectedWarlockInvocations(draft).length;
+    final limit = warlockInvocationLimit(tier);
+    if (known < limit) {
+      yield OutlinedButton(
+        key: const ValueKey('advancement-invocation'),
+        onPressed: availableWarlockInvocations(draft).isEmpty
+            ? null
+            : () => learnInvocation(draft),
+        child: Text('Eldritch Invocations · $known/$limit'),
+      );
+    }
+  }
+
   Set<Metamagic>? draftMetamagic;
 
   bool validMetamagic(int tier) {
@@ -2335,7 +2418,24 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       showProgressionMessage('Undo conflicting skill choices before saving.');
       return;
     }
-    Navigator.pop(context, grantWarriorCantrips(trained));
+    final caster = grantWarriorCantrips(trained);
+    if (invocationPicks.isEmpty) {
+      Navigator.pop(context, caster);
+      return;
+    }
+    final invoked = withDraftInvocations(caster);
+    if (invoked == null) {
+      showProgressionMessage(
+        'Review Eldritch Invocations for the selected class levels, skills and spells.',
+      );
+      return;
+    }
+    Navigator.pop(
+      context,
+      withWarlockInvocationResources(
+        applyWarlockLessonChanges(caster, invoked),
+      ),
+    );
   }
 
   Iterable<Widget> magicInitiateReplacementControls() sync* {
@@ -2633,6 +2733,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                       ),
                     ...trainingControls(projected),
                     ...metamagicControls(projected),
+                    ...invocationControls(projected),
                     if (primary == BuiltInClass.cleric ||
                         classAllocation.containsKey('Cleric')) ...[
                       DropdownButtonFormField<DivineOrder>(

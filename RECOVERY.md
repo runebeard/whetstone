@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Warlock invocation picks
+
+Drafting reuses the Profile picker, including Lessons and cantrip targets. Saving rechecks prerequisites after changes to training, spells and class allocation. The test advances a Warlock to 5, undoes the pact needed by Thirsting Blade, rejects saving and restores the valid pair through JSON. Replacement of earlier picks stays in Profile.
+
 ## Metamagic during advancement
 
 Beta 5 strings reference Metamagic. Reconstructed advancement uses the existing picker and capacity at Sorcerer 2, 10 and 17. Each gained Sorcerer level permits one replacement. Profile keeps its separate correction workflow. A correction to a lower level leaves saved options intact unless the player explicitly edits them.
