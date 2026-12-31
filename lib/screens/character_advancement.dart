@@ -1589,6 +1589,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     final trained = trainingDraft(
       styled.copyWith(
         metamagicOptions: draftMetamagic,
+        elementalAffinity: candidate.hasElementalAffinity
+            ? draftAffinity
+            : null,
         hunterPrey: draftPrey,
         hunterDefense: draftDefense,
       ),
@@ -1961,6 +1964,26 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       widget.onInitialTerrain?.call(initialTerrain!);
     }
     Navigator.pop(context, result);
+  }
+
+  DraconicAffinity? draftAffinity;
+
+  Widget affinityControl() {
+    final locked = widget.character.elementalAffinity;
+    if (locked != null) return Text('Elemental Affinity · ${locked.label}');
+    return DropdownButtonFormField<DraconicAffinity?>(
+      key: const ValueKey('advancement-elemental-affinity'),
+      decoration: const InputDecoration(labelText: 'Elemental Affinity'),
+      isExpanded: true,
+      itemHeight: null,
+      initialValue: draftAffinity,
+      items: [
+        const DropdownMenuItem(value: null, child: Text('Choose later')),
+        for (final option in DraconicAffinity.values)
+          DropdownMenuItem(value: option, child: Text(option.label)),
+      ],
+      onChanged: (v) => setState(() => draftAffinity = v),
+    );
   }
 
   HunterPrey? draftPrey;
@@ -2626,6 +2649,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
               ? acceptedArmour
               : current.armourClass,
           metamagicOptions: draftMetamagic,
+          elementalAffinity: projected.hasElementalAffinity
+              ? draftAffinity
+              : null,
           hunterPrey: draftPrey,
           hunterDefense: draftDefense,
           clearHunterPrey: !projected.hasHunterSubclass,
@@ -3189,6 +3215,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                         subclasses['Druid'] ==
                             BuiltInClass.druid.basicRulesSubclass)
                       terrainChoice(),
+                    if (projected.hasElementalAffinity) affinityControl(),
                     ...hunterControls(projected),
                     ...trainingControls(projected),
                     ...metamagicControls(projected),

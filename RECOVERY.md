@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Patron and Draconic milestone choices
+
+Profile still handles a deferred affinity and rest-based changes. Confirming a level-6 Sorcerer was exercised after a cancelled first draft and portable reload. Warlock 9 to 10 unlocks the initial selection, and a completed choice at 10 survives advancing to 11 without refreshing it or consuming a rest. This includes a correction for previously missing initial availability on advancement.
+
 ## Secondary-class subclass gates
 
 For each secondary class, exercised 3/2 to 3/3 and 4/2 through the sheet and portable save. The first subclass stays intact, the secondary selection expires below class level 3 and lost automatic spells are removed. These checks use built-in rules and verify class-tier gates independently from total level.

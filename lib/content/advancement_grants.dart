@@ -174,6 +174,9 @@ List<String> outstandingClassChoices(
       terrain == null) {
     picks.add('Circle of the Land terrain');
   }
+  if (draft.hasElementalAffinity && draft.elementalAffinity == null) {
+    picks.add('Elemental Affinity');
+  }
   final capacity = Metamagic.capacity(draft.levelInClass('Sorcerer'));
   if (capacity > draft.metamagicOptions.length) {
     picks.add('Metamagic · ${capacity - draft.metamagicOptions.length} open');

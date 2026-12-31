@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Patron and Draconic milestone choices
+
+- [x] Pick a permanent Sorcerer affinity on earning the Draconic Sorcery tier, and initialize the first Fiendish Resilience selection on gaining Warlock 10. Keep an existing selection spent. Clean analysis and 27 checks passed.
+
 ## Secondary-class subclass gates
 
 - [x] Verify all twelve secondary classes unlocking at class level 3, then edit the split at an unchanged total. All 36 primary, secondary and high-tier progression checks passed with clean analysis.

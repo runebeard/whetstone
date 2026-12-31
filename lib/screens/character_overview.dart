@@ -2081,6 +2081,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : characterState.endHunterMultiattackDefense();
     final updatedState = baseState.copyWith(
       druidLand: terrain,
+      fiendishResilienceAvailable:
+          updated.hasFiendishResilience &&
+          (!editableCharacter.hasFiendishResilience ||
+              characterState.fiendishResilienceAvailable),
+      clearFiendishResistance: !updated.hasFiendishResilience,
       armourClass: updated.armourClass,
       currentHp: currentHp,
       hunterPreyChoiceAvailable:
