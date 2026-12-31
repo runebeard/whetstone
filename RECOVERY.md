@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Metamagic during advancement
+
+Beta 5 strings reference Metamagic. Reconstructed advancement uses the existing picker and capacity at Sorcerer 2, 10 and 17. Each gained Sorcerer level permits one replacement. Profile keeps its separate correction workflow. A correction to a lower level leaves saved options intact unless the player explicitly edits them.
+
 ## Class training during advancement
 
 The original APK contains subclass choice prompts. The placement of training inside advancement is reconstructed. Profile and advancement share the same grant identifiers and pickers. Unspent training stays available in Profile. Reopening preserves the saved grants. A changed class split or a conflicting later selection requires undoing the invalid pick before saving.

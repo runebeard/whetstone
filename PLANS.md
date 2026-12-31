@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Metamagic during advancement
+
+- [x] Choose Metamagic for the projected Sorcerer level. Validate replacements and capacity again when saving. Analysis and 27 advancement, casting and persistence checks passed.
+
 ## Class training during advancement
 
 - [x] Choose Bard and Rogue Expertise at both milestones, College of Lore proficiencies, Scholar, Primal Knowledge, Rogue language and Ranger training directly during advancement. Validate class levels, pending grants, skills and languages at save. Analysis and 55 checks passed.

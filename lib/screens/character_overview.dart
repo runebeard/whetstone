@@ -1,3 +1,4 @@
+import '../widgets/metamagic_dialog.dart';
 import '../widgets/class_training_dialog.dart';
 import '../content/class_training.dart';
 import 'dart:async';
@@ -35250,58 +35251,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> chooseMetamagic() async {
     final capacity = Metamagic.capacity(character.levelInClass('Sorcerer'));
     if (capacity == 0) return;
-    final chosen = {...character.metamagicOptions};
-    final result = await showDialog<Set<Metamagic>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, updateDialog) => AlertDialog(
-          title: const Text('Known Metamagic'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Choose up to $capacity options. Recovery corrections are allowed here; confirm level-up replacements at the table.',
-                  ),
-                  for (final option in Metamagic.values)
-                    CheckboxListTile(
-                      key: ValueKey('metamagic-${option.name}'),
-                      title: Text(option.label),
-                      subtitle: Text(
-                        '${option.pointCost} Sorcery Points · ${option.usageHint}',
-                      ),
-                      value: chosen.contains(option),
-                      onChanged:
-                          chosen.contains(option) || chosen.length < capacity
-                          ? (value) => updateDialog(() {
-                              if (value == true) {
-                                chosen.add(option);
-                              } else {
-                                chosen.remove(option);
-                              }
-                            })
-                          : null,
-                    ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: chosen.length <= capacity
-                  ? () => Navigator.pop(context, chosen)
-                  : null,
-              child: const Text('Save Metamagic'),
-            ),
-          ],
-        ),
-      ),
+    final result = await chooseKnownMetamagic(
+      context,
+      capacity,
+      character.metamagicOptions,
     );
     if (!mounted ||
         result == null ||

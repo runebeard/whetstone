@@ -1,3 +1,5 @@
+import '../widgets/metamagic_dialog.dart';
+import '../models/metamagic.dart';
 import '../widgets/class_training_dialog.dart';
 import '../content/rogue_language.dart';
 import '../content/ranger_training.dart';
@@ -1697,6 +1699,61 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
   }
 
+  Set<Metamagic>? draftMetamagic;
+
+  bool validMetamagic(int tier) {
+    final picks = draftMetamagic;
+    if (picks == null) return true;
+    final before = widget.character.levelInClass('Sorcerer');
+    return validMetamagicChange(
+      widget.character.metamagicOptions,
+      picks,
+      Metamagic.capacity(tier),
+      tier - before,
+    );
+  }
+
+  Iterable<Widget> metamagicControls(Character projected) sync* {
+    final tier = projected.levelInClass('Sorcerer');
+    final capacity = Metamagic.capacity(tier);
+    final known = draftMetamagic ?? widget.character.metamagicOptions;
+    if (capacity == 0 && known.isEmpty && draftMetamagic == null) return;
+    final valid = validMetamagic(tier);
+    yield ListTile(
+      title: Text('Metamagic · ${known.length}/$capacity'),
+      subtitle: Text(
+        !valid
+            ? 'Review the selected options for this Sorcerer level.'
+            : known.isEmpty
+            ? 'No options selected'
+            : known.map((m) => m.label).join(', '),
+      ),
+      trailing: draftMetamagic == null
+          ? null
+          : IconButton(
+              tooltip: 'Undo Metamagic choices',
+              icon: const Icon(Icons.undo),
+              onPressed: () => setState(() => draftMetamagic = null),
+            ),
+    );
+    yield OutlinedButton(
+      key: const ValueKey('advancement-metamagic'),
+      onPressed: () async {
+        final options = await chooseKnownMetamagic(
+          context,
+          capacity,
+          known,
+          original: widget.character.metamagicOptions,
+          levelsGained: tier - widget.character.levelInClass('Sorcerer'),
+        );
+        if (mounted && options != null) {
+          setState(() => draftMetamagic = options);
+        }
+      },
+      child: const Text('Choose Metamagic'),
+    );
+  }
+
   void save() {
     if (!formKey.currentState!.validate()) return;
     final level = int.tryParse(levelController.text);
@@ -2061,11 +2118,21 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     for (final (previous, next) in allSwaps) {
       if (pins.remove(previous.actionKey)) pins.add(next.actionKey);
     }
+    final sorcererTier = current
+        .copyWith(level: level, additionalClassLevels: allocation)
+        .levelInClass('Sorcerer');
+    if (!validMetamagic(sorcererTier)) {
+      showProgressionMessage(
+        'Review Metamagic choices for the selected Sorcerer level.',
+      );
+      return;
+    }
     final leveled = refreshStartingWeaponModifiers(
       current,
       withOriginGrants(
         widget.character.copyWith(
           origin: updatedOrigin,
+          metamagicOptions: draftMetamagic,
           level: level,
           additionalClassLevels: allocation,
           skillProficiencies: {
@@ -2565,6 +2632,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                         ),
                       ),
                     ...trainingControls(projected),
+                    ...metamagicControls(projected),
                     if (primary == BuiltInClass.cleric ||
                         classAllocation.containsKey('Cleric')) ...[
                       DropdownButtonFormField<DivineOrder>(
