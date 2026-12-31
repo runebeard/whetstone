@@ -1,3 +1,4 @@
+import '../models/ability.dart';
 import 'rogue_language.dart';
 import 'ranger_training.dart';
 import 'class_training.dart';
@@ -52,6 +53,15 @@ List<String> newClassGrants(
       }
     }
   }
+  final newSaves = [
+    for (final ability in Ability.values)
+      if (after.savingThrowFor(ability).proficient &&
+          !before.savingThrowFor(ability).proficient)
+        ability.label,
+  ];
+  if (newSaves.isNotEmpty) {
+    gained.add('Saving throw proficiency · ${newSaves.join(', ')}');
+  }
   final beforeNames = before.knownLanguages;
   for (final language in after.knownLanguages.difference(beforeNames)) {
     gained.add(language);
@@ -88,14 +98,18 @@ Map<String, String> progressionBenefits(Character hero) {
       'Extra Attack': '${hero.attacksPerAction} attacks',
     if (hero.weaponCriticalThreshold < 20)
       'Champion critical range': '${hero.weaponCriticalThreshold}–20',
+    if (hero.levelInClass('Barbarian') > 0)
+      'Rage damage': '+${hero.rageDamageBonus}',
+    if (hero.bardicInspirationDieSides > 0)
+      'Bardic Inspiration': '1d${hero.bardicInspirationDieSides}',
+    if (hero.hasFightingStyleFeature) 'Fighting Style': '',
+    if (hero.championLevel >= 10) 'Champion · Additional Fighting Style': '',
     if (hero.sneakAttackDice > 0) 'Sneak Attack': '${hero.sneakAttackDice}d6',
     if (hero.hasSecondStoryWork) 'Second-Story Work': '',
     if (hero.hasSupremeSneak) 'Supreme Sneak': '',
     if (hero.hasThiefReflexes) 'Thief’s Reflexes': '',
     if (hero.hasHunterSubclass) 'Hunter’s Prey': '',
     if (hero.hasDefensiveTactics) 'Defensive Tactics': '',
-    if (hero.hasRoving) 'Roving': '',
-    if (hero.hasFastMovement) 'Fast Movement': '',
     if (hero.monkUnarmoredMovement > 0)
       'Unarmored Movement': '+${hero.monkUnarmoredMovement} ft',
     if (hero.martialArtsDieSides > 0)
@@ -111,7 +125,11 @@ Map<String, String> progressionBenefits(Character hero) {
 }
 
 /// Choices that can be deferred without fabricating a saved selection.
-List<String> outstandingClassChoices(Character draft, {DruidLand? terrain}) {
+List<String> outstandingClassChoices(
+  Character draft, {
+  DruidLand? terrain,
+  Set<String> selectedWarriors = const {},
+}) {
   final picks = <String>[];
   for (final type in BuiltInClass.values) {
     if (draft.levelInClass(type.label) >= 3 &&
@@ -121,6 +139,21 @@ List<String> outstandingClassChoices(Character draft, {DruidLand? terrain}) {
   }
   for (final grant in ClassTraining.values) {
     if (grant.pending(draft)) picks.add(grant.title);
+  }
+  for (final grant in draft.unspentStyleGrants) {
+    if (!selectedWarriors.contains(grant)) picks.add('$grant · Fighting Style');
+  }
+  if (draft.levelInClass('Cleric') > 0 && draft.divineOrder == null) {
+    picks.add('Divine Order');
+  }
+  if (draft.levelInClass('Druid') > 0 && draft.primalOrder == null) {
+    picks.add('Primal Order');
+  }
+  if (draft.levelInClass('Cleric') >= 7 && draft.blessedStrikes == null) {
+    picks.add('Blessed Strikes');
+  }
+  if (draft.levelInClass('Druid') >= 7 && draft.elementalFury == null) {
+    picks.add('Elemental Fury');
   }
   if (pendingRogueLanguage(draft)) {
     picks.add('Thieves’ Cant · additional language');

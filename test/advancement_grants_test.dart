@@ -1,3 +1,4 @@
+import 'package:whetstone/models/ability.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/advancement_grants.dart';
@@ -11,6 +12,93 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  test(
+    'Sorcerer levels never inflate Rage damage or Bardic Inspiration and an existing language is not a grant',
+    () {
+      final first = builds
+          .buildSuggestion(BuiltInClass.barbarian, 3)
+          .copyWith(
+            level: 9,
+            additionalClassLevels: {'Bard': 4, 'Sorcerer': 2},
+          );
+      final other = first.copyWith(
+        level: 10,
+        additionalClassLevels: {'Bard': 4, 'Sorcerer': 3},
+      );
+      final noGain = newClassGrants(first, other).join();
+      expect(noGain, isNot(contains('Rage damage')));
+      expect(noGain, isNot(contains('Bardic Inspiration')));
+      final improved = other.copyWith(
+        level: 17,
+        additionalClassLevels: {'Bard': 5, 'Sorcerer': 3},
+      );
+      expect(
+        newClassGrants(other, improved),
+        containsAll(['Rage damage · +3', 'Bardic Inspiration · 1d8']),
+      );
+    },
+  );
+
+  test('Rogue 15 and Monk 14 preview only new saving throw proficiencies', () {
+    for (final type in [BuiltInClass.rogue, BuiltInClass.monk]) {
+      final tier = type == BuiltInClass.rogue ? 15 : 14;
+      final start = builds
+          .buildSuggestion(type, 3)
+          .copyWith(
+            level: tier - 1,
+            savingThrowProficiencies: {Ability.strength, Ability.dexterity},
+          );
+      final after = start.copyWith(level: tier);
+      final entry = newClassGrants(
+        start,
+        after,
+      ).singleWhere((v) => v.startsWith('Saving throw proficiency'));
+      expect(entry, contains('Wisdom'));
+      expect(entry, contains('Charisma'));
+      expect(entry, isNot(contains('Strength')));
+      expect(entry, isNot(contains('Dexterity')));
+      expect(entry.contains('Constitution'), type == BuiltInClass.monk);
+    }
+  });
+  testWidgets(
+    'Champion level ten preview marks only the unassigned second Fighting Style',
+    (tester) async {
+      final hero = builds
+          .buildSuggestion(BuiltInClass.fighter, 3)
+          .copyWith(level: 9, defenseStyleClass: 'Fighter');
+      await routes.open(tester, CharacterAdvancement(character: hero), (_) {});
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '10',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      Future<void> review(bool pending) async {
+        await helpers.tap(tester, find.byTooltip('Preview level-up'));
+        final outstanding = find.byKey(
+          const ValueKey('advancement-outstanding-choices'),
+        );
+        expect(outstanding, pending ? findsOneWidget : findsNothing);
+        if (pending) {
+          expect(
+            tester.widget<Text>(outstanding).data,
+            contains('Champion · Fighting Style'),
+          );
+        }
+        await helpers.tap(tester, find.text('Back to choices'));
+      }
+
+      await review(true);
+      await quick.scrollTap(
+        tester,
+        find.byKey(const ValueKey('advancement-style-Champion')),
+      );
+      await helpers.tap(tester, find.text('Archery').last);
+      await review(false);
+      expect(hero.archerySource, isNull);
+    },
+  );
+
   test('unspent subclass choices follow class tiers and saved selections', () {
     final ranger = builds
         .buildSuggestion(BuiltInClass.ranger, 3)

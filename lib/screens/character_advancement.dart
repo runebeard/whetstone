@@ -1553,8 +1553,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       },
       resources: projected,
     );
-    final trained = trainingDraft(
+    final styled = applyPendingStyles(
       candidate.copyWith(
+        divineOrder: divineOrder,
+        primalOrder: primalOrder,
+        elementalFury: elementalFury,
+        blessedStrikes: blessedStrikes,
+      ),
+    );
+    final trained = trainingDraft(
+      styled.copyWith(
         metamagicOptions: draftMetamagic,
         hunterPrey: draftPrey,
         hunterDefense: draftDefense,
@@ -1567,6 +1575,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
         ? ['Review conflicting training or invocation choices before saving.']
         : outstandingClassChoices(
             reviewed,
+            selectedWarriors: warriorPicks.keys.toSet(),
             terrain: widget.druidLand ?? initialTerrain,
           );
     final suggestedAc = suggestedArmour(candidate);
