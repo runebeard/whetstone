@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Twelve subclass milestones
+
+At level 3 the sheet was compared with the matching suggested build for maximum HP, proficiency, class pools and granted spells. The jump to 20 checks resource scaling, permanent automatic spells, unchanged current and temporary HP, carried expenditure and deferred improvements. Cleric and Druid pick their level 7 effects before saving. Intermediate-tier gameplay and physical-device parity are separate checks.
+
 ## Primary class Weapon Mastery
 
 Beta 5 includes advancement weapon controls. Profile uses the primary class tier to limit distinct types. The editor, advancement draft and preview now use that tier consistently. A Fighter 3/Rogue 2 cannot take a fourth type until Fighter 4. Existing saved masteries remain intact. Changing the class split after adding a mastery triggers validation on save.

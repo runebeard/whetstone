@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Twelve subclass milestones
+
+- [x] Check every built-in class at the level 3 subclass gate and again on a jump from 3 to 20. Reopen portable saves and verify essential grants, existing spending, pending choices and level-gated selections. Clean analysis and 38 checks passed.
+
 ## Primary class Weapon Mastery
 
 - [x] Fill newly available mastery slots on owned weapons during advancement. Undo before saving, update copies of the same type, and review levels after a multiclass change. Clean analysis and 44 checks passed.
