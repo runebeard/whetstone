@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Secondary-class subclass gates
+
+For each secondary class, exercised 3/2 to 3/3 and 4/2 through the sheet and portable save. The first subclass stays intact, the secondary selection expires below class level 3 and lost automatic spells are removed. These checks use built-in rules and verify class-tier gates independently from total level.
+
 ## Retain the Hit Point method on reload
 
 The recovered identity.hitPointMethod values are manual for the captured Rowan character and average for the quick-built Ranger and Druid. The next advancement opens with that saved choice. Switching back to average omits the optional field for compatibility. Manual HP always uses the actual saved maximum and no die history is synthesized. Both HP totals and current wounds were verified with the three source documents.

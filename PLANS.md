@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Secondary-class subclass gates
+
+- [x] Verify all twelve secondary classes unlocking at class level 3, then edit the split at an unchanged total. All 36 primary, secondary and high-tier progression checks passed with clean analysis.
+
 ## Retain the Hit Point method on reload
 
 - [x] Restore manual and average preferences from captured character definitions and persist them after advancement and detailed edits. Analysis passed, 71 progression, origin and document checks passed, and the follow-up set of 31 original import and portable checks passed.

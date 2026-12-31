@@ -14,6 +14,95 @@ import 'quick_create_test.dart' as quick;
 void main() {
   for (final type in BuiltInClass.values) {
     testWidgets(
+      'Secondary ${type.label} unlocks at class 3 and a corrected split removes only its subclass',
+      (tester) async {
+        final primary = type == BuiltInClass.fighter
+            ? BuiltInClass.rogue
+            : BuiltInClass.fighter;
+        final base = builds.buildSuggestion(primary, 3);
+        var hero = base.copyWith(
+          level: 5,
+          additionalClassLevels: {type.label: 2},
+        );
+        var live = CharacterSession.fromCharacter(hero);
+        final picker = find.byKey(
+          ValueKey('advancement-subclass-${type.name}'),
+        );
+        Future<void> enter(int tier) async {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: UniqueKey(),
+              home: CharacterOverview(
+                character: hero,
+                initialSession: live,
+                onCharacterChanged: (v) => hero = v,
+                onSessionChanged: (v) => live = v,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await helpers.tap(tester, find.text('Profile'));
+          await helpers.tap(tester, find.text('Advance Character'));
+          await tester.enterText(
+            find.byKey(const ValueKey('advancement-level')),
+            '6',
+          );
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pumpAndSettle();
+          final field = find.byKey(ValueKey('advancement-class-${type.name}'));
+          await quick.scrollTap(tester, field);
+          await tester.enterText(field, tier.toString());
+          FocusManager.instance.primaryFocus?.unfocus();
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> save() async {
+          await helpers.tap(
+            tester,
+            find.byKey(const ValueKey('save-advancement')),
+          );
+          final restored = PortableCharacterDocument.decode(
+            PortableCharacterDocument(character: hero, session: live).encode(),
+          );
+          hero = restored.character;
+          live = restored.session;
+        }
+
+        await enter(3);
+        await quick.scrollTap(tester, picker);
+        await helpers.tap(tester, find.text(type.basicRulesSubclass).last);
+        await save();
+        expect(hero.levelInClass(type.label), 3);
+        expect(hero.levelInClass(primary.label), 3);
+        expect(hero.subclasses, {
+          primary.label: primary.basicRulesSubclass,
+          type.label: type.basicRulesSubclass,
+        });
+        final qualified = hero;
+        await enter(2);
+        expect(picker, findsNothing);
+        await save();
+        expect(hero.levelInClass(type.label), 2);
+        expect(hero.levelInClass(primary.label), 4);
+        expect(hero.subclasses, base.subclasses);
+        expect(hero.subclasses.containsKey(type.label), false);
+        for (final spell in qualified.spells.where(
+          (spell) => spell.isClassGrant,
+        )) {
+          if (!withBuiltInSpellGrants(
+            hero,
+          ).spells.any((s) => s.id == spell.id)) {
+            expect(
+              hero.spells.where((s) => s.id == spell.id),
+              isEmpty,
+              reason: spell.name,
+            );
+          }
+        }
+      },
+    );
+
+    testWidgets(
       'Advance ${type.label} 3 to 20: spent resources and subclass remain consistent',
       (tester) async {
         final hero = builds.buildSuggestion(type, 3);
