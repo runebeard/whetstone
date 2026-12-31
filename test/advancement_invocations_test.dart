@@ -1,3 +1,6 @@
+import 'package:whetstone/content/class_spells.dart';
+import 'package:whetstone/models/character_session.dart';
+import 'package:whetstone/screens/character_overview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/warlock_invocations.dart';
@@ -9,6 +12,67 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  testWidgets(
+    'Warlock gains one invocation replacement per class level, undo and save consume only the final draft',
+    (tester) async {
+      final base = source.buildWarlock(1);
+      const prior = WarlockInvocation.armorOfShadows;
+      const replacement = WarlockInvocation.pactOfTheChain;
+      final hero = withBuiltInSpellGrants(
+        base.copyWith(
+          features: [prior.feature],
+          initiallyPinnedActionKeys: {'spell:${prior.spellId}'},
+        ),
+      );
+      var changed = hero;
+      var live = CharacterSession.fromCharacter(hero);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: hero,
+            initialSession: live,
+            onCharacterChanged: (v) => changed = v,
+            onSessionChanged: (v) => live = v,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      final level = find.byKey(const ValueKey('advancement-level'));
+      final swap = find.byKey(const ValueKey('advancement-swap-invocation'));
+      expect(swap, findsNothing);
+      await tester.enterText(level, '2');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      Future<void> change() async {
+        await quick.scrollTap(tester, swap);
+        await helpers.tap(tester, find.text('Armor of Shadows').last);
+        await helpers.tap(tester, find.text('Pact of the Chain').last);
+        expect(swap, findsNothing);
+        expect(knownWarlockInvocations(changed), {prior});
+      }
+
+      await change();
+      await helpers.tap(
+        tester,
+        find.byTooltip('Undo last invocation replacement'),
+      );
+      await change();
+      await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
+      final restored = Character.fromJson(changed.toJson());
+      expect(restored.level, 2);
+      expect(knownWarlockInvocations(restored), {replacement});
+      expect(warlockInvocationReplacements(restored), 0);
+      expect(restored.spells.any((s) => s.id == prior.spellId), isFalse);
+      expect(restored.spells.any((s) => s.id == replacement.spellId), isTrue);
+      expect(
+        live.characterState.pinnedActionKeys,
+        isNot(contains('spell:${prior.spellId}')),
+      );
+    },
+  );
+
   testWidgets(
     'Warlock advancement checks dependencies after undo and retains the restored pact after reload',
     (tester) async {

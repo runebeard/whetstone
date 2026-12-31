@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Swap known Warlock invocations during level-up
+
+- [x] Offer earned replacements alongside new invocation choices. Validate prerequisites again, undo the latest change, persist the exact level through which swaps were spent and clear lost spell pins. Analysis and 20 spell and invocation checks passed.
+
 ## Review deferred choices before saving
 
 - [x] List outstanding subclass, class skill, terrain, language, Hunter, Warlock and Sorcerer choices using the proposed class split. Display saved nonstandard subclass names so choosing later can be reversed. Analysis and 66 checks passed.

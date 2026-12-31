@@ -1841,6 +1841,64 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     }
   }
 
+  final invocationSwaps = <(SelectedWarlockInvocation, Feature)>[];
+
+  Character? applyInvocationSwaps(Character base) {
+    final previous = widget.character;
+    final tier = base.levelInClass('Warlock');
+    if (tier < 1) return invocationSwaps.isEmpty ? base : null;
+    final prior = previous.levelInClass('Warlock');
+    final earnedThrough =
+        previous.warlockInvocationThroughLevel ??
+        (prior > 0 && knownWarlockInvocations(previous).isNotEmpty
+            ? prior
+            : tier);
+    var draft = base.copyWith(warlockInvocationThroughLevel: earnedThrough);
+    for (final (old, next) in invocationSwaps) {
+      try {
+        draft = replaceSelectedWarlockInvocation(draft, old, next);
+      } on ArgumentError {
+        return null;
+      }
+    }
+    return draft;
+  }
+
+  Future<void> swapInvocation(Character hero) async {
+    final prior = await showDialog<SelectedWarlockInvocation>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Replace an Eldritch Invocation'),
+        children: [
+          for (final selection in replaceableWarlockInvocationSelections(hero))
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, selection),
+              child: Text(selection.feature.name),
+            ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || prior == null) return;
+    pickerHero = hero;
+    try {
+      final option = await pickWarlockInvocation(
+        'Replace ${prior.feature.name}',
+        warlockInvocationAlternatives(hero, replacing: prior.choice),
+      );
+      if (!mounted || option == null) return;
+      final next = await chooseInvocationFeature(option);
+      if (mounted && next != null) {
+        setState(() => invocationSwaps.add((prior, next)));
+      }
+    } finally {
+      pickerHero = null;
+    }
+  }
+
   final invocationPicks = <Feature>[];
   Character? pickerHero;
 
@@ -1848,7 +1906,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
   Character get character => pickerHero ?? widget.character;
 
   Character? withDraftInvocations(Character base) {
-    var draft = base;
+    final swapped = applyInvocationSwaps(base);
+    if (swapped == null) return null;
+    var draft = swapped;
     for (final feature in invocationPicks) {
       final choice = invocationForFeature(feature);
       if (choice == null ||
@@ -1890,10 +1950,36 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
 
   Iterable<Widget> invocationControls(Character projected) sync* {
     final tier = projected.levelInClass('Warlock');
-    if (tier < 1 && invocationPicks.isEmpty) return;
-    final draft = withDraftInvocations(
-      projected.copyWith(features: features, spells: spells),
-    );
+    if (tier < 1 && invocationPicks.isEmpty && invocationSwaps.isEmpty) return;
+    final base = projected.copyWith(features: features, spells: spells);
+    final swapped = applyInvocationSwaps(base);
+    if (invocationSwaps.isNotEmpty) {
+      yield ListTile(
+        title: Text(
+          invocationSwaps
+              .map((pair) => '${pair.$1.feature.name} → ${pair.$2.name}')
+              .join('\n'),
+        ),
+        trailing: IconButton(
+          tooltip: 'Undo last invocation replacement',
+          onPressed: () => setState(() => invocationSwaps.removeLast()),
+          icon: const Icon(Icons.undo),
+        ),
+      );
+    }
+    if (swapped != null &&
+        tier > 0 &&
+        warlockInvocationReplacements(swapped) > 0 &&
+        replaceableWarlockInvocationSelections(swapped).isNotEmpty) {
+      yield OutlinedButton(
+        key: const ValueKey('advancement-swap-invocation'),
+        onPressed: () => swapInvocation(swapped),
+        child: Text(
+          'Replace an Eldritch Invocation · ${warlockInvocationReplacements(swapped)} available',
+        ),
+      );
+    }
+    final draft = withDraftInvocations(base);
     for (final feature in invocationPicks) {
       yield ListTile(
         title: Text(feature.name),
@@ -2574,7 +2660,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       return;
     }
     final caster = grantWarriorCantrips(trained);
-    if (invocationPicks.isEmpty) {
+    if (invocationPicks.isEmpty && invocationSwaps.isEmpty) {
       finishAdvancement(caster);
       return;
     }

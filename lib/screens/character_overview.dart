@@ -1994,6 +1994,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final terrain = characterState.druidLand ?? firstTerrain;
     final circleSpells = withClassSpells(result, terrain);
     final removedCircleKeys = {
+      for (final spell in editableCharacter.spells)
+        if ((spell.isInvocationSpell || spell.isPactTomeSpell) &&
+            !circleSpells.any((entry) => entry.id == spell.id))
+          spell.actionKey,
       for (final spell in result.spells)
         if (spell.isClassGrant &&
             !circleSpells.any((entry) => entry.id == spell.id))
@@ -2002,6 +2006,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     final updated = result.copyWith(
       spells: circleSpells,
       warlockInvocationThroughLevel:
+          result.warlockInvocationThroughLevel ??
           editableCharacter.warlockInvocationThroughLevel ??
           (result.levelInClass('Warlock') >
                       editableCharacter.levelInClass('Warlock') &&

@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Swap known Warlock invocations during level-up
+
+The original strings describe replacement when gaining Warlock levels. The draft replays exchanges in order against existing grants, then validates new picks. The sheet test replaces Armor of Shadows with Pact of the Chain after Warlock 1 to 2, undoes and reselects it, then reloads with no duplicate allowance. Profile remains available for deferred choices.
+
 ## Review deferred choices before saving
 
 The original prompts include review of the subclass and outstanding choices. The preview now shows deferred picks based on class levels and draft selections. The editor only offers the previously saved subclass name for the original character in addition to the built-in option. This preserves older records without assuming mechanics for unknown labels.
