@@ -88,6 +88,9 @@ enum DraconicAffinity {
   final String label;
 }
 
+/// Preference for future class gains. The stored maximum remains authoritative.
+enum HitPointMethod { average, manual }
+
 class Character {
   final String id;
   final String name;
@@ -139,6 +142,7 @@ class Character {
   final int level;
   final int currentHp;
   final int maxHp;
+  final HitPointMethod hitPointMethod;
   final int armourClass;
   final int initiativeModifier;
   final int? walkingSpeedOverride;
@@ -326,6 +330,7 @@ class Character {
     required this.level,
     required this.currentHp,
     required this.maxHp,
+    this.hitPointMethod = HitPointMethod.average,
     required this.armourClass,
     required this.initiativeModifier,
     this.walkingSpeedOverride,
@@ -410,6 +415,7 @@ class Character {
     int? level,
     int? currentHp,
     int? maxHp,
+    HitPointMethod? hitPointMethod,
     int? armourClass,
     int? initiativeModifier,
     int? walkingSpeedOverride,
@@ -509,6 +515,7 @@ class Character {
       level: level ?? this.level,
       currentHp: currentHp ?? this.currentHp,
       maxHp: maxHp ?? this.maxHp,
+      hitPointMethod: hitPointMethod ?? this.hitPointMethod,
       armourClass: armourClass ?? this.armourClass,
       initiativeModifier: initiativeModifier ?? this.initiativeModifier,
       walkingSpeedOverride: clearWalkingSpeedOverride
@@ -618,6 +625,8 @@ class Character {
       'level': level,
       'currentHp': currentHp,
       'maxHp': maxHp,
+      if (hitPointMethod != HitPointMethod.average)
+        'hitPointMethod': hitPointMethod.name,
       'armourClass': armourClass,
       'initiativeModifier': initiativeModifier,
       'walkingSpeedOverride': ?walkingSpeedOverride,
@@ -843,6 +852,9 @@ class Character {
       level: json['level'] as int,
       currentHp: json['currentHp'] as int,
       maxHp: json['maxHp'] as int,
+      hitPointMethod: json['hitPointMethod'] == HitPointMethod.manual.name
+          ? HitPointMethod.manual
+          : HitPointMethod.average,
       armourClass: json['armourClass'] as int,
       initiativeModifier: json['initiativeModifier'] as int,
       walkingSpeedOverride: json['walkingSpeedOverride'] as int?,

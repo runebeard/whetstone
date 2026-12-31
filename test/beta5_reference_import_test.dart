@@ -16,6 +16,31 @@ import 'package:whetstone/screens/character_overview.dart';
 import 'package:whetstone/widgets/character_import_dialog.dart';
 
 void main() {
+  test(
+    'original manual and average Hit Point methods survive an advancement-era export',
+    () {
+      for (final (file, method) in [
+        ('rowan-original-beta5.character.json', HitPointMethod.manual),
+        ('original-quick-druid8-tiger.character.json', HitPointMethod.average),
+        ('original-quick-ranger5.character.json', HitPointMethod.average),
+      ]) {
+        final raw = File('recovery/beta5-reference/$file').readAsStringSync();
+        final doc = PortableCharacterDocument.decode(raw);
+        final converted = PortableCharacterDocument.decode(doc.encode());
+        expect(doc.character.hitPointMethod, method, reason: file);
+        expect(converted.character.hitPointMethod, method, reason: file);
+        final package = jsonDecode(raw) as Map<String, Object?>;
+        final definition = package['character'] as Map<String, Object?>;
+        expect(converted.character.maxHp, definition['maxHp'], reason: file);
+        expect(
+          converted.session.characterState.currentHp,
+          doc.session.characterState.currentHp,
+          reason: file,
+        );
+      }
+    },
+  );
+
   testWidgets('imported Wild Shape can record its missing duration', (
     tester,
   ) async {

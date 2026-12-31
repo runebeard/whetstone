@@ -1331,7 +1331,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  bool useRolledHp = false;
+  late bool useRolledHp =
+      widget.character.hitPointMethod == HitPointMethod.manual;
   List<HitPointGain>? confirmedRolls;
 
   List<HitPointGain> gainedDice(BuiltInClass primary, int level) {
@@ -2685,6 +2686,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
           },
           currentHp: widget.character.currentHp.clamp(0, maximumHp),
           maxHp: maximumHp,
+          hitPointMethod: level > current.level
+              ? (useRolledHp ? HitPointMethod.manual : HitPointMethod.average)
+              : current.hitPointMethod,
           draconicHpBonus: nextDraconicHpBonus,
           abilityScores: {
             ...current.abilityScores,

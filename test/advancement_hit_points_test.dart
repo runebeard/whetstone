@@ -13,6 +13,47 @@ import 'package:whetstone/models/ability.dart';
 import 'package:whetstone/widgets/advancement_hit_points.dart';
 
 void main() {
+  testWidgets(
+    'manual HP method survives ordinary edits and becomes the next draft default',
+    (tester) async {
+      final original = builds.buildSuggestion(BuiltInClass.wizard, 3);
+      final old = original.toJson()..remove('hitPointMethod');
+      expect(Character.fromJson(old).hitPointMethod, HitPointMethod.average);
+      final imported = Character.fromJson({
+        ...old,
+        'hitPointMethod': 'manual',
+      }).copyWith(name: 'Table roll');
+      final loaded = Character.fromJson(imported.toJson());
+      expect(loaded.hitPointMethod, HitPointMethod.manual);
+      expect(loaded.maxHp, original.maxHp);
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: loaded),
+        (v) => saved = v,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('advancement-level')),
+        '4',
+      );
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await quick.scrollTap(
+        tester,
+        find.byKey(const ValueKey('advancement-hit-point-method')),
+      );
+      await helpers.tap(tester, find.text('Average').last);
+      await quick.scrollTap(
+        tester,
+        find.text('Apply level-up HP and proficiency'),
+      );
+      await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
+      expect(saved!.hitPointMethod, HitPointMethod.average);
+      expect(saved!.maxHp, greaterThan(loaded.maxHp));
+      expect(saved!.toJson().containsKey('hitPointMethod'), isFalse);
+    },
+  );
+
   test(
     'advancement grants at least one HP per die even for low Constitution',
     () {
@@ -114,6 +155,7 @@ void main() {
       // Sorcerer tier of Draconic Resilience. Warlock does not add a second.
       expect(reload.maxHp, hero.maxHp + 14 + hero.originHpPerLevel * 2 + 1);
       expect(reload.draconicHpBonus, 4);
+      expect(reload.hitPointMethod, HitPointMethod.manual);
       expect(reload.currentHp, 4);
       expect(reload.proficiencyBonus, 3);
     },

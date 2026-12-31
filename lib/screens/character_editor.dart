@@ -530,6 +530,7 @@ class _CharacterEditorState extends State<CharacterEditor> {
           ? min(widget.character!.currentHp, maximumHp)
           : maximumHp,
       maxHp: maximumHp,
+      hitPointMethod: previous?.hitPointMethod ?? HitPointMethod.average,
       armourClass: int.parse(armourClassController.text),
       initiativeModifier: initiativeModifier,
       tracksHitDice: previous?.characterClass == className

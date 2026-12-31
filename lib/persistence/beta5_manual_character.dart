@@ -267,6 +267,7 @@ class UnsupportedBeta5CharacterData extends FormatException {
     {
       ...definition,
       ...structuredFields,
+      if (identity['hitPointMethod'] == 'manual') 'hitPointMethod': 'manual',
       if (druid)
         'initiallyPinnedActionKeys': _druidPins(
           definition['initiallyPinnedActionKeys'],

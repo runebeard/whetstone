@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Retain the Hit Point method on reload
+
+The recovered identity.hitPointMethod values are manual for the captured Rowan character and average for the quick-built Ranger and Druid. The next advancement opens with that saved choice. Switching back to average omits the optional field for compatibility. Manual HP always uses the actual saved maximum and no die history is synthesized. Both HP totals and current wounds were verified with the three source documents.
+
 ## Live Hit Dice across multiclass advancement
 
 A wounded Sorcerer 3 / Warlock 3 with two d6 and one d8 already spent sees 2/4 d6 and 3/4 d8 after adding one level in both classes. This uses shared rest logic, leaves existing spending untouched, and includes legacy primary die spending in the calculation.
