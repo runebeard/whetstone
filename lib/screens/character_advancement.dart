@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+import '../widgets/advancement_hit_points.dart';
 import '../models/character_state.dart';
 import '../content/advancement_grants.dart';
 import '../widgets/metamagic_dialog.dart';
@@ -1305,7 +1307,27 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void applyLevelUpDefaults(BuiltInClass primary) {
+  bool useRolledHp = false;
+  List<HitPointGain>? confirmedRolls;
+
+  List<HitPointGain> gainedDice(BuiltInClass primary, int level) {
+    final allocation = classAllocation;
+    final primaryLevel =
+        level - allocation.values.fold<int>(0, (a, n) => a + n);
+    final next = {primary.label: primaryLevel, ...allocation};
+    return [
+      for (final entry in next.entries)
+        if (BuiltInClass.named(entry.key) case final type?)
+          for (
+            var n = widget.character.levelInClass(entry.key) + 1;
+            n <= entry.value;
+            n++
+          )
+            (type: type, tier: n),
+    ];
+  }
+
+  Future<void> applyLevelUpDefaults(BuiltInClass primary) async {
     final current = widget.character;
     final level = int.tryParse(levelController.text);
     if (level == null || level <= current.level || level > 20) {
@@ -1330,14 +1352,34 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       return;
     }
     final constitution = current.abilityModifierFor(Ability.constitution);
-    var maximumHp = current.maxHp;
-    for (final entry in nextLevels.entries) {
-      final hitDie = BuiltInClass.named(entry.key)!.hitDie;
-      final gainedLevels = entry.value - (previousLevels[entry.key] ?? 0);
-      final hpPerLevel = (hitDie ~/ 2 + 1 + constitution).clamp(1, 999);
-      maximumHp += gainedLevels * hpPerLevel;
+    final dice = gainedDice(primary, level);
+    if (dice.length != level - current.level) {
+      showProgressionMessage(
+        'Review the proposed class levels before calculating HP.',
+      );
+      return;
     }
-    maxHpController.text = '$maximumHp';
+    if (useRolledHp) {
+      final maximum = await enterAdvancementRolls(
+        context,
+        dice,
+        constitution,
+        current.maxHp,
+      );
+      if (!mounted || maximum == null) return;
+      confirmedRolls = dice;
+      maxHpController.text = '$maximum';
+    } else {
+      confirmedRolls = null;
+      var maximumHp = current.maxHp;
+      for (final gain in dice) {
+        maximumHp += advancementHitPoints(
+          constitution,
+          gain.type.hitDie ~/ 2 + 1,
+        );
+      }
+      maxHpController.text = '$maximumHp';
+    }
     proficiencyController.text = '${2 + (level - 1) ~/ 4}';
   }
 
@@ -2125,6 +2167,15 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
         'Enter a level from 1 to 20, maximum HP from 1 to 999, and proficiency from 0 to 10.',
       );
       return;
+    }
+    if (confirmedRolls case final dice?) {
+      final primary = BuiltInClass.named(widget.character.characterClass);
+      if (primary == null || !listEquals(dice, gainedDice(primary, level))) {
+        showProgressionMessage(
+          'Review Hit Dice after changing the class levels. Reapply HP or enter a manual maximum.',
+        );
+        return;
+      }
     }
     final mastered = masteryTypes(weapons);
     if (mastered.length > primaryMasteries(level) &&
@@ -2982,10 +3033,36 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                       ),
                     ...multiclassSkillControls(),
                     ...advancementStyleControls(projected),
+                    if (primary != null &&
+                        draftLevel > widget.character.level &&
+                        draftLevel <= 20)
+                      DropdownButtonFormField<bool>(
+                        key: const ValueKey('advancement-hit-point-method'),
+                        decoration: const InputDecoration(
+                          labelText: 'Hit point method',
+                        ),
+                        initialValue: useRolledHp,
+                        items: const [
+                          DropdownMenuItem(
+                            value: false,
+                            child: Text('Average'),
+                          ),
+                          DropdownMenuItem(
+                            value: true,
+                            child: Text('Manual / Rolled'),
+                          ),
+                        ],
+                        onChanged: (v) =>
+                            setState(() => useRolledHp = v ?? false),
+                      ),
                     if (primary != null)
                       TextButton(
                         onPressed: () => applyLevelUpDefaults(primary),
-                        child: const Text('Apply level-up HP and proficiency'),
+                        child: Text(
+                          useRolledHp
+                              ? 'Enter rolls and apply proficiency'
+                              : 'Apply level-up HP and proficiency',
+                        ),
                       ),
                     for (final entry in eligibleSubclasses)
                       InputDecorator(
@@ -3674,8 +3751,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       decoration: InputDecoration(labelText: label, prefixText: prefix),
       validator: (value) => numberBetween(value, minimum, maximum),
-      onChanged:
-          key == 'advancement-level' || key.startsWith('advancement-class-')
+      onChanged: key == 'advancement-max-hp'
+          ? (_) => confirmedRolls = null
+          : key == 'advancement-level' || key.startsWith('advancement-class-')
           ? (_) => setState(() {})
           : null,
     );

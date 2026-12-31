@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Average or rolled Hit Dice on advancement
+
+- [x] Restore the Beta 5 hit-point method picker and manual rolls per gained class tier. Validate each die, cancel without side effects, reject an outdated class split, and keep existing wound state. Clean analysis and 22 advancement and save tests passed.
+
 ## Review armour when class defences change
 
 - [x] Offer an explicit starting equipment AC adjustment for Draconic Resilience, Body and Mind, Primal Champion and other ability score changes. Save the chosen value to the sheet and live state. Clean analysis and 75 targeted checks passed.

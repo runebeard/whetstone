@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Average or rolled Hit Dice on advancement
+
+The original executable names advancement-hit-point-method, Average and Manual / Rolled. Reconstructed per-die entry is optional. The existing maximum can still be typed separately. A Sorcerer 3 / Warlock 3 split gaining a level in each now accepts d6 and d8 results. The test includes Constitution per die, one Sorcerer level of Draconic Resilience, no free healing, and an invalidated tier change before the final save. Manual dice themselves are transient. Saved HP and proficiency remain portable.
+
 ## Review armour when class defences change
 
 Restored the Armour Class review using the same calculation as creation. A changed formula can be accepted on the advancement form and reviewed in preview. The existing base AC is the default. Characters without an origin or with manual armour keep their separate workflow. Covered Sorcerer 2 to 3 and Monk and Barbarian 3 to 20 through the actual sheet and portable reload, plus an unchanged custom 22 AC.
