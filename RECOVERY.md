@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## New features preview
+
+The APK contains New features and the class grant panel key. The preview compares built-in level and spell grants without writing features to the character. The projection covers automatic spells, resources and supported derived benefits. It omits manually tracked benefits, terrain-dependent Druid spells and choices yet to be made. The precise Beta 5 layout remains unverified.
+
 ## Hunter choices during advancement
 
 The advancement form offers initial Hunter picks. Subsequent changes still use Profile after a completed rest. The real sheet route was exercised from 6 to 7 and reopened at 8. Lowering Ranger 7 to 6 clears the defense choice and retains the prey. Draft handling is reconstructed from available gameplay and subclass prompts.

@@ -1,3 +1,4 @@
+import '../content/advancement_grants.dart';
 import '../widgets/metamagic_dialog.dart';
 import '../models/metamagic.dart';
 import '../widgets/class_training_dialog.dart';
@@ -1458,6 +1459,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     }
     final classes = {current.characterClass: primary, ...allocation};
     final projected = updatedResources(draft, allocation);
+    final candidate = current.copyWith(
+      level: draft,
+      additionalClassLevels: allocation,
+      subclasses: {
+        for (final entry in eligibleSubclassClasses(draft, allocation))
+          entry.label: ?subclasses[entry.label],
+      },
+      resources: projected,
+    );
+    final gains = newClassGrants(current, candidate);
     final old = {for (final pool in current.resources) pool.id: pool};
     final pools = projected.where(
       (r) => spellSlotLevel(r) == null && old[r.id]?.maximum != r.maximum,
@@ -1513,6 +1524,18 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
               Text(
                 'Improvements · $improvementCount of ${milestones.length} assigned',
               ),
+            if (gains.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'New features',
+                key: const ValueKey('advancement-new-features'),
+                style: titleStyle,
+              ),
+              Text(
+                gains.join('\n'),
+                key: const ValueKey('advancement-dnd-level-grants'),
+              ),
+            ],
             if (slots.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
