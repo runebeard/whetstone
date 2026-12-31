@@ -1700,6 +1700,55 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     }
   }
 
+  HunterPrey? draftPrey;
+  HunterDefense? draftDefense;
+
+  Iterable<Widget> hunterControls(Character projected) sync* {
+    if (!projected.hasHunterSubclass) return;
+    final hero = widget.character;
+    yield const Text('Hunter’s Prey');
+    if (hero.hunterPrey case final locked?) {
+      yield Text(
+        '${locked.label} · Change after a Short or Long Rest in Profile.',
+      );
+    } else {
+      yield Wrap(
+        spacing: 8,
+        children: [
+          for (final choice in HunterPrey.values)
+            ChoiceChip(
+              key: ValueKey('advancement-prey-${choice.name}'),
+              label: Text(choice.label),
+              selected: draftPrey == choice,
+              onSelected: (selected) =>
+                  setState(() => draftPrey = selected ? choice : null),
+            ),
+        ],
+      );
+    }
+    if (!projected.hasDefensiveTactics) return;
+    yield const Text('Defensive Tactics');
+    if (hero.hunterDefense case final locked?) {
+      yield Text(
+        '${locked.label} · Change after a Short or Long Rest in Profile.',
+      );
+    } else {
+      yield Wrap(
+        spacing: 8,
+        children: [
+          for (final choice in HunterDefense.values)
+            ChoiceChip(
+              key: ValueKey('advancement-defense-${choice.name}'),
+              label: Text(choice.label),
+              selected: draftDefense == choice,
+              onSelected: (selected) =>
+                  setState(() => draftDefense = selected ? choice : null),
+            ),
+        ],
+      );
+    }
+  }
+
   final invocationPicks = <Feature>[];
   Character? pickerHero;
 
@@ -2216,6 +2265,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
         widget.character.copyWith(
           origin: updatedOrigin,
           metamagicOptions: draftMetamagic,
+          hunterPrey: draftPrey,
+          hunterDefense: draftDefense,
+          clearHunterPrey: !projected.hasHunterSubclass,
+          clearHunterDefense: !projected.hasDefensiveTactics,
           level: level,
           additionalClassLevels: allocation,
           skillProficiencies: {
@@ -2731,6 +2784,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                           ),
                         ),
                       ),
+                    ...hunterControls(projected),
                     ...trainingControls(projected),
                     ...metamagicControls(projected),
                     ...invocationControls(projected),

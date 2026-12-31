@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Hunter choices during advancement
+
+The advancement form offers initial Hunter picks. Subsequent changes still use Profile after a completed rest. The real sheet route was exercised from 6 to 7 and reopened at 8. Lowering Ranger 7 to 6 clears the defense choice and retains the prey. Draft handling is reconstructed from available gameplay and subclass prompts.
+
 ## Warlock invocation picks
 
 Drafting reuses the Profile picker, including Lessons and cantrip targets. Saving rechecks prerequisites after changes to training, spells and class allocation. The test advances a Warlock to 5, undoes the pact needed by Thirsting Blade, rejects saving and restores the valid pair through JSON. Replacement of earlier picks stays in Profile.

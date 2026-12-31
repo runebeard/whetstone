@@ -2066,8 +2066,19 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     final maximum = updated.maxHp + characterState.maximumHpBonus;
     final currentHp = characterState.currentHp.clamp(0, maximum);
-    final updatedState = characterState.copyWith(
+    final baseState = updated.hasDefensiveTactics
+        ? characterState
+        : characterState.endHunterMultiattackDefense();
+    final updatedState = baseState.copyWith(
       currentHp: currentHp,
+      hunterPreyChoiceAvailable:
+          updated.hasHunterSubclass &&
+          updated.hunterPrey == editableCharacter.hunterPrey &&
+          characterState.hunterPreyChoiceAvailable,
+      hunterDefenseChoiceAvailable:
+          updated.hasDefensiveTactics &&
+          updated.hunterDefense == editableCharacter.hunterDefense &&
+          characterState.hunterDefenseChoiceAvailable,
       druidicWarriorReplacementsRemaining: hasDruidicWarrior(updated)
           ? characterState.druidicWarriorReplacementsRemaining +
                 earnedDruidicWarriorReplacements(editableCharacter, updated)

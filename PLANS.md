@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Hunter choices during advancement
+
+- [x] Offer Hunter’s Prey at Ranger 3 and Defensive Tactics at Ranger 7. Keep previous rest-locked choices and remove ineligible options on class corrections. Clean analysis and 48 Ranger checks passed.
+
 ## Warlock invocation picks
 
 - [x] Add Eldritch Invocations to the advancement draft, recheck tier and prerequisites after undo, and retain existing picks on reload. Clean analysis and 19 targeted checks passed.

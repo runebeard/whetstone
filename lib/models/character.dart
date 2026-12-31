@@ -421,6 +421,8 @@ class Character {
     int? proficiencyBonus,
     Map<String, SkillProficiency>? skillProficiencies,
     Set<String>? additionalLanguages,
+    bool clearHunterPrey = false,
+    bool clearHunterDefense = false,
     HunterPrey? hunterPrey,
     HunterDefense? hunterDefense,
     bool? rangerArchery,
@@ -520,8 +522,10 @@ class Character {
       skills: skills,
       skillProficiencies: skillProficiencies ?? this.skillProficiencies,
       additionalLanguages: additionalLanguages ?? this.additionalLanguages,
-      hunterPrey: hunterPrey ?? this.hunterPrey,
-      hunterDefense: hunterDefense ?? this.hunterDefense,
+      hunterPrey: clearHunterPrey ? null : hunterPrey ?? this.hunterPrey,
+      hunterDefense: clearHunterDefense
+          ? null
+          : hunterDefense ?? this.hunterDefense,
       rangerArchery: rangerArchery ?? this.rangerArchery,
       archeryClass: archeryClass ?? this.archeryClass,
       defenseStyleClass: defenseStyleClass ?? this.defenseStyleClass,
