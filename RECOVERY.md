@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Missing class slots
+
+Reconstructed for incomplete saves. Preview level-up offers Add class slots for a single caster with no standard pools. Undo is available before saving. New pools start full because missing records cannot establish previous spending. Bonus slots are independent. The exact Beta 5 repair flow is unconfirmed.
+
 ## Branding — 5 December 2026
 
 Soulsmith is the new app and launcher name. The supplied square anvil artwork

@@ -22,6 +22,47 @@ import 'quick_create_level_three_test.dart' as three;
 import 'ability_improvement_dialog_test.dart' as scores;
 
 void main() {
+  testWidgets('missing class slots require consent and preserve bonus slots', (
+    tester,
+  ) async {
+    final base = three.third(BuiltInClass.sorcerer);
+    final bonus = fontOfMagicSlots({fontOfMagicSlotId(1): 1}).single;
+    final hero = base.copyWith(
+      resources: [
+        ...base.resources.where((r) => spellSlotLevel(r) == null),
+        bonus,
+      ],
+    );
+    var changed = hero;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          character: hero,
+          initialSession: CharacterSession.fromCharacter(hero),
+          onSessionChanged: (_) {},
+          onCharacterChanged: (v) => changed = v,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await helpers.tap(tester, find.text('Profile'));
+    await helpers.tap(tester, find.text('Advance Character'));
+    await helpers.tap(tester, find.byTooltip('Preview level-up'));
+    await helpers.tap(tester, find.text('Add class slots'));
+    await helpers.tap(tester, find.text('Undo class slots'));
+    expect(changed.resources.map((r) => r.id), isNot(contains(spellSlotId(1))));
+    await helpers.tap(tester, find.text('Add class slots'));
+    await helpers.tap(tester, find.text('Back to choices'));
+    await quick.scrollTap(tester, find.text('Save Advancement'));
+    expect(changed.resources.where((r) => r.id == bonus.id), hasLength(1));
+    for (final slot in spellSlotsForClassLevels('Sorcerer', 3, {})) {
+      expect(
+        changed.resources.singleWhere((r) => r.id == slot.id).maximum,
+        slot.maximum,
+      );
+    }
+  });
+
   testWidgets(
     'Sorcerer 3 / Warlock 3 spends both level 4 choices and preserves separate slot pools',
     (tester) async {

@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Spell slot recovery
+
+- [x] Offer reversible class slot restoration for single-class characters missing their pools. Preserve bonus slots. Analysis and 99 advancement and app checks passed.
+
 ## 1. Built-in character creation
 
 - [x] Restore Alert’s optional first-Initiative swap after the roll is recorded. Confirm a willing ally, accept signed totals, save the swapped value and record both totals in the timeline. Cancelling keeps the rolled value. No dice, Action or Reaction are spent on the swap. Forty-seven origin and initiative checks passed with clean analysis. The other character’s tracker is updated at the table. [2024 Alert rules](https://www.dndbeyond.com/feats/1789101-alert)

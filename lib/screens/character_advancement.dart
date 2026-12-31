@@ -79,6 +79,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
   late final List<Spell> spells;
   late final List<Weapon> weapons;
   late final List<CharacterResource> resources;
+  int? restoreSlotsAtLevel;
+
+  bool isClassSlot(CharacterResource pool) {
+    final tier = spellSlotLevel(pool);
+    return tier != null &&
+        (pool.id == spellSlotId(tier) || pool.id == pactSlotId(tier));
+  }
+
   late final List<InventoryItem> inventory;
   late final List<Feature> features;
   late final Set<String> pinnedActionKeys;
@@ -1326,8 +1334,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final wasMulticlass = widget.character.additionalClassLevels.isNotEmpty;
     if (allocation.isEmpty &&
         !wasMulticlass &&
-        (level == widget.character.level ||
-            !resources.any((resource) => spellSlotLevel(resource) != null))) {
+        !(restoreSlotsAtLevel == level &&
+            level >= widget.character.level &&
+            !resources.any(isClassSlot)) &&
+        (level == widget.character.level || !resources.any(isClassSlot))) {
       return [...resources];
     }
     final slots = spellSlotsForClassLevels(
@@ -1338,7 +1348,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     if (slots.isEmpty && !wasMulticlass) return [...resources];
     return [
       for (final resource in resources)
-        if (spellSlotLevel(resource) == null) resource,
+        if (!isClassSlot(resource)) resource,
       ...slots,
     ];
   }
@@ -1450,7 +1460,18 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     final proficiency = int.tryParse(proficiencyController.text);
     final entered = int.tryParse(maxHpController.text);
     final titleStyle = Theme.of(context).textTheme.titleMedium;
-    await showDialog<void>(
+    final restoreClassSlots = restoreSlotsAtLevel == draft;
+    final canRestore =
+        allocation.isEmpty &&
+        current.additionalClassLevels.isEmpty &&
+        draft >= current.level &&
+        !resources.any(isClassSlot) &&
+        spellSlotsForClassLevels(
+          current.characterClass,
+          draft,
+          allocation,
+        ).isNotEmpty;
+    final toggle = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
@@ -1496,13 +1517,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                   '${slot.name} · ${remainingSpellSlots(slot, current.resources, widget.remainingResources)}/${slot.maximum}',
                 ),
             ],
-            if (slots.isEmpty &&
-                spellSlotsForClassLevels(
-                  current.characterClass,
-                  draft,
-                  allocation,
-                ).isNotEmpty)
-              const Text('Check your spell slots under Resources.'),
+            if (canRestore && !restoreClassSlots)
+              const Text(
+                'Class spell slots are missing. Adding them starts each pool at full capacity.',
+              ),
             if (pools.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text('Resource limits', style: titleStyle),
@@ -1514,6 +1532,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
           ],
         ),
         actions: [
+          if (canRestore)
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                restoreClassSlots ? 'Undo class slots' : 'Add class slots',
+              ),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('Back to choices'),
@@ -1521,6 +1546,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
         ],
       ),
     );
+    if (toggle == true && mounted) {
+      setState(() => restoreSlotsAtLevel = restoreClassSlots ? null : draft);
+      await previewProgression();
+    }
   }
 
   void save() {
