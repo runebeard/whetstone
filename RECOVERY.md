@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Class training during advancement
+
+The original APK contains subclass choice prompts. The placement of training inside advancement is reconstructed. Profile and advancement share the same grant identifiers and pickers. Unspent training stays available in Profile. Reopening preserves the saved grants. A changed class split or a conflicting later selection requires undoing the invalid pick before saving.
+
 ## Missing class slots
 
 Reconstructed for incomplete saves. Preview level-up offers Add class slots for a single caster with no standard pools. Undo is available before saving. New pools start full because missing records cannot establish previous spending. Bonus slots are independent. The exact Beta 5 repair flow is unconfirmed.

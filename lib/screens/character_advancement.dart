@@ -1,3 +1,8 @@
+import '../widgets/class_training_dialog.dart';
+import '../content/rogue_language.dart';
+import '../content/ranger_training.dart';
+import '../widgets/ranger_training_dialog.dart';
+import '../content/class_training.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../content/bard_spells.dart';
@@ -1552,6 +1557,146 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     }
   }
 
+  final trainingPicks = <ClassTraining, Set<String>>{};
+
+  String? rogueLanguage;
+  final rangerPicks = <int, (Set<String>, Set<String>)>{};
+
+  Character? applyTraining(Character draft) {
+    for (final entry in trainingPicks.entries) {
+      if (!entry.key.accepts(draft, entry.value)) return null;
+      draft = entry.key.apply(draft, entry.value);
+    }
+    for (final entry in rangerPicks.entries) {
+      try {
+        draft = applyRangerTraining(
+          draft,
+          entry.key,
+          entry.value.$1,
+          entry.value.$2,
+        );
+      } on ArgumentError {
+        return null;
+      }
+    }
+    if (rogueLanguage case final language?) {
+      try {
+        draft = applyRogueLanguage(draft, language);
+      } on ArgumentError {
+        return null;
+      }
+    }
+    return draft;
+  }
+
+  Iterable<Widget> trainingControls(Character projected) sync* {
+    final draft = applyTraining(
+      projected.copyWith(
+        features: features,
+        skillProficiencies: {
+          ...projected.skillProficiencies,
+          for (final choices in featTraining.values)
+            for (final choice in choices)
+              if (choice.startsWith('skill:'))
+                choice.substring(6): SkillProficiency.proficient,
+          for (final type in newMulticlassSkillClasses(
+            projected.level,
+            classAllocation,
+          ))
+            ?multiclassSkillChoices[type]: SkillProficiency.proficient,
+        },
+      ),
+    );
+    for (final entry in trainingPicks.entries) {
+      yield ListTile(
+        title: Text(entry.key.title),
+        subtitle: Text(ClassTraining.names(entry.value)),
+        trailing: IconButton(
+          tooltip: 'Undo ${entry.key.title}',
+          icon: const Icon(Icons.undo),
+          onPressed: () => setState(() => trainingPicks.remove(entry.key)),
+        ),
+      );
+    }
+    for (final entry in rangerPicks.entries) {
+      yield ListTile(
+        title: Text('Ranger · Level ${entry.key}'),
+        subtitle: Text(
+          [ClassTraining.names(entry.value.$1), ...entry.value.$2].join(', '),
+        ),
+        trailing: IconButton(
+          tooltip: 'Undo Ranger training level ${entry.key}',
+          icon: const Icon(Icons.undo),
+          onPressed: () => setState(() => rangerPicks.remove(entry.key)),
+        ),
+      );
+    }
+    if (rogueLanguage != null) {
+      yield ListTile(
+        title: Text('Thieves’ Cant · $rogueLanguage'),
+        trailing: IconButton(
+          tooltip: 'Undo Rogue language',
+          icon: const Icon(Icons.undo),
+          onPressed: () => setState(() => rogueLanguage = null),
+        ),
+      );
+    }
+    if (draft == null) {
+      yield const Text('Undo conflicting skill choices before saving.');
+      return;
+    }
+    if (pendingRogueLanguage(draft)) {
+      yield OutlinedButton(
+        key: const ValueKey('advancement-rogue-language'),
+        onPressed: () async {
+          final language = await chooseExtraRogueLanguage(context, draft);
+          if (mounted && language != null) {
+            setState(() => rogueLanguage = language);
+          }
+        },
+        child: const Text('Thieves’ Cant · Choose a language'),
+      );
+    }
+    final tier = pendingRangerTraining(draft);
+    if (tier != null) {
+      yield OutlinedButton(
+        key: ValueKey('advancement-ranger-training-$tier'),
+        onPressed: () async {
+          final selection = await showDialog<(Set<String>, Set<String>)>(
+            context: context,
+            builder: (_) =>
+                RangerTrainingDialog(character: draft, milestone: tier),
+          );
+          if (mounted && selection != null) {
+            setState(() => rangerPicks[tier] = selection);
+          }
+        },
+        child: Text(
+          tier == 2
+              ? 'Deft Explorer · Ranger training'
+              : 'Ranger Expertise · Level 9',
+        ),
+      );
+    }
+    for (final option in ClassTraining.values) {
+      if (!option.pending(draft) ||
+          (!option.loreBonus &&
+              ClassTraining.next(draft, option.className) != option)) {
+        continue;
+      }
+      yield OutlinedButton(
+        key: ValueKey('advancement-training-${option.name}'),
+        onPressed: () async {
+          final skills = await option.choose(context, draft);
+          if (mounted && skills != null) {
+            setState(() => trainingPicks[option] = skills);
+          }
+        },
+        child: Text(option.title),
+      );
+    }
+  }
+
   void save() {
     if (!formKey.currentState!.validate()) return;
     final level = int.tryParse(levelController.text);
@@ -2118,7 +2263,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       );
       return;
     }
-    Navigator.pop(context, grantWarriorCantrips(updated));
+    final trained = applyTraining(updated);
+    if (trained == null) {
+      showProgressionMessage('Undo conflicting skill choices before saving.');
+      return;
+    }
+    Navigator.pop(context, grantWarriorCantrips(trained));
   }
 
   Iterable<Widget> magicInitiateReplacementControls() sync* {
@@ -2414,6 +2564,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
                           ),
                         ),
                       ),
+                    ...trainingControls(projected),
                     if (primary == BuiltInClass.cleric ||
                         classAllocation.containsKey('Cleric')) ...[
                       DropdownButtonFormField<DivineOrder>(

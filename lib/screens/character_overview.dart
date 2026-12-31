@@ -1,3 +1,5 @@
+import '../widgets/class_training_dialog.dart';
+import '../content/class_training.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import '../models/turn_movement.dart';
@@ -35169,54 +35171,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  int? get pendingBardExpertise {
-    for (final milestone in [2, 9]) {
-      if (character.levelInClass('Bard') >= milestone &&
-          !character.features.any(
-            (feature) =>
-                feature.id == 'whetstone:class:bard-expertise:$milestone',
-          )) {
-        return milestone;
-      }
-    }
-    return null;
-  }
+  int? get pendingBardExpertise =>
+      ClassTraining.next(character, 'Bard')?.milestone;
 
   Future<void> chooseRogueLanguage() async {
     if (!pendingRogueLanguage(character)) return;
-    final options = rogueLanguageOptions
-        .where((language) => !character.knownLanguages.contains(language))
-        .toList();
-    final language = await showDialog<String>(
-      context: context,
-      builder: (_) => SimpleDialog(
-        title: const Text('Thieves’ Cant · Choose a language'),
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Choose one additional language. Thieves’ Cant is already known from your Rogue class. On an older save, review any previously applied manual language grant before choosing again.',
-            ),
-          ),
-          if (options.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'No new language is available in this catalog. Your grant remains unused.',
-              ),
-            ),
-          for (final option in options)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, option),
-              child: Text(option),
-            ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
+    final language = await chooseExtraRogueLanguage(context, character);
     if (!mounted ||
         language == null ||
         !pendingRogueLanguage(character) ||
@@ -35234,311 +35194,56 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  int? get pendingRogueExpertise {
-    for (final milestone in [1, 6]) {
-      if (character.levelInClass('Rogue') >= milestone &&
-          !character.features.any(
-            (feature) =>
-                feature.id == 'whetstone:class:rogue-expertise:$milestone',
-          )) {
-        return milestone;
-      }
-    }
-    return null;
-  }
+  int? get pendingRogueExpertise =>
+      ClassTraining.next(character, 'Rogue')?.milestone;
 
-  bool get pendingLoreProficiencies =>
-      character.levelInClass('Bard') >= 3 &&
-      character.subclasses['Bard'] == 'College of Lore' &&
-      !character.features.any(
-        (feature) => feature.id == 'whetstone:class:lore-proficiencies',
-      );
+  bool get pendingLoreProficiencies => ClassTraining.lore.pending(character);
 
   Future<void> chooseClassExpertise({
     bool loreBonus = false,
     bool rogue = false,
   }) async {
-    final milestone = loreBonus
-        ? (pendingLoreProficiencies ? 3 : null)
-        : rogue
-        ? pendingRogueExpertise
-        : pendingBardExpertise;
-    if (milestone == null) return;
-    final className = rogue ? 'Rogue' : 'Bard';
-    final count = loreBonus ? 3 : 2;
-    final eligible = loreBonus
-        ? SkillProficiency.none
-        : SkillProficiency.proficient;
-    final granted = loreBonus
-        ? SkillProficiency.proficient
-        : SkillProficiency.expertise;
-    final title = loreBonus
-        ? 'Lore Bard · Bonus Proficiencies'
-        : '$className Expertise · Level $milestone';
-    final confirm = loreBonus
-        ? 'Confirm three proficiencies'
-        : 'Confirm two Expertise skills';
-    final skills = standardSkills
-        .where((skill) => character.proficiencyFor(skill) == eligible)
-        .toList();
-    final selected = <String>{};
-    final choices = await showDialog<Set<String>>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          title: Text(title),
-          scrollable: true,
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                loreBonus
-                    ? 'Choose three skills in which you have no proficiency. Existing proficiency and Expertise are preserved. If an older save already includes this grant, review its proficiencies before making another choice.'
-                    : 'Choose two skills in which you already have proficiency. Existing Expertise does not stack. If an older save already includes this grant, review its proficiencies before making another choice.',
-              ),
-              if (skills.length < count)
-                Text(
-                  loreBonus
-                      ? 'Three eligible untrained skills are required. Review your skill proficiencies first.'
-                      : 'Two eligible proficient skills are required. Review your skill proficiencies first.',
-                ),
-              for (final skill in skills)
-                CheckboxListTile(
-                  title: Text(skill.name),
-                  value: selected.contains(skill.id),
-                  onChanged:
-                      !selected.contains(skill.id) && selected.length == count
-                      ? null
-                      : (value) => update(() {
-                          if (value == true) {
-                            selected.add(skill.id);
-                          } else {
-                            selected.remove(skill.id);
-                          }
-                        }),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: selected.length == count
-                  ? () => Navigator.pop(context, {...selected})
-                  : null,
-              child: Text(confirm),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (!mounted ||
-        choices == null ||
-        choices.length != count ||
-        (loreBonus
-            ? !pendingLoreProficiencies
-            : (rogue ? pendingRogueExpertise : pendingBardExpertise) !=
-                  milestone) ||
-        !choices.every(
-          (id) =>
-              character.proficiencyFor(
-                standardSkills.singleWhere((skill) => skill.id == id),
-              ) ==
-              eligible,
-        )) {
+    final training = loreBonus
+        ? ClassTraining.lore
+        : ClassTraining.next(character, rogue ? 'Rogue' : 'Bard');
+    if (training == null || !training.pending(character)) return;
+    final choices = await training.choose(context, character);
+    if (!mounted || choices == null || !training.accepts(character, choices)) {
       return;
     }
-    final names = standardSkills
-        .where((skill) => choices.contains(skill.id))
-        .map((skill) => skill.name)
-        .join(', ');
-    final updated = character.copyWith(
-      skillProficiencies: {
-        ...character.skillProficiencies,
-        for (final id in choices) id: granted,
-      },
-      features: [
-        ...character.features,
-        Feature(
-          id: loreBonus
-              ? 'whetstone:class:lore-proficiencies'
-              : 'whetstone:class:${className.toLowerCase()}-expertise:$milestone',
-          name: title,
-          summary:
-              '${loreBonus ? 'Proficiency' : 'Expertise'} applied to $names. The skill proficiencies have already been updated.',
-        ),
-      ],
-    );
+    final updated = training.apply(character, choices);
     setState(() => character = updated);
     widget.onCharacterChanged(updated);
     recordSessionEvent(
       SessionEventType.condition,
       loreBonus
           ? 'Lore Bard proficiencies chosen'
-          : '$className Expertise chosen',
-      detail: 'Level $milestone · $names',
+          : '${training.className} Expertise chosen',
+      detail: 'Level ${training.milestone} · ${ClassTraining.names(choices)}',
     );
   }
 
-  bool get pendingPrimalKnowledge =>
-      character.levelInClass('Barbarian') >= 3 &&
-      !character.features.any(
-        (feature) => feature.id == 'whetstone:class:primal-knowledge-skill',
-      );
+  bool get pendingPrimalKnowledge => ClassTraining.primal.pending(character);
 
-  Future<void> choosePrimalKnowledgeSkill() async {
-    if (!pendingPrimalKnowledge) return;
-    final skills = standardSkills
-        .where(
-          (skill) =>
-              BuiltInClass.barbarian.allowsSkill(skill.id) &&
-              character.proficiencyFor(skill) == SkillProficiency.none,
-        )
-        .toList();
-    final selected = await showDialog<Skill>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Primal Knowledge · Choose proficiency'),
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Choose one new skill proficiency from the Barbarian list. Existing proficiency and Expertise are preserved. If an older save already includes this grant, review its proficiencies before making another choice.',
-            ),
-          ),
-          if (skills.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'No eligible untrained skills remain. Review your proficiencies first.',
-              ),
-            ),
-          for (final skill in skills)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, skill),
-              child: Text(skill.name),
-            ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted ||
-        selected == null ||
-        !pendingPrimalKnowledge ||
-        !BuiltInClass.barbarian.allowsSkill(selected.id) ||
-        character.proficiencyFor(selected) != SkillProficiency.none) {
+  Future<void> choosePrimalKnowledgeSkill() =>
+      chooseSingleTraining(ClassTraining.primal);
+  Future<void> chooseScholar() => chooseSingleTraining(ClassTraining.scholar);
+
+  Future<void> chooseSingleTraining(ClassTraining option) async {
+    if (!option.pending(character)) return;
+    final skills = await option.choose(context, character);
+    if (!mounted || skills == null || !option.accepts(character, skills)) {
       return;
     }
-    final updated = character.copyWith(
-      skillProficiencies: {
-        ...character.skillProficiencies,
-        selected.id: SkillProficiency.proficient,
-      },
-      features: [
-        ...character.features,
-        Feature(
-          id: 'whetstone:class:primal-knowledge-skill',
-          name: 'Primal Knowledge · Skill proficiency',
-          summary:
-              '${selected.name} proficiency has already been applied. While raging, Primal Knowledge also allows Strength checks with Acrobatics, Intimidation, Perception, Stealth and Survival.',
-        ),
-      ],
-    );
+    final updated = option.apply(character, skills);
     setState(() => character = updated);
     widget.onCharacterChanged(updated);
+    final names = ClassTraining.names(skills);
+    final primal = option == ClassTraining.primal;
     recordSessionEvent(
       SessionEventType.condition,
-      'Primal Knowledge proficiency chosen',
-      detail: selected.name,
-    );
-  }
-
-  Future<void> chooseScholar() async {
-    bool canChoose() =>
-        mounted &&
-        character.levelInClass('Wizard') >= 2 &&
-        !character.features.any(
-          (feature) =>
-              feature.id == 'whetstone:class:scholar' ||
-              feature.name.trim().toLowerCase() == 'scholar',
-        );
-    if (!canChoose()) return;
-    const eligibleIds = {
-      'arcana',
-      'history',
-      'investigation',
-      'medicine',
-      'nature',
-      'religion',
-    };
-    final skills = standardSkills
-        .where(
-          (skill) =>
-              eligibleIds.contains(skill.id) &&
-              character.proficiencyFor(skill) == SkillProficiency.proficient,
-        )
-        .toList();
-    final selected = await showDialog<Skill>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: const Text('Scholar · Choose Expertise'),
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text(
-              'Choose one listed skill in which you already have proficiency. Scholar grants Expertise; it does not grant a new skill proficiency.',
-            ),
-          ),
-          if (skills.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text(
-                'No eligible proficient skill without Expertise. Review your skill proficiencies before choosing.',
-              ),
-            ),
-          for (final skill in skills)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(context, skill),
-              child: Text('Expertise · ${skill.name}'),
-            ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
-    if (selected == null ||
-        !canChoose() ||
-        character.proficiencyFor(selected) != SkillProficiency.proficient) {
-      return;
-    }
-    final updated = character.copyWith(
-      skillProficiencies: {
-        ...character.skillProficiencies,
-        selected.id: SkillProficiency.expertise,
-      },
-      features: [
-        ...character.features,
-        Feature(
-          id: 'whetstone:class:scholar',
-          name: 'Scholar',
-          summary:
-              'Expertise in ${selected.name}. The skill proficiency has already been updated.',
-        ),
-      ],
-    );
-    setState(() => character = updated);
-    widget.onCharacterChanged(updated);
-    recordSessionEvent(
-      SessionEventType.condition,
-      'Scholar chosen',
-      detail: 'Expertise in ${selected.name}.',
+      primal ? 'Primal Knowledge proficiency chosen' : 'Scholar chosen',
+      detail: primal ? names : 'Expertise in $names.',
     );
   }
 
@@ -35916,13 +35621,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       onRogueLanguage: pendingRogueLanguage(character)
           ? chooseRogueLanguage
           : null,
-      onScholar:
-          character.levelInClass('Wizard') >= 2 &&
-              !character.features.any(
-                (feature) =>
-                    feature.id == 'whetstone:class:scholar' ||
-                    feature.name.trim().toLowerCase() == 'scholar',
-              )
+      onScholar: ClassTraining.scholar.pending(character)
           ? chooseScholar
           : null,
       onAdvanceCharacter: advanceCharacter,
