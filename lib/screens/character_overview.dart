@@ -1978,6 +1978,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             MaterialPageRoute(
               builder: (context) => CharacterAdvancement(
                 character: editableCharacter,
+                remainingResources: characterState.resourceValues,
                 contentPacks: widget.contentPacks,
               ),
             ),

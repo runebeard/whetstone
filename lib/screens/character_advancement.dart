@@ -57,10 +57,12 @@ import '../widgets/library_content_picker.dart';
 class CharacterAdvancement extends StatefulWidget {
   final Character character;
   final List<ContentPack> contentPacks;
+  final Map<String, int> remainingResources;
 
   const CharacterAdvancement({
     super.key,
     required this.character,
+    this.remainingResources = const {},
     this.contentPacks = const [],
   });
 
@@ -1420,6 +1422,107 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
     },
   );
 
+  Future<void> previewProgression() async {
+    final draft = int.tryParse(levelController.text) ?? 0;
+    final current = widget.character;
+    final allocation = classAllocation;
+    final primary = draft - allocation.values.fold<int>(0, (n, v) => n + v);
+    if (draft < 1 ||
+        draft > 20 ||
+        primary < 1 ||
+        additionalClasses.values.any(
+          (c) => numberBetween(c.text, 0, 19) != null,
+        )) {
+      showProgressionMessage(
+        'Review level and class allocation before previewing.',
+      );
+      return;
+    }
+    final classes = {current.characterClass: primary, ...allocation};
+    final projected = updatedResources(draft, allocation);
+    final old = {for (final pool in current.resources) pool.id: pool};
+    final pools = projected.where(
+      (r) => spellSlotLevel(r) == null && old[r.id]?.maximum != r.maximum,
+    );
+    final slots = projected.where((r) => spellSlotLevel(r) != null);
+    final milestones = earnedImprovements(draft, allocation);
+    final suggested = 2 + (draft - 1) ~/ 4;
+    final proficiency = int.tryParse(proficiencyController.text);
+    final entered = int.tryParse(maxHpController.text);
+    final titleStyle = Theme.of(context).textTheme.titleMedium;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Level-up preview'),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Class levels',
+              key: const ValueKey('advancement-class-split-preview'),
+              style: titleStyle,
+            ),
+            for (final entry in classes.entries)
+              Text(
+                '${entry.key} · ${current.levelInClass(entry.key)} → ${entry.value}',
+              ),
+            const SizedBox(height: 12),
+            Text(
+              'Proficiency +$suggested by level',
+              key: const ValueKey('advancement-derived-proficiency'),
+              style: titleStyle,
+            ),
+            if (proficiency != null && proficiency >= 0 && proficiency <= 10)
+              Text(
+                'Chosen proficiency +$proficiency · Initiative ${projectedInitiative(proficiency) >= 0 ? "+" : ""}${projectedInitiative(proficiency)}',
+                key: const ValueKey('advancement-derived-initiative'),
+              ),
+            if (entered != null && entered >= 1 && entered <= 999)
+              Text('Maximum HP on save · ${projectedMaxHp(entered, draft)}'),
+            if (milestones.isNotEmpty)
+              Text(
+                'Improvements · $improvementCount of ${milestones.length} assigned',
+              ),
+            if (slots.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Spell slots after saving',
+                key: const ValueKey('advancement-spell-slot-preview'),
+                style: titleStyle,
+              ),
+              for (final slot in slots)
+                Text(
+                  '${slot.name} · ${remainingSpellSlots(slot, current.resources, widget.remainingResources)}/${slot.maximum}',
+                ),
+            ],
+            if (slots.isEmpty &&
+                spellSlotsForClassLevels(
+                  current.characterClass,
+                  draft,
+                  allocation,
+                ).isNotEmpty)
+              const Text('Check your spell slots under Resources.'),
+            if (pools.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Resource limits', style: titleStyle),
+              for (final pool in pools)
+                Text(
+                  '${pool.name} · ${old[pool.id]?.maximum ?? 0} → ${pool.maximum}',
+                ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Back to choices'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void save() {
     if (!formKey.currentState!.validate()) return;
     final level = int.tryParse(levelController.text);
@@ -2131,6 +2234,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement> {
       appBar: AppBar(
         title: const Text('Advance Character'),
         actions: [
+          IconButton(
+            key: const ValueKey('advancement-automation-preview'),
+            onPressed: previewProgression,
+            tooltip: 'Preview level-up',
+            icon: const Icon(Icons.preview_outlined),
+          ),
           TextButton(
             key: const ValueKey('save-advancement'),
             onPressed: save,

@@ -537,6 +537,10 @@ The captured APK contains earned feat milestones, editable spellbook choices, ca
 - The focused advancement group covered feat and ability alternatives, imported spells, high-level class spells, spell ownership and swaps, and portable character documents. Analysis clean and 127 focused tests passed.
 - The verified milestones for Wizard Savant, feat choices, Magic Initiate, deferred improvements, high-level spell grants and level 19 alternatives are on the recovery branch. Physical devices and original backup layouts remain a separate verification area.
 
+### Level-up preview with live spending
+
+The original advancement controls include class allocation, calculated HP, derived proficiency, initiative and a spell slot preview. Tap Preview level-up to inspect the draft. The draft uses the same resource builder and remaining-slot transfer as the saved character. A Sorcerer 3 / Warlock 3 with two depleted level-two pools now previews 1/3 regular slots and 0/2 Pact slots after reaching 4 / 4. Closing the preview leaves the character and live pools untouched. Clean analysis and 143 targeted checks passed.
+
 ### Multiclass entry and improvements
 
 Built-in class prerequisites are checked before entering a new class. When several levels are assigned together, spend earned improvements from the existing class first. A Fighter starting at Intelligence 12 can take Fighter 4 and raise Intelligence to qualify for Wizard 1 in the same save. Four new Wizard levels cannot provide the prerequisite for entering Wizard. Clean analysis and 70 focused tests passed.

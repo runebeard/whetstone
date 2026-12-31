@@ -97,6 +97,15 @@ void main() {
       await helpers.tap(tester, find.text('Apply Ability Increase'));
       await quick.scrollTap(tester, find.text('Choose a feat instead'));
       await helpers.tap(tester, find.text('Tough'));
+      await helpers.tap(tester, find.byTooltip('Preview level-up'));
+      expect(find.text('Sorcerer · 3 → 4'), findsOneWidget);
+      expect(find.text('Warlock · 3 → 4'), findsOneWidget);
+      expect(find.text('Level 2 Spell Slots · 1/3'), findsOneWidget);
+      expect(find.text('Level 2 Pact Magic Slots · 0/2'), findsOneWidget);
+      expect(find.text('Improvements · 2 of 2 assigned'), findsOneWidget);
+      expect(owner.level, 6);
+      expect(live.characterState.resourceValues[spellSlotId(2)], 0);
+      await helpers.tap(tester, find.text('Back to choices'));
       await quick.scrollTap(tester, find.text('Save Advancement'));
       final restored = PortableCharacterDocument.decode(
         PortableCharacterDocument(character: owner, session: live).encode(),
