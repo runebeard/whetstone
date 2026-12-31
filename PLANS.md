@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Multiclass entry checklist and Hit Dice
+
+- [x] Restore the multiclass-level-up-guidance section in preview. Use the same eligibility logic on save, show mixed Hit Dice and new equipment training, and flag stale rolls. Clean analysis and 27 focused checks passed.
+
 ## Progression review for class defences and styles
 
 - [x] Preview class gains to saving throws, Rage, Bardic Inspiration, movement and Champion training. Reconcile outstanding style and order selections with the proposed class tiers. Clean analysis and 56 targeted checks passed.

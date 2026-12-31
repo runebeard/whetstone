@@ -96,6 +96,10 @@ void main() {
       await helpers.tap(tester, use);
       expect(saved, isNull);
       await tester.enterText(warlock, '3');
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.byTooltip('Preview level-up'));
+      expect(find.textContaining('Review Hit Dice'), findsOneWidget);
+      await helpers.tap(tester, find.text('Back to choices'));
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
       await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));

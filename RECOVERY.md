@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Multiclass entry checklist and Hit Dice
+
+The recovered multiclass-level-up-guidance and original eligibility labels prompted this review. Fighter 4 to Wizard 1 accepts a previously earned Intelligence improvement. A Wizard level 4 improvement cannot pay for entering Wizard. Edited Sorcerer and Warlock splits must be reviewed again if earlier rolls no longer fit. The Hit Point method control now wraps on 320 and 360 pixel screens at 1.6 and 2.0 scale.
+
 ## Progression review for class defences and styles
 
 The grants review compares class use of saving throws before and after the change. Monk 14 and Rogue 15 list only new proficiencies. Fighter 10 correctly lists an unused Champion style until a distinct selection is staged. Barbarian and Bard damage and dice use their own class levels in mixed builds.

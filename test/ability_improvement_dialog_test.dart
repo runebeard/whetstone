@@ -64,6 +64,26 @@ void main() {
         await select(tester, 'asi-first', 'Intelligence (12)');
         await select(tester, 'asi-second', 'Intelligence (12)');
         await helpers.tap(tester, find.text('Apply Ability Increase'));
+        await helpers.tap(tester, find.byTooltip('Preview level-up'));
+        expect(
+          find.byKey(const ValueKey('multiclass-level-up-guidance')),
+          findsOneWidget,
+        );
+        expect(find.text('Wizard · ${wizardLevels}d6'), findsOneWidget);
+        expect(
+          find.text('Fighter · ${total - wizardLevels}d10'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Multiclassing requires Intelligence 13 for Wizard.'),
+          wizardLevels == 4 ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.text('Entry requirements met · Wizard'),
+          wizardLevels == 4 ? findsNothing : findsOneWidget,
+        );
+        await helpers.tap(tester, find.text('Back to choices'));
+        expect(result, isNull);
         await flow.scrollTap(tester, find.text('Save Advancement'));
         if (wizardLevels == 4) {
           expect(result, isNull);

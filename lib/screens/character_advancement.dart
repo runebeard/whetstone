@@ -721,6 +721,27 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     return [...carried, ...gained, ...afterEntry, ...alternatives];
   }
 
+  Iterable<String> multiclassRequirements(
+    Map<String, int> allocation,
+    List<String> earned,
+  ) sync* {
+    final current = widget.character;
+    final entering = allocation.keys.where(
+      (name) => current.levelInClass(name) == 0,
+    );
+    if (entering.isEmpty) return;
+    for (final name in {
+      current.characterClass,
+      ...current.additionalClassLevels.keys,
+      ...entering,
+    }) {
+      final missing = BuiltInClass.named(
+        name,
+      )?.unmetMulticlassRequirement((ability) => entryScore(ability, earned));
+      if (missing != null) yield 'Multiclassing requires $missing for $name.';
+    }
+  }
+
   // A jump can earn an improvement before multiclass entry. A new class
   // cannot supply its own prerequisite with a later milestone.
   int entryScore(Ability ability, List<String> earned) {
@@ -1591,6 +1612,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     );
     final slots = projected.where((r) => spellSlotLevel(r) != null);
     final milestones = earnedImprovements(draft, allocation);
+    final activeClass = BuiltInClass.named(current.characterClass);
+    final entering = allocation.keys
+        .where((name) => current.levelInClass(name) == 0)
+        .toList();
+    final requirements = multiclassRequirements(
+      allocation,
+      milestones,
+    ).toList();
     final suggested = 2 + (draft - 1) ~/ 4;
     final proficiency = int.tryParse(proficiencyController.text);
     final entered = int.tryParse(maxHpController.text);
@@ -1622,6 +1651,41 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
             for (final entry in classes.entries)
               Text(
                 '${entry.key} · ${current.levelInClass(entry.key)} → ${entry.value}',
+              ),
+            if (allocation.isNotEmpty ||
+                current.additionalClassLevels.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(
+                'Multiclass review',
+                key: const ValueKey('multiclass-level-up-guidance'),
+                style: titleStyle,
+              ),
+              if (requirements.isNotEmpty)
+                for (final warning in requirements)
+                  Text(
+                    warning,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  )
+              else if (entering.isNotEmpty)
+                Text('Entry requirements met · ${entering.join(', ')}'),
+              for (final type in BuiltInClass.values)
+                if (candidate.levelInClass(type.label) > 0)
+                  Text(
+                    '${type.label} · ${candidate.levelInClass(type.label)}d${type.hitDie}',
+                  ),
+              for (final label in entering)
+                if (BuiltInClass.named(label)?.multiclassEquipmentTraining
+                    case final training?)
+                  Text('$label · $training'),
+            ],
+            if (confirmedRolls case final dice?
+                when activeClass != null &&
+                    !listEquals(dice, gainedDice(activeClass, draft)))
+              Text(
+                'Review Hit Dice after changing the class levels.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             const SizedBox(height: 12),
             Text(
@@ -2245,22 +2309,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     final newClasses = allocation.keys.where(
       (name) => current.levelInClass(name) == 0,
     );
-    if (newClasses.isNotEmpty) {
-      for (final name in {
-        current.characterClass,
-        ...current.additionalClassLevels.keys,
-        ...newClasses,
-      }) {
-        final requirement = BuiltInClass.named(
-          name,
-        )?.unmetMulticlassRequirement((ability) => entryScore(ability, earned));
-        if (requirement != null) {
-          showProgressionMessage(
-            'Multiclassing requires $requirement for $name.',
-          );
-          return;
-        }
-      }
+    final missing = multiclassRequirements(allocation, earned).firstOrNull;
+    if (missing != null) {
+      showProgressionMessage(missing);
+      return;
     }
     final trainingClasses = newMulticlassSkillClasses(level, allocation);
     final multiclassTraining = <BuiltInClass, Skill>{};
@@ -3051,6 +3103,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                           labelText: 'Hit point method',
                         ),
                         initialValue: useRolledHp,
+                        isExpanded: true,
+                        itemHeight: null,
                         items: const [
                           DropdownMenuItem(
                             value: false,
