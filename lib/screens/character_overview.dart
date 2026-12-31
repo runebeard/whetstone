@@ -2080,6 +2080,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
         : characterState.endHunterMultiattackDefense();
     final updatedState = baseState.copyWith(
       druidLand: terrain,
+      armourClass: updated.armourClass,
       currentHp: currentHp,
       hunterPreyChoiceAvailable:
           updated.hasHunterSubclass &&

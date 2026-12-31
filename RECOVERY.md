@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Review armour when class defences change
+
+Restored the Armour Class review using the same calculation as creation. A changed formula can be accepted on the advancement form and reviewed in preview. The existing base AC is the default. Characters without an origin or with manual armour keep their separate workflow. Covered Sorcerer 2 to 3 and Monk and Barbarian 3 to 20 through the actual sheet and portable reload, plus an unchanged custom 22 AC.
+
 ## Swap known Warlock invocations during level-up
 
 The original strings describe replacement when gaining Warlock levels. The draft replays exchanges in order against existing grants, then validates new picks. The sheet test replaces Armor of Shadows with Pact of the Chain after Warlock 1 to 2, undoes and reselects it, then reloads with no duplicate allowance. Profile remains available for deferred choices.

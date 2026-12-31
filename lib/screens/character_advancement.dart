@@ -1400,6 +1400,44 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     ];
   }
 
+  int? acceptedArmour;
+
+  int? suggestedArmour(Character projected) {
+    final current = widget.character;
+    if (current.origin == null ||
+        current.origin!.choices['equipArmour'] == 'no' ||
+        projected.level < 1 ||
+        projected.level > 20 ||
+        projected.levelInClass(current.characterClass) < 1) {
+      return null;
+    }
+    final equipped = projected.copyWith(
+      abilityScores: {
+        ...current.abilityScores,
+        for (final ability in Ability.values) ability: finalScore(ability),
+      },
+    );
+    final armour = startingArmourClass(equipped);
+    if (armour < 1 ||
+        armour > 99 ||
+        armour == current.armourClass ||
+        armour == startingArmourClass(current)) {
+      return null;
+    }
+    return armour;
+  }
+
+  Widget armourReview(int armour) => CheckboxListTile(
+    key: const ValueKey('advancement-apply-armour'),
+    title: Text('Armour Class · ${widget.character.armourClass} → $armour'),
+    subtitle: const Text(
+      'Use the starting equipment calculation. Leave unchecked to keep your current AC if your equipment or defences have changed.',
+    ),
+    value: acceptedArmour == armour,
+    onChanged: (selected) =>
+        setState(() => acceptedArmour = selected == true ? armour : null),
+  );
+
   int projectedMaxHp(int enteredHp, int level) =>
       enteredHp +
       widget.character.originHpPerLevel * (level - widget.character.level) +
@@ -1489,6 +1527,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
             reviewed,
             terrain: widget.druidLand ?? initialTerrain,
           );
+    final suggestedAc = suggestedArmour(candidate);
     final gains = newClassGrants(
       current,
       candidate,
@@ -1546,6 +1585,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
               ),
             if (entered != null && entered >= 1 && entered <= 999)
               Text('Maximum HP on save · ${projectedMaxHp(entered, draft)}'),
+            if (suggestedAc != null)
+              Text(
+                'Starting equipment AC · $suggestedAc · Saving ${acceptedArmour == suggestedAc ? suggestedAc : current.armourClass}',
+              ),
             if (milestones.isNotEmpty)
               Text(
                 'Improvements · $improvementCount of ${milestones.length} assigned',
@@ -2452,6 +2495,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       withOriginGrants(
         widget.character.copyWith(
           origin: updatedOrigin,
+          armourClass:
+              acceptedArmour != null &&
+                  acceptedArmour == suggestedArmour(projected)
+              ? acceptedArmour
+              : current.armourClass,
           metamagicOptions: draftMetamagic,
           hunterPrey: draftPrey,
           hunterDefense: draftDefense,
@@ -2910,6 +2958,8 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                       const Text(
                         'Review Draconic Resilience HP from Explore to enable automatic class HP progression.',
                       ),
+                    if (suggestedArmour(projected) case final ac?)
+                      armourReview(ac),
                     if (additionalClasses.isNotEmpty)
                       ExpansionTile(
                         title: const Text('Additional class levels'),
@@ -3151,11 +3201,11 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                     ],
                     if (grantsBodyAndMind)
                       const Text(
-                        'Body and Mind · +4 Dexterity and Wisdom, to a maximum of 25. Applied once when reaching Monk level 20. Recalculate equipment-dependent AC afterward.',
+                        'Body and Mind · +4 Dexterity and Wisdom, to a maximum of 25. Applied once when reaching Monk level 20. Review AC against your current equipment.',
                       ),
                     if (grantsPrimalChampion)
                       const Text(
-                        'Primal Champion · +4 Strength and Constitution, to a maximum of 25. Applied once when reaching Barbarian level 20. Constitution adjusts maximum HP across all levels; current HP is preserved. Recalculate equipment-dependent AC afterward.',
+                        'Primal Champion · +4 Strength and Constitution, to a maximum of 25. Applied once when reaching Barbarian level 20. Constitution adjusts maximum HP across all levels; current HP is preserved. Review AC against your current equipment.',
                       ),
                     if (primary != null)
                       ListenableBuilder(

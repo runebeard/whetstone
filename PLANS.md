@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Review armour when class defences change
+
+- [x] Offer an explicit starting equipment AC adjustment for Draconic Resilience, Body and Mind, Primal Champion and other ability score changes. Save the chosen value to the sheet and live state. Clean analysis and 75 targeted checks passed.
+
 ## Swap known Warlock invocations during level-up
 
 - [x] Offer earned replacements alongside new invocation choices. Validate prerequisites again, undo the latest change, persist the exact level through which swaps were spent and clear lost spell pins. Analysis and 20 spell and invocation checks passed.
