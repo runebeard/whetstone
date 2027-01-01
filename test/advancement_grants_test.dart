@@ -12,6 +12,109 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  for (final (kind, thresholds) in [
+    (
+      BuiltInClass.cleric,
+      {
+        2: 'Turn Undead',
+        5: 'Sear Undead',
+        7: 'Blessed Strikes · Divine Strike',
+        10: 'Divine Intervention',
+        14: 'Improved Blessed Strikes · 2d8',
+        20: 'Greater Divine Intervention',
+      },
+    ),
+    (
+      BuiltInClass.druid,
+      {
+        2: 'Wild Companion',
+        5: 'Wild Resurgence',
+        7: 'Elemental Fury · Primal Strike',
+        15: 'Improved Elemental Fury · 2d8',
+        18: 'Beast Spells',
+        20: 'Archdruid',
+      },
+    ),
+    (
+      BuiltInClass.paladin,
+      {
+        3: 'Divine Sense',
+        5: 'Faithful Steed',
+        6: 'Aura of Protection · 10 ft',
+        9: 'Abjure Foes',
+        10: 'Aura of Courage',
+        11: 'Radiant Strikes · 1d8',
+        14: 'Restoring Touch',
+        18: 'Aura of Protection · 30 ft',
+      },
+    ),
+  ]) {
+    test(
+      '${kind.label} divine and primal grants are conditional on the class split',
+      () {
+        final hero = builds.buildSuggestion(kind, 3);
+        Character split(int rank) => hero.copyWith(
+          level: 20,
+          additionalClassLevels: {if (rank < 20) 'Fighter': 20 - rank},
+          blessedStrikes: kind == BuiltInClass.cleric
+              ? BlessedStrikes.divineStrike
+              : null,
+          elementalFury: kind == BuiltInClass.druid
+              ? ElementalFury.primalStrike
+              : null,
+        );
+        for (final feature in thresholds.entries) {
+          final previous = split(feature.key - 1);
+          final next = Character.fromJson(split(feature.key).toJson());
+          expect(newClassGrants(previous, next), contains(feature.value));
+          expect(newClassGrants(next, next), isEmpty);
+          if (!feature.value.startsWith('Aura of Protection · 30')) {
+            expect(
+              removedClassBenefits(next, previous),
+              contains(feature.value.split(' · ').first),
+            );
+          }
+        }
+        if (kind == BuiltInClass.druid) {
+          expect(
+            newClassGrants(
+              split(14),
+              split(
+                15,
+              ).copyWith(elementalFury: ElementalFury.potentSpellcasting),
+            ),
+            contains('Improved Elemental Fury · 300 ft'),
+          );
+          expect(
+            newClassGrants(
+              split(14),
+              split(15).copyWith(clearElementalFury: true),
+            ).join(),
+            isNot(contains('Improved Elemental Fury')),
+          );
+        }
+        if (kind == BuiltInClass.cleric) {
+          expect(
+            newClassGrants(
+              split(13),
+              split(
+                14,
+              ).copyWith(blessedStrikes: BlessedStrikes.potentSpellcasting),
+            ),
+            contains('Improved Blessed Strikes · Temporary HP'),
+          );
+          expect(
+            newClassGrants(
+              split(13),
+              split(14).copyWith(clearBlessedStrikes: true),
+            ).join(),
+            isNot(contains('Improved Blessed Strikes')),
+          );
+        }
+      },
+    );
+  }
+
   for (final (type, unlocks) in [
     (
       BuiltInClass.bard,

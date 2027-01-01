@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Review Cleric, Druid and Paladin thresholds including class corrections
+
+- [x] Show selected Divine and Primal Orders plus improved damage or casting upgrades only when the underlying choice is present. Review aura growth and capstones against actual class levels. Project and save consistently below the gates. Analysis clean and 161 checks passed.
+
 ## Expose Bard, Lore, Sorcerer and Warlock casting unlocks in class review
 
 - [x] Review progression gates for Font of Inspiration, Countercharm, Magical Secrets, Superior Inspiration, Words of Creation, Sorcery Incarnate, Arcane Apotheosis and Eldritch Master. Verify the four Mystic Arcanum tiers and corrected splits at total level twenty. Clean analysis and 120 focused checks passed.

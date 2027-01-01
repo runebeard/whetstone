@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Review Cleric, Druid and Paladin thresholds including class corrections
+
+Show selected Divine and Primal Orders plus improved damage or casting upgrades only when the underlying choice is present. Review aura growth and capstones against actual class levels. Project and save consistently below the gates. Analysis clean and 161 checks passed.
+
 ## Expose Bard, Lore, Sorcerer and Warlock casting unlocks in class review
 
 Review progression gates for Font of Inspiration, Countercharm, Magical Secrets, Superior Inspiration, Words of Creation, Sorcery Incarnate, Arcane Apotheosis and Eldritch Master. Verify the four Mystic Arcanum tiers and corrected splits at total level twenty. Clean analysis and 120 focused checks passed.

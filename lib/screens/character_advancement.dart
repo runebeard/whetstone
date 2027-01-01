@@ -1583,6 +1583,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
         divineOrder: divineOrder,
         primalOrder: primalOrder,
         elementalFury: elementalFury,
+        clearElementalFury: candidate.levelInClass("Druid") < 7,
+        clearPrimalOrder: candidate.levelInClass("Druid") == 0,
+        clearDivineOrder: candidate.levelInClass("Cleric") == 0,
+        clearBlessedStrikes: candidate.levelInClass("Cleric") < 7,
         blessedStrikes: blessedStrikes,
       ),
     );
@@ -2757,6 +2761,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
           divineOrder: divineOrder,
           elementalFury: elementalFury,
           blessedStrikes: blessedStrikes,
+          clearDivineOrder: clericLevelAt(level, allocation) == 0,
           clearBlessedStrikes: clericLevelAt(level, allocation) < 7,
           clericCantripIds: {
             for (final spell in spells)

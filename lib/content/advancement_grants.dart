@@ -126,6 +126,9 @@ Map<String, String> progressionBenefits(Character hero) {
   final barbarian = hero.levelInClass('Barbarian');
   final monk = hero.levelInClass('Monk');
   final rogue = hero.levelInClass('Rogue');
+  final cleric = hero.levelInClass('Cleric');
+  final druid = hero.levelInClass('Druid');
+  final paladin = hero.levelInClass('Paladin');
   final bard = hero.levelInClass('Bard');
   final sorcerer = hero.levelInClass('Sorcerer');
   final warlock = hero.levelInClass('Warlock');
@@ -177,6 +180,39 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.hasFightingStyleFeature) 'Fighting Style': '',
     if (hero.subclassLevel(BuiltInClass.bard) >= 3) 'Cutting Words': '',
     if (hero.subclassLevel(BuiltInClass.bard) >= 14) 'Peerless Skill': '',
+    if (cleric > 0 && hero.divineOrder != null)
+      'Divine Order': hero.divineOrder!.label,
+    if (cleric >= 2) 'Divine Spark': '',
+    if (cleric >= 2) 'Turn Undead': '',
+    if (cleric >= 5) 'Sear Undead': '',
+    if (cleric >= 7 && hero.blessedStrikes != null)
+      'Blessed Strikes': hero.blessedStrikes!.label,
+    if (cleric >= 10) 'Divine Intervention': '',
+    if (cleric >= 14 && hero.blessedStrikes != null)
+      'Improved Blessed Strikes':
+          hero.blessedStrikes == BlessedStrikes.divineStrike
+          ? '2d8'
+          : 'Temporary HP',
+    if (cleric >= 20) 'Greater Divine Intervention': '',
+    if (druid > 0 && hero.primalOrder != null)
+      'Primal Order': hero.primalOrder!.label,
+    if (druid >= 2) 'Wild Companion': '',
+    if (druid >= 5) 'Wild Resurgence': '',
+    if (druid >= 7 && hero.elementalFury != null)
+      'Elemental Fury': hero.elementalFury!.label,
+    if (druid >= 15 && hero.elementalFury != null)
+      'Improved Elemental Fury':
+          hero.elementalFury == ElementalFury.primalStrike ? '2d8' : '300 ft',
+    if (druid >= 18) 'Beast Spells': '',
+    if (druid >= 20) 'Archdruid': '',
+    if (paladin >= 3) 'Divine Sense': '',
+    if (paladin >= 5) 'Faithful Steed': '',
+    if (paladin >= 6) 'Aura of Protection': paladin >= 18 ? '30 ft' : '10 ft',
+    if (paladin >= 9) 'Abjure Foes': '',
+    if (paladin >= 10) 'Aura of Courage': '',
+    if (paladin >= 11) 'Radiant Strikes': '1d8',
+    if (paladin >= 14) 'Restoring Touch': '',
+    if (paladin >= 18) 'Aura Expansion': '',
     if (hero.subclassLevel(BuiltInClass.cleric) >= 3) 'Disciple of Life': '',
     if (hero.subclassLevel(BuiltInClass.cleric) >= 3) 'Preserve Life': '',
     if (hero.subclassLevel(BuiltInClass.cleric) >= 6) 'Blessed Healer': '',
