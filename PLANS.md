@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Clear ineligible Open Hand and Evoker state on saved class corrections
+
+- [x] Verify Monk 17 to 16, Wizard 14 to 13 and Wizard 10 to 9 through preview, save and portable reopen. Keep Empowered Evocation use through the first Wizard correction, clear stale pending effects at the right threshold and ignore cancelled edits. Clean analysis and 44 focused checks passed.
+
 ## Show lost automatic spells and Ranger features on class corrections
 
 - [x] Review Ranger and Hunter progression including Feral Senses, which now shows a 30 ft combat reminder. Portable correction checks verify Fighter splits, retained grants and Fiend spell removal including an unaffected origin cantrip. Clean analysis and 127 focused checks passed.

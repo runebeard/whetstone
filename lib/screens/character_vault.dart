@@ -437,7 +437,9 @@ class _CharacterVaultState extends State<CharacterVault> {
       overchannelBacklashes: updated.hasOverchannel
           ? session.overchannelBacklashes
           : 0,
-      empoweredEvocationUsedSpellIds: session.empoweredEvocationUsedSpellIds,
+      empoweredEvocationUsedSpellIds: updated.hasEmpoweredEvocation
+          ? session.empoweredEvocationUsedSpellIds
+          : const {},
       elementalAffinityUsedSpellIds: session.elementalAffinityUsedSpellIds,
       characterState: updated.hasFiendishResilience
           ? updatedState

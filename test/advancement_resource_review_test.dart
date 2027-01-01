@@ -11,6 +11,78 @@ import 'quick_create_test.dart' as quick;
 import 'package:whetstone/models/character_resource.dart';
 
 void main() {
+  for (final (type, tier) in [
+    (BuiltInClass.monk, 17),
+    (BuiltInClass.wizard, 14),
+    (BuiltInClass.wizard, 10),
+  ]) {
+    testWidgets(
+      'Correcting ${type.label} $tier clears only ineligible pending features after save',
+      (tester) async {
+        final template = builds.buildSuggestion(type, tier);
+        var hero = template.copyWith(
+          level: tier + 1,
+          additionalClassLevels: const {'Fighter': 1},
+          resources: [
+            ...template.resources,
+            ...BuiltInClass.fighter.classResources(1, charismaModifier: 0),
+          ],
+        );
+        final wizard = type == BuiltInClass.wizard;
+        var live = CharacterSession(
+          characterState: CharacterSession.fromCharacter(hero).characterState,
+          inventory: [],
+          archivedInventory: [],
+          quiveringPalmTarget: wizard ? null : 'Ogre',
+          overchannelArmed: wizard && tier >= 14,
+          overchannelBacklashes: wizard && tier >= 14 ? 1 : 0,
+          empoweredEvocationUsedSpellIds: wizard ? {'ice'} : const {},
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CharacterOverview(
+              character: hero,
+              initialSession: live,
+              onCharacterChanged: (v) => hero = v,
+              onSessionChanged: (v) => live = v,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await helpers.tap(tester, find.text('Profile'));
+        await helpers.tap(tester, find.text('Advance Character'));
+        final field = find.byKey(const ValueKey('advancement-class-fighter'));
+        await quick.scrollTap(tester, field);
+        await tester.enterText(field, '2');
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        await helpers.tap(tester, find.byTooltip('Preview level-up'));
+        await helpers.tap(tester, find.text('Back to choices'));
+        if (wizard) {
+          expect(live.empoweredEvocationUsedSpellIds, contains('ice'));
+          expect(live.overchannelArmed, tier == 14);
+        } else {
+          expect(live.quiveringPalmTarget, 'Ogre');
+        }
+        await helpers.tap(
+          tester,
+          find.byKey(const ValueKey('save-advancement')),
+        );
+        final saved = PortableCharacterDocument.decode(
+          PortableCharacterDocument(character: hero, session: live).encode(),
+        );
+        expect(saved.character.levelInClass(type.label), tier - 1);
+        expect(saved.session.quiveringPalmTarget, isNull);
+        expect(saved.session.overchannelArmed, isFalse);
+        expect(saved.session.overchannelBacklashes, 0);
+        expect(
+          saved.session.empoweredEvocationUsedSpellIds,
+          wizard && tier == 14 ? contains('ice') : isEmpty,
+        );
+      },
+    );
+  }
+
   testWidgets(
     'Wizard 3 / Fighter 1 correction warns before dropping level two slots',
     (tester) async {

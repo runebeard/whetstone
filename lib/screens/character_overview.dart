@@ -921,9 +921,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       overchannelArmed = widget.initialSession.overchannelArmed;
       overchannelBacklashes = widget.initialSession.overchannelBacklashes;
     }
-    empoweredEvocationUsedSpellIds.addAll(
-      widget.initialSession.empoweredEvocationUsedSpellIds,
-    );
+    if (character.hasEmpoweredEvocation) {
+      empoweredEvocationUsedSpellIds.addAll(
+        widget.initialSession.empoweredEvocationUsedSpellIds,
+      );
+    }
     elementalAffinityUsedSpellIds.addAll(
       widget.initialSession.elementalAffinityUsedSpellIds,
     );
@@ -2136,6 +2138,14 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
     setState(() {
       character = updated;
+      if (!updated.hasQuiveringPalm) quiveringPalmTarget = null;
+      if (!updated.hasOverchannel) {
+        overchannelArmed = false;
+        overchannelBacklashes = 0;
+      }
+      if (!updated.hasEmpoweredEvocation) {
+        empoweredEvocationUsedSpellIds.clear();
+      }
       pendingClericVitalitySpellId = null;
       characterState = updatedState;
       inventory = [...updated.initialInventory];
