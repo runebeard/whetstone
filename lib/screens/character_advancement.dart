@@ -1627,6 +1627,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     final gains = newClassGrants(
       current,
       reviewed ?? candidate,
+      includePreviousValues: true,
       previousTerrain: widget.druidLand,
       terrain: widget.druidLand ?? initialTerrain,
     );
@@ -1778,7 +1779,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
             if (gains.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                'New features',
+                'Class feature changes',
                 key: const ValueKey('advancement-new-features'),
                 style: titleStyle,
               ),

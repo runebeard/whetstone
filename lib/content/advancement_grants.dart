@@ -15,6 +15,7 @@ import 'warlock_invocations.dart';
 List<String> newClassGrants(
   Character before,
   Character after, {
+  bool includePreviousValues = false,
   DruidLand? previousTerrain,
   DruidLand? terrain,
 }) {
@@ -69,7 +70,14 @@ List<String> newClassGrants(
   }
   final earlier = progressionBenefits(before);
   for (final entry in progressionBenefits(after).entries) {
-    if (earlier[entry.key] != entry.value) {
+    final was = earlier[entry.key];
+    if (was == entry.value) continue;
+    if (includePreviousValues &&
+        was != null &&
+        was.isNotEmpty &&
+        entry.value.isNotEmpty) {
+      gained.add('${entry.key} · $was → ${entry.value}');
+    } else {
       gained.add(
         entry.value.isEmpty ? entry.key : '${entry.key} · ${entry.value}',
       );

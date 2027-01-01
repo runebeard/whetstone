@@ -12,6 +12,46 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  test(
+    'Both directions of a class correction show the previous benefit and the effective result',
+    () {
+      for (final (type, tier, benefit, lower, higher) in [
+        (BuiltInClass.fighter, 11, 'Extra Attack', '2 attacks', '3 attacks'),
+        (BuiltInClass.bard, 10, 'Bardic Inspiration', '1d8', '1d10'),
+        (BuiltInClass.monk, 10, 'Flurry of Blows', '2 strikes', '3 strikes'),
+        (BuiltInClass.paladin, 18, 'Aura of Protection', '10 ft', '30 ft'),
+        (
+          BuiltInClass.barbarian,
+          17,
+          'Brutal Strike',
+          '1d10 · 1 effect',
+          '2d10 · 2 effects',
+        ),
+      ]) {
+        final template = builds.buildSuggestion(type, 3);
+        Character at(int rank) => template.copyWith(
+          level: 20,
+          additionalClassLevels: {'Cleric': 20 - rank},
+        );
+        final before = at(tier - 1);
+        final after = at(tier);
+        expect(
+          newClassGrants(before, after, includePreviousValues: true),
+          contains('$benefit · $lower → $higher'),
+        );
+        expect(
+          newClassGrants(after, before, includePreviousValues: true),
+          contains('$benefit · $higher → $lower'),
+        );
+        expect(newClassGrants(before, after), contains('$benefit · $higher'));
+        expect(
+          newClassGrants(after, after, includePreviousValues: true),
+          isEmpty,
+        );
+      }
+    },
+  );
+
   for (final (kind, thresholds) in [
     (
       BuiltInClass.cleric,

@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Show previous and proposed class values when correcting splits
+
+Class feature changes now distinguish gains from changed values. Hold total level at twenty while correcting Extra Attack, Bardic Inspiration, Flurry of Blows, a Paladin aura and Brutal Strike in both directions. Clean analysis and 176 targeted tests passed.
+
 ## Show active Wizard mastery and signature spell names in progression review
 
 Check preview against a portable level 20 Wizard save. Name newly active mastery and signature casts without relisting an existing pick. Correct to Wizard 19 or 17 without deleting any spellbook entries. Clean analysis and 103 tests passed.
