@@ -142,6 +142,20 @@ void main() {
 
       await choose('rogueOne', ['Arcana', 'History']);
       await choose('rogueSix', ['Medicine', 'Nature']);
+      await helpers.tap(tester, find.byTooltip('Preview level-up'));
+      final display = tester
+          .widget<Text>(
+            find.byKey(const ValueKey('advancement-dnd-level-grants')),
+          )
+          .data!
+          .split('\n');
+      for (final name in ['Arcana', 'History', 'Medicine', 'Nature']) {
+        expect(display, contains('Expertise · $name'));
+        expect(display, isNot(contains('Skill proficiency · $name')));
+      }
+      expect(display, isNot(contains('Expertise · Stealth')));
+      expect(saved, isNull);
+      await helpers.tap(tester, find.text('Back to choices'));
       await quick.scrollTap(tester, find.text('Save Advancement'));
       final restored = Character.fromJson(saved!.toJson());
       expect(ClassTraining.next(restored, 'Rogue'), isNull);

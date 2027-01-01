@@ -1973,9 +1973,29 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     return draft;
   }
 
+  Feature bardInstrumentGrant(String name) => Feature(
+    id: Character.multiclassInstrumentId(name),
+    name: 'Bard instrument · $name',
+    summary: 'Musical Instrument proficiency from multiclass training.',
+  );
+  Feature advancementToolGrant(String name) => Feature(
+    id: Character.advancementToolPrefix + name,
+    name: name,
+    summary: 'Tool proficiency from advancement.',
+  );
+
   Character? trainingDraft(Character projected) => applyTraining(
     projected.copyWith(
-      features: features,
+      features: [
+        ...features,
+        if (bardInstrument != null &&
+            projected.levelInClass('Bard') > 0 &&
+            widget.character.levelInClass('Bard') == 0)
+          bardInstrumentGrant(bardInstrument!),
+        for (final picks in featTraining.values)
+          for (final key in picks)
+            if (key.startsWith('tool:')) advancementToolGrant(key.substring(5)),
+      ],
       skillProficiencies: {
         ...projected.skillProficiencies,
         for (final choices in featTraining.values)
@@ -2991,19 +3011,9 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
             for (final picks in featTraining.values)
               for (final key in picks)
                 if (key.startsWith('tool:'))
-                  Feature(
-                    id: Character.advancementToolPrefix + key.substring(5),
-                    name: key.substring(5),
-                    summary: 'Tool proficiency from advancement.',
-                  ),
+                  advancementToolGrant(key.substring(5)),
             ...equipmentGrants,
-            if (needsInstrument)
-              Feature(
-                id: Character.multiclassInstrumentId(bardInstrument!),
-                name: 'Bard instrument · $bardInstrument',
-                summary:
-                    'Musical Instrument proficiency from multiclass training.',
-              ),
+            if (needsInstrument) bardInstrumentGrant(bardInstrument!),
             for (final entry in multiclassTraining.entries)
               Feature(
                 id: multiclassSkillId(entry.key),

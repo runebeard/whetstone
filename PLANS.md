@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Preview skill, Expertise and tool changes before saving class training
+
+- [x] Compare effective training and include staged Bard instruments and tool proficiency selections with the same feature builders used by save. Exercise Bard and Rogue entry and both Rogue Expertise pairs without relisting existing training. Clean analysis and 138 checks passed.
+
 ## Protect live attunements when a Thief class correction removes the fourth slot
 
 - [x] Require an explicit selection when a Thief split loses Use Magic Device at Rogue 12. Preview and cancel without touching live inventory. A portable reload keeps both identical wands, all item charges and recharge text, excluding depleted rows from the cap. Clean analysis and 87 targeted tests passed.

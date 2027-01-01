@@ -1,4 +1,5 @@
 import '../models/ability.dart';
+import '../models/skill.dart';
 import 'rogue_language.dart';
 import 'ranger_training.dart';
 import 'ranger_spells.dart';
@@ -64,6 +65,22 @@ List<String> newClassGrants(
   if (newSaves.isNotEmpty) {
     gained.add('Saving throw proficiency · ${newSaves.join(', ')}');
   }
+  for (final skill in standardSkills) {
+    final previous = before.proficiencyFor(skill);
+    final current = after.proficiencyFor(skill);
+    if (previous == current) continue;
+    if (current == SkillProficiency.expertise) {
+      gained.add('Expertise · ${skill.name}');
+    } else if (previous == SkillProficiency.none &&
+        current == SkillProficiency.proficient) {
+      gained.add('Skill proficiency · ${skill.name}');
+    }
+  }
+  for (final tool
+      in after.toolProficiencies.difference(before.toolProficiencies).toList()
+        ..sort()) {
+    gained.add('Tool proficiency · $tool');
+  }
   final beforeNames = before.knownLanguages;
   for (final language in after.knownLanguages.difference(beforeNames)) {
     gained.add(language);
@@ -125,6 +142,9 @@ List<String> removedClassBenefits(
   DruidLand? terrain,
 }) {
   final next = progressionBenefits(after);
+  final previousTools =
+      before.toolProficiencies.difference(after.toolProficiencies).toList()
+        ..sort();
   final keptSpells = withClassSpells(
     after,
     terrain,
@@ -149,6 +169,14 @@ List<String> removedClassBenefits(
           (after.levelInClass(entry.key) < 3 ||
               after.subclasses[entry.key] != entry.value))
         '${entry.key} · ${entry.value}',
+    for (final tool in previousTools) 'Tool proficiency · $tool',
+    for (final skill in standardSkills)
+      if (before.proficiencyFor(skill) == SkillProficiency.expertise &&
+          after.proficiencyFor(skill) != SkillProficiency.expertise)
+        'Expertise · ${skill.name}'
+      else if (before.proficiencyFor(skill) == SkillProficiency.proficient &&
+          after.proficiencyFor(skill) == SkillProficiency.none)
+        'Skill proficiency · ${skill.name}',
     for (final benefit in progressionBenefits(before).keys)
       if (!next.containsKey(benefit)) benefit,
     if (removedSpells.isNotEmpty)

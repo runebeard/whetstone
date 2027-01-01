@@ -92,6 +92,24 @@ void main() {
       find.byKey(const ValueKey('advancement-multiclass-instrument-bard')),
     );
     await helpers.tap(tester, find.text('Drum').last);
+    await helpers.tap(tester, find.byTooltip('Preview level-up'));
+    final review = tester
+        .widget<Text>(
+          find.byKey(const ValueKey('advancement-dnd-level-grants')),
+        )
+        .data!
+        .split('\n');
+    for (final row in [
+      'Skill proficiency · Stealth',
+      'Skill proficiency · Sleight of Hand',
+      'Tool proficiency · Drum',
+      'Tool proficiency · Thieves’ Tools',
+    ]) {
+      expect(review.where((s) => s == row), hasLength(1), reason: row);
+    }
+    expect(review.join(), isNot(contains('Expertise · Perception')));
+    expect(updated, isNull);
+    await helpers.tap(tester, find.text('Back to choices'));
     await helpers.tap(tester, save);
 
     final advanced = updated!;
