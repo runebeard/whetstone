@@ -11284,9 +11284,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void applyMassHeal((int, int) allocation, int? slotLevel) {
     final (self, others) = allocation;
-    final lifeLevel = character.subclasses['Cleric'] == 'Life Domain'
-        ? character.levelInClass('Cleric')
-        : 0;
+    final lifeLevel = character.subclassLevel(BuiltInClass.cleric);
     final disciple = slotLevel != null && lifeLevel >= 3 ? slotLevel + 2 : 0;
     final blessed = others > 0 && slotLevel != null && lifeLevel >= 6
         ? slotLevel + 2
@@ -13037,9 +13035,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> applyPrayerOfHealing(String targets, int? slotLevel) async {
     final self = targets != 'others' && !characterState.prayerHealingReceived;
     final others = targets != 'self';
-    final lifeLevel = character.subclasses['Cleric'] == 'Life Domain'
-        ? character.levelInClass('Cleric')
-        : 0;
+    final lifeLevel = character.subclassLevel(BuiltInClass.cleric);
     final count = (slotLevel ?? 2).clamp(2, 9);
     final rolls = List.generate(
       count,
@@ -13206,9 +13202,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void applyRegenerate(bool self, Spell spell, int? slotLevel) {
-    final lifeLevel = character.subclasses['Cleric'] == 'Life Domain'
-        ? character.levelInClass('Cleric')
-        : 0;
+    final lifeLevel = character.subclassLevel(BuiltInClass.cleric);
     final heal =
         15 +
         List<int>.generate(
@@ -13721,9 +13715,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     int? itemCastLevel,
   }) {
     final level = itemCastLevel ?? slotLevel ?? spell.level;
-    final clericLevel = character.subclasses['Cleric'] == 'Life Domain'
-        ? character.levelInClass('Cleric')
-        : 0;
+    final clericLevel = character.subclassLevel(BuiltInClass.cleric);
     final life = clericLevel >= 3;
     final supreme = clericLevel >= 17;
     final (count, sides) = switch (spell.name) {
@@ -19611,8 +19603,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   bool get canUseFleetStep =>
       currentMode == CharacterMode.combat &&
-      character.levelInClass('Monk') >= 11 &&
-      character.subclasses['Monk'] == 'Warrior of the Open Hand' &&
+      character.subclassLevel(BuiltInClass.monk) >= 11 &&
       characterState.canConcentrate &&
       usedCombatActions.contains(CombatActionCost.bonusAction) &&
       !fleetStepUsedThisTurn &&
@@ -24452,8 +24443,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   Future<void> useWholenessOfBody(CharacterResource resource) async {
     bool canUse() =>
         mounted &&
-        character.levelInClass('Monk') >= 6 &&
-        character.subclasses['Monk'] == 'Warrior of the Open Hand' &&
+        character.subclassLevel(BuiltInClass.monk) >= 6 &&
         characterState.canConcentrate &&
         remainingUses(resource) > 0 &&
         (currentMode != CharacterMode.combat ||
@@ -25237,8 +25227,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get hasDarkOnesOwnLuck =>
-      character.levelInClass('Warlock') >= 6 &&
-      character.subclasses['Warlock'] == 'Fiend Patron';
+      character.subclassLevel(BuiltInClass.warlock) >= 6;
 
   bool get darkLuckAvailable =>
       hasDarkOnesOwnLuck &&
@@ -25295,9 +25284,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  bool get hasPeerlessSkill =>
-      character.levelInClass('Bard') >= 14 &&
-      character.subclasses['Bard'] == 'College of Lore';
+  bool get hasPeerlessSkill => character.subclassLevel(BuiltInClass.bard) >= 14;
 
   bool get peerlessSkillAvailable =>
       hasPeerlessSkill &&
@@ -25500,9 +25487,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
-  bool get hasCuttingWords =>
-      character.levelInClass('Bard') >= 3 &&
-      character.subclasses['Bard'] == 'College of Lore';
+  bool get hasCuttingWords => character.subclassLevel(BuiltInClass.bard) >= 3;
 
   Future<void> useCuttingWords() async {
     final inspiration = character.resources
@@ -26095,8 +26080,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get hasSacredWeapon =>
-      character.levelInClass('Paladin') >= 3 &&
-      character.subclasses['Paladin'] == 'Oath of Devotion';
+      character.subclassLevel(BuiltInClass.paladin) >= 3;
 
   bool get hasSmiteOfProtection =>
       hasSacredWeapon && character.levelInClass('Paladin') >= 15;
@@ -26561,10 +26545,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       (currentMode != CharacterMode.combat ||
           !usedCombatActions.contains(CombatActionCost.bonusAction));
 
-  int get landDruidLevel =>
-      character.subclasses['Druid'] == 'Circle of the Land'
-      ? character.levelInClass('Druid')
-      : 0;
+  int get landDruidLevel => character.subclassLevel(BuiltInClass.druid);
 
   bool get canUsePrimalStrike =>
       currentMode == CharacterMode.combat &&
@@ -29603,8 +29584,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get hasDarkOnesBlessing =>
-      character.levelInClass('Warlock') >= 3 &&
-      character.subclasses['Warlock'] == 'Fiend Patron';
+      character.subclassLevel(BuiltInClass.warlock) >= 3;
 
   bool get darkOnesBlessingAvailable =>
       hasDarkOnesBlessing &&
@@ -29684,8 +29664,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   bool get hasHurlThroughHell =>
-      character.levelInClass('Warlock') >= 14 &&
-      character.subclasses['Warlock'] == 'Fiend Patron';
+      character.subclassLevel(BuiltInClass.warlock) >= 14;
 
   bool get hurlThroughHellAvailable {
     final use = resourceWithId(hurlThroughHellResourceId);
@@ -34447,9 +34426,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             resource.id == bardicInspirationResourceId &&
             remainingUses(resource) > 0,
       ),
-      onFleetStep:
-          character.levelInClass('Monk') >= 11 &&
-              character.subclasses['Monk'] == 'Warrior of the Open Hand'
+      onFleetStep: character.subclassLevel(BuiltInClass.monk) >= 11
           ? () => useMonkMovement(asFleetStep: true)
           : null,
       canUseFleetStep: canUseFleetStep,

@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Preview 17 more subclass benefits using class-specific levels
+
+- [x] Handle Lore, Life, Land, Open Hand, Devotion, Hunter and Fiend grants in forward and reverse reviews. Replay the class cutoff at total level 20 and reject stale subclass names. Clean analysis and 121 targeted tests passed.
+
 ## Review Berserker and Champion benefits at the correct class levels
 
 - [x] Reuse combat and state gates for Frenzy, Mindless Rage, Retaliation, Remarkable Athlete, Heroic Warrior and Survivor. Check secondary levels, subclass identity, removal and reload. Clean analysis and 80 tests passed.

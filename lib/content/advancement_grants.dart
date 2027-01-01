@@ -118,6 +118,27 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.bardicInspirationDieSides > 0)
       'Bardic Inspiration': '1d${hero.bardicInspirationDieSides}',
     if (hero.hasFightingStyleFeature) 'Fighting Style': '',
+    if (hero.subclassLevel(BuiltInClass.bard) >= 3) 'Cutting Words': '',
+    if (hero.subclassLevel(BuiltInClass.bard) >= 14) 'Peerless Skill': '',
+    if (hero.subclassLevel(BuiltInClass.cleric) >= 3) 'Disciple of Life': '',
+    if (hero.subclassLevel(BuiltInClass.cleric) >= 3) 'Preserve Life': '',
+    if (hero.subclassLevel(BuiltInClass.cleric) >= 6) 'Blessed Healer': '',
+    if (hero.subclassLevel(BuiltInClass.cleric) >= 17) 'Supreme Healing': '',
+    if (hero.subclassLevel(BuiltInClass.monk) >= 3) 'Open Hand Technique': '',
+    if (hero.subclassLevel(BuiltInClass.monk) >= 11) 'Fleet Step': '',
+    if (hero.subclassLevel(BuiltInClass.paladin) >= 3) 'Sacred Weapon': '',
+    if (hero.subclassLevel(BuiltInClass.paladin) >= 7) 'Aura of Devotion': '',
+    if (hero.subclassLevel(BuiltInClass.paladin) >= 15)
+      'Smite of Protection': '',
+    if (hero.subclassLevel(BuiltInClass.paladin) >= 20) 'Holy Nimbus': '',
+    if (hero.subclassLevel(BuiltInClass.warlock) >= 3)
+      'Dark One’s Blessing': '',
+    if (hero.subclassLevel(BuiltInClass.ranger) >= 11)
+      'Superior Hunter’s Prey': '',
+    if (hero.subclassLevel(BuiltInClass.ranger) >= 15)
+      'Superior Hunter’s Defense': '',
+    if (hero.subclassLevel(BuiltInClass.druid) >= 6) 'Natural Recovery': '',
+    if (hero.subclassLevel(BuiltInClass.druid) >= 14) 'Nature’s Sanctuary': '',
     if (hero.hasRemarkableAthlete) 'Remarkable Athlete': '',
     if (hero.hasHeroicWarrior) 'Heroic Warrior': '',
     if (hero.hasSurvivor) 'Survivor': '',

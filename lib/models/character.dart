@@ -1128,9 +1128,14 @@ class Character {
     return 1;
   }
 
-  int get berserkerLevel => subclasses['Barbarian'] == 'Path of the Berserker'
-      ? levelInClass('Barbarian')
-      : 0;
+  /// Class corrections can leave a subclass name in older saves.
+  int subclassLevel(BuiltInClass type) {
+    final rank = levelInClass(type.label);
+    if (rank < 3 || subclasses[type.label] != type.basicRulesSubclass) return 0;
+    return rank;
+  }
+
+  int get berserkerLevel => subclassLevel(BuiltInClass.barbarian);
 
   bool get hasFrenzy => berserkerLevel >= 3;
   bool get hasMindlessRage => berserkerLevel >= 6;
@@ -1141,8 +1146,7 @@ class Character {
   bool get hasHeroicWarrior => championLevel >= 10;
   bool get hasSurvivor => championLevel >= 18;
 
-  int get championLevel =>
-      subclasses['Fighter'] == 'Champion' ? levelInClass('Fighter') : 0;
+  int get championLevel => subclassLevel(BuiltInClass.fighter);
 
   int get weaponCriticalThreshold => switch (championLevel) {
     >= 15 => 18,

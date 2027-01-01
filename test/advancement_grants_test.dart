@@ -13,6 +13,23 @@ import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
   for (final (type, tier, name) in [
+    (BuiltInClass.bard, 3, 'Cutting Words'),
+    (BuiltInClass.bard, 14, 'Peerless Skill'),
+    (BuiltInClass.cleric, 3, 'Disciple of Life'),
+    (BuiltInClass.cleric, 3, 'Preserve Life'),
+    (BuiltInClass.cleric, 6, 'Blessed Healer'),
+    (BuiltInClass.cleric, 17, 'Supreme Healing'),
+    (BuiltInClass.monk, 3, 'Open Hand Technique'),
+    (BuiltInClass.monk, 11, 'Fleet Step'),
+    (BuiltInClass.paladin, 3, 'Sacred Weapon'),
+    (BuiltInClass.paladin, 7, 'Aura of Devotion'),
+    (BuiltInClass.paladin, 15, 'Smite of Protection'),
+    (BuiltInClass.paladin, 20, 'Holy Nimbus'),
+    (BuiltInClass.warlock, 3, 'Dark One’s Blessing'),
+    (BuiltInClass.ranger, 11, 'Superior Hunter’s Prey'),
+    (BuiltInClass.ranger, 15, 'Superior Hunter’s Defense'),
+    (BuiltInClass.druid, 6, 'Natural Recovery'),
+    (BuiltInClass.druid, 14, 'Nature’s Sanctuary'),
     (BuiltInClass.barbarian, 3, 'Frenzy'),
     (BuiltInClass.barbarian, 6, 'Mindless Rage'),
     (BuiltInClass.barbarian, 10, 'Retaliation'),
@@ -25,7 +42,7 @@ void main() {
       () {
         final base = builds.buildSuggestion(BuiltInClass.sorcerer, 2);
         Character split(int rank) => base.copyWith(
-          level: tier + 2,
+          level: 20,
           additionalClassLevels: {type.label: rank},
           subclasses: {if (rank >= 3) type.label: type.basicRulesSubclass},
         );
