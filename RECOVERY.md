@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Review Fighter mastery capacity when correcting a multiclass split
+
+Preview reductions at the primary class tier. Keep old entries by default and offer to unlearn one type on matching copies. Check Fighter 4 to 3 at total level 5, both copies, staged changes, save and reload. Clean analysis and 136 checks passed.
+
 ## Preview skill, Expertise and tool changes before saving class training
 
 Compare effective training and include staged Bard instruments and tool proficiency selections with the same feature builders used by save. Exercise Bard and Rogue entry and both Rogue Expertise pairs without relisting existing training. Clean analysis and 138 checks passed.

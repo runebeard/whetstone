@@ -67,6 +67,72 @@ Future<void> openEditor(WidgetTester t, void Function(Weapon?) onResult) async {
 
 void main() {
   testWidgets(
+    'Correcting Fighter 4 to 3 offers a staged mastery release across all copies',
+    (tester) async {
+      final hero = starting
+          .build(BuiltInClass.fighter)
+          .copyWith(
+            level: 5,
+            additionalClassLevels: {'Rogue': 1},
+            weapons: [
+              for (final name in [
+                'Dagger',
+                'Spear',
+                'Shortbow',
+                'Longbow',
+                ' longbow ',
+              ])
+                Weapon(
+                  id: name,
+                  name: name,
+                  attackModifier: 4,
+                  damage: '1d6',
+                  mastery: WeaponMastery.forWeapon(name.trim()),
+                ),
+            ],
+          );
+      Character? saved;
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: hero),
+        (v) => saved = v,
+      );
+      final field = find.byKey(const ValueKey('advancement-class-rogue'));
+      await tester.ensureVisible(field);
+      await tester.enterText(field, '2');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tap(tester, find.byTooltip('Preview level-up'));
+      expect(find.text('Limit 4 → 3 · 4 selected'), findsOneWidget);
+      await tap(tester, find.text('Back to choices'));
+      final drop = find.byKey(
+        const ValueKey('advancement-release-mastery-longbow'),
+      );
+      await tester.scrollUntilVisible(
+        drop,
+        280,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tap(tester, drop);
+      expect(saved, isNull);
+      expect(hero.weapons.where((item) => item.mastery != null), hasLength(5));
+      await tap(tester, find.byTooltip('Preview level-up'));
+      expect(find.text('Remove mastery · Longbow'), findsOneWidget);
+      expect(find.text('Limit 4 → 3 · 3 selected'), findsOneWidget);
+      await tap(tester, find.text('Back to choices'));
+      await tap(tester, find.byKey(const ValueKey('save-advancement')));
+      final restored = Character.fromJson(saved!.toJson());
+      expect(restored.levelInClass('Fighter'), 3);
+      expect(restored.weapons, hasLength(5));
+      expect(
+        restored.weapons.where((w) => w.mastery == null).map((w) => w.id),
+        unorderedEquals(['Longbow', ' longbow ']),
+      );
+      expect(restored.weapons.every((w) => w.damage == '1d6'), isTrue);
+    },
+  );
+
+  testWidgets(
     'A fourth Fighter mastery can be undone and covers every copy of that weapon',
     (tester) async {
       final fighter = starting

@@ -1677,6 +1677,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
             terrain: widget.druidLand ?? initialTerrain,
           );
     final suggestedAc = suggestedArmour(candidate);
+    final oldCapacity = primaryMasteryCapacity(
+      current.levelInClass(current.characterClass),
+    );
+    final nextCapacity = primaryMasteries(draft);
+    final selectedTypes = masteryTypes(weapons);
+    final releasedTypes = masteryTypes(
+      current.weapons,
+    ).difference(selectedTypes);
     final lostBenefits = removedClassBenefits(
       current,
       reviewed ?? candidate,
@@ -1846,6 +1854,22 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                 gains.join('\n'),
                 key: const ValueKey('advancement-dnd-level-grants'),
               ),
+            ],
+            if (nextCapacity < oldCapacity || releasedTypes.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Weapon Mastery after saving', style: titleStyle),
+              Text(
+                'Limit $oldCapacity → $nextCapacity · ${selectedTypes.length} selected',
+                key: const ValueKey('advancement-mastery-change'),
+              ),
+              if (selectedTypes.length > nextCapacity)
+                const Text(
+                  'Previous choices stay recorded. Review excess mastery under Weapons before using it.',
+                ),
+              for (final type in releasedTypes)
+                Text(
+                  'Remove mastery · ${current.weapons.firstWhere((weapon) => weapon.mastery != null && WeaponMastery.weaponType(weapon.name) == type).name}',
+                ),
             ],
             if (requiredReleases(candidate) > 0) ...[
               const SizedBox(height: 12),
@@ -4134,27 +4158,50 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       if (weapon.mastery != null) WeaponMastery.weaponType(weapon.name),
   };
 
-  int primaryMasteries(int level) {
-    final primary = BuiltInClass.named(widget.character.characterClass);
-    final tier =
-        level - classAllocation.values.fold<int>(0, (sum, n) => sum + n);
-    if (primary == null || tier < 1) return 0;
-    return primary.weaponMasteryLimit(tier);
+  int primaryMasteryCapacity(int rank) {
+    final type = BuiltInClass.named(widget.character.characterClass);
+    return type == null || rank < 1 ? 0 : type.weaponMasteryLimit(rank);
   }
+
+  int primaryMasteries(int level) => primaryMasteryCapacity(
+    level - classAllocation.values.fold<int>(0, (sum, n) => sum + n),
+  );
 
   Iterable<Widget> advancementMasteryChoices(int level) sync* {
     final limit = primaryMasteries(level);
     final known = masteryTypes(weapons);
-    final picked = known.difference(masteryTypes(widget.character.weapons));
-    if (limit == 0 && picked.isEmpty) return;
+    final original = masteryTypes(widget.character.weapons);
+    final picked = known.difference(original);
+    final excess =
+        known.length > limit &&
+        limit <
+            primaryMasteryCapacity(
+              widget.character.levelInClass(widget.character.characterClass),
+            );
+    if (limit == 0 && picked.isEmpty && !excess) return;
     final available = {
       for (final weapon in weapons)
         if (!known.contains(WeaponMastery.weaponType(weapon.name)) &&
             canSelectMastery(weapon.name))
           WeaponMastery.weaponType(weapon.name): weapon.name,
     };
-    if (picked.isEmpty && available.isEmpty) return;
+    if (picked.isEmpty && available.isEmpty && !excess) return;
     yield Text('Weapon Mastery · ${known.length}/$limit');
+    if (excess) {
+      yield const Text(
+        'Your primary class grants fewer masteries. Choose which types to unlearn, or keep previous choices for manual review. This affects every copy of the selected weapon.',
+      );
+      for (final type in known.intersection(original)) {
+        final first = weapons.firstWhere(
+          (w) => w.mastery != null && WeaponMastery.weaponType(w.name) == type,
+        );
+        yield OutlinedButton(
+          key: ValueKey('advancement-release-mastery-$type'),
+          onPressed: () => setDraftMastery(type, null),
+          child: Text('Unlearn mastery · ${first.name}'),
+        );
+      }
+    }
     for (final entry in available.entries) {
       final property = WeaponMastery.forWeapon(entry.value)!;
       yield OutlinedButton(
