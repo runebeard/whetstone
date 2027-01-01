@@ -12,6 +12,74 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  for (final (type, gates) in [
+    (
+      BuiltInClass.fighter,
+      {
+        2: 'Tactical Mind',
+        5: 'Tactical Shift',
+        9: 'Tactical Master',
+        13: 'Studied Attacks',
+        15: 'Superior Critical',
+      },
+    ),
+    (
+      BuiltInClass.monk,
+      {
+        3: 'Deflect Attacks',
+        4: 'Slow Fall · Reduce damage by 20',
+        5: 'Stunning Strike',
+        6: 'Empowered Strikes',
+        9: 'Acrobatic Movement',
+        10: 'Flurry of Blows · 3 strikes',
+        13: 'Deflect Energy',
+        14: 'Disciplined Survivor',
+        15: 'Perfect Focus',
+        18: 'Superior Defense',
+        20: 'Body and Mind',
+      },
+    ),
+    (
+      BuiltInClass.barbarian,
+      {
+        2: 'Danger Sense',
+        3: 'Primal Knowledge',
+        7: 'Instinctive Pounce',
+        9: 'Brutal Strike · 1d10 · 1 effect',
+        11: 'Relentless Rage',
+        13: 'Improved Brutal Strike',
+        15: 'Persistent Rage',
+        17: 'Brutal Strike · 2d10 · 2 effects',
+        18: 'Indomitable Might',
+        20: 'Primal Champion',
+      },
+    ),
+  ]) {
+    test(
+      '${type.label} review follows its own level and sees each upgrade exactly once',
+      () {
+        final base = builds.buildSuggestion(type, 3);
+        Character at(int rank) => base.copyWith(
+          level: 20,
+          additionalClassLevels: {if (rank < 20) 'Cleric': 20 - rank},
+        );
+        for (final gate in gates.entries) {
+          final before = at(gate.key - 1);
+          final after = Character.fromJson(at(gate.key).toJson());
+          expect(
+            newClassGrants(before, after).where((g) => g == gate.value),
+            hasLength(1),
+            reason: gate.value,
+          );
+          expect(newClassGrants(after, after), isEmpty);
+          if (!gate.value.contains(' · ')) {
+            expect(removedClassBenefits(after, before), contains(gate.value));
+          }
+        }
+      },
+    );
+  }
+
   test(
     'Rogue advancement tracks class thresholds and keeps Evasion from Monk',
     () {

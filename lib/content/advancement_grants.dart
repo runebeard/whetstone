@@ -106,15 +106,37 @@ List<String> removedClassBenefits(Character before, Character after) {
 }
 
 Map<String, String> progressionBenefits(Character hero) {
+  final fighter = hero.levelInClass('Fighter');
+  final barbarian = hero.levelInClass('Barbarian');
+  final monk = hero.levelInClass('Monk');
+  final rogue = hero.levelInClass('Rogue');
   final invocations = warlockInvocationLimit(hero.levelInClass('Warlock'));
   final metamagic = Metamagic.capacity(hero.levelInClass('Sorcerer'));
   return {
     if (hero.attacksPerAction > 1)
       'Extra Attack': '${hero.attacksPerAction} attacks',
+    if (fighter >= 2) 'Tactical Mind': '',
+    if (fighter >= 5) 'Tactical Shift': '',
+    if (fighter >= 9) 'Tactical Master': '',
+    if (fighter >= 13) 'Studied Attacks': '',
+    if (hero.championLevel >= 3) 'Improved Critical': '',
+    if (hero.championLevel >= 15) 'Superior Critical': '',
     if (hero.weaponCriticalThreshold < 20)
       'Champion critical range': '${hero.weaponCriticalThreshold}–20',
-    if (hero.levelInClass('Barbarian') > 0)
-      'Rage damage': '+${hero.rageDamageBonus}',
+    if (barbarian >= 2) 'Danger Sense': '',
+    if (barbarian >= 2) 'Reckless Attack': '',
+    if (barbarian >= 3) 'Primal Knowledge': '',
+    if (hero.hasFastMovement) 'Fast Movement': '+10 ft',
+    if (barbarian >= 7) 'Feral Instinct': '',
+    if (barbarian >= 7) 'Instinctive Pounce': '',
+    if (barbarian >= 9)
+      'Brutal Strike': barbarian >= 17 ? '2d10 · 2 effects' : '1d10 · 1 effect',
+    if (barbarian >= 11) 'Relentless Rage': '',
+    if (barbarian >= 13) 'Improved Brutal Strike': '',
+    if (barbarian >= 15) 'Persistent Rage': '',
+    if (barbarian >= 18) 'Indomitable Might': '',
+    if (barbarian >= 20) 'Primal Champion': '',
+    if (barbarian > 0) 'Rage damage': '+${hero.rageDamageBonus}',
     if (hero.bardicInspirationDieSides > 0)
       'Bardic Inspiration': '1d${hero.bardicInspirationDieSides}',
     if (hero.hasFightingStyleFeature) 'Fighting Style': '',
@@ -144,6 +166,21 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.hasSurvivor) 'Survivor': '',
     if (hero.hasPotentCantrip) 'Potent Cantrip': '',
     if (hero.hasSculptSpells) 'Sculpt Spells': '',
+    if (monk >= 2) 'Flurry of Blows': monk >= 10 ? '3 strikes' : '2 strikes',
+    if (monk >= 2) 'Patient Defense': '',
+    if (monk >= 2) 'Step of the Wind': '',
+    if (monk >= 3) 'Deflect Attacks': '',
+    if (monk >= 4) 'Slow Fall': 'Reduce damage by ${monk * 5}',
+    if (monk >= 5) 'Stunning Strike': '',
+    if (monk >= 6) 'Empowered Strikes': '',
+    if (monk >= 9) 'Acrobatic Movement': '',
+    if (monk >= 10) 'Heightened Focus': '',
+    if (monk >= 10) 'Self-Restoration': '',
+    if (monk >= 13) 'Deflect Energy': '',
+    if (monk >= 14) 'Disciplined Survivor': '',
+    if (monk >= 15) 'Perfect Focus': '',
+    if (monk >= 18) 'Superior Defense': '',
+    if (monk >= 20) 'Body and Mind': '',
     if (hero.hasQuiveringPalm) 'Quivering Palm': '',
     if (hero.hasOverchannel) 'Overchannel': '',
     if (hero.hasEmpoweredEvocation) 'Empowered Evocation': '',
@@ -152,17 +189,16 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.hasRetaliation) 'Retaliation': '',
     if (hero.championLevel >= 10) 'Champion · Additional Fighting Style': '',
     if (hero.sneakAttackDice > 0) 'Sneak Attack': '${hero.sneakAttackDice}d6',
-    if (hero.levelInClass('Rogue') >= 2) 'Cunning Action': '',
-    if (hero.levelInClass('Rogue') >= 3) 'Steady Aim': '',
+    if (rogue >= 2) 'Cunning Action': '',
+    if (rogue >= 3) 'Steady Aim': '',
     if (hero.hasFastHands) 'Fast Hands': '',
-    if (hero.levelInClass('Rogue') >= 5) 'Uncanny Dodge': '',
-    if (hero.levelInClass('Rogue') >= 5) 'Cunning Strike': '',
-    if (hero.levelInClass('Rogue') >= 7 || hero.levelInClass('Monk') >= 7)
-      'Evasion': '',
+    if (rogue >= 5) 'Uncanny Dodge': '',
+    if (rogue >= 5) 'Cunning Strike': '',
+    if (rogue >= 7 || monk >= 7) 'Evasion': '',
     if (hero.hasReliableTalent) 'Reliable Talent': '',
-    if (hero.levelInClass('Rogue') >= 11) 'Improved Cunning Strike': '',
+    if (rogue >= 11) 'Improved Cunning Strike': '',
     if (hero.hasUseMagicDevice) 'Use Magic Device': '',
-    if (hero.levelInClass('Rogue') >= 14) 'Devious Strikes': '',
+    if (rogue >= 14) 'Devious Strikes': '',
     if (hero.hasSlipperyMind) 'Slippery Mind': '',
     if (hero.hasElusive) 'Elusive': '',
     if (hero.hasSecondStoryWork) 'Second-Story Work': '',

@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Review martial feature upgrades at Fighter, Barbarian and Monk thresholds
+
+Include Tactical Master, Studied Attacks, heightened Flurry, Slow Fall reductions, Brutal Strike damage and effects, and the class capstones. Test 26 class thresholds while holding total level at 20. Clean analysis and 131 targeted tests passed.
+
 ## Restore Rogue Elusive and review Rogue and Thief class thresholds
 
 Show incoming attack limits for an active Rogue 18 and suppress them while incapacitated. Verify shared Monk Evasion, Thief-only features, corrected splits and save reopening. Incoming attacks remain resolved by the table. Clean analysis and 106 tests passed.
