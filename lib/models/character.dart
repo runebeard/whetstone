@@ -1139,6 +1139,7 @@ class Character {
 
   bool get hasPotentCantrip => subclassLevel(BuiltInClass.wizard) >= 3;
   bool get hasSculptSpells => subclassLevel(BuiltInClass.wizard) >= 6;
+  bool get hasOverchannel => subclassLevel(BuiltInClass.wizard) >= 14;
   bool get hasEmpoweredEvocation => subclassLevel(BuiltInClass.wizard) >= 10;
 
   bool get hasFrenzy => berserkerLevel >= 3;

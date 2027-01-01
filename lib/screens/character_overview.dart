@@ -799,6 +799,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   late Set<CombatActionCost> usedCombatActions;
   bool hasteActionSpent = false;
   ActionSurgeState? actionSurge;
+  bool overchannelArmed = false;
+  int overchannelBacklashes = 0;
   final empoweredEvocationUsedSpellIds = <String>{};
   final elementalAffinityUsedSpellIds = <String>{};
   bool wildResurgenceUsedThisTurn = false;
@@ -911,6 +913,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (mounted) widget.onCharacterChanged(character);
       });
     }
+    if (character.hasOverchannel) {
+      overchannelArmed = widget.initialSession.overchannelArmed;
+      overchannelBacklashes = widget.initialSession.overchannelBacklashes;
+    }
     empoweredEvocationUsedSpellIds.addAll(
       widget.initialSession.empoweredEvocationUsedSpellIds,
     );
@@ -953,6 +959,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   ),
               ...BuiltInClass.wizard.classResources(
                 character.levelInClass('Wizard'),
+                subclass: character.subclasses['Wizard'],
                 charismaModifier: 0,
               ),
               ...BuiltInClass.rogue.classResources(
@@ -1340,6 +1347,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     widget.onSessionChanged(
       CharacterSession(
+        overchannelArmed: character.hasOverchannel && overchannelArmed,
+        overchannelBacklashes: character.hasOverchannel
+            ? overchannelBacklashes
+            : 0,
         empoweredEvocationUsedSpellIds: {...empoweredEvocationUsedSpellIds},
         elementalAffinityUsedSpellIds: {...elementalAffinityUsedSpellIds},
         characterState: characterState,
@@ -23480,6 +23491,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (!iceStorm && spellBonus != 0) {
       expression = expression.withModifierBonus(spellBonus);
     }
+    final maximized =
+        action is Spell &&
+        !repeatingEffect &&
+        (castingSpell || (useAttackSlot && !attackSlot!.$3)) &&
+        scrollName == null &&
+        await consumeOverchannel(action, slotLevel ?? action.level);
+    if (!mounted) return;
     String savageDetails = '';
     DamageRoll roll;
     if (action is Weapon) {
@@ -23494,7 +23512,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       (roll, savageDetails) = result;
     } else {
-      roll = expression.roll(action.name, diceRoller);
+      roll = maximized
+          ? maximumSpellRoll(action.name, expression)
+          : expression.roll(action.name, diceRoller);
     }
     if (action is Spell && (action.isFlameStrike || action.isMeteorSwarm)) {
       await finishMixedAreaDamage(
@@ -23505,15 +23525,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    if (action is Spell && !iceStorm) {
+    if (action is Spell && !iceStorm && !maximized) {
       roll = await maybeEmpowerSpellDamage(action, roll);
       if (!mounted) return;
     }
     if (iceStorm) {
-      final cold = const DiceExpression(
+      final coldExpression = const DiceExpression(
         diceCount: 4,
         dieSides: 6,
-      ).withModifierBonus(spellBonus).roll('Ice Storm cold', diceRoller);
+      ).withModifierBonus(spellBonus);
+      final cold = maximized
+          ? maximumSpellRoll('Ice Storm cold', coldExpression)
+          : coldExpression.roll('Ice Storm cold', diceRoller);
       final bludgeoningDamage = halfDamage ? roll.total ~/ 2 : roll.total;
       final coldTotal = cold.total.clamp(0, 999999);
       final coldDamage = halfDamage ? coldTotal ~/ 2 : coldTotal;
@@ -23522,7 +23545,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
       }
       addRollNotice(
         title: 'Ice Storm Damage',
-        calculation: '$bludgeoningDamage bludgeoning + $coldDamage cold',
+        calculation:
+            '${maximized ? 'Overchannel · ' : ''}$bludgeoningDamage bludgeoning + $coldDamage cold',
         total: bludgeoningDamage + coldDamage,
         detail:
             'Apply each damage type’s resistance separately. Hail creates Difficult Terrain until the end of your next turn.',
@@ -23554,7 +23578,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           ? '${action.name} Critical Damage'
           : '${action.name} Damage',
       calculation:
-          '${expression.notation}: $dice$modifierText = ${roll.total}$savageDetails'
+          '${maximized ? 'Overchannel · ' : ''}${expression.notation}: $dice$modifierText = ${roll.total}$savageDetails'
           '${adjustedTotal != roll.total ? ' → $adjustedTotal minimum damage' : ''}'
           '${missedCantrip
               ? ' → $beforeSize after miss'
@@ -25100,6 +25124,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
           content: Text('Wind Walk cloud form allows only Dash or reversion.'),
         ),
       );
+      return;
+    }
+    if (resource.id == overchannelResourceId) {
+      await chooseOverchannel(resource);
       return;
     }
     if (resource.id == giftOfTheProtectorsId) {
@@ -28627,7 +28655,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
     proneTargetAttack = null;
     armedLitTarget = null;
     armedVexTarget = null;
-    if (restType == RestType.longRest) usedBeastDailyAbilities = {};
+    if (restType == RestType.longRest) {
+      usedBeastDailyAbilities = {};
+      overchannelArmed = false;
+      overchannelBacklashes = 0;
+    }
     expendedBeastAttacks = {};
     beastMultiattackRemaining = {};
     pendingPreciseHunterTarget = null;
@@ -29958,6 +29990,111 @@ class _CharacterOverviewState extends State<CharacterOverview>
           '${chosen.label} Resistance and matching spell-damage affinity. No action or resource spent.',
     );
   }
+
+  Future<void> chooseOverchannel(CharacterResource pool) async {
+    if (!character.hasOverchannel) return;
+    final safe = remainingUses(pool) > 0;
+    final dice = overchannelBacklashes + 2;
+    final arm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(overchannelArmed ? 'Cancel Overchannel?' : 'Overchannel'),
+        scrollable: true,
+        content: Text(
+          overchannelArmed
+              ? 'Cancel the pending effect without spending a use?'
+              : 'Maximize the next direct damage roll from a Wizard spell cast at level 1–5. Cancel here before rolling if the attack misses. '
+                    '${safe ? 'This use is safe.' : 'You will also take ${dice}d12 necrotic damage per slot level. This ignores resistance and immunity.'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Back'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, !overchannelArmed),
+            child: Text(
+              overchannelArmed
+                  ? 'Cancel Overchannel'
+                  : safe
+                  ? 'Ready Overchannel'
+                  : 'Accept backlash',
+            ),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || arm == null || !character.hasOverchannel) return;
+    setState(() => overchannelArmed = arm);
+    recordSessionEvent(
+      SessionEventType.combat,
+      arm ? 'Overchannel Ready' : 'Overchannel cancelled',
+      detail: arm
+          ? 'Next eligible spell · ${safe ? 'Safe use' : 'Backlash: ${dice}d12 per level'}'
+          : 'No use spent',
+    );
+    publishSession();
+  }
+
+  Future<bool> consumeOverchannel(Spell spell, int tier) async {
+    if (!overchannelArmed ||
+        !character.hasOverchannel ||
+        tier < 1 ||
+        tier > 5 ||
+        spell.level < 1 ||
+        spell.level > 5 ||
+        spell.castingAbility != Ability.intelligence ||
+        (beta5SpellReferenceData[spell.name]?['classes'] as List?)?.contains(
+              'Wizard',
+            ) !=
+            true) {
+      return false;
+    }
+    final pool = character.resources
+        .where((r) => r.id == overchannelResourceId)
+        .firstOrNull;
+    if (pool == null) return false;
+    overchannelArmed = false;
+    if (remainingUses(pool) > 0) {
+      updateCharacterState(
+        characterState.copyWith(
+          resourceValues: {...characterState.resourceValues, pool.id: 0},
+        ),
+      );
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Safe Overchannel',
+        detail: spell.name,
+      );
+    } else {
+      final count = (2 + overchannelBacklashes) * tier;
+      overchannelBacklashes++;
+      final damage = DiceExpression(
+        diceCount: count,
+        dieSides: 12,
+      ).roll('Overchannel', diceRoller);
+      final resolved = await resolveDamageSurvival(
+        characterState.takeDamage(damage.total),
+        damage.total,
+      );
+      if (!mounted) return false;
+      updateCharacterState(resolved);
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Overchannel backlash',
+        detail: '${spell.name} · ${count}d12 · ${damage.total} necrotic damage',
+      );
+      await promptConcentrationAfterDamage(damage.total);
+    }
+    return true;
+  }
+
+  DamageRoll maximumSpellRoll(String label, DiceExpression expression) =>
+      DamageRoll(
+        label: label,
+        expression: expression,
+        dice: List.filled(expression.diceCount, expression.dieSides),
+      );
 
   Future<int> confirmEmpoweredEvocation(Spell spell) async {
     bool eligible() =>

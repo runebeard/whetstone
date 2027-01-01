@@ -430,6 +430,10 @@ class _CharacterVaultState extends State<CharacterVault> {
       resourceValues: updatedResourceValues,
     );
     final updatedSession = CharacterSession(
+      overchannelArmed: updated.hasOverchannel && session.overchannelArmed,
+      overchannelBacklashes: updated.hasOverchannel
+          ? session.overchannelBacklashes
+          : 0,
       empoweredEvocationUsedSpellIds: session.empoweredEvocationUsedSpellIds,
       elementalAffinityUsedSpellIds: session.elementalAffinityUsedSpellIds,
       characterState: updated.hasFiendishResilience

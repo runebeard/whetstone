@@ -13,6 +13,7 @@ const actionSurgeResourceId = 'whetstone:class:action-surge';
 const focusResourceId = 'whetstone:class:focus';
 const uncannyMetabolismResourceId = 'whetstone:class:uncanny-metabolism';
 const wholenessOfBodyResourceId = 'whetstone:subclass:wholeness-of-body';
+const overchannelResourceId = 'whetstone:class:wizard-overchannel-safe-use';
 const arcaneRecoveryResourceId = 'arcane_recovery';
 const magicalCunningResourceId = 'whetstone:class:magical-cunning';
 const contactPatronResourceId = 'whetstone:class:contact-patron';
@@ -83,6 +84,7 @@ const progressingClassResourceIds = {
   uncannyMetabolismResourceId,
   wholenessOfBodyResourceId,
   arcaneRecoveryResourceId,
+  overchannelResourceId,
   magicalCunningResourceId,
   contactPatronResourceId,
   ..._mysticArcanumResourceIds,
@@ -417,6 +419,16 @@ enum BuiltInClass {
         const CharacterResource(
           id: intimidatingPresenceResourceId,
           name: 'Intimidating Presence',
+          maximum: 1,
+          initialValue: 1,
+          rechargePeriod: RechargePeriod.longRest,
+        ),
+      if (this == wizard &&
+          level >= 14 &&
+          subclass == wizard.basicRulesSubclass)
+        const CharacterResource(
+          id: overchannelResourceId,
+          name: 'Safe Overchannel',
           maximum: 1,
           initialValue: 1,
           rechargePeriod: RechargePeriod.longRest,

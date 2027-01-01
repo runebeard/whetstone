@@ -211,6 +211,7 @@ void main() {
   );
   for (final (type, level, id, left) in [
     (BuiltInClass.fighter, 3, secondWindResourceId, 0),
+    (BuiltInClass.wizard, 13, overchannelResourceId, 0),
     (BuiltInClass.warlock, 5, darkOnesOwnLuckResourceId, 0),
     (BuiltInClass.monk, 3, focusResourceId, 1),
     (BuiltInClass.bard, 4, bardicInspirationResourceId, 0),
@@ -229,7 +230,7 @@ void main() {
         inventory: state.inventory,
         archivedInventory: const [],
       );
-      final target = level == 5 ? 6 : 5;
+      final target = level >= 5 ? level + 1 : 5;
       final projected = builds
           .buildSuggestion(type, target)
           .resources
@@ -237,7 +238,7 @@ void main() {
       final maximum = projected.maximum;
       final expected = type == BuiltInClass.fighter
           ? 1
-          : type == BuiltInClass.warlock
+          : type == BuiltInClass.warlock || type == BuiltInClass.wizard
           ? projected.initialValue
           : type == BuiltInClass.monk
           ? 3

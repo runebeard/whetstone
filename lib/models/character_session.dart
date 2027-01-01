@@ -109,6 +109,8 @@ class CharacterSession {
   final List<SrdFamiliar> srdFamiliars;
   final List<OtherworldlySteed> otherworldlySteeds;
   final List<SessionEvent> timeline;
+  final bool overchannelArmed;
+  final int overchannelBacklashes;
   final Set<String> empoweredEvocationUsedSpellIds;
   final Set<String> elementalAffinityUsedSpellIds;
 
@@ -189,6 +191,8 @@ class CharacterSession {
     this.srdFamiliars = const [],
     this.otherworldlySteeds = const [],
     this.timeline = const [],
+    this.overchannelArmed = false,
+    this.overchannelBacklashes = 0,
     this.empoweredEvocationUsedSpellIds = const {},
     this.elementalAffinityUsedSpellIds = const {},
   });
@@ -470,6 +474,9 @@ class CharacterSession {
             .map((cost) => cost.name)
             .toList(),
       'timeline': timeline.map((event) => event.toJson()).toList(),
+      if (overchannelArmed) 'overchannelArmed': true,
+      if (overchannelBacklashes > 0)
+        'overchannelBacklashes': overchannelBacklashes,
       if (empoweredEvocationUsedSpellIds.isNotEmpty)
         'empoweredEvocationUsedSpellIds': empoweredEvocationUsedSpellIds
             .toList(),
@@ -585,6 +592,10 @@ class CharacterSession {
     }
 
     return CharacterSession(
+      overchannelArmed: json['overchannelArmed'] == true,
+      overchannelBacklashes: json['overchannelBacklashes'] is int
+          ? (json['overchannelBacklashes'] as int).clamp(0, 100)
+          : 0,
       empoweredEvocationUsedSpellIds:
           (json['empoweredEvocationUsedSpellIds'] as List<Object?>? ?? const [])
               .whereType<String>()

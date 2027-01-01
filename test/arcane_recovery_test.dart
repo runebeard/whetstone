@@ -11,6 +11,52 @@ import 'package:whetstone/screens/character_overview.dart';
 
 void main() {
   test(
+    'Safe Overchannel needs fourteen Evoker levels and resets only after a long rest',
+    () {
+      final base = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 16,
+        subclasses: const {'Wizard': 'Evoker'},
+      );
+      for (final (tier, subclass, unlocked) in [
+        (13, 'Evoker', false),
+        (14, 'Evoker', true),
+        (16, 'Other', false),
+      ]) {
+        final hero = base.copyWith(
+          additionalClassLevels: {if (tier < 16) 'Rogue': 16 - tier},
+          subclasses: {'Wizard': subclass},
+          resources: BuiltInClass.wizard.classResources(
+            tier,
+            subclass: subclass,
+            charismaModifier: 0,
+          ),
+        );
+        expect(hero.hasOverchannel, unlocked);
+        expect(
+          hero.resources.any((r) => r.id == overchannelResourceId),
+          unlocked,
+        );
+        if (!unlocked) continue;
+        final spent = CharacterState.fromCharacter(
+          hero,
+        ).copyWith(resourceValues: {overchannelResourceId: 0});
+        for (final type in RestType.values) {
+          final after = RestPlan.forCharacter(
+            character: hero,
+            currentState: spent,
+            type: type,
+          ).updatedState;
+          expect(
+            after.resourceValues[overchannelResourceId],
+            type == RestType.longRest ? 1 : 0,
+          );
+        }
+      }
+    },
+  );
+
+  test(
     'Arcane Recovery is available from Wizard one and recharges only on Long Rest',
     () {
       final resources = BuiltInClass.wizard.classResources(

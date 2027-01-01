@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Unlock and persist Evoker Overchannel at Wizard fourteen
+
+Track the safe use, activation, cancellation, long rest and repeated necrotic backlash. Confirm level gating and portable advancement. Direct recognised Wizard damage rolls at tiers 1–5 maximize before saves, including both Ice Storm components. Delayed, manual, and multi-target table resolution remains open. Analysis clean and 142 focused checks passed.
+
 ## Offer Sculpt Spells for Evoker saving throws at Wizard six
 
 Use the chosen casting tier to display the protection limit. Verify that an upcast Ice Storm offers six targets at tier five, and protecting one at tier four spends a slot without rolling damage. The player tracks target identities at the table. Analysis clean and 106 focused tests passed.

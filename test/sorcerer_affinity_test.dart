@@ -1,3 +1,4 @@
+import 'package:whetstone/models/built_in_class.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/beta5_spell_reference.dart';
@@ -19,6 +20,93 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  testWidgets(
+    'Evoker 14 maximizes both Ice Storm components and tracks repeat backlash',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Ice Storm',
+        id: 'overchannel-storm',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      final hero = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 14,
+        subclasses: const {'Wizard': 'Evoker'},
+        spells: [spell],
+        abilityScores: {
+          ...seedCharacters.first.abilityScores,
+          Ability.intelligence: 10,
+        },
+        resources: [
+          ...fullCasterSlots(14),
+          ...BuiltInClass.wizard.classResources(
+            14,
+            charismaModifier: 0,
+            subclass: 'Evoker',
+          ),
+        ],
+      );
+      final dice = SequenceDiceRoller(List.filled(8, 1));
+      var live = CharacterSession.fromCharacter(hero);
+      Future<void> open() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: CharacterOverview(
+              key: UniqueKey(),
+              character: hero,
+              initialSession: live,
+              onCharacterChanged: (_) {},
+              onSessionChanged: (v) => live = v,
+              diceRoller: dice,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      await tap(tester, find.text('Combat'));
+      await tap(tester, find.byIcon(Icons.check));
+      Future<void> ready(String label) async {
+        await tap(tester, find.text('Safe Overchannel'));
+        await tap(tester, find.text(label));
+      }
+
+      await ready('Ready Overchannel');
+      expect(live.overchannelArmed, isTrue);
+      await ready('Cancel Overchannel');
+      expect(live.overchannelArmed, isFalse);
+      expect(live.characterState.resourceValues[overchannelResourceId], 1);
+      await ready('Ready Overchannel');
+      live = CharacterSession.fromJson({...live.toJson(), 'isInCombat': false});
+      await open();
+      Future<void> cast(int slots) async {
+        await tap(tester, find.text('Spellbook'));
+        await tap(tester, find.text(spell.name));
+        await tap(tester, find.text('Cast'));
+        await tap(tester, find.text('Level 4 · $slots remaining'));
+        await tap(tester, find.text('Successful save'));
+        expect(live.timeline.first.title, 'Ice Storm Damage: 22');
+        expect(live.overchannelArmed, isFalse);
+        expect(live.characterState.resourceValues[overchannelResourceId], 0);
+      }
+
+      await cast(3);
+      expect(dice.index, 0);
+      final hp = live.characterState.currentHp;
+      await tap(tester, find.text('Explore'));
+      await tap(tester, find.text('Combat'));
+      await tap(tester, find.byIcon(Icons.check));
+      await ready('Accept backlash');
+      live = CharacterSession.fromJson({...live.toJson(), 'isInCombat': false});
+      await open();
+      await cast(2);
+      expect(live.characterState.currentHp, hp - 8);
+      expect(dice.index, 8);
+      expect(CharacterSession.fromJson(live.toJson()).overchannelBacklashes, 1);
+    },
+  );
+
   for (final attack in [false, true]) {
     testWidgets(
       'Evoker three deals half damage on ${attack ? 'miss' : 'save'} and full damage otherwise',
