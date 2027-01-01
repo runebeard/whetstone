@@ -22,6 +22,10 @@ class ResourceGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+    final partialRecovery = character.resources.any(
+      (r) => r.regainsOneOnShortRest,
+    );
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -31,10 +35,10 @@ class ResourceGrid extends StatelessWidget {
         crossAxisSpacing: 8,
         mainAxisSpacing: 8,
         childAspectRatio: 2.8,
-        mainAxisExtent:
-            MediaQuery.sizeOf(context).width < 500 ||
-                MediaQuery.textScalerOf(context).scale(13) > 13
-            ? 64 * (MediaQuery.textScalerOf(context).scale(13) / 13).clamp(1, 4)
+        mainAxisExtent: partialRecovery
+            ? 80 * scale.clamp(1, 4)
+            : MediaQuery.sizeOf(context).width < 500 || scale > 1
+            ? 64 * scale.clamp(1, 4)
             : null,
       ),
       itemBuilder: (context, index) {

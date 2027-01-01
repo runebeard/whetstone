@@ -81,6 +81,20 @@ void main() {
         final qualified = hero;
         await enter(2);
         expect(picker, findsNothing);
+        await helpers.tap(tester, find.byTooltip('Preview level-up'));
+        final lost = tester.widget<Text>(
+          find.byKey(const ValueKey('advancement-removed-benefits')),
+        );
+        expect(
+          lost.data,
+          contains('${type.label} · ${type.basicRulesSubclass}'),
+        );
+        expect(
+          lost.data,
+          isNot(contains('${primary.label} · ${primary.basicRulesSubclass}')),
+        );
+        await helpers.tap(tester, find.text('Back to choices'));
+        expect(hero.levelInClass(type.label), 3);
         await save();
         expect(hero.levelInClass(type.label), 2);
         expect(hero.levelInClass(primary.label), 4);

@@ -90,6 +90,21 @@ List<String> newClassGrants(
   return gained.toList();
 }
 
+/// Compare only tracked benefits so personal notes and manually added
+/// features are never reported as lost when a class level is reassigned.
+List<String> removedClassBenefits(Character before, Character after) {
+  final next = progressionBenefits(after);
+  return [
+    for (final entry in before.subclasses.entries)
+      if (before.levelInClass(entry.key) >= 3 &&
+          (after.levelInClass(entry.key) < 3 ||
+              after.subclasses[entry.key] != entry.value))
+        '${entry.key} · ${entry.value}',
+    for (final benefit in progressionBenefits(before).keys)
+      if (!next.containsKey(benefit)) benefit,
+  ];
+}
+
 Map<String, String> progressionBenefits(Character hero) {
   final invocations = warlockInvocationLimit(hero.levelInClass('Warlock'));
   final metamagic = Metamagic.capacity(hero.levelInClass('Sorcerer'));

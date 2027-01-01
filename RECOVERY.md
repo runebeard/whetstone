@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Show subclass losses before saving and fit partial recovery on narrow phones
+
+Review subclass and tracked benefit removals on class corrections for all 12 secondary classes. Increase resource card height for partial short-rest recovery. Clean analysis and focused groups of 55, 52 and 29 tests passed.
+
 ## Preview Warlock Pact tier transfers and removed multiclass spell slots
 
 Show when spent Pact Magic uses move to a new tier and warn before a class correction removes a spell slot pool. Verified Warlock 4 to 5 and Wizard 3 / Fighter 1 to Wizard 2 / Fighter 2 through portable reload. Clean analysis and 41 focused checks passed.

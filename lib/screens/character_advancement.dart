@@ -1614,6 +1614,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
             terrain: widget.druidLand ?? initialTerrain,
           );
     final suggestedAc = suggestedArmour(candidate);
+    final lostBenefits = removedClassBenefits(current, reviewed ?? candidate);
     final gains = newClassGrants(
       current,
       reviewed ?? candidate,
@@ -1775,6 +1776,14 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
               Text(
                 gains.join('\n'),
                 key: const ValueKey('advancement-dnd-level-grants'),
+              ),
+            ],
+            if (lostBenefits.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Features removed after saving', style: titleStyle),
+              Text(
+                lostBenefits.join('\n'),
+                key: const ValueKey('advancement-removed-benefits'),
               ),
             ],
             if (outstanding.isNotEmpty) ...[
