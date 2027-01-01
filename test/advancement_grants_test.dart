@@ -12,6 +12,40 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  for (final (type, tier, name) in [
+    (BuiltInClass.barbarian, 3, 'Frenzy'),
+    (BuiltInClass.barbarian, 6, 'Mindless Rage'),
+    (BuiltInClass.barbarian, 10, 'Retaliation'),
+    (BuiltInClass.fighter, 3, 'Remarkable Athlete'),
+    (BuiltInClass.fighter, 10, 'Heroic Warrior'),
+    (BuiltInClass.fighter, 18, 'Survivor'),
+  ]) {
+    test(
+      '$name follows subclass level through gain, correction and reload',
+      () {
+        final base = builds.buildSuggestion(BuiltInClass.sorcerer, 2);
+        Character split(int rank) => base.copyWith(
+          level: tier + 2,
+          additionalClassLevels: {type.label: rank},
+          subclasses: {if (rank >= 3) type.label: type.basicRulesSubclass},
+        );
+        final before = split(tier - 1);
+        final after = Character.fromJson(split(tier).toJson());
+        expect(progressionBenefits(before), isNot(contains(name)));
+        expect(progressionBenefits(after), contains(name));
+        expect(newClassGrants(before, after).join(), contains(name));
+        expect(removedClassBenefits(after, before), contains(name));
+        expect(newClassGrants(after, after), isEmpty);
+        expect(
+          progressionBenefits(
+            after.copyWith(subclasses: {type.label: 'Other'}),
+          ),
+          isNot(contains(name)),
+        );
+      },
+    );
+  }
+
   test(
     'Sorcerer levels never inflate Rage damage or Bardic Inspiration and an existing language is not a grant',
     () {

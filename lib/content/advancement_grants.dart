@@ -118,6 +118,12 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.bardicInspirationDieSides > 0)
       'Bardic Inspiration': '1d${hero.bardicInspirationDieSides}',
     if (hero.hasFightingStyleFeature) 'Fighting Style': '',
+    if (hero.hasRemarkableAthlete) 'Remarkable Athlete': '',
+    if (hero.hasHeroicWarrior) 'Heroic Warrior': '',
+    if (hero.hasSurvivor) 'Survivor': '',
+    if (hero.hasFrenzy) 'Frenzy': '${hero.rageDamageBonus}d6',
+    if (hero.hasMindlessRage) 'Mindless Rage': '',
+    if (hero.hasRetaliation) 'Retaliation': '',
     if (hero.championLevel >= 10) 'Champion · Additional Fighting Style': '',
     if (hero.sneakAttackDice > 0) 'Sneak Attack': '${hero.sneakAttackDice}d6',
     if (hero.hasSecondStoryWork) 'Second-Story Work': '',

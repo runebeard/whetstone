@@ -1128,6 +1128,19 @@ class Character {
     return 1;
   }
 
+  int get berserkerLevel => subclasses['Barbarian'] == 'Path of the Berserker'
+      ? levelInClass('Barbarian')
+      : 0;
+
+  bool get hasFrenzy => berserkerLevel >= 3;
+  bool get hasMindlessRage => berserkerLevel >= 6;
+  bool get hasRetaliation => berserkerLevel >= 10;
+  bool get hasIntimidatingPresence => berserkerLevel >= 14;
+
+  bool get hasRemarkableAthlete => championLevel >= 3;
+  bool get hasHeroicWarrior => championLevel >= 10;
+  bool get hasSurvivor => championLevel >= 18;
+
   int get championLevel =>
       subclasses['Fighter'] == 'Champion' ? levelInClass('Fighter') : 0;
 

@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Review Berserker and Champion benefits at the correct class levels
+
+Reuse combat and state gates for Frenzy, Mindless Rage, Retaliation, Remarkable Athlete, Heroic Warrior and Survivor. Check secondary levels, subclass identity, removal and reload. Clean analysis and 80 tests passed.
+
 ## Show subclass losses before saving and fit partial recovery on narrow phones
 
 Review subclass and tracked benefit removals on class corrections for all 12 secondary classes. Increase resource card height for partial short-rest recovery. Clean analysis and focused groups of 55, 52 and 29 tests passed.

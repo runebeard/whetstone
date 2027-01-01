@@ -1507,9 +1507,7 @@ class CharacterState {
         rageTurnsElapsed >= 100) {
       return endRage();
     }
-    final immune =
-        barbarianLevel >= 6 &&
-            character.subclasses['Barbarian'] == 'Path of the Berserker'
+    final immune = character.hasMindlessRage
         ? const {'Charmed', 'Frightened'}
         : const <String>{};
     final remaining = 100 - rageTurnsElapsed;

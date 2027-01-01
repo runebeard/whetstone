@@ -1912,7 +1912,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
                     largeFormCondition,
                   )) &&
               effectiveSkill.ability == Ability.strength) ||
-          (character.championLevel >= 3 && check.skill.id == 'athletics'),
+          (character.hasRemarkableAthlete && check.skill.id == 'athletics'),
     );
   }
 
@@ -19195,9 +19195,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
-  bool get hasIntimidatingPresence =>
-      character.levelInClass('Barbarian') >= 14 &&
-      character.subclasses['Barbarian'] == 'Path of the Berserker';
+  bool get hasIntimidatingPresence => character.hasIntimidatingPresence;
 
   CharacterResource? resourceWithId(String id) =>
       character.resources.where((resource) => resource.id == id).firstOrNull;
@@ -19916,8 +19914,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     bool eligible() =>
         mounted &&
         currentMode == CharacterMode.combat &&
-        character.levelInClass('Barbarian') >= 3 &&
-        character.subclasses['Barbarian'] == 'Path of the Berserker' &&
+        character.hasFrenzy &&
         characterState.canConcentrate &&
         characterState.isRaging &&
         characterState.activeConditions.contains(recklessAttackCondition) &&
@@ -20171,9 +20168,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
   }
 
-  bool get hasRetaliation =>
-      character.levelInClass('Barbarian') >= 10 &&
-      character.subclasses['Barbarian'] == 'Path of the Berserker';
+  bool get hasRetaliation => character.hasRetaliation;
 
   bool get canRetaliate =>
       hasRetaliation &&
@@ -23576,7 +23571,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   Future<void> rollDeathSave() async {
     if (!characterState.canRollDeathSave) return;
-    final defyDeath = character.championLevel >= 18;
+    final defyDeath = character.hasSurvivor;
     final survivor = character.levelInClass('Monk') >= 14;
     int normalResult(CheckRoll roll) => defyDeath && roll.naturalRoll >= 18
         ? 20
@@ -27872,7 +27867,8 @@ class _CharacterOverviewState extends State<CharacterOverview>
   }
 
   void offerRemarkableAthleteMovement() {
-    if (character.championLevel < 3 || currentMode != CharacterMode.combat) {
+    if (!character.hasRemarkableAthlete ||
+        currentMode != CharacterMode.combat) {
       return;
     }
     recordSessionEvent(
@@ -30546,7 +30542,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
 
   void applyHeroicWarrior() {
     final inspiration = resourceWithId(heroicInspirationResourceId);
-    if (character.championLevel < 10 ||
+    if (!character.hasHeroicWarrior ||
         inspiration == null ||
         remainingUses(inspiration) > 0 ||
         (characterState.currentHp <= 0 &&
@@ -32468,7 +32464,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
           : updated.copyWith(wildShapeTurnsRemaining: formTurns - 1);
     }
     final canRally =
-        character.championLevel >= 18 &&
+        character.hasSurvivor &&
         updated.currentHp > 0 &&
         updated.currentHp * 2 <= updated.maxHp;
     if (canRally) {
