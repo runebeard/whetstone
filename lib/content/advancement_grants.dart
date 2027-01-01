@@ -81,6 +81,23 @@ List<String> newClassGrants(
       gained.add(pool.name);
     }
   }
+  final previousMastery = before.spells
+      .where(before.isWizardMasteredSpell)
+      .map((s) => s.id)
+      .toSet();
+  final previousSignatures = before.wizardSignatureSpells
+      .map((s) => s.id)
+      .toSet();
+  for (final spell in after.spells.where(after.isWizardMasteredSpell)) {
+    if (!previousMastery.contains(spell.id)) {
+      gained.add('Mastered spell · ${spell.name}');
+    }
+  }
+  for (final spell in after.wizardSignatureSpells) {
+    if (!previousSignatures.contains(spell.id)) {
+      gained.add('Signature spell · ${spell.name}');
+    }
+  }
   final spells = <String>{
     for (final spell in withClassSpells(after, terrain))
       if (spell.isClassGrant && !previousSpells.contains(spell.id)) spell.name,
@@ -108,7 +125,17 @@ List<String> removedClassBenefits(
     for (final spell in withClassSpells(before, previousTerrain))
       if (spell.isClassGrant && !keptSpells.contains(spell.id)) spell.name,
   };
+  final activeMastery = after.spells
+      .where(after.isWizardMasteredSpell)
+      .map((s) => s.id)
+      .toSet();
+  final activeSignatures = after.wizardSignatureSpells.map((s) => s.id).toSet();
   return [
+    for (final spell in before.spells.where(before.isWizardMasteredSpell))
+      if (!activeMastery.contains(spell.id)) 'Mastered spell · ${spell.name}',
+    for (final spell in before.wizardSignatureSpells)
+      if (!activeSignatures.contains(spell.id))
+        'Signature spell · ${spell.name}',
     for (final entry in before.subclasses.entries)
       if (before.levelInClass(entry.key) >= 3 &&
           (after.levelInClass(entry.key) < 3 ||
@@ -126,6 +153,7 @@ Map<String, String> progressionBenefits(Character hero) {
   final barbarian = hero.levelInClass('Barbarian');
   final monk = hero.levelInClass('Monk');
   final rogue = hero.levelInClass('Rogue');
+  final wizard = hero.levelInClass('Wizard');
   final cleric = hero.levelInClass('Cleric');
   final druid = hero.levelInClass('Druid');
   final paladin = hero.levelInClass('Paladin');
@@ -235,6 +263,11 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.hasRemarkableAthlete) 'Remarkable Athlete': '',
     if (hero.hasHeroicWarrior) 'Heroic Warrior': '',
     if (hero.hasSurvivor) 'Survivor': '',
+    if (wizard >= 1) 'Ritual Adept': '',
+    if (wizard >= 2) 'Scholar': '',
+    if (wizard >= 5) 'Memorize Spell': '',
+    if (wizard >= 18) 'Spell Mastery': '',
+    if (wizard >= 20) 'Signature Spells': '',
     if (hero.hasPotentCantrip) 'Potent Cantrip': '',
     if (hero.hasSculptSpells) 'Sculpt Spells': '',
     if (monk >= 2) 'Flurry of Blows': monk >= 10 ? '3 strikes' : '2 strikes',

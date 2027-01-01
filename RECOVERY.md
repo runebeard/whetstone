@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Show active Wizard mastery and signature spell names in progression review
+
+Check preview against a portable level 20 Wizard save. Name newly active mastery and signature casts without relisting an existing pick. Correct to Wizard 19 or 17 without deleting any spellbook entries. Clean analysis and 103 tests passed.
+
 ## Review Cleric, Druid and Paladin thresholds including class corrections
 
 Show selected Divine and Primal Orders plus improved damage or casting upgrades only when the underlying choice is present. Review aura growth and capstones against actual class levels. Project and save consistently below the gates. Analysis clean and 161 checks passed.

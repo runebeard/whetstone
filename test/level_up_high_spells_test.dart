@@ -1,3 +1,4 @@
+import 'package:whetstone/content/advancement_grants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/warlock_spells.dart';
@@ -15,9 +16,25 @@ import 'draconic_spell_grants_test.dart' as helpers;
 Future<void> reviewSpellChoices(
   WidgetTester tester,
   List<String> needed,
-  List<String> resolved,
-) async {
+  List<String> resolved, {
+  Iterable<String> gains = const [],
+}) async {
   await helpers.tap(tester, find.byTooltip('Preview level-up'));
+  if (gains.isNotEmpty) {
+    final actual = tester
+        .widget<Text>(
+          find.byKey(const ValueKey('advancement-dnd-level-grants')),
+        )
+        .data!
+        .split('\n');
+    for (final label in gains) {
+      expect(
+        actual.where((value) => value == label),
+        hasLength(1),
+        reason: label,
+      );
+    }
+  }
   final review = find.byKey(const ValueKey('advancement-outstanding-choices'));
   final summary = review.evaluate().isEmpty
       ? ''
@@ -79,12 +96,40 @@ void main() {
         );
         await helpers.tap(tester, find.text(spell.name).last);
       }
-      await reviewSpellChoices(tester, [], [
-        'Spell Mastery',
-        'Signature Spells',
-      ]);
+      await reviewSpellChoices(
+        tester,
+        [],
+        ['Spell Mastery', 'Signature Spells'],
+        gains: [
+          'Mastered spell · ${next.name}',
+          for (final spell in selected) 'Signature spell · ${spell.name}',
+        ],
+      );
       await quick.scrollTap(tester, find.text('Save Advancement'));
       final saved = Character.fromJson(result!.toJson());
+      final gained = newClassGrants(base, saved);
+      expect(gained, contains('Mastered spell · ${next.name}'));
+      expect(gained, isNot(contains('Mastered spell · ${known.name}')));
+      for (final spell in selected) {
+        expect(gained, contains('Signature spell · ${spell.name}'));
+      }
+      final corrected = saved.copyWith(additionalClassLevels: {'Fighter': 1});
+      final losses = removedClassBenefits(saved, corrected);
+      expect(losses, contains('Signature Spells'));
+      expect(losses, isNot(contains('Spell Mastery')));
+      for (final spell in selected) {
+        expect(losses, contains('Signature spell · ${spell.name}'));
+        expect(corrected.spells.any((s) => s.id == spell.id), isTrue);
+      }
+      final lower = saved.copyWith(additionalClassLevels: {'Fighter': 3});
+      expect(
+        removedClassBenefits(corrected, lower),
+        containsAll([
+          'Spell Mastery',
+          'Mastered spell · ${known.name}',
+          'Mastered spell · ${next.name}',
+        ]),
+      );
       expect(saved.wizardMasteredSpellIds, {known.id, next.id});
       expect(
         saved.wizardSignatureSpells.map((s) => s.id),
