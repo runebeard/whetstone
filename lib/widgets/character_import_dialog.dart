@@ -137,10 +137,7 @@ class _CharacterImportDialogState extends State<CharacterImportDialog> {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.headlineSmall,
         ),
-        Text(
-          'Level ${character.level} ${character.characterClass}',
-          textAlign: TextAlign.center,
-        ),
+        Text(character.levelAndClasses, textAlign: TextAlign.center),
         const SizedBox(height: 24),
         Card(
           child: Column(

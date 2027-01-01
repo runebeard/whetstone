@@ -776,9 +776,7 @@ class _CharacterVaultState extends State<CharacterVault> {
                       key: ValueKey('export-character-${character.id}'),
                       leading: const Icon(Icons.person_outline),
                       title: Text(character.name),
-                      subtitle: Text(
-                        'Level ${character.level} ${character.characterClass}',
-                      ),
+                      subtitle: Text(character.levelAndClasses),
                       onTap: () => Navigator.pop(context, character),
                     ),
                 ],

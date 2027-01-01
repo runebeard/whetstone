@@ -119,7 +119,9 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.hasElementalAffinity) 'Elemental Affinity': '',
     if (hero.hasDragonWings) 'Dragon Wings': '',
     if (hero.hasDragonCompanion) 'Dragon Companion': '',
-    if (invocations > 0) 'Eldritch Invocations': '$invocations options',
+    if (invocations > 0)
+      'Eldritch Invocations':
+          '$invocations ${invocations == 1 ? 'option' : 'options'}',
     if (metamagic > 0) 'Metamagic': '$metamagic options',
   };
 }

@@ -159,6 +159,7 @@ void main() {
       final gained = restored.character;
       final state = restored.session.characterState;
       expect(gained.levelInClass('Sorcerer'), 4);
+      expect(gained.levelAndClasses, 'Level 8 · Sorcerer 4 / Warlock 4');
       expect(state.hitDiceSpentBySize, {6: 2, 8: 1});
       expect(gained.levelInClass('Warlock'), 4);
       expect(gained.claimedImprovements, {'Sorcerer 4', 'Warlock 4'});

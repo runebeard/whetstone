@@ -2190,7 +2190,20 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       );
       return;
     }
-    final known = selectedWarlockInvocations(draft).length;
+    final selections = selectedWarlockInvocations(draft);
+    final retained = [
+      for (final selection in selections)
+        if (!invocationPicks.any((pick) => pick.id == selection.feature.id) &&
+            !invocationSwaps.any((pair) => pair.$2.id == selection.feature.id))
+          selection.feature.name,
+    ];
+    if (retained.isNotEmpty) {
+      yield Text(
+        'Known invocations · ${retained.join(', ')}',
+        key: const ValueKey('advancement-known-invocations'),
+      );
+    }
+    final known = selections.length;
     final limit = warlockInvocationLimit(tier);
     if (known < limit) {
       yield OutlinedButton(

@@ -185,7 +185,7 @@ class _VaultBackupImportDialogState extends State<VaultBackupImportDialog> {
               leading: const Icon(Icons.person_outline),
               title: Text(character.name),
               subtitle: Text(
-                'Level ${character.level} ${character.characterClass}'
+                '${character.levelAndClasses}'
                 '${mixed ? ' · HP ${document.sessions[character.id]!.characterState.currentHp}' : ''}',
               ),
               trailing: mixed

@@ -52,10 +52,7 @@ class CharacterCard extends StatelessWidget {
                                 fontWeight: FontWeight.bold,
                               ),
                         ),
-                        Text(
-                          'Level ${character.level} '
-                          '${character.characterClass}',
-                        ),
+                        Text(character.levelAndClasses),
                       ],
                     ),
                   ),

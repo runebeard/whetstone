@@ -185,10 +185,7 @@ class ExplorationModeView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Level ${character.level} ${character.characterClass}',
-            textAlign: TextAlign.center,
-          ),
+          Text(character.levelAndClasses, textAlign: TextAlign.center),
           const SizedBox(height: 20),
           CombatSummary(
             characterState: characterState,

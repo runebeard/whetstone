@@ -1315,7 +1315,14 @@ class _CharacterEditorState extends State<CharacterEditor> {
             validator: requiredText,
           ),
           const SizedBox(height: 18),
-          Text('Level ${levelController.text} ${classController.text.trim()}'),
+          Text(
+            widget.character != null &&
+                    widget.character!.additionalClassLevels.isNotEmpty &&
+                    BuiltInClass.named(widget.character!.characterClass) ==
+                        BuiltInClass.named(classController.text)
+                ? widget.character!.levelAndClasses
+                : 'Level ${levelController.text} ${classController.text.trim()}',
+          ),
           const SizedBox(height: 16),
           Text('Maximum HP ${maxHpController.text}'),
           Text('AC ${armourClassController.text}'),

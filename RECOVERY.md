@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Multiclass level display and retained invocations
+
+The API 35 smoke run showed Level 8 Sorcerer for a Sorcerer 6 / Warlock 2. Captions now distinguish career level from class tiers, retain the single-class wording, and show saved invocation names separately from new and replaced picks. The spelling of the one-option grant was corrected. See recovery/CLASS-TIER-ANDROID-CHECK.md for the preceding milestone and exact scope.
+
 ## Patron and Draconic milestone choices
 
 Profile still handles a deferred affinity and rest-based changes. Confirming a level-6 Sorcerer was exercised after a cancelled first draft and portable reload. Warlock 9 to 10 unlocks the initial selection, and a completed choice at 10 survives advancing to 11 without refreshing it or consuming a rest. This includes a correction for previously missing initial availability on advancement.

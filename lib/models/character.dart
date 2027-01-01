@@ -1137,6 +1137,17 @@ class Character {
     _ => 20,
   };
 
+  /// Total level governs proficiency, but each class unlocks its own features.
+  String get levelAndClasses {
+    final secondary = additionalClassLevels.entries.where((e) => e.value > 0);
+    if (secondary.isEmpty) return 'Level $level $characterClass';
+    final breakdown = [
+      '$characterClass ${levelInClass(characterClass)}',
+      for (final item in secondary) '${item.key} ${item.value}',
+    ];
+    return 'Level $level · ${breakdown.join(' / ')}';
+  }
+
   int levelInClass(String name) {
     final target = name.trim().toLowerCase();
     if (characterClass.trim().toLowerCase() == target) {

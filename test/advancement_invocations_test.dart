@@ -64,6 +64,31 @@ void main() {
       expect(restored.level, 2);
       expect(knownWarlockInvocations(restored), {replacement});
       expect(warlockInvocationReplacements(restored), 0);
+      await routes.open(
+        tester,
+        CharacterAdvancement(character: restored),
+        (v) {},
+      );
+      final learned = find.byKey(
+        const ValueKey('advancement-known-invocations'),
+      );
+      await tester.scrollUntilVisible(
+        learned,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        tester.widget<Text>(learned).data,
+        contains(replacement.feature.name),
+      );
+      expect(
+        tester.widget<Text>(learned).data,
+        isNot(contains(prior.feature.name)),
+      );
+      expect(
+        find.byKey(const ValueKey('advancement-swap-invocation')),
+        findsNothing,
+      );
       expect(restored.spells.any((s) => s.id == prior.spellId), isFalse);
       expect(restored.spells.any((s) => s.id == replacement.spellId), isTrue);
       expect(

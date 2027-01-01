@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Multiclass level display and retained invocations
+
+- [x] Show total level and actual class tiers in the Vault, Explore, Profile, editing, import and export. Display known Warlock invocations after reopen even at capacity. Checked large text at 320 px, split reloads, and no repeated swap after restarting. Analysis and 88 focused checks plus 19 follow-up checks passed.
+
 ## Patron and Draconic milestone choices
 
 - [x] Pick a permanent Sorcerer affinity on earning the Draconic Sorcery tier, and initialize the first Fiendish Resilience selection on gaining Warlock 10. Keep an existing selection spent. Clean analysis and 27 checks passed.
