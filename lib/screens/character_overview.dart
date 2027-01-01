@@ -10196,6 +10196,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             ? characterForPhysicalChecks.spellSaveDc(action)
             : null,
         spellRange: action is Spell ? character.rangeForSpell(action) : null,
+        potentCantrip: character.hasPotentCantrip,
         spellDamageFormula: action is Spell
             ? character.damageFormulaFor(action)
             : null,
@@ -23166,6 +23167,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       if (!mounted || slotLevel == null) return;
     }
+    final potentCantrip =
+        action is Spell &&
+        action.isCantrip &&
+        character.hasPotentCantrip &&
+        scrollName == null &&
+        !repeatingEffect;
+    var missedCantrip = false;
     var halfDamage = false;
     var noDamage = false;
     var protectedTarget = false;
@@ -23243,8 +23251,38 @@ class _CharacterOverviewState extends State<CharacterOverview>
           !result &&
           areaGuidance != null &&
           Spell.normalizedName(action.name) == 'thunderwave';
-      halfDamage = result && action.halfDamageOnSave && !protectedTarget;
-      noDamage = protectedTarget || (result && !action.halfDamageOnSave);
+      halfDamage =
+          result &&
+          (action.halfDamageOnSave || potentCantrip) &&
+          !protectedTarget;
+      noDamage = protectedTarget || (result && !halfDamage);
+    } else if (potentCantrip &&
+        !castingSpell &&
+        action.deriveAttackModifier &&
+        action.damageFormula != null &&
+        pendingCriticalActionKey != action.actionKey) {
+      final miss = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Potent Cantrip'),
+          content: Text(
+            'Did ${action.name} hit? A miss deals half damage without other effects.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Miss · Half damage'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Hit'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || miss == null) return;
+      missedCantrip = miss;
+      halfDamage = miss;
     }
     var formula = character.damageFormulaFor(
       action,
@@ -23497,7 +23535,11 @@ class _CharacterOverviewState extends State<CharacterOverview>
       calculation:
           '${expression.notation}: $dice$modifierText = ${roll.total}$savageDetails'
           '${adjustedTotal != roll.total ? ' → $adjustedTotal minimum damage' : ''}'
-          '${halfDamage ? ' → $beforeSize after save' : ''}$sizeDetails',
+          '${missedCantrip
+              ? ' → $beforeSize after miss'
+              : halfDamage
+              ? ' → $beforeSize after save'
+              : ''}$sizeDetails',
       total: total,
       detail:
           '${damageType == null ? 'Damage' : '$damageType damage'}'
@@ -23507,6 +23549,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     if (action is Spell &&
         !repeatingEffect &&
         scrollName == null &&
+        !missedCantrip &&
         (castingSpell || vitalityFromAttack) &&
         total > 0) {
       await offerClericCantripVitality(action);

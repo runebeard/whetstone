@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Apply Potent Cantrip on successful saves and confirmed misses at Evoker three
+
+Show the adjusted saving throw rule and offer hit or miss for a cantrip attack damage roll. Round odd damage down on a miss or save and keep normal damage on hits and failed saves. Clean analysis and 153 focused tests passed.
+
 ## Unlock Empowered Evocation at Wizard ten and track one chosen roll per cast
 
 Use Intelligence for recognised Wizard Evocation spells with Intelligence casting. Apply before save reduction, once on Ice Storm cold damage, and skip scrolls. Verify deferral, reload and recast. Analysis clean and 66 tests passed. Manual spells without catalogue school and class data remain unclassified.

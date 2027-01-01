@@ -19,6 +19,83 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 }
 
 void main() {
+  for (final attack in [false, true]) {
+    testWidgets(
+      'Evoker three deals half damage on ${attack ? 'miss' : 'save'} and full damage otherwise',
+      (tester) async {
+        final spell = Spell(
+          id: 'evoker-test',
+          name: 'Test Spark',
+          level: 0,
+          summary: 'Test',
+          prepared: true,
+          castingAbility: Ability.intelligence,
+          damageFormula: '1d6',
+          damageType: 'fire',
+          rollEffectOnCast: !attack,
+          deriveAttackModifier: attack,
+          savingThrowAbility: attack ? null : Ability.dexterity,
+        );
+        var character = seedCharacters.first.copyWith(
+          characterClass: 'Wizard',
+          level: 3,
+          subclasses: const {'Wizard': 'Evoker'},
+          spells: [spell],
+          initiallyPinnedActionKeys: {spell.actionKey},
+        );
+        var session = CharacterSession(
+          characterState: CharacterState.fromCharacter(character),
+          inventory: [],
+          archivedInventory: [],
+          isInCombat: attack,
+        );
+        final dice = SequenceDiceRoller([5, 5]);
+        var generation = 0;
+        Widget app() => MaterialApp(
+          home: CharacterOverview(
+            key: ValueKey(generation),
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (value) => character = value,
+            onSessionChanged: (value) => session = value,
+            diceRoller: dice,
+          ),
+        );
+        await tester.pumpWidget(app());
+        await tester.pumpAndSettle();
+        if (!attack) await tap(tester, find.text('Spellbook'));
+        for (final reduced in [true, false]) {
+          if (attack) {
+            await tap(
+              tester,
+              find.byKey(ValueKey('damage-attacks-${spell.actionKey}')),
+            );
+          } else {
+            await tap(tester, find.text(spell.name));
+            expect(
+              find.textContaining('Potent Cantrip · Half damage'),
+              findsOneWidget,
+            );
+            await tap(tester, find.text('Cast'));
+          }
+          await tap(
+            tester,
+            find.text(
+              attack
+                  ? (reduced ? 'Miss · Half damage' : 'Hit')
+                  : (reduced ? 'Successful save' : 'Failed save'),
+            ),
+          );
+          expect(
+            session.timeline.first.title,
+            'Test Spark Damage: ${reduced ? 2 : 5}',
+          );
+        }
+        expect(dice.index, 2);
+      },
+    );
+  }
+
   testWidgets(
     'Empowered Evocation can wait for a later roll, persists and resets on recast',
     (tester) async {

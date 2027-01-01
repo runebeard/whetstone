@@ -31,6 +31,7 @@ class ActionDetailsDialog extends StatelessWidget {
   final VoidCallback? onRollDamage;
   final VoidCallback? onHurlFlame;
   final VoidCallback? onReleaseShillelagh;
+  final bool potentCantrip;
   final String? spellDamageFormula;
   final String? spellRange;
   final String? spellComponents;
@@ -64,6 +65,7 @@ class ActionDetailsDialog extends StatelessWidget {
     this.onRollDamage,
     this.onHurlFlame,
     this.onReleaseShillelagh,
+    this.potentCantrip = false,
     this.spellDamageFormula,
     this.spellRange,
     this.spellComponents,
@@ -215,9 +217,15 @@ class ActionDetailsDialog extends StatelessWidget {
                 ),
               if (spellDamageFormula case final formula?)
                 Text('Damage: $formula'),
-              if (spell.halfDamageOnSave && spell.savingThrowAbility != null)
-                const Text('Half damage on a successful save'),
-              if (!spell.halfDamageOnSave &&
+              if (potentCantrip &&
+                  spell.isCantrip &&
+                  spell.damageFormula != null &&
+                  spell.savingThrowAbility != null)
+                const Text('Potent Cantrip · Half damage on a successful save')
+              else if (spell.halfDamageOnSave &&
+                  spell.savingThrowAbility != null)
+                const Text('Half damage on a successful save')
+              else if (!spell.halfDamageOnSave &&
                   spell.savingThrowAbility != null &&
                   spell.damageFormula != null &&
                   !spell.deriveAttackModifier &&
