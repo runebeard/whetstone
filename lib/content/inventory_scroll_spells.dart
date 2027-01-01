@@ -12,9 +12,7 @@ final _referenceNames = {
     Spell.normalizedName(name): name,
 };
 
-bool hasThiefUseMagicDevice(Character character) =>
-    character.levelInClass('Rogue') >= 13 &&
-    character.subclasses['Rogue'] == 'Thief';
+bool hasThiefUseMagicDevice(Character character) => character.hasUseMagicDevice;
 
 bool isInventoryScrollName(String name) {
   final label = name.trim().toLowerCase();

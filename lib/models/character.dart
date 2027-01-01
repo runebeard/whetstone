@@ -238,6 +238,12 @@ class Character {
   final bool rovingWithoutHeavyArmour;
   final bool heavyArmourConfirmed;
   final bool monkUnarmoredConfirmed;
+  bool get hasFastHands => subclassLevel(BuiltInClass.rogue) >= 3;
+  bool get hasUseMagicDevice => subclassLevel(BuiltInClass.rogue) >= 13;
+  bool get hasReliableTalent => levelInClass('Rogue') >= 7;
+  bool get hasSlipperyMind => levelInClass('Rogue') >= 15;
+  bool get hasElusive => levelInClass('Rogue') >= 18;
+
   bool get hasSupremeSneak =>
       levelInClass('Rogue') >= 9 && subclasses['Rogue'] == 'Thief';
 
@@ -1448,7 +1454,7 @@ class Character {
     final proficient =
         savingThrowProficiencies.contains(ability) ||
         levelInClass('Monk') >= 14 ||
-        (levelInClass('Rogue') >= 15 &&
+        (hasSlipperyMind &&
             const {Ability.wisdom, Ability.charisma}.contains(ability));
     final modifier =
         abilityModifierFor(ability) + (proficient ? proficiencyBonus : 0);

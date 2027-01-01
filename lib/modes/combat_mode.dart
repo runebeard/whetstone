@@ -645,6 +645,11 @@ class CombatModeView extends StatelessWidget {
             Text(
               '$aura · Suppresses $condition for you and allies in the aura.',
             ),
+          if (characterState.elusiveActiveFor(character))
+            const Text(
+              'Elusive · Attack rolls against you cannot have Advantage.',
+              key: ValueKey('rogue-elusive'),
+            ),
           if (characterState.hasSelfHeroismFor(character))
             const Text('Heroism · Immune to Frightened while concentrating.'),
           if (armourClassBonus > 0)

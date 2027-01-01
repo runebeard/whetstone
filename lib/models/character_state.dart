@@ -1530,10 +1530,15 @@ class CharacterState {
     );
   }
 
-  bool get canConcentrate =>
-      currentHp > 0 &&
-      exhaustionLevel < 6 &&
-      !activeConditions.any(
+  bool get canConcentrate => !isIncapacitated;
+
+  bool elusiveActiveFor(Character character) =>
+      character.hasElusive && !isIncapacitated;
+
+  bool get isIncapacitated =>
+      currentHp <= 0 ||
+      exhaustionLevel >= 6 ||
+      activeConditions.any(
         const {
           'Incapacitated',
           hasteLethargyCondition,

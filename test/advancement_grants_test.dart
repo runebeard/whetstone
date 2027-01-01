@@ -12,6 +12,42 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  test(
+    'Rogue advancement tracks class thresholds and keeps Evasion from Monk',
+    () {
+      final starting = builds.buildSuggestion(BuiltInClass.rogue, 3);
+      for (final (level, label) in [
+        (2, 'Cunning Action'),
+        (3, 'Steady Aim'),
+        (5, 'Uncanny Dodge'),
+        (5, 'Cunning Strike'),
+        (7, 'Reliable Talent'),
+        (7, 'Evasion'),
+        (11, 'Improved Cunning Strike'),
+        (14, 'Devious Strikes'),
+        (15, 'Slippery Mind'),
+        (18, 'Elusive'),
+      ]) {
+        Character split(int tier) => starting.copyWith(
+          level: 20,
+          additionalClassLevels: {'Fighter': 20 - tier},
+        );
+        final before = split(level - 1);
+        final after = Character.fromJson(split(level).toJson());
+        expect(newClassGrants(before, after), contains(label));
+        expect(removedClassBenefits(after, before), contains(label));
+        expect(newClassGrants(after, after), isEmpty);
+      }
+      final both = starting.copyWith(
+        level: 14,
+        additionalClassLevels: {'Monk': 7},
+      );
+      final changed = both.copyWith(additionalClassLevels: {'Monk': 8});
+      expect(removedClassBenefits(both, changed), isNot(contains('Evasion')));
+      expect(removedClassBenefits(both, changed), contains('Reliable Talent'));
+    },
+  );
+
   for (final (type, tier, name) in [
     (BuiltInClass.wizard, 3, 'Potent Cantrip'),
     (BuiltInClass.wizard, 6, 'Sculpt Spells'),
@@ -24,6 +60,8 @@ void main() {
     (BuiltInClass.cleric, 6, 'Blessed Healer'),
     (BuiltInClass.cleric, 17, 'Supreme Healing'),
     (BuiltInClass.monk, 3, 'Open Hand Technique'),
+    (BuiltInClass.rogue, 3, 'Fast Hands'),
+    (BuiltInClass.rogue, 13, 'Use Magic Device'),
     (BuiltInClass.monk, 17, 'Quivering Palm'),
     (BuiltInClass.monk, 11, 'Fleet Step'),
     (BuiltInClass.paladin, 3, 'Sacred Weapon'),

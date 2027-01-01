@@ -1904,7 +1904,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
             : check.modifier) +
         (concealingAura ? 10 : 0);
     final reliable =
-        character.levelInClass('Rogue') >= 7 &&
+        character.hasReliableTalent &&
         check.proficiency != SkillProficiency.none;
     final jackBonus = characterForPhysicalChecks.jackOfAllTradesBonusFor(
       check.skill,
@@ -31324,9 +31324,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       !usedCombatActions.contains(CombatActionCost.action) ||
       actionSurge == ActionSurgeState.available;
 
-  bool get hasFastHands =>
-      character.levelInClass('Rogue') >= 3 &&
-      character.subclasses['Rogue'] == 'Thief';
+  bool get hasFastHands => character.hasFastHands;
 
   bool get hasNimbleEscape => activeWildShape?.nimbleEscape == true;
 

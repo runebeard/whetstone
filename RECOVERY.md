@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Restore Rogue Elusive and review Rogue and Thief class thresholds
+
+Show incoming attack limits for an active Rogue 18 and suppress them while incapacitated. Verify shared Monk Evasion, Thief-only features, corrected splits and save reopening. Incoming attacks remain resolved by the table. Clean analysis and 106 tests passed.
+
 ## Restore Open Hand Quivering Palm priming, cancellation and detonation
 
 Use Monk 17 and the Open Hand subclass. Confirm an Unarmed Strike hit, spend four Focus, retain one marked creature across session reload and resolve the later Constitution save with 10d12 Force or half. Support harmless dismissal and Action Surge. The table confirms time, planar eligibility and target damage. Clean analysis and 104 checks passed.

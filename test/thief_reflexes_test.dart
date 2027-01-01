@@ -8,6 +8,50 @@ import 'lucky_feat_test.dart' as lucky;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  testWidgets(
+    'Elusive activates at Rogue eighteen and drops while incapacitated',
+    (tester) async {
+      for (final (tier, condition, active) in [
+        (17, '', false),
+        (18, '', true),
+        (18, 'Prone', true),
+        (18, 'Incapacitated', false),
+        (18, 'Stunned', false),
+        (18, 'Unconscious', false),
+      ]) {
+        final hero = seedCharacters.first.copyWith(
+          characterClass: 'Rogue',
+          level: 20,
+          additionalClassLevels: {'Fighter': 20 - tier},
+          subclasses: {'Rogue': 'Thief'},
+        );
+        final state = CharacterState.fromCharacter(
+          hero,
+        ).copyWith(activeConditions: {if (condition.isNotEmpty) condition});
+        final session = CharacterSession.fromJson(
+          CharacterSession(
+            characterState: state,
+            inventory: [],
+            archivedInventory: [],
+            isInCombat: true,
+          ).toJson(),
+        );
+        expect(session.characterState.elusiveActiveFor(hero), active);
+        expect(state.copyWith(currentHp: 0).elusiveActiveFor(hero), isFalse);
+        if (condition.isEmpty && tier == 18) {
+          await lucky.show(
+            tester,
+            hero,
+            session,
+            SequenceDiceRoller([]),
+            (_) {},
+          );
+          expect(find.textContaining('Elusive · Attack rolls'), findsOneWidget);
+        }
+      }
+    },
+  );
+
   final character = seedCharacters.first.copyWith(
     characterClass: 'Rogue',
     level: 17,
