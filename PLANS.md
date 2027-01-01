@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Class resources in advancement review
+
+- [x] Show remaining uses, capacity and recharge timing for changed class resources and identify pools lost through class corrections. Preview and save preserve spent uses. Monk 3 to 5 and Bard 4 to 5 cover capacity and recharge changes through portable reload. Analysis and 64 targeted tests passed.
+
 ## Mastery, Signature and Arcanum milestones in review
 
 - [x] Show deferred first- and second-tier Wizard Spell Mastery, remaining Signature Spells and empty Warlock Mystic Arcanum tiers. Recalculate the list after staging a choice and preserve already assigned spells. Clean analysis and 62 checks passed.

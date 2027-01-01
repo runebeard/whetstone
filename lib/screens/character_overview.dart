@@ -2062,12 +2062,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
               progressingClassResourceIds.contains(resource.id)) ||
           resource.id.startsWith(originGrantPrefix) ||
           resource.id.startsWith('whetstone:free-cast:$originGrantPrefix')) {
-        final spent = previous == null
-            ? resource.maximum - resource.initialValue
-            : previous.maximum - (remaining ?? previous.initialValue);
-        resourceValues[resource.id] = (resource.maximum - spent)
-            .clamp(0, resource.maximum)
-            .toInt();
+        resourceValues[resource.id] = resource.afterAdvancement(
+          previous,
+          remaining,
+        );
       } else {
         resourceValues[resource.id] = (remaining ?? resource.maximum)
             .clamp(0, resource.maximum)

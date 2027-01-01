@@ -1626,7 +1626,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
         : RestPlan.availableHitDiceBySize(candidate, widget.restState!);
     final old = {for (final pool in current.resources) pool.id: pool};
     final pools = projected.where(
-      (r) => spellSlotLevel(r) == null && old[r.id]?.maximum != r.maximum,
+      (pool) =>
+          progressingClassResourceIds.contains(pool.id) &&
+          (old[pool.id]?.maximum != pool.maximum ||
+              old[pool.id]?.rechargePeriod != pool.rechargePeriod),
+    );
+    final kept = projected.map((r) => r.id).toSet();
+    final removedPools = current.resources.where(
+      (pool) =>
+          progressingClassResourceIds.contains(pool.id) &&
+          !kept.contains(pool.id),
     );
     final slots = projected.where((r) => spellSlotLevel(r) != null);
     final milestones = earnedImprovements(draft, allocation);
@@ -1767,13 +1776,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
               const Text(
                 'Class spell slots are missing. Adding them starts each pool at full capacity.',
               ),
-            if (pools.isNotEmpty) ...[
+            if (pools.isNotEmpty || removedPools.isNotEmpty) ...[
               const SizedBox(height: 12),
-              Text('Resource limits', style: titleStyle),
+              Text('Class resources after saving', style: titleStyle),
               for (final pool in pools)
                 Text(
-                  '${pool.name} · ${old[pool.id]?.maximum ?? 0} → ${pool.maximum}',
+                  '${pool.name} · ${pool.afterAdvancement(old[pool.id], widget.remainingResources[pool.id])}/${pool.maximum} · ${pool.rechargePeriod.label}',
+                  key: ValueKey('advancement-class-pool-${pool.id}'),
                 ),
+              for (final pool in removedPools)
+                Text('${pool.name} · Removed for this class split'),
             ],
           ],
         ),

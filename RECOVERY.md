@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Class resources in advancement review
+
+Show remaining uses, capacity and recharge timing for changed class resources and identify pools lost through class corrections. Preview and save preserve spent uses. Monk 3 to 5 and Bard 4 to 5 cover capacity and recharge changes through portable reload. Analysis and 64 targeted tests passed.
+
 ## Mastery, Signature and Arcanum milestones in review
 
 The preview now validates award choices against the draft and its selected spellbook additions. Wizard 19 to 20 confirms the previous level 1 Mastery is locked and stops prompting after the level 2 choice and both Signatures are filled. Warlock 12 to 13 shows only the unfilled level 7 Arcanum, and the new grant leaves the level 6 choice intact. No selection is applied merely by opening the preview.
