@@ -239,6 +239,8 @@ class Character {
   final bool heavyArmourConfirmed;
   final bool monkUnarmoredConfirmed;
   bool get hasFastHands => subclassLevel(BuiltInClass.rogue) >= 3;
+  int get attunementCapacity => hasUseMagicDevice ? 4 : 3;
+
   bool get hasUseMagicDevice => subclassLevel(BuiltInClass.rogue) >= 13;
   bool get hasReliableTalent => levelInClass('Rogue') >= 7;
   bool get hasSlipperyMind => levelInClass('Rogue') >= 15;

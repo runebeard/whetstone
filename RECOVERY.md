@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Protect live attunements when a Thief class correction removes the fourth slot
+
+Require an explicit selection when a Thief split loses Use Magic Device at Rogue 12. Preview and cancel without touching live inventory. A portable reload keeps both identical wands, all item charges and recharge text, excluding depleted rows from the cap. Clean analysis and 87 targeted tests passed.
+
 ## Show previous and proposed class values when correcting splits
 
 Class feature changes now distinguish gains from changed values. Hold total level at twenty while correcting Extra Attack, Bardic Inspiration, Flurry of Blows, a Paladin aura and Brutal Strike in both directions. Clean analysis and 176 targeted tests passed.

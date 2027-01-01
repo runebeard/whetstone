@@ -526,13 +526,10 @@ extension _MagicItemActions on _CharacterOverviewState {
 
   bool get hasUseMagicDevice => hasThiefUseMagicDevice(character);
 
-  int get attunementLimit => hasUseMagicDevice ? 4 : 3;
+  int get attunementLimit => character.attunementCapacity;
 
-  int get attunedItemCount => inventory
-      .where(
-        (item) => !item.isDepleted && item.magicItemDetails?.attuned == true,
-      )
-      .length;
+  int get attunedItemCount =>
+      inventory.where((item) => item.isLiveAttunement).length;
 
   Future<void> addBeta5Equipment() async {
     final reference = await Navigator.push<InventoryItem>(

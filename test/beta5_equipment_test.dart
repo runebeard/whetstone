@@ -1,3 +1,5 @@
+import 'package:whetstone/screens/character_overview.dart';
+import 'package:whetstone/persistence/portable_character_document.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/beta5_equipment_reference.dart';
@@ -47,6 +49,77 @@ CharacterSession session(
 );
 
 void main() {
+  testWidgets(
+    'Class correction waits for explicit attunement release and preserves charges',
+    (tester) async {
+      final gear = [
+        wand,
+        wand,
+        wand.copyWith(name: 'Blade'),
+        wand.copyWith(name: 'Fourth wand'),
+        wand.copyWith(quantity: 0),
+      ];
+      var hero = thief(
+        14,
+      ).copyWith(additionalClassLevels: {'Fighter': 1}, initialInventory: gear);
+      var live = session(hero, gear);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: hero,
+            initialSession: live,
+            onCharacterChanged: (v) => hero = v,
+            onSessionChanged: (v) => live = v,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      final field = find.byKey(const ValueKey('advancement-class-fighter'));
+      await quick.scrollTap(tester, field);
+      await tester.enterText(field, '2');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      final choice = find.byKey(const ValueKey('advancement-end-attunement-1'));
+      expect(choice, findsOneWidget);
+      await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
+      expect(hero.levelInClass('Rogue'), 13);
+      expect(
+        live.inventory.where((item) => item.isLiveAttunement),
+        hasLength(4),
+      );
+      await quick.scrollTap(tester, choice);
+      await helpers.tap(tester, find.byTooltip('Preview level-up'));
+      expect(find.text('Attunement after saving'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('advancement-attunement-loss-1')),
+        findsOneWidget,
+      );
+      expect(live.inventory[1].isLiveAttunement, isTrue);
+      await helpers.tap(tester, find.text('Back to choices'));
+      await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
+      final saved = PortableCharacterDocument.decode(
+        PortableCharacterDocument(character: hero, session: live).encode(),
+      );
+      expect(saved.character.levelInClass('Rogue'), 12);
+      expect(saved.character.attunementCapacity, 3);
+      expect(saved.session.inventory, hasLength(5));
+      expect(
+        saved.session.inventory.where((i) => i.isLiveAttunement),
+        hasLength(3),
+      );
+      expect(saved.session.inventory.first.isLiveAttunement, isTrue);
+      expect(saved.session.inventory[1].isLiveAttunement, isFalse);
+      expect(saved.session.inventory[1].magicItemDetails!.currentCharges, 5);
+      expect(
+        saved.session.inventory[1].magicItemDetails!.rechargeFormula,
+        '1d6 + 1',
+      );
+      expect(gear[1].isLiveAttunement, isTrue);
+    },
+  );
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(

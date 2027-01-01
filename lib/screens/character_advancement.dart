@@ -107,6 +107,65 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
   }
 
   late final List<InventoryItem> inventory;
+  // Class corrections can remove the Thief's fourth attunement. Keep the
+  // proposed releases in the draft so backing out never changes live gear.
+  final stagedReleases = <int>{};
+  List<InventoryItem> get attunedItems =>
+      inventory.where((item) => item.isLiveAttunement).toList();
+
+  int requiredReleases(Character projected) =>
+      projected.attunementCapacity < widget.character.attunementCapacity
+      ? (attunedItems.length - projected.attunementCapacity).clamp(
+          0,
+          inventory.length,
+        )
+      : 0;
+
+  List<InventoryItem> inventoryAfterAdvancement(Character projected) {
+    if (requiredReleases(projected) == 0) return [...inventory];
+    return [
+      for (final (index, item) in inventory.indexed)
+        if (stagedReleases.contains(index) && item.isLiveAttunement)
+          item.copyWith(
+            magicItemDetails: item.magicItemDetails!.copyWith(attuned: false),
+          )
+        else
+          item,
+    ];
+  }
+
+  Iterable<Widget> attunementReview(Character projected) sync* {
+    final required = requiredReleases(projected);
+    if (required == 0) return;
+    final selected = stagedReleases.length;
+    yield Text(
+      'Use Magic Device · Attunement limit ${widget.character.attunementCapacity} → ${projected.attunementCapacity}',
+      style: Theme.of(context).textTheme.titleMedium,
+    );
+    yield Text(
+      'Choose $required attunement${required == 1 ? '' : 's'} to end when saving. Items and remaining charges stay in your inventory.',
+    );
+    for (final (index, item) in inventory.indexed) {
+      if (!item.isLiveAttunement) continue;
+      final chosen = stagedReleases.contains(index);
+      yield CheckboxListTile(
+        key: ValueKey('advancement-end-attunement-$index'),
+        title: Text('End attunement · ${item.name}'),
+        subtitle: Text('Inventory entry ${index + 1}'),
+        value: chosen,
+        onChanged: !chosen && selected >= required
+            ? null
+            : (v) => setState(() {
+                if (v == true) {
+                  stagedReleases.add(index);
+                } else {
+                  stagedReleases.remove(index);
+                }
+              }),
+      );
+    }
+  }
+
   late final List<Feature> features;
   late final Set<String> pinnedActionKeys;
   // A missing second point identifies the Grappler alternative.
@@ -1788,6 +1847,19 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                 key: const ValueKey('advancement-dnd-level-grants'),
               ),
             ],
+            if (requiredReleases(candidate) > 0) ...[
+              const SizedBox(height: 12),
+              Text('Attunement after saving', style: titleStyle),
+              Text(
+                'Limit ${candidate.attunementCapacity} · ${stagedReleases.length} of ${requiredReleases(candidate)} selected to end',
+              ),
+              for (final (i, item) in inventory.indexed)
+                if (stagedReleases.contains(i))
+                  Text(
+                    'End attunement · ${item.name}',
+                    key: ValueKey('advancement-attunement-loss-$i'),
+                  ),
+            ],
             if (lostBenefits.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text('Features removed after saving', style: titleStyle),
@@ -2701,6 +2773,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       );
       return;
     }
+    final requiredEnds = requiredReleases(projected);
+    if (requiredEnds > 0 && stagedReleases.length != requiredEnds) {
+      showProgressionMessage(
+        'Use Magic Device ends below Thief 13. Choose which attunement to end under Additional class levels.',
+      );
+      return;
+    }
     final styled = applyPendingStyles(projected);
     final preparedWizards = preparedWizardIds(projected);
     final allSwaps = [
@@ -2866,7 +2945,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                 !resources.any((r) => r.id == boonOfFateResource.id))
               boonOfFateResource,
           ],
-          initialInventory: [...inventory],
+          initialInventory: inventoryAfterAdvancement(projected),
           features: [
             for (final feature in features)
               if (feature.id == previousLessonFeature?.id)
@@ -3226,6 +3305,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                             ),
                         ],
                       ),
+                    ...attunementReview(projected),
                     ...multiclassSkillControls(),
                     ...advancementStyleControls(projected),
                     if (primary != null &&
@@ -4546,13 +4626,19 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       builder: (context) => InventoryItemEditorDialog(item: inventory[index]),
     );
     if (!mounted || item == null) return;
-    setState(() => inventory[index] = item);
+    setState(() {
+      stagedReleases.remove(index);
+      inventory[index] = item;
+    });
   }
 
   Future<void> removeItem(int index) async {
     final item = inventory[index];
     if (!await confirmRemoval('Item', item.name)) return;
-    setState(() => inventory.removeAt(index));
+    setState(() {
+      stagedReleases.clear();
+      inventory.removeAt(index);
+    });
   }
 
   Future<void> addFeature() async {

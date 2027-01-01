@@ -120,6 +120,7 @@ class InventoryItem {
 
   double get totalWeight => weightPerItem * quantity;
   bool get isDepleted => quantity == 0;
+  bool get isLiveAttunement => !isDepleted && magicItemDetails?.attuned == true;
 
   bool get canLinkMagicWeapon =>
       quantity == 1 &&
