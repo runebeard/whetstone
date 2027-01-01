@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Restore Open Hand Quivering Palm priming, cancellation and detonation
+
+Use Monk 17 and the Open Hand subclass. Confirm an Unarmed Strike hit, spend four Focus, retain one marked creature across session reload and resolve the later Constitution save with 10d12 Force or half. Support harmless dismissal and Action Surge. The table confirms time, planar eligibility and target damage. Clean analysis and 104 checks passed.
+
 ## Unlock and persist Evoker Overchannel at Wizard fourteen
 
 Track the safe use, activation, cancellation, long rest and repeated necrotic backlash. Confirm level gating and portable advancement. Direct recognised Wizard damage rolls at tiers 1–5 maximize before saves, including both Ice Storm components. Delayed, manual, and multi-target table resolution remains open. Analysis clean and 142 focused checks passed.

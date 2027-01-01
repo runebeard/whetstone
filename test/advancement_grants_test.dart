@@ -24,6 +24,7 @@ void main() {
     (BuiltInClass.cleric, 6, 'Blessed Healer'),
     (BuiltInClass.cleric, 17, 'Supreme Healing'),
     (BuiltInClass.monk, 3, 'Open Hand Technique'),
+    (BuiltInClass.monk, 17, 'Quivering Palm'),
     (BuiltInClass.monk, 11, 'Fleet Step'),
     (BuiltInClass.paladin, 3, 'Sacred Weapon'),
     (BuiltInClass.paladin, 7, 'Aura of Devotion'),

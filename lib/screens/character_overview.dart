@@ -799,6 +799,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   late Set<CombatActionCost> usedCombatActions;
   bool hasteActionSpent = false;
   ActionSurgeState? actionSurge;
+  String? quiveringPalmTarget;
   bool overchannelArmed = false;
   int overchannelBacklashes = 0;
   final empoweredEvocationUsedSpellIds = <String>{};
@@ -912,6 +913,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) widget.onCharacterChanged(character);
       });
+    }
+    if (character.hasQuiveringPalm) {
+      quiveringPalmTarget = widget.initialSession.quiveringPalmTarget;
     }
     if (character.hasOverchannel) {
       overchannelArmed = widget.initialSession.overchannelArmed;
@@ -1347,6 +1351,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     widget.onSessionChanged(
       CharacterSession(
+        quiveringPalmTarget: character.hasQuiveringPalm
+            ? quiveringPalmTarget
+            : null,
         overchannelArmed: character.hasOverchannel && overchannelArmed,
         overchannelBacklashes: character.hasOverchannel
             ? overchannelBacklashes
@@ -19790,6 +19797,168 @@ class _CharacterOverviewState extends State<CharacterOverview>
     );
   }
 
+  Future<void> showQuiveringPalm() async {
+    if (!character.hasQuiveringPalm || currentMode != CharacterMode.combat) {
+      return;
+    }
+    final target = quiveringPalmTarget;
+    if (target == null) {
+      await primeQuiveringPalm();
+      return;
+    }
+    final dc =
+        8 +
+        character.proficiencyBonus +
+        character.abilityModifierFor(Ability.wisdom);
+    bool canDetonate() =>
+        mounted &&
+        character.hasQuiveringPalm &&
+        currentMode == CharacterMode.combat &&
+        characterState.canConcentrate &&
+        (actionSurge == ActionSurgeState.available ||
+            !usedCombatActions.contains(CombatActionCost.action)) &&
+        quiveringPalmTarget == target;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Detonate Quivering Palm'),
+        scrollable: true,
+        content: Text(
+          '$target · DC $dc Constitution save. Confirm the vibrations are still active and the creature is on the same plane. Spend an Action for 10d12 Force damage, half on a successful save. Apply damage to the target at the table.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'end'),
+            child: const Text('End Vibrations Harmlessly'),
+          ),
+          TextButton(
+            onPressed: canDetonate()
+                ? () => Navigator.pop(context, 'success')
+                : null,
+            child: const Text('Successful save'),
+          ),
+          FilledButton(
+            onPressed: canDetonate()
+                ? () => Navigator.pop(context, 'failure')
+                : null,
+            child: const Text('Failed save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || quiveringPalmTarget != target) return;
+    if (choice == 'end') {
+      setState(() => quiveringPalmTarget = null);
+      recordSessionEvent(
+        SessionEventType.combat,
+        'Quivering Palm ended',
+        detail: '$target · No damage or Action spent.',
+      );
+      return;
+    }
+    if (!canDetonate()) return;
+    final damage = const DiceExpression(
+      diceCount: 10,
+      dieSides: 12,
+    ).roll('Quivering Palm', diceRoller);
+    final half = choice == 'success';
+    final total = half ? damage.total ~/ 2 : damage.total;
+    setState(() {
+      quiveringPalmTarget = null;
+      if (actionSurge == ActionSurgeState.available) {
+        actionSurge = ActionSurgeState.spent;
+      } else {
+        markCombatActionSpent(CombatActionCost.action);
+      }
+    });
+    if (total > 0) endSelfOffensiveEffects('You dealt damage.');
+    addRollNotice(
+      title: 'Quivering Palm Damage',
+      calculation:
+          '10d12: ${damage.dice.join(" + ")} = ${damage.total}${half ? " → $total after save" : ""}',
+      total: total,
+      detail:
+          '$target · DC $dc Constitution · ${half ? 'Successful' : 'Failed'} save · Force damage · Action spent.',
+      tone: RollNoticeTone.damage,
+    );
+  }
+
+  Future<void> primeQuiveringPalm() async {
+    final pool = character.resources
+        .where((r) => r.id == focusResourceId)
+        .firstOrNull;
+    if (pool == null ||
+        remainingUses(pool) < 4 ||
+        !characterState.canConcentrate) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Quivering Palm requires 4 Focus Points and the ability to act.',
+          ),
+        ),
+      );
+      return;
+    }
+    var label = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Prime Quivering Palm'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Confirm an Unarmed Strike just hit this creature. Spend 4 Focus Points for vibrations lasting up to ${character.levelInClass("Monk")} days. Track elapsed days at the table.',
+            ),
+            TextField(
+              maxLength: 60,
+              onChanged: (v) => label = v.trim(),
+              decoration: const InputDecoration(labelText: 'Target (optional)'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirm hit · Spend 4 Focus'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        confirmed != true ||
+        quiveringPalmTarget != null ||
+        !character.hasQuiveringPalm ||
+        currentMode != CharacterMode.combat ||
+        !characterState.canConcentrate ||
+        remainingUses(pool) < 4) {
+      return;
+    }
+    quiveringPalmTarget = label.isEmpty ? 'Marked creature' : label;
+    updateCharacterState(
+      characterState.copyWith(
+        resourceValues: {
+          ...characterState.resourceValues,
+          pool.id: remainingUses(pool) - 4,
+        },
+      ),
+    );
+    recordSessionEvent(
+      SessionEventType.combat,
+      'Quivering Palm · Vibrations primed',
+      detail: '$quiveringPalmTarget · 4 Focus Points spent.',
+    );
+  }
+
   Future<void> resolveOpenHandTechnique() async {
     if (character.levelInClass('Monk') < 3 ||
         character.subclasses['Monk'] != 'Warrior of the Open Hand') {
@@ -34699,6 +34868,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
         (resource) =>
             resource.id == focusResourceId && remainingUses(resource) > 0,
       ),
+      onQuiveringPalm:
+          character.hasQuiveringPalm &&
+              (activeWildShape == null || quiveringPalmTarget != null)
+          ? showQuiveringPalm
+          : null,
+      quiveringPalmTarget: quiveringPalmTarget,
       onFlurry: activeWildShape == null && character.levelInClass('Monk') >= 2
           ? useFlurry
           : null,

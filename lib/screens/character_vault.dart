@@ -430,6 +430,9 @@ class _CharacterVaultState extends State<CharacterVault> {
       resourceValues: updatedResourceValues,
     );
     final updatedSession = CharacterSession(
+      quiveringPalmTarget: updated.hasQuiveringPalm
+          ? session.quiveringPalmTarget
+          : null,
       overchannelArmed: updated.hasOverchannel && session.overchannelArmed,
       overchannelBacklashes: updated.hasOverchannel
           ? session.overchannelBacklashes

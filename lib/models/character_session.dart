@@ -109,6 +109,7 @@ class CharacterSession {
   final List<SrdFamiliar> srdFamiliars;
   final List<OtherworldlySteed> otherworldlySteeds;
   final List<SessionEvent> timeline;
+  final String? quiveringPalmTarget;
   final bool overchannelArmed;
   final int overchannelBacklashes;
   final Set<String> empoweredEvocationUsedSpellIds;
@@ -191,6 +192,7 @@ class CharacterSession {
     this.srdFamiliars = const [],
     this.otherworldlySteeds = const [],
     this.timeline = const [],
+    this.quiveringPalmTarget,
     this.overchannelArmed = false,
     this.overchannelBacklashes = 0,
     this.empoweredEvocationUsedSpellIds = const {},
@@ -474,6 +476,7 @@ class CharacterSession {
             .map((cost) => cost.name)
             .toList(),
       'timeline': timeline.map((event) => event.toJson()).toList(),
+      'quiveringPalmTarget': ?quiveringPalmTarget,
       if (overchannelArmed) 'overchannelArmed': true,
       if (overchannelBacklashes > 0)
         'overchannelBacklashes': overchannelBacklashes,
@@ -591,7 +594,12 @@ class CharacterSession {
           .toList();
     }
 
+    final palm = json['quiveringPalmTarget'];
     return CharacterSession(
+      quiveringPalmTarget:
+          palm is String && palm.trim().isNotEmpty && palm.length <= 240
+          ? palm.trim()
+          : null,
       overchannelArmed: json['overchannelArmed'] == true,
       overchannelBacklashes: json['overchannelBacklashes'] is int
           ? (json['overchannelBacklashes'] as int).clamp(0, 100)

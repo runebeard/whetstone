@@ -63,6 +63,8 @@ class CombatModeView extends StatelessWidget {
   final ValueChanged<CharacterAction> onAttackRoll;
   final VoidCallback? onUnarmedStrike;
   final VoidCallback? onBattleMedic;
+  final VoidCallback? onQuiveringPalm;
+  final String? quiveringPalmTarget;
   final VoidCallback? onFlurry;
   final int flurryAttacksRemaining;
   final bool canStartFlurry;
@@ -226,6 +228,8 @@ class CombatModeView extends StatelessWidget {
     required this.onAttackRoll,
     this.onUnarmedStrike,
     this.onBattleMedic,
+    this.onQuiveringPalm,
+    this.quiveringPalmTarget,
     this.onFlurry,
     this.flurryAttacksRemaining = 0,
     this.canStartFlurry = false,
@@ -425,6 +429,16 @@ class CombatModeView extends StatelessWidget {
                 ? null
                 : onBonusUnarmedStrike,
             child: const Text('Martial Arts · Bonus Unarmed Strike'),
+          ),
+        if (title == 'Attacks' && onQuiveringPalm != null)
+          OutlinedButton(
+            key: const ValueKey('quivering-palm'),
+            onPressed: onQuiveringPalm,
+            child: Text(
+              quiveringPalmTarget == null
+                  ? 'Quivering Palm · 4 Focus'
+                  : 'Quivering Palm · $quiveringPalmTarget · Vibrations primed',
+            ),
           ),
         if (title == 'Attacks' && onFlurry != null)
           OutlinedButton(
