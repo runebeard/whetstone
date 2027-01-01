@@ -1648,6 +1648,21 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
           !kept.contains(pool.id),
     );
     final slots = projected.where((r) => spellSlotLevel(r) != null);
+    final priorSlots = current.resources.where(isClassSlot);
+    final previousPact = priorSlots
+        .where((r) => r.rechargePeriod == RechargePeriod.shortRest)
+        .firstOrNull;
+    final nextPact = slots
+        .where((r) => r.rechargePeriod == RechargePeriod.shortRest)
+        .firstOrNull;
+    final lostSlots = priorSlots.where(
+      (r) => r.rechargePeriod == RechargePeriod.shortRest
+          ? nextPact == null
+          : !slots.any(
+              (next) =>
+                  next.id == r.id && next.rechargePeriod == r.rechargePeriod,
+            ),
+    );
     final milestones = earnedImprovements(draft, allocation);
     final activeClass = BuiltInClass.named(current.characterClass);
     final entering = allocation.keys
@@ -1770,13 +1785,25 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                 key: const ValueKey('advancement-outstanding-choices'),
               ),
             ],
-            if (slots.isNotEmpty) ...[
+            if (slots.isNotEmpty || lostSlots.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
                 'Spell slots after saving',
                 key: const ValueKey('advancement-spell-slot-preview'),
                 style: titleStyle,
               ),
+              if (previousPact != null &&
+                  nextPact != null &&
+                  spellSlotLevel(previousPact) != spellSlotLevel(nextPact))
+                Text(
+                  'Pact Magic · Level ${spellSlotLevel(previousPact)} → ${spellSlotLevel(nextPact)} · Spent uses carry over',
+                  key: const ValueKey('advancement-pact-transition'),
+                ),
+              for (final slot in lostSlots)
+                Text(
+                  '${slot.name} · ${widget.remainingResources[slot.id] ?? slot.initialValue}/${slot.maximum} · Removed for this class split',
+                  key: ValueKey('advancement-removed-slot-${slot.id}'),
+                ),
               for (final slot in slots)
                 Text(
                   '${slot.name} · ${remainingSpellSlots(slot, current.resources, widget.remainingResources)}/${slot.maximum}',

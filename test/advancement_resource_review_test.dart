@@ -1,3 +1,4 @@
+import 'package:whetstone/models/spell_slots.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/models/built_in_class.dart';
@@ -10,6 +11,128 @@ import 'quick_create_test.dart' as quick;
 import 'package:whetstone/models/character_resource.dart';
 
 void main() {
+  testWidgets(
+    'Wizard 3 / Fighter 1 correction warns before dropping level two slots',
+    (tester) async {
+      final mage = builds.buildSuggestion(BuiltInClass.wizard, 3);
+      var hero = mage.copyWith(
+        level: 4,
+        additionalClassLevels: const {'Fighter': 1},
+        resources: [
+          ...mage.resources,
+          ...BuiltInClass.fighter.classResources(1, charismaModifier: 0),
+        ],
+      );
+      final state = CharacterSession.fromCharacter(hero);
+      final lost = spellSlotId(2);
+      var live = CharacterSession(
+        characterState: state.characterState.copyWith(
+          resourceValues: {
+            ...state.characterState.resourceValues,
+            lost: 1,
+            spellSlotId(1): 2,
+          },
+        ),
+        inventory: state.inventory,
+        archivedInventory: const [],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: hero,
+            initialSession: live,
+            onCharacterChanged: (v) => hero = v,
+            onSessionChanged: (v) => live = v,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      final field = find.byKey(const ValueKey('advancement-class-fighter'));
+      await quick.scrollTap(tester, field);
+      await tester.enterText(field, '2');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.byTooltip('Preview level-up'));
+      final warning = tester.widget<Text>(
+        find.byKey(ValueKey('advancement-removed-slot-$lost')),
+      );
+      expect(warning.data, contains('1/2 · Removed'));
+      await helpers.tap(tester, find.text('Back to choices'));
+      expect(live.characterState.resourceValues[lost], 1);
+      await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
+      final saved = PortableCharacterDocument.decode(
+        PortableCharacterDocument(character: hero, session: live).encode(),
+      );
+      expect(saved.character.levelInClass('Wizard'), 2);
+      expect(saved.character.resources.any((pool) => pool.id == lost), isFalse);
+      expect(
+        saved.session.characterState.resourceValues.containsKey(lost),
+        isFalse,
+      );
+      expect(saved.session.characterState.resourceValues[spellSlotId(1)], 1);
+    },
+  );
+
+  testWidgets('Fiend Warlock 4 to 5 carries a spent Pact slot across tiers', (
+    tester,
+  ) async {
+    var hero = builds.buildSuggestion(BuiltInClass.warlock, 4);
+    final id = spellSlotId(2);
+    const left = 1;
+    final state = CharacterSession.fromCharacter(hero);
+    var live = CharacterSession(
+      characterState: state.characterState.copyWith(
+        currentHp: 2,
+        temporaryHp: 4,
+        resourceValues: {...state.characterState.resourceValues, id: left},
+      ),
+      inventory: state.inventory,
+      archivedInventory: const [],
+    );
+    final target = 5;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterOverview(
+          character: hero,
+          initialSession: live,
+          onCharacterChanged: (v) => hero = v,
+          onSessionChanged: (v) => live = v,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await helpers.tap(tester, find.text('Profile'));
+    await helpers.tap(tester, find.text('Advance Character'));
+    await tester.enterText(
+      find.byKey(const ValueKey('advancement-level')),
+      target.toString(),
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pumpAndSettle();
+    await quick.scrollTap(
+      tester,
+      find.text('Apply level-up HP and proficiency'),
+    );
+    await helpers.tap(tester, find.byTooltip('Preview level-up'));
+    expect(
+      find.byKey(const ValueKey('advancement-pact-transition')),
+      findsOneWidget,
+    );
+    expect(find.text('Level 3 Pact Magic Slots · 1/2'), findsOneWidget);
+    expect(find.byKey(ValueKey('advancement-removed-slot-$id')), findsNothing);
+    await helpers.tap(tester, find.text('Back to choices'));
+    expect(hero.level, 4);
+    expect(live.characterState.resourceValues[id], left);
+    await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
+    final saved = PortableCharacterDocument.decode(
+      PortableCharacterDocument(character: hero, session: live).encode(),
+    );
+    expect(saved.character.level, 5);
+    expect(saved.session.characterState.resourceValues[spellSlotId(3)], 1);
+  });
+
   testWidgets(
     'Correcting Monk 6 to 5 removes Wholeness only after saving and grants Fighter Action Surge',
     (tester) async {

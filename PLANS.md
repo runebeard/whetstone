@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Preview Warlock Pact tier transfers and removed multiclass spell slots
+
+- [x] Show when spent Pact Magic uses move to a new tier and warn before a class correction removes a spell slot pool. Verified Warlock 4 to 5 and Wizard 3 / Fighter 1 to Wizard 2 / Fighter 2 through portable reload. Clean analysis and 41 focused checks passed.
+
 ## Explain partial short-rest recovery and show subclass uses lost on correction
 
 - [x] Match advancement and combat labels to the rest rules for Rage, Second Wind, Wild Shape and both Channel Divinity pools. Verify Monk 6 / Fighter 1 to Monk 5 / Fighter 2 through portable reload, including spent Focus and removed Wholeness of Body. Clean analysis and 60 tests passed.
