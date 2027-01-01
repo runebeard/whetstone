@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Offer Sculpt Spells for Evoker saving throws at Wizard six
+
+Use the chosen casting tier to display the protection limit. Verify that an upcast Ice Storm offers six targets at tier five, and protecting one at tier four spends a slot without rolling damage. The player tracks target identities at the table. Analysis clean and 106 focused tests passed.
+
 ## Apply Potent Cantrip on successful saves and confirmed misses at Evoker three
 
 Show the adjusted saving throw rule and offer hit or miss for a cantrip attack damage roll. Round odd damage down on a miss or save and keep normal damage on hits and failed saves. Clean analysis and 153 focused tests passed.

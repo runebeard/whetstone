@@ -23177,6 +23177,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     var halfDamage = false;
     var noDamage = false;
     var protectedTarget = false;
+    var sculptedTarget = false;
     var noInitialTarget = false;
     final areaGuidance = action is Spell ? action.areaDamageGuidance : null;
     var pushedByThunderwave = false;
@@ -23200,6 +23201,12 @@ class _CharacterOverviewState extends State<CharacterOverview>
                 characterForPhysicalChecks.benefitsFromInnateSorcery(action)
           ? characterForPhysicalChecks.spellSaveDc(action)
           : null;
+      final canSculpt =
+          character.hasSculptSpells &&
+          castingSpell &&
+          !repeatingEffect &&
+          scrollName == null &&
+          beta5SpellReferenceData[action.name]?['school'] == 'Evocation';
       final result = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -23225,6 +23232,18 @@ class _CharacterOverviewState extends State<CharacterOverview>
                   Navigator.pop(context, true);
                 },
                 child: const Text('No creature in the area'),
+              ),
+            if (canSculpt)
+              TextButton(
+                key: const ValueKey('evoker-sculpt-spells'),
+                onPressed: () {
+                  protectedTarget = true;
+                  sculptedTarget = true;
+                  Navigator.pop(context, true);
+                },
+                child: Text(
+                  'Sculpt Spells · Protect this target (up to ${1 + (slotLevel ?? action.level)} other creatures you can see)',
+                ),
               ),
             if (saveEffectFor(action, newCast: castingSpell)?.option ==
                 Metamagic.careful)
@@ -23431,7 +23450,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         title: repeatingEffect
             ? '${action.name} Repeat Effect'
             : '${action.name} Damage',
-        calculation: protectedTarget
+        calculation: sculptedTarget
+            ? 'Sculpt Spells · Protected target · No damage'
+            : protectedTarget
             ? 'Careful Spell · Protected target · No damage'
             : 'Successful save · No damage',
         total: 0,

@@ -213,6 +213,10 @@ void main() {
       await tap(tester, find.text(spell.name));
       await tap(tester, find.text('Cast'));
       await tap(tester, find.text('Level 5 · 2 remaining'));
+      expect(
+        find.textContaining('Sculpt Spells · Protect this target (up to 6'),
+        findsOneWidget,
+      );
       await tap(tester, find.text('Successful save'));
       expect(find.text('Empowered Evocation'), findsOneWidget);
       await tap(tester, find.text('Apply Intelligence modifier'));
@@ -223,6 +227,14 @@ void main() {
       expect(session.timeline.first.detail, contains('Difficult Terrain'));
       expect(session.characterState.resourceValues[spellSlotId(4)], 3);
       expect(session.characterState.resourceValues[spellSlotId(5)], 1);
+      expect(dice.index, 7);
+      await tap(tester, find.text(spell.name));
+      await tap(tester, find.text('Cast'));
+      await tap(tester, find.text('Level 4 · 3 remaining'));
+      await tap(tester, find.byKey(const ValueKey('evoker-sculpt-spells')));
+      expect(session.timeline.first.title, 'Ice Storm Damage: 0');
+      expect(session.timeline.first.detail, contains('Sculpt Spells'));
+      expect(session.characterState.resourceValues[spellSlotId(4)], 2);
       expect(dice.index, 7);
     },
   );

@@ -143,6 +143,7 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.hasHeroicWarrior) 'Heroic Warrior': '',
     if (hero.hasSurvivor) 'Survivor': '',
     if (hero.hasPotentCantrip) 'Potent Cantrip': '',
+    if (hero.hasSculptSpells) 'Sculpt Spells': '',
     if (hero.hasEmpoweredEvocation) 'Empowered Evocation': '',
     if (hero.hasFrenzy) 'Frenzy': '${hero.rageDamageBonus}d6',
     if (hero.hasMindlessRage) 'Mindless Rage': '',
