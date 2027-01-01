@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Subclass resource transitions
+
+Show current and projected uses and rest periods side by side. Mark newly granted pools. Verified Fiend Patron Warlock 5 to 6, Monk and Bard through save and reload. Clean analysis and 40 focused tests passed.
+
 ## Class resources in advancement review
 
 Show remaining uses, capacity and recharge timing for changed class resources and identify pools lost through class corrections. Preview and save preserve spent uses. Monk 3 to 5 and Bard 4 to 5 cover capacity and recharge changes through portable reload. Analysis and 64 targeted tests passed.

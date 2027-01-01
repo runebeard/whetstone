@@ -11,6 +11,7 @@ import 'package:whetstone/models/character_resource.dart';
 
 void main() {
   for (final (type, level, id, left) in [
+    (BuiltInClass.warlock, 5, darkOnesOwnLuckResourceId, 0),
     (BuiltInClass.monk, 3, focusResourceId, 1),
     (BuiltInClass.bard, 4, bardicInspirationResourceId, 0),
   ]) {
@@ -28,9 +29,17 @@ void main() {
         inventory: state.inventory,
         archivedInventory: const [],
       );
-      final original = hero.resources.singleWhere((r) => r.id == id);
-      final maximum = type == BuiltInClass.monk ? 5 : original.maximum;
-      final expected = type == BuiltInClass.monk ? 3 : 0;
+      final target = level == 5 ? 6 : 5;
+      final projected = builds
+          .buildSuggestion(type, target)
+          .resources
+          .singleWhere((r) => r.id == id);
+      final maximum = projected.maximum;
+      final expected = type == BuiltInClass.warlock
+          ? projected.initialValue
+          : type == BuiltInClass.monk
+          ? 3
+          : 0;
       await tester.pumpWidget(
         MaterialApp(
           home: CharacterOverview(
@@ -46,7 +55,7 @@ void main() {
       await helpers.tap(tester, find.text('Advance Character'));
       await tester.enterText(
         find.byKey(const ValueKey('advancement-level')),
-        '5',
+        target.toString(),
       );
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pumpAndSettle();
@@ -58,18 +67,29 @@ void main() {
       final review = tester.widget<Text>(
         find.byKey(ValueKey('advancement-class-pool-$id')),
       );
-      expect(review.data, contains('$expected/$maximum · Short rest'));
+      expect(
+        review.data,
+        endsWith('$expected/$maximum · ${projected.rechargePeriod.label}'),
+      );
       await helpers.tap(tester, find.text('Back to choices'));
+      expect(
+        review.data,
+        contains(switch (type) {
+          BuiltInClass.monk => '1/3 · Short rest → ',
+          BuiltInClass.bard => 'Long rest → ',
+          _ => 'New · ',
+        }),
+      );
       expect(hero.level, level);
       expect(live.characterState.resourceValues[id], left);
       await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
       final saved = PortableCharacterDocument.decode(
         PortableCharacterDocument(character: hero, session: live).encode(),
       );
-      expect(saved.character.level, 5);
+      expect(saved.character.level, target);
       final pool = saved.character.resources.singleWhere((r) => r.id == id);
       expect(pool.maximum, maximum);
-      expect(pool.rechargePeriod, RechargePeriod.shortRest);
+      expect(pool.rechargePeriod, projected.rechargePeriod);
       expect(saved.session.characterState.resourceValues[id], expected);
       expect(saved.session.characterState.temporaryHp, 4);
     });

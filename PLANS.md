@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Subclass resource transitions
+
+- [x] Show current and projected uses and rest periods side by side. Mark newly granted pools. Verified Fiend Patron Warlock 5 to 6, Monk and Bard through save and reload. Clean analysis and 40 focused tests passed.
+
 ## Class resources in advancement review
 
 - [x] Show remaining uses, capacity and recharge timing for changed class resources and identify pools lost through class corrections. Preview and save preserve spent uses. Monk 3 to 5 and Bard 4 to 5 cover capacity and recharge changes through portable reload. Analysis and 64 targeted tests passed.

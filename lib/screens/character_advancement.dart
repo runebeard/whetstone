@@ -1631,6 +1631,16 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
           (old[pool.id]?.maximum != pool.maximum ||
               old[pool.id]?.rechargePeriod != pool.rechargePeriod),
     );
+    String resourceReview(CharacterResource pool) {
+      final previous = old[pool.id];
+      final remaining = widget.remainingResources[pool.id];
+      final next = pool.afterAdvancement(previous, remaining);
+      final result = '$next/${pool.maximum} · ${pool.rechargePeriod.label}';
+      if (previous == null) return '${pool.name} · New · $result';
+      final before = remaining ?? previous.initialValue;
+      return '${pool.name} · $before/${previous.maximum} · ${previous.rechargePeriod.label} → $result';
+    }
+
     final kept = projected.map((r) => r.id).toSet();
     final removedPools = current.resources.where(
       (pool) =>
@@ -1781,7 +1791,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
               Text('Class resources after saving', style: titleStyle),
               for (final pool in pools)
                 Text(
-                  '${pool.name} · ${pool.afterAdvancement(old[pool.id], widget.remainingResources[pool.id])}/${pool.maximum} · ${pool.rechargePeriod.label}',
+                  resourceReview(pool),
                   key: ValueKey('advancement-class-pool-${pool.id}'),
                 ),
               for (final pool in removedPools)
