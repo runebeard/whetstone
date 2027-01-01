@@ -49,7 +49,7 @@ class ResourceGrid extends StatelessWidget {
               resource.id == divineInterventionResourceId &&
                   characterState.divineInterventionRestsRemaining > 0
               ? '${characterState.divineInterventionRestsRemaining} Long Rests remaining'
-              : null,
+              : resource.classRecoveryLabel,
           onTap: () => onResourceSpend(resource),
           onLongPress: () => onResourceManage(resource),
         );

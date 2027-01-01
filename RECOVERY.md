@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Explain partial short-rest recovery and show subclass uses lost on correction
+
+Match advancement and combat labels to the rest rules for Rage, Second Wind, Wild Shape and both Channel Divinity pools. Verify Monk 6 / Fighter 1 to Monk 5 / Fighter 2 through portable reload, including spent Focus and removed Wholeness of Body. Clean analysis and 60 tests passed.
+
 ## Subclass resource transitions
 
 Show current and projected uses and rest periods side by side. Mark newly granted pools. Verified Fiend Patron Warlock 5 to 6, Monk and Bard through save and reload. Clean analysis and 40 focused tests passed.

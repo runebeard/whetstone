@@ -56,6 +56,22 @@ const clericChannelDivinityId = 'whetstone:class:cleric-channel-divinity';
 const divineInterventionResourceId = 'whetstone:class:divine-intervention';
 const paladinChannelDivinityId = 'whetstone:class:paladin-channel-divinity';
 
+extension ClassResourceRecovery on CharacterResource {
+  bool get regainsOneOnShortRest =>
+      rechargePeriod == RechargePeriod.longRest &&
+      const {
+        rageResourceId,
+        wildShapeResourceId,
+        secondWindResourceId,
+        clericChannelDivinityId,
+        paladinChannelDivinityId,
+      }.contains(id);
+
+  String get classRecoveryLabel => regainsOneOnShortRest
+      ? '1 per Short rest · All on Long rest'
+      : rechargePeriod.label;
+}
+
 const progressingClassResourceIds = {
   rageResourceId,
   intimidatingPresenceResourceId,

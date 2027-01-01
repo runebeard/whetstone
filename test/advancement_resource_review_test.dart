@@ -10,7 +10,84 @@ import 'quick_create_test.dart' as quick;
 import 'package:whetstone/models/character_resource.dart';
 
 void main() {
+  testWidgets(
+    'Correcting Monk 6 to 5 removes Wholeness only after saving and grants Fighter Action Surge',
+    (tester) async {
+      final monk = builds.buildSuggestion(BuiltInClass.monk, 6);
+      var hero = monk.copyWith(
+        level: 7,
+        additionalClassLevels: const {'Fighter': 1},
+        resources: [
+          ...monk.resources,
+          ...BuiltInClass.fighter.classResources(1, charismaModifier: 0),
+        ],
+      );
+      final state = CharacterSession.fromCharacter(hero);
+      const lost = wholenessOfBodyResourceId;
+      final original = hero.resources.singleWhere((r) => r.id == lost);
+      var live = CharacterSession(
+        characterState: state.characterState.copyWith(
+          resourceValues: {
+            ...state.characterState.resourceValues,
+            lost: 0,
+            focusResourceId: 4,
+          },
+        ),
+        inventory: state.inventory,
+        archivedInventory: const [],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: hero,
+            initialSession: live,
+            onCharacterChanged: (v) => hero = v,
+            onSessionChanged: (v) => live = v,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.text('Profile'));
+      await helpers.tap(tester, find.text('Advance Character'));
+      final field = find.byKey(const ValueKey('advancement-class-fighter'));
+      await quick.scrollTap(tester, field);
+      await tester.enterText(field, '2');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await helpers.tap(tester, find.byTooltip('Preview level-up'));
+      final removed = tester.widget<Text>(
+        find.byKey(const ValueKey('advancement-removed-pool-$lost')),
+      );
+      expect(removed.data, contains('0/${original.maximum} · Removed'));
+      expect(
+        find.byKey(
+          const ValueKey('advancement-class-pool-$actionSurgeResourceId'),
+        ),
+        findsOneWidget,
+      );
+      await helpers.tap(tester, find.text('Back to choices'));
+      expect(live.characterState.resourceValues[lost], 0);
+      expect(hero.levelInClass('Monk'), 6);
+      await helpers.tap(tester, find.byKey(const ValueKey('save-advancement')));
+      final saved = PortableCharacterDocument.decode(
+        PortableCharacterDocument(character: hero, session: live).encode(),
+      );
+      expect(saved.character.levelInClass('Monk'), 5);
+      expect(saved.character.subclasses, monk.subclasses);
+      expect(saved.character.resources.any((r) => r.id == lost), isFalse);
+      expect(
+        saved.session.characterState.resourceValues.containsKey(lost),
+        isFalse,
+      );
+      expect(
+        saved.session.characterState.resourceValues[actionSurgeResourceId],
+        1,
+      );
+      expect(saved.session.characterState.resourceValues[focusResourceId], 3);
+    },
+  );
   for (final (type, level, id, left) in [
+    (BuiltInClass.fighter, 3, secondWindResourceId, 0),
     (BuiltInClass.warlock, 5, darkOnesOwnLuckResourceId, 0),
     (BuiltInClass.monk, 3, focusResourceId, 1),
     (BuiltInClass.bard, 4, bardicInspirationResourceId, 0),
@@ -35,7 +112,9 @@ void main() {
           .resources
           .singleWhere((r) => r.id == id);
       final maximum = projected.maximum;
-      final expected = type == BuiltInClass.warlock
+      final expected = type == BuiltInClass.fighter
+          ? 1
+          : type == BuiltInClass.warlock
           ? projected.initialValue
           : type == BuiltInClass.monk
           ? 3
@@ -69,12 +148,14 @@ void main() {
       );
       expect(
         review.data,
-        endsWith('$expected/$maximum · ${projected.rechargePeriod.label}'),
+        endsWith('$expected/$maximum · ${projected.classRecoveryLabel}'),
       );
       await helpers.tap(tester, find.text('Back to choices'));
       expect(
         review.data,
         contains(switch (type) {
+          BuiltInClass.fighter =>
+            '0/2 · 1 per Short rest · All on Long rest → 1/3',
           BuiltInClass.monk => '1/3 · Short rest → ',
           BuiltInClass.bard => 'Long rest → ',
           _ => 'New · ',

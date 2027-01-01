@@ -1635,10 +1635,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
       final previous = old[pool.id];
       final remaining = widget.remainingResources[pool.id];
       final next = pool.afterAdvancement(previous, remaining);
-      final result = '$next/${pool.maximum} · ${pool.rechargePeriod.label}';
+      final result = '$next/${pool.maximum} · ${pool.classRecoveryLabel}';
       if (previous == null) return '${pool.name} · New · $result';
       final before = remaining ?? previous.initialValue;
-      return '${pool.name} · $before/${previous.maximum} · ${previous.rechargePeriod.label} → $result';
+      return '${pool.name} · $before/${previous.maximum} · ${previous.classRecoveryLabel} → $result';
     }
 
     final kept = projected.map((r) => r.id).toSet();
@@ -1795,7 +1795,10 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
                   key: ValueKey('advancement-class-pool-${pool.id}'),
                 ),
               for (final pool in removedPools)
-                Text('${pool.name} · Removed for this class split'),
+                Text(
+                  '${pool.name} · ${widget.remainingResources[pool.id] ?? pool.initialValue}/${pool.maximum} · Removed for this class split',
+                  key: ValueKey('advancement-removed-pool-${pool.id}'),
+                ),
             ],
           ],
         ),

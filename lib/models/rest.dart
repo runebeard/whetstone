@@ -406,12 +406,7 @@ class RestPlan {
       final int recovered;
       if (_recovers(resource.rechargePeriod, type)) {
         recovered = resource.maximum;
-      } else if (type == RestType.shortRest &&
-          (resource.id == rageResourceId ||
-              resource.id == wildShapeResourceId ||
-              resource.id == secondWindResourceId ||
-              resource.id == clericChannelDivinityId ||
-              resource.id == paladinChannelDivinityId)) {
+      } else if (type == RestType.shortRest && resource.regainsOneOnShortRest) {
         recovered = (currentValue + 1).clamp(0, resource.maximum);
       } else {
         continue;

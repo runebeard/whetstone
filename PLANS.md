@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Explain partial short-rest recovery and show subclass uses lost on correction
+
+- [x] Match advancement and combat labels to the rest rules for Rage, Second Wind, Wild Shape and both Channel Divinity pools. Verify Monk 6 / Fighter 1 to Monk 5 / Fighter 2 through portable reload, including spent Focus and removed Wholeness of Body. Clean analysis and 60 tests passed.
+
 ## Subclass resource transitions
 
 - [x] Show current and projected uses and rest periods side by side. Mark newly granted pools. Verified Fiend Patron Warlock 5 to 6, Monk and Bard through save and reload. Clean analysis and 40 focused tests passed.
