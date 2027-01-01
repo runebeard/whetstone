@@ -1596,11 +1596,18 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
         hunterDefense: draftDefense,
       ),
     );
-    final reviewed = trained == null
+    final withGrants = trained == null
         ? null
-        : withDraftInvocations(trained.copyWith(spells: spells));
+        : earnedSpellChoices.addEarnedChoices(
+            trained.copyWith(spells: [...spells, ...wizardChoices()]),
+          );
+    final reviewed = withGrants == null
+        ? null
+        : withDraftInvocations(withGrants);
     final outstanding = reviewed == null
-        ? ['Review conflicting training or invocation choices before saving.']
+        ? [
+            'Review conflicting training, spell or invocation choices before saving.',
+          ]
         : outstandingClassChoices(
             reviewed,
             selectedWarriors: warriorPicks.keys.toSet(),
@@ -1609,7 +1616,7 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
     final suggestedAc = suggestedArmour(candidate);
     final gains = newClassGrants(
       current,
-      candidate,
+      reviewed ?? candidate,
       previousTerrain: widget.druidLand,
       terrain: widget.druidLand ?? initialTerrain,
     );

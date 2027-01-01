@@ -187,5 +187,31 @@ List<String> outstandingClassChoices(
       warlockInvocationLimit(draft.levelInClass('Warlock')) -
       selectedWarlockInvocations(draft).length;
   if (remaining > 0) picks.add('Eldritch Invocations · $remaining open');
+  for (final tier in warlockArcanumTiers(draft.levelInClass('Warlock'))) {
+    if (!draft.spells.any((s) => s.isMysticArcanum && s.level == tier)) {
+      picks.add('Mystic Arcanum · Level $tier');
+    }
+  }
+  final wizard = draft.levelInClass('Wizard');
+  if (wizard >= 18) {
+    for (final tier in const [1, 2]) {
+      final eligible = draft.spells.where(
+        (spell) => spell.level == tier && spell.isWizardMasteryCandidate,
+      );
+      if (!eligible.any(draft.isWizardMasteredSpell)) {
+        picks.add(
+          eligible.isEmpty
+              ? 'Spell Mastery · Add an eligible level $tier spell to the spellbook'
+              : 'Spell Mastery · Level $tier',
+        );
+      }
+    }
+  }
+  if (wizard >= 20) {
+    final open = 2 - draft.wizardSignatureSpells.length;
+    if (open > 0) {
+      picks.add('Signature Spells · $open open');
+    }
+  }
   return picks;
 }

@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Mastery, Signature and Arcanum milestones in review
+
+- [x] Show deferred first- and second-tier Wizard Spell Mastery, remaining Signature Spells and empty Warlock Mystic Arcanum tiers. Recalculate the list after staging a choice and preserve already assigned spells. Clean analysis and 62 checks passed.
+
 ## Multiclass level display and retained invocations
 
 - [x] Show total level and actual class tiers in the Vault, Explore, Profile, editing, import and export. Display known Warlock invocations after reopen even at capacity. Checked large text at 320 px, split reloads, and no repeated swap after restarting. Analysis and 88 focused checks plus 19 follow-up checks passed.

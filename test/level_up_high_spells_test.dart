@@ -12,6 +12,25 @@ import 'quick_create_level_two_test.dart' as routes;
 
 import 'draconic_spell_grants_test.dart' as helpers;
 
+Future<void> reviewSpellChoices(
+  WidgetTester tester,
+  List<String> needed,
+  List<String> resolved,
+) async {
+  await helpers.tap(tester, find.byTooltip('Preview level-up'));
+  final review = find.byKey(const ValueKey('advancement-outstanding-choices'));
+  final summary = review.evaluate().isEmpty
+      ? ''
+      : tester.widget<Text>(review).data!;
+  for (final pick in needed) {
+    expect(summary, contains(pick));
+  }
+  for (final pick in resolved) {
+    expect(summary, isNot(contains(pick)));
+  }
+  await helpers.tap(tester, find.text('Back to choices'));
+}
+
 void main() {
   testWidgets(
     'Wizard level 20 fills Signature Spells and an empty mastery tier without overwriting the first',
@@ -37,6 +56,11 @@ void main() {
         tester,
         find.text('Apply level-up HP and proficiency'),
       );
+      await reviewSpellChoices(
+        tester,
+        ['Spell Mastery · Level 2', 'Signature Spells · 2 open'],
+        ['Spell Mastery · Level 1'],
+      );
       await quick.scrollTap(
         tester,
         find.byKey(const ValueKey('quick-mastery-2')),
@@ -55,6 +79,10 @@ void main() {
         );
         await helpers.tap(tester, find.text(spell.name).last);
       }
+      await reviewSpellChoices(tester, [], [
+        'Spell Mastery',
+        'Signature Spells',
+      ]);
       await quick.scrollTap(tester, find.text('Save Advancement'));
       final saved = Character.fromJson(result!.toJson());
       expect(saved.wizardMasteredSpellIds, {known.id, next.id});
@@ -95,6 +123,11 @@ void main() {
         tester,
         find.text('Apply level-up HP and proficiency'),
       );
+      await reviewSpellChoices(
+        tester,
+        ['Mystic Arcanum · Level 7'],
+        ['Mystic Arcanum · Level 6'],
+      );
       await quick.scrollTap(
         tester,
         find.byKey(const ValueKey('quick-arcanum-7')),
@@ -102,6 +135,7 @@ void main() {
       expect(find.byKey(const ValueKey('quick-arcanum-6')), findsNothing);
       final name = mysticArcanumOptions(7).first;
       await helpers.tap(tester, find.text(name).last);
+      await reviewSpellChoices(tester, [], ['Mystic Arcanum']);
       await quick.scrollTap(tester, find.text('Save Advancement'));
       final saved = Character.fromJson(result!.toJson());
       expect(

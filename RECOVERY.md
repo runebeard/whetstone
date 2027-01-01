@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Mastery, Signature and Arcanum milestones in review
+
+The preview now validates award choices against the draft and its selected spellbook additions. Wizard 19 to 20 confirms the previous level 1 Mastery is locked and stops prompting after the level 2 choice and both Signatures are filled. Warlock 12 to 13 shows only the unfilled level 7 Arcanum, and the new grant leaves the level 6 choice intact. No selection is applied merely by opening the preview.
+
 ## Multiclass level display and retained invocations
 
 The API 35 smoke run showed Level 8 Sorcerer for a Sorcerer 6 / Warlock 2. Captions now distinguish career level from class tiers, retain the single-class wording, and show saved invocation names separately from new and replaced picks. The spelling of the one-option grant was corrected. See recovery/CLASS-TIER-ANDROID-CHECK.md for the preceding milestone and exact scope.
