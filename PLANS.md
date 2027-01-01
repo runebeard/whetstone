@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Show lost automatic spells and Ranger features on class corrections
+
+- [x] Review Ranger and Hunter progression including Feral Senses, which now shows a 30 ft combat reminder. Portable correction checks verify Fighter splits, retained grants and Fiend spell removal including an unaffected origin cantrip. Clean analysis and 127 focused checks passed.
+
 ## Review martial feature upgrades at Fighter, Barbarian and Monk thresholds
 
 - [x] Include Tactical Master, Studied Attacks, heightened Flurry, Slow Fall reductions, Brutal Strike damage and effects, and the class capstones. Test 26 class thresholds while holding total level at 20. Clean analysis and 131 targeted tests passed.

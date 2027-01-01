@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Show lost automatic spells and Ranger features on class corrections
+
+Review Ranger and Hunter progression including Feral Senses, which now shows a 30 ft combat reminder. Portable correction checks verify Fighter splits, retained grants and Fiend spell removal including an unaffected origin cantrip. Clean analysis and 127 focused checks passed.
+
 ## Review martial feature upgrades at Fighter, Barbarian and Monk thresholds
 
 Include Tactical Master, Studied Attacks, heightened Flurry, Slow Fall reductions, Brutal Strike damage and effects, and the class capstones. Test 26 class thresholds while holding total level at 20. Clean analysis and 131 targeted tests passed.

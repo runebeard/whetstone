@@ -12,6 +12,69 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  test(
+    'Ranger benefits follow the split even when old grants remain on the draft',
+    () {
+      final ranger = builds.buildSuggestion(BuiltInClass.ranger, 3);
+      Character at(int tier) => ranger.copyWith(
+        level: 20,
+        additionalClassLevels: {if (tier < 20) 'Fighter': 20 - tier},
+      );
+      for (final (level, label) in [
+        (6, 'Roving'),
+        (11, 'Superior Hunter’s Prey'),
+        (15, 'Superior Hunter’s Defense'),
+        (17, 'Precise Hunter'),
+        (18, 'Feral Senses'),
+        (20, 'Foe Slayer'),
+      ]) {
+        final previous = at(level - 1);
+        final next = withBuiltInSpellGrants(at(level));
+        expect(
+          newClassGrants(previous, next).where((name) => name == label),
+          hasLength(1),
+        );
+        final corrected = next.copyWith(
+          additionalClassLevels: previous.additionalClassLevels,
+        );
+        expect(removedClassBenefits(next, corrected), contains(label));
+        expect(
+          newClassGrants(next, Character.fromJson(next.toJson())),
+          isEmpty,
+        );
+      }
+    },
+  );
+
+  test(
+    'Subclass correction flags just the withdrawn automatic spell grants',
+    () {
+      final hero = withBuiltInSpellGrants(
+        builds.buildSuggestion(BuiltInClass.warlock, 5),
+      );
+      final lower = hero.copyWith(
+        additionalClassLevels: {'Fighter': 3},
+        subclasses: {'Fighter': 'Champion'},
+      );
+      final previous = hero.spells
+          .where((spell) => spell.isFiendGrant)
+          .map((spell) => spell.name)
+          .toSet();
+      expect(previous, isNotEmpty);
+      final removed = removedClassBenefits(hero, lower);
+      final spells = removed.singleWhere(
+        (label) => label.startsWith('Granted spells · '),
+      );
+      for (final name in previous) {
+        expect(spells, contains(name));
+      }
+      for (final spell in hero.spells.where((spell) => !spell.isFiendGrant)) {
+        expect(spells, isNot(contains(spell.name)));
+      }
+      expect(removedClassBenefits(hero, hero), isEmpty);
+    },
+  );
+
   for (final (type, gates) in [
     (
       BuiltInClass.fighter,

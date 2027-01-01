@@ -11,6 +11,8 @@ import 'origin_grants.dart';
 import 'origin_spell_metadata.dart';
 import 'druidic_warrior.dart';
 
+const rangerFeaturePrefix = 'whetstone:ranger:';
+
 const huntersMarkSpellId = '${Spell.rangerGrantPrefix}hunters-mark';
 const rangerAdvancementSpellPrefix = 'whetstone:advancement:ranger:';
 final _rangerSpellCatalog = {
@@ -263,7 +265,7 @@ Character withRangerSpellGrants(Character character) {
     ],
     features: [
       for (final f in character.features)
-        if (!f.id.startsWith('whetstone:ranger:')) f,
+        if (!f.id.startsWith(rangerFeaturePrefix)) f,
       if (character.hasRangerArchery)
         const Feature(
           id: 'whetstone:ranger:fighting-style-archery',

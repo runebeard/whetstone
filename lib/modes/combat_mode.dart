@@ -645,6 +645,10 @@ class CombatModeView extends StatelessWidget {
             Text(
               '$aura · Suppresses $condition for you and allies in the aura.',
             ),
+          if (character.levelInClass('Ranger') >= 18)
+            const Text(
+              'Feral Senses · Blindsight 30 ft. Confirm targets and cover at the table.',
+            ),
           if (characterState.elusiveActiveFor(character))
             const Text(
               'Elusive · Attack rolls against you cannot have Advantage.',

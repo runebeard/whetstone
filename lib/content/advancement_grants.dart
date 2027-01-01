@@ -1,6 +1,7 @@
 import '../models/ability.dart';
 import 'rogue_language.dart';
 import 'ranger_training.dart';
+import 'ranger_spells.dart';
 import 'class_training.dart';
 import '../models/character_state.dart';
 import '../models/built_in_class.dart';
@@ -92,8 +93,21 @@ List<String> newClassGrants(
 
 /// Compare only tracked benefits so personal notes and manually added
 /// features are never reported as lost when a class level is reassigned.
-List<String> removedClassBenefits(Character before, Character after) {
+List<String> removedClassBenefits(
+  Character before,
+  Character after, {
+  DruidLand? previousTerrain,
+  DruidLand? terrain,
+}) {
   final next = progressionBenefits(after);
+  final keptSpells = withClassSpells(
+    after,
+    terrain,
+  ).map((spell) => spell.id).toSet();
+  final removedSpells = {
+    for (final spell in withClassSpells(before, previousTerrain))
+      if (spell.isClassGrant && !keptSpells.contains(spell.id)) spell.name,
+  };
   return [
     for (final entry in before.subclasses.entries)
       if (before.levelInClass(entry.key) >= 3 &&
@@ -102,6 +116,8 @@ List<String> removedClassBenefits(Character before, Character after) {
         '${entry.key} · ${entry.value}',
     for (final benefit in progressionBenefits(before).keys)
       if (!next.containsKey(benefit)) benefit,
+    if (removedSpells.isNotEmpty)
+      'Granted spells · ${(removedSpells.toList()..sort()).join(', ')}',
   ];
 }
 
@@ -204,8 +220,10 @@ Map<String, String> progressionBenefits(Character hero) {
     if (hero.hasSecondStoryWork) 'Second-Story Work': '',
     if (hero.hasSupremeSneak) 'Supreme Sneak': '',
     if (hero.hasThiefReflexes) 'Thief’s Reflexes': '',
-    if (hero.hasHunterSubclass) 'Hunter’s Prey': '',
-    if (hero.hasDefensiveTactics) 'Defensive Tactics': '',
+    if (hero.levelInClass('Ranger') > 0)
+      for (final grant in withRangerSpellGrants(hero).features)
+        if (grant.id.startsWith(rangerFeaturePrefix))
+          grant.name.split(' · ').first: '',
     if (hero.monkUnarmoredMovement > 0)
       'Unarmored Movement': '+${hero.monkUnarmoredMovement} ft',
     if (hero.martialArtsDieSides > 0)

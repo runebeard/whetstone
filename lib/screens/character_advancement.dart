@@ -1614,7 +1614,12 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
             terrain: widget.druidLand ?? initialTerrain,
           );
     final suggestedAc = suggestedArmour(candidate);
-    final lostBenefits = removedClassBenefits(current, reviewed ?? candidate);
+    final lostBenefits = removedClassBenefits(
+      current,
+      reviewed ?? candidate,
+      previousTerrain: widget.druidLand,
+      terrain: widget.druidLand ?? initialTerrain,
+    );
     final gains = newClassGrants(
       current,
       reviewed ?? candidate,
