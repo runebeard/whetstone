@@ -12,6 +12,59 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  for (final (type, unlocks) in [
+    (
+      BuiltInClass.bard,
+      {
+        2: 'Jack of All Trades',
+        3: 'Bonus Proficiencies',
+        5: 'Font of Inspiration',
+        6: 'Magical Discoveries',
+        7: 'Countercharm',
+        10: 'Magical Secrets',
+        18: 'Superior Inspiration',
+        20: 'Words of Creation',
+      },
+    ),
+    (
+      BuiltInClass.sorcerer,
+      {2: 'Font of Magic', 7: 'Sorcery Incarnate', 20: 'Arcane Apotheosis'},
+    ),
+    (
+      BuiltInClass.warlock,
+      {
+        11: 'Mystic Arcanum · Level 6',
+        13: 'Mystic Arcanum · Level 6, Level 7',
+        15: 'Mystic Arcanum · Level 6, Level 7, Level 8',
+        17: 'Mystic Arcanum · Level 6, Level 7, Level 8, Level 9',
+        20: 'Eldritch Master',
+      },
+    ),
+  ]) {
+    test(
+      '${type.label} casting features use class levels even at total level twenty',
+      () {
+        final base = builds.buildSuggestion(type, 3);
+        Character split(int rank) => base.copyWith(
+          level: 20,
+          additionalClassLevels: {if (rank < 20) 'Fighter': 20 - rank},
+        );
+        for (final entry in unlocks.entries) {
+          final before = split(entry.key - 1);
+          final after = Character.fromJson(split(entry.key).toJson());
+          expect(
+            newClassGrants(before, after).where((name) => name == entry.value),
+            hasLength(1),
+            reason: entry.value,
+          );
+          if (!entry.value.contains(' · ')) {
+            expect(removedClassBenefits(after, before), contains(entry.value));
+          }
+        }
+      },
+    );
+  }
+
   test(
     'Ranger benefits follow the split even when old grants remain on the draft',
     () {

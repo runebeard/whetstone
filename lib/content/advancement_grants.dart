@@ -126,8 +126,11 @@ Map<String, String> progressionBenefits(Character hero) {
   final barbarian = hero.levelInClass('Barbarian');
   final monk = hero.levelInClass('Monk');
   final rogue = hero.levelInClass('Rogue');
-  final invocations = warlockInvocationLimit(hero.levelInClass('Warlock'));
-  final metamagic = Metamagic.capacity(hero.levelInClass('Sorcerer'));
+  final bard = hero.levelInClass('Bard');
+  final sorcerer = hero.levelInClass('Sorcerer');
+  final warlock = hero.levelInClass('Warlock');
+  final invocations = warlockInvocationLimit(warlock);
+  final metamagic = Metamagic.capacity(sorcerer);
   return {
     if (hero.attacksPerAction > 1)
       'Extra Attack': '${hero.attacksPerAction} attacks',
@@ -153,6 +156,22 @@ Map<String, String> progressionBenefits(Character hero) {
     if (barbarian >= 18) 'Indomitable Might': '',
     if (barbarian >= 20) 'Primal Champion': '',
     if (barbarian > 0) 'Rage damage': '+${hero.rageDamageBonus}',
+    if (bard >= 2) 'Jack of All Trades': '',
+    if (bard >= 5) 'Font of Inspiration': '',
+    if (bard >= 7) 'Countercharm': '',
+    if (bard >= 10) 'Magical Secrets': '',
+    if (bard >= 18) 'Superior Inspiration': '',
+    if (bard >= 20) 'Words of Creation': '',
+    if (hero.subclassLevel(BuiltInClass.bard) >= 3) 'Bonus Proficiencies': '',
+    if (hero.subclassLevel(BuiltInClass.bard) >= 6) 'Magical Discoveries': '',
+    if (sorcerer >= 2) 'Font of Magic': '',
+    if (sorcerer >= 7) 'Sorcery Incarnate': '',
+    if (sorcerer >= 20) 'Arcane Apotheosis': '',
+    if (warlock >= 20) 'Eldritch Master': '',
+    if (warlockArcanumTiers(warlock).isNotEmpty)
+      'Mystic Arcanum': warlockArcanumTiers(
+        warlock,
+      ).map((tier) => 'Level $tier').join(', '),
     if (hero.bardicInspirationDieSides > 0)
       'Bardic Inspiration': '1d${hero.bardicInspirationDieSides}',
     if (hero.hasFightingStyleFeature) 'Fighting Style': '',

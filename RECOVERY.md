@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Expose Bard, Lore, Sorcerer and Warlock casting unlocks in class review
+
+Review progression gates for Font of Inspiration, Countercharm, Magical Secrets, Superior Inspiration, Words of Creation, Sorcery Incarnate, Arcane Apotheosis and Eldritch Master. Verify the four Mystic Arcanum tiers and corrected splits at total level twenty. Clean analysis and 120 focused checks passed.
+
 ## Clear ineligible Open Hand and Evoker state on saved class corrections
 
 Verify Monk 17 to 16, Wizard 14 to 13 and Wizard 10 to 9 through preview, save and portable reopen. Keep Empowered Evocation use through the first Wizard correction, clear stale pending effects at the right threshold and ignore cancelled edits. Clean analysis and 44 focused checks passed.
