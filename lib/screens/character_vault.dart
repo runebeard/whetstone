@@ -430,6 +430,7 @@ class _CharacterVaultState extends State<CharacterVault> {
       resourceValues: updatedResourceValues,
     );
     final updatedSession = CharacterSession(
+      empoweredEvocationUsedSpellIds: session.empoweredEvocationUsedSpellIds,
       elementalAffinityUsedSpellIds: session.elementalAffinityUsedSpellIds,
       characterState: updated.hasFiendishResilience
           ? updatedState

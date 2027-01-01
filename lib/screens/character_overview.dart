@@ -799,6 +799,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
   late Set<CombatActionCost> usedCombatActions;
   bool hasteActionSpent = false;
   ActionSurgeState? actionSurge;
+  final empoweredEvocationUsedSpellIds = <String>{};
   final elementalAffinityUsedSpellIds = <String>{};
   bool wildResurgenceUsedThisTurn = false;
   bool primalStrikeUsedThisTurn = false;
@@ -910,6 +911,9 @@ class _CharacterOverviewState extends State<CharacterOverview>
         if (mounted) widget.onCharacterChanged(character);
       });
     }
+    empoweredEvocationUsedSpellIds.addAll(
+      widget.initialSession.empoweredEvocationUsedSpellIds,
+    );
     elementalAffinityUsedSpellIds.addAll(
       widget.initialSession.elementalAffinityUsedSpellIds,
     );
@@ -1336,6 +1340,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
     }
     widget.onSessionChanged(
       CharacterSession(
+        empoweredEvocationUsedSpellIds: {...empoweredEvocationUsedSpellIds},
         elementalAffinityUsedSpellIds: {...elementalAffinityUsedSpellIds},
         characterState: characterState,
         inventory: [...inventory],
@@ -10862,7 +10867,10 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
     }
     if (newCast) pendingClericVitalitySpellId = null;
-    if (newCast) elementalAffinityUsedSpellIds.remove(spell.id);
+    if (newCast) {
+      empoweredEvocationUsedSpellIds.remove(spell.id);
+      elementalAffinityUsedSpellIds.remove(spell.id);
+    }
     final cost = spellActionCost(spell);
     final options = <Metamagic>[
       if (quickeningSpellId == spell.id) Metamagic.quickened,
@@ -23405,8 +23413,13 @@ class _CharacterOverviewState extends State<CharacterOverview>
           )
         : 0;
     if (!mounted) return;
-    if (!iceStorm && affinityBonus != 0) {
-      expression = expression.withModifierBonus(affinityBonus);
+    final evokerBonus = action is Spell && scrollName == null
+        ? await confirmEmpoweredEvocation(action)
+        : 0;
+    if (!mounted) return;
+    final spellBonus = affinityBonus + evokerBonus;
+    if (!iceStorm && spellBonus != 0) {
+      expression = expression.withModifierBonus(spellBonus);
     }
     String savageDetails = '';
     DamageRoll roll;
@@ -23441,7 +23454,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       final cold = const DiceExpression(
         diceCount: 4,
         dieSides: 6,
-      ).withModifierBonus(affinityBonus).roll('Ice Storm cold', diceRoller);
+      ).withModifierBonus(spellBonus).roll('Ice Storm cold', diceRoller);
       final bludgeoningDamage = halfDamage ? roll.total ~/ 2 : roll.total;
       final coldTotal = cold.total.clamp(0, 999999);
       final coldDamage = halfDamage ? coldTotal ~/ 2 : coldTotal;
@@ -23458,7 +23471,7 @@ class _CharacterOverviewState extends State<CharacterOverview>
       );
       return;
     }
-    final adjustedTotal = action is Spell && affinityBonus != 0
+    final adjustedTotal = action is Spell && spellBonus != 0
         ? roll.total.clamp(0, 999999)
         : roll.total;
     final beforeSize = halfDamage
@@ -29880,6 +29893,45 @@ class _CharacterOverviewState extends State<CharacterOverview>
       detail:
           '${chosen.label} Resistance and matching spell-damage affinity. No action or resource spent.',
     );
+  }
+
+  Future<int> confirmEmpoweredEvocation(Spell spell) async {
+    bool eligible() =>
+        mounted &&
+        character.hasEmpoweredEvocation &&
+        spell.castingAbility == Ability.intelligence &&
+        !empoweredEvocationUsedSpellIds.contains(spell.id);
+    if (!eligible()) return 0;
+    final reference = beta5SpellReferenceData[spell.name];
+    if (reference?['school'] != 'Evocation' ||
+        (reference?['classes'] as List?)?.contains('Wizard') != true) {
+      return 0;
+    }
+    final bonus = character.abilityModifierFor(Ability.intelligence);
+    if (bonus == 0) return 0;
+    final apply = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Empowered Evocation'),
+        content: Text(
+          'Apply ${bonus > 0 ? '+' : ''}$bonus Intelligence to ${spell.name}${spell.isIceStorm ? ' cold damage' : ' damage'} before any save reduction? Choose one roll per Wizard casting.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep for another roll'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Apply Intelligence modifier'),
+          ),
+        ],
+      ),
+    );
+    if (apply != true || !eligible()) return 0;
+    empoweredEvocationUsedSpellIds.add(spell.id);
+    publishSession();
+    return bonus;
   }
 
   Future<int> confirmElementalAffinityBonus(

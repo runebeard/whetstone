@@ -20,6 +20,137 @@ Future<void> tap(WidgetTester tester, Finder finder) async {
 
 void main() {
   testWidgets(
+    'Empowered Evocation can wait for a later roll, persists and resets on recast',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Burning Hands',
+        id: 'wizard-burning-hands',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      var character = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 10,
+        subclasses: const {'Wizard': 'Evoker'},
+        abilityScores: {
+          ...seedCharacters.first.abilityScores,
+          Ability.intelligence: 18,
+        },
+        spells: [spell],
+        resources: fullCasterSlots(10),
+      );
+      var session = CharacterSession.fromCharacter(character);
+      final dice = SequenceDiceRoller(List.filled(12, 3));
+      var generation = 0;
+      Widget app() => MaterialApp(
+        home: CharacterOverview(
+          key: ValueKey(generation),
+          character: character,
+          initialSession: session,
+          onCharacterChanged: (value) => character = value,
+          onSessionChanged: (value) => session = value,
+          diceRoller: dice,
+        ),
+      );
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Spellbook'));
+      Future<void> damage(bool cast) async {
+        await tap(tester, find.text(spell.name));
+        await tap(tester, find.text(cast ? 'Cast' : 'Roll Damage'));
+        await tap(tester, find.textContaining('Level 1 · '));
+        await tap(tester, find.text('Failed save'));
+      }
+
+      await damage(true);
+      await tap(tester, find.text('Keep for another roll'));
+      expect(session.timeline.first.title, 'Burning Hands Damage: 9');
+      await damage(false);
+      await tap(tester, find.text('Apply Intelligence modifier'));
+      expect(session.timeline.first.title, 'Burning Hands Damage: 13');
+      session = CharacterSession.fromJson(session.toJson());
+      generation++;
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Spellbook'));
+      await damage(false);
+      expect(find.text('Empowered Evocation'), findsNothing);
+      expect(session.timeline.first.title, 'Burning Hands Damage: 9');
+      await damage(true);
+      await tap(tester, find.text('Apply Intelligence modifier'));
+      expect(session.timeline.first.title, 'Burning Hands Damage: 13');
+      expect(dice.index, 12);
+    },
+  );
+
+  testWidgets(
+    'Evoker 10 adds Intelligence once before halving and retains usage after reload',
+    (tester) async {
+      final spell = beta5ReferenceSpell(
+        'Ice Storm',
+        id: 'wizard-ice-storm',
+        castingAbility: Ability.intelligence,
+      ).withPrepared(true);
+      expect(spell.isIceStorm, isTrue);
+      final baseCharacter = seedCharacters.first.copyWith(
+        characterClass: 'Wizard',
+        level: 10,
+        subclasses: const {'Wizard': 'Evoker'},
+        abilityScores: {
+          ...seedCharacters.first.abilityScores,
+          Ability.intelligence: 18,
+        },
+        spells: [spell],
+        resources: fullCasterSlots(10),
+      );
+      final legacy = baseCharacter.toJson();
+      final olderSpells = legacy['spells'] as List<Object?>;
+      final olderSpell = olderSpells.single as Map<String, Object?>;
+      for (final key in [
+        'damageFormula',
+        'damageType',
+        'rollEffectOnCast',
+        'savingThrowAbility',
+        'halfDamageOnSave',
+        'additionalDicePerSlotLevel',
+      ]) {
+        olderSpell.remove(key);
+      }
+      final character = Character.fromJson(legacy);
+      expect(character.spells.single.id, spell.id);
+      expect(character.spells.single.isIceStorm, isTrue);
+      var session = CharacterSession.fromCharacter(character);
+      final dice = SequenceDiceRoller([3, 4, 8, 1, 2, 3, 3]);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CharacterOverview(
+            character: character,
+            initialSession: session,
+            onCharacterChanged: (_) {},
+            onSessionChanged: (value) => session = value,
+            diceRoller: dice,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Spellbook'));
+      await tap(tester, find.text(spell.name));
+      await tap(tester, find.text('Cast'));
+      await tap(tester, find.text('Level 5 · 2 remaining'));
+      await tap(tester, find.text('Successful save'));
+      expect(find.text('Empowered Evocation'), findsOneWidget);
+      await tap(tester, find.text('Apply Intelligence modifier'));
+      expect(session.timeline.first.title, 'Ice Storm Damage: 13');
+      final reopened = CharacterSession.fromJson(session.toJson());
+      expect(reopened.empoweredEvocationUsedSpellIds, contains(spell.id));
+      expect(session.timeline.first.detail, contains('7 bludgeoning + 6 cold'));
+      expect(session.timeline.first.detail, contains('Difficult Terrain'));
+      expect(session.characterState.resourceValues[spellSlotId(4)], 3);
+      expect(session.characterState.resourceValues[spellSlotId(5)], 1);
+      expect(dice.index, 7);
+    },
+  );
+
+  testWidgets(
     'Ice Storm recovers an older catalog entry and upcasts only hail',
     (tester) async {
       final spell = beta5ReferenceSpell(

@@ -109,6 +109,7 @@ class CharacterSession {
   final List<SrdFamiliar> srdFamiliars;
   final List<OtherworldlySteed> otherworldlySteeds;
   final List<SessionEvent> timeline;
+  final Set<String> empoweredEvocationUsedSpellIds;
   final Set<String> elementalAffinityUsedSpellIds;
 
   const CharacterSession({
@@ -188,6 +189,7 @@ class CharacterSession {
     this.srdFamiliars = const [],
     this.otherworldlySteeds = const [],
     this.timeline = const [],
+    this.empoweredEvocationUsedSpellIds = const {},
     this.elementalAffinityUsedSpellIds = const {},
   });
 
@@ -468,6 +470,9 @@ class CharacterSession {
             .map((cost) => cost.name)
             .toList(),
       'timeline': timeline.map((event) => event.toJson()).toList(),
+      if (empoweredEvocationUsedSpellIds.isNotEmpty)
+        'empoweredEvocationUsedSpellIds': empoweredEvocationUsedSpellIds
+            .toList(),
       if (elementalAffinityUsedSpellIds.isNotEmpty)
         'elementalAffinityUsedSpellIds': elementalAffinityUsedSpellIds.toList(),
     };
@@ -580,6 +585,10 @@ class CharacterSession {
     }
 
     return CharacterSession(
+      empoweredEvocationUsedSpellIds:
+          (json['empoweredEvocationUsedSpellIds'] as List<Object?>? ?? const [])
+              .whereType<String>()
+              .toSet(),
       elementalAffinityUsedSpellIds:
           (json['elementalAffinityUsedSpellIds'] as List<Object?>? ?? const [])
               .cast<String>()

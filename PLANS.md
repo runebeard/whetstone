@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Unlock Empowered Evocation at Wizard ten and track one chosen roll per cast
+
+- [x] Use Intelligence for recognised Wizard Evocation spells with Intelligence casting. Apply before save reduction, once on Ice Storm cold damage, and skip scrolls. Verify deferral, reload and recast. Analysis clean and 66 tests passed. Manual spells without catalogue school and class data remain unclassified.
+
 ## Preview 17 more subclass benefits using class-specific levels
 
 - [x] Handle Lore, Life, Land, Open Hand, Devotion, Hunter and Fiend grants in forward and reverse reviews. Replay the class cutoff at total level 20 and reject stale subclass names. Clean analysis and 121 targeted tests passed.

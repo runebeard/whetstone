@@ -13,6 +13,7 @@ import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
   for (final (type, tier, name) in [
+    (BuiltInClass.wizard, 10, 'Empowered Evocation'),
     (BuiltInClass.bard, 3, 'Cutting Words'),
     (BuiltInClass.bard, 14, 'Peerless Skill'),
     (BuiltInClass.cleric, 3, 'Disciple of Life'),
