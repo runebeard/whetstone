@@ -1,3 +1,4 @@
+import 'package:whetstone/content/advancement_grants.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:whetstone/content/class_spells.dart';
@@ -15,6 +16,49 @@ import 'quick_warlock_progression_test.dart' as warlock;
 import 'support/sequence_dice_roller.dart';
 
 void main() {
+  test(
+    'Class review shows invocation replacements and losses at equal total level',
+    () {
+      final original = warlock
+          .buildWarlock(3)
+          .copyWith(
+            level: 6,
+            additionalClassLevels: {'Fighter': 3},
+            features: [
+              WarlockInvocation.eldritchMind.feature,
+              WarlockInvocation.mistyVisions.feature,
+            ],
+          );
+      final correction = original.copyWith(
+        additionalClassLevels: {'Fighter': 5},
+      );
+      final misty =
+          'Invocation · ${WarlockInvocation.mistyVisions.feature.name}';
+      final mind =
+          'Invocation · ${WarlockInvocation.eldritchMind.feature.name}';
+      final armour =
+          'Invocation · ${WarlockInvocation.armorOfShadows.feature.name}';
+      final lost = removedClassBenefits(original, correction);
+      expect(lost, contains(misty));
+      expect(lost, isNot(contains(mind)));
+      final restored = Character.fromJson(correction.toJson());
+      expect(newClassGrants(restored, original), contains(misty));
+      final changed = original.copyWith(
+        features: [
+          WarlockInvocation.eldritchMind.feature,
+          WarlockInvocation.armorOfShadows.feature,
+        ],
+      );
+      expect(newClassGrants(original, changed), contains(armour));
+      expect(removedClassBenefits(original, changed), contains(misty));
+      expect(newClassGrants(original, changed), isNot(contains(mind)));
+      expect(
+        newClassGrants(changed, Character.fromJson(changed.toJson())),
+        isEmpty,
+      );
+    },
+  );
+
   testWidgets(
     'Gaze uses a Bonus Action and must be maintained through later turns',
     (tester) async {

@@ -11,6 +11,19 @@ import '../models/metamagic.dart';
 import 'class_spells.dart';
 import 'warlock_invocations.dart';
 
+// Only active selections count. A class correction can leave the named
+// feature in a legacy save while its prerequisites or slot are missing.
+Iterable<String> _invocationChanges(Character from, Character to) sync* {
+  final previous = selectedWarlockInvocations(
+    from,
+  ).map((pick) => pick.feature.id).toSet();
+  for (final pick in selectedWarlockInvocations(to)) {
+    if (!previous.contains(pick.feature.id)) {
+      yield 'Invocation · ${pick.feature.name}';
+    }
+  }
+}
+
 /// Compare engine grants, not the level total. Manual features and spells are
 /// not level awards, and an earlier incomplete save is not a new unlock.
 List<String> newClassGrants(
@@ -86,6 +99,7 @@ List<String> newClassGrants(
       gained.add('Metamagic · ${option.label}');
     }
   }
+  gained.addAll(_invocationChanges(before, after));
   final beforeNames = before.knownLanguages;
   for (final language in after.knownLanguages.difference(beforeNames)) {
     gained.add(language);
@@ -179,6 +193,7 @@ List<String> removedClassBenefits(
           !after.knowsMetamagic(option) &&
           !after.metamagicOptions.contains(option))
         'Metamagic · ${option.label}',
+    ..._invocationChanges(after, before),
     for (final tool in previousTools) 'Tool proficiency · $tool',
     for (final skill in standardSkills)
       if (before.proficiencyFor(skill) == SkillProficiency.expertise &&

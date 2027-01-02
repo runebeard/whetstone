@@ -4,6 +4,10 @@ Work in this recovery checkout on `recovery/beta5`. Use the [Beta 5 release note
 
 Run `flutter analyze` and the relevant Flutter tests after each implementation item. Check off an item when its relevant checks pass. Compare workflows with the APK where available and record reconstructed rules when the original behavior is uncertain.
 
+## Name active Warlock invocation gains and replacements in the advancement review
+
+- [x] Compare eligible invocation feature IDs before and after saving. Verify the loss of Misty Visions, keeping Eldritch Mind, and a same-level swap for Armor of Shadows. A saved feature with an inactive class gate should not be counted as available. Analysis clean and 88 related tests passed.
+
 ## Keep Sorcerer Metamagic usable through class corrections
 
 - [x] Require a player choice when the new capacity would deactivate all saved options. Name removed options in review. Verify a fall from 10 to 9 and from 2 to 1, save and reload, without changing the original while editing. Analysis clean and 135 focused tests passed.

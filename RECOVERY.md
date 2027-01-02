@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Name active Warlock invocation gains and replacements in the advancement review
+
+Compare eligible invocation feature IDs before and after saving. Verify the loss of Misty Visions, keeping Eldritch Mind, and a same-level swap for Armor of Shadows. A saved feature with an inactive class gate should not be counted as available. Analysis clean and 88 related tests passed.
+
 ## Keep Sorcerer Metamagic usable through class corrections
 
 Require a player choice when the new capacity would deactivate all saved options. Name removed options in review. Verify a fall from 10 to 9 and from 2 to 1, save and reload, without changing the original while editing. Analysis clean and 135 focused tests passed.
