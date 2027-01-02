@@ -1,5 +1,9 @@
 # Soulsmith recovery
 
+## Keep Sorcerer Metamagic usable through class corrections
+
+Require a player choice when the new capacity would deactivate all saved options. Name removed options in review. Verify a fall from 10 to 9 and from 2 to 1, save and reload, without changing the original while editing. Analysis clean and 135 focused tests passed.
+
 ## Review Fighter mastery capacity when correcting a multiclass split
 
 Preview reductions at the primary class tier. Keep old entries by default and offer to unlearn one type on matching copies. Check Fighter 4 to 3 at total level 5, both copies, staged changes, save and reload. Clean analysis and 136 checks passed.

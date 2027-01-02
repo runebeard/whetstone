@@ -10,6 +10,73 @@ import 'quick_create_test.dart' as quick;
 import 'draconic_spell_grants_test.dart' as helpers;
 
 void main() {
+  for (final (tier, rank, keep) in [(10, 9, 2), (2, 1, 0)]) {
+    testWidgets(
+      'Correcting Sorcerer $tier to $rank requires an explicit choice of retained Metamagic',
+      (tester) async {
+        final known = {
+          Metamagic.quickened,
+          Metamagic.subtle,
+          if (tier == 10) ...[Metamagic.careful, Metamagic.distant],
+        };
+        final hero = source
+            .sorcerer(level: tier)
+            .copyWith(metamagicOptions: known);
+        Character? saved;
+        await routes.open(
+          tester,
+          CharacterAdvancement(character: hero),
+          (v) => saved = v,
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('advancement-level')),
+          rank.toString(),
+        );
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pumpAndSettle();
+        final save = find.byKey(const ValueKey('save-advancement'));
+        await helpers.tap(tester, find.byTooltip('Preview level-up'));
+        expect(find.textContaining('Metamagic · Remove 2'), findsOneWidget);
+        await helpers.tap(tester, find.text('Back to choices'));
+        await helpers.tap(tester, save);
+        expect(saved, isNull);
+        expect(find.textContaining('Review Metamagic choices'), findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        await quick.scrollTap(
+          tester,
+          find.byKey(const ValueKey('advancement-metamagic')),
+        );
+        for (final option in [Metamagic.quickened, Metamagic.subtle]) {
+          await helpers.tap(
+            tester,
+            find.byKey(ValueKey('metamagic-${option.name}')),
+          );
+        }
+        await helpers.tap(tester, find.text('Save Metamagic'));
+        await helpers.tap(tester, find.byTooltip('Preview level-up'));
+        expect(find.textContaining('Metamagic · Remove 2'), findsNothing);
+        final loss = tester
+            .widget<Text>(
+              find.byKey(const ValueKey('advancement-removed-benefits')),
+            )
+            .data!;
+        expect(loss, contains('Metamagic · Quickened Spell'));
+        expect(loss, contains('Metamagic · Subtle Spell'));
+        expect(loss, isNot(contains('Metamagic · Careful Spell')));
+        await helpers.tap(tester, find.text('Back to choices'));
+        expect(saved, isNull);
+        await helpers.tap(tester, save);
+        final restored = Character.fromJson(saved!.toJson());
+        expect(restored.metamagicOptions, hasLength(keep));
+        for (final option in restored.metamagicOptions) {
+          expect(restored.knowsMetamagic(option), isTrue);
+        }
+        expect(hero.metamagicOptions, hasLength(keep + 2));
+      },
+    );
+  }
+
   test(
     'Metamagic limits replacement separately from the increased capacity',
     () {

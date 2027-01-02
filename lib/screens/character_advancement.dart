@@ -2414,8 +2414,13 @@ class _CharacterAdvancementState extends State<CharacterAdvancement>
 
   bool validMetamagic(int tier) {
     final picks = draftMetamagic;
-    if (picks == null) return true;
     final before = widget.character.levelInClass('Sorcerer');
+    if (picks == null) {
+      // Do not disable every option when a class correction reduces capacity.
+      final limit = Metamagic.capacity(tier);
+      return limit >= Metamagic.capacity(before) ||
+          widget.character.metamagicOptions.length <= limit;
+    }
     return validMetamagicChange(
       widget.character.metamagicOptions,
       picks,

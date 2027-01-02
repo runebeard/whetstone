@@ -81,6 +81,11 @@ List<String> newClassGrants(
         ..sort()) {
     gained.add('Tool proficiency · $tool');
   }
+  for (final option in Metamagic.values) {
+    if (!before.knowsMetamagic(option) && after.knowsMetamagic(option)) {
+      gained.add('Metamagic · ${option.label}');
+    }
+  }
   final beforeNames = before.knownLanguages;
   for (final language in after.knownLanguages.difference(beforeNames)) {
     gained.add(language);
@@ -169,6 +174,11 @@ List<String> removedClassBenefits(
           (after.levelInClass(entry.key) < 3 ||
               after.subclasses[entry.key] != entry.value))
         '${entry.key} · ${entry.value}',
+    for (final option in Metamagic.values)
+      if (before.knowsMetamagic(option) &&
+          !after.knowsMetamagic(option) &&
+          !after.metamagicOptions.contains(option))
+        'Metamagic · ${option.label}',
     for (final tool in previousTools) 'Tool proficiency · $tool',
     for (final skill in standardSkills)
       if (before.proficiencyFor(skill) == SkillProficiency.expertise &&
@@ -418,7 +428,13 @@ List<String> outstandingClassChoices(
     picks.add('Elemental Affinity');
   }
   final capacity = Metamagic.capacity(draft.levelInClass('Sorcerer'));
-  if (capacity > draft.metamagicOptions.length) {
+  if (capacity < draft.metamagicOptions.length) {
+    picks.add(
+      capacity == 0
+          ? 'Metamagic · Remove ${draft.metamagicOptions.length} before saving below Sorcerer 2'
+          : 'Metamagic · Remove ${draft.metamagicOptions.length - capacity} to keep the remaining options active',
+    );
+  } else if (capacity > draft.metamagicOptions.length) {
     picks.add('Metamagic · ${capacity - draft.metamagicOptions.length} open');
   }
   final remaining =
